@@ -1,7 +1,7 @@
 /* ============================================================================
    DigitalSheba Social — মূল অ্যাপ লজিক
    Supabase (Auth + Postgres + Storage + Realtime) দিয়ে চালিত SPA।
-   কনফিগ: config.js → window.APP_CONFIG
+   কনফিগ: config.js - window.APP_CONFIG
    ========================================================================== */
 (function () {
   "use strict";
@@ -120,6 +120,78 @@
     return '<span class="avatar-wrap">' + avatarHTML(p) + onlineDotHtml(p) + "</span>";
   }
 
+  // ---------------- আইকন সিস্টেম (SVG, Facebook-ধাঁচের) ----------------
+  // UI ক্রোমে কোনো ইমোজি নয় — সব আইকন এই ম্যাপ থেকে আসে।
+  var ICONS = {
+    home: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>',
+    friends: '<path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>',
+    messenger: '<path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/>',
+    bell: '<path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>',
+    search: '<path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>',
+    moon: '<path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.71-3.22 2.26-4.4C12.92 3.04 12.46 3 12 3z"/>',
+    sun: '<circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    like: '<path d="M1 21h4V9H1v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/>',
+    comment: '<path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>',
+    share: '<g transform="translate(24 0) scale(-1 1)"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></g>',
+    bookmark: '<path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2zm0 15-5-2.18L7 18V5h10v13z"/>',
+    bookmarkFill: '<path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/>',
+    camera: '<path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/>',
+    photo: '<path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>',
+    plus: '<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>',
+    close: '<path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>',
+    chevronDown: '<path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>',
+    chevronLeft: '<path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>',
+    globe: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="4.2" ry="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.4 9.5h17.2M3.4 14.5h17.2" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+    gear: '<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>',
+    logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 12h12M9.5 6.5 15 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    download: '<path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/>',
+    grid: '<rect x="3.5" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="3.5" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="3.5" y="15.9" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="15.9" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="15.9" width="4.6" height="4.6" rx="1"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    check: '<path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>',
+    lock: '<path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>',
+    clock: '<path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/>',
+    block: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/>',
+    flag: '<path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/>',
+    link: '<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>',
+    briefcase: '<path d="M9 6V5a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1h5a2 2 0 0 1 2 2v3H2V8a2 2 0 0 1 2-2h5zm2-1v1h2V5a1 1 0 1 0-2 0zM2 13h20v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5zm9 1v2h2v-2h-2z"/>',
+    cap: '<path d="M12 3 1 8.5l11 5.5 9-4.5V15h2V8.5L12 3z"/><path d="M5 10.8V16c0 1.7 3.1 3 7 3s7-1.3 7-3v-5.2l-7 3.5-7-3.5z"/>',
+    pin: '<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/>',
+    dots: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
+    pencil: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
+    trash: '<path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>',
+    user: '<path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>',
+    mail: '<path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>',
+    key: '<circle cx="8" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.3 10.7 20 2M16.5 5.5l3 3M13.8 8.2l2.4 2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    eye: '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
+    help: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 8H8a4 4 0 1 1 8 0c0 1.03-.54 1.93-1.35 2.44z"/>',
+    doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>',
+    list: '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>',
+    send: '<path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/>',
+  };
+  function icon(name, size) {
+    var s = size || 24;
+    return '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+      (ICONS[name] || "") + "</svg>";
+  }
+  // FB-ধাঁচের লাইক ব্যাজ: নীল বৃত্তে সাদা থাম্ব
+  function likeBadgeHtml() {
+    return '<span class="like-badge">' + icon("like", 11) + "</span>";
+  }
+  function paintLikeStat(p, span) {
+    if (!span) return;
+    span.innerHTML = likeBadgeHtml() + esc(bn(p.likeCount));
+    span.classList.toggle("hidden", p.likeCount === 0);
+  }
+  function refreshStatsVisibility(card) {
+    if (!card) return;
+    var ls = card.querySelector("[data-like-count]");
+    var cs = card.querySelector("[data-comment-count]");
+    var stats = card.querySelector("[data-stats]");
+    if (!stats) return;
+    var any = (ls && !ls.classList.contains("hidden")) || (cs && !cs.classList.contains("hidden"));
+    stats.classList.toggle("hidden", !any);
+  }
+
   // ---------------- গ্লোবাল স্টেট ----------------
   var state = {
     user: null,          // auth user
@@ -135,6 +207,7 @@
     blockedMe: new Set(),   // যারা আমাকে ব্লক করেছে
     savedPosts: new Set(),  // সংরক্ষিত পোস্টের id
     peopleTab: "all",       // মানুষ পেজের সক্রিয় ট্যাব
+    profileTab: "posts",    // প্রোফাইল পেজের সক্রিয় সাব-ট্যাব
     presenceTimer: null,
     chatPeer: null,      // খোলা চ্যাটের প্রোফাইল
     chatTimer: null,
@@ -146,7 +219,7 @@
   function applyTheme(t) {
     if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
     else document.documentElement.removeAttribute("data-theme");
-    $("themeBtn").textContent = t === "dark" ? "☀️" : "🌙";
+    $("themeBtn").innerHTML = icon(t === "dark" ? "sun" : "moon", 20);
     var dt = $("darkToggle");
     if (dt) dt.checked = t === "dark";
   }
@@ -176,6 +249,31 @@
   }
   tabLogin.addEventListener("click", function () { showAuthTab("login"); });
   tabSignup.addEventListener("click", function () { showAuthTab("signup"); });
+  // FB-ধাঁচের অথ কার্ডের বাটন (ট্যাব লজিকই পুনঃব্যবহার করে)
+  $("showSignupBtn").addEventListener("click", function () { showAuthTab("signup"); });
+  $("showLoginBtn").addEventListener("click", function () { showAuthTab("login"); });
+  // পাসওয়ার্ড ভুলে গেলে — Supabase-এর আসল রিসেট ইমেইল পাঠায়
+  $("forgotBtn").addEventListener("click", async function () {
+    var email = $("loginEmail").value.trim();
+    if (!email) {
+      setAuthMsg("Enter your email address above first, then tap “Forgotten password?” again.", false);
+      $("loginEmail").focus();
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var r = await sb.auth.resetPasswordForEmail(email, {
+        redirectTo: location.origin + location.pathname,
+      });
+      if (r.error) throw r.error;
+      setAuthMsg("Password reset email sent. Open the link in your email, then go to Settings and open “Password and security” to set a new password.", true);
+    } catch (e) {
+      setAuthMsg(errMsg(e), false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   function setAuthMsg(msg, ok) {
     var m = $("authMsg");
@@ -212,7 +310,7 @@
             { id: res.data.user.id, name: name, username: username },
             { onConflict: "id" }
           );
-          toast("Account created! Welcome 🎉", "success");
+          toast("Account created! Welcome", "success");
           await enterApp(res.data.user);
         } else {
           setAuthMsg("Account created! Click the link sent to your email to confirm, then log in.", true);
@@ -295,6 +393,9 @@
     setAvatar("sideAvatar", "sideAvatarFallback", state.me);
     setAvatar("composerAvatar", "composerAvatarFallback", state.me);
     setAvatar("menuAvatar", "menuAvatarFallback", state.me);
+    setAvatar("bnAvatar", "bnAvatarFallback", state.me);
+    var firstName = (state.me.name || "").trim().split(/\s+/)[0];
+    if (firstName) $("composerText").placeholder = "What's on your mind, " + firstName + "?";
     $("meNameTop").textContent = state.me.name;
     $("sideName").textContent = state.me.name;
     $("menuName").innerHTML = nameHtml(state.me);
@@ -383,6 +484,11 @@
     navTo(page, param);
   });
   $("logoBtn").addEventListener("click", function () { navTo("feed"); });
+  // মোবাইল টপবারের "+" বাটন — ফিডে গিয়ে কম্পোজারে ফোকাস
+  $("quickPostBtn").addEventListener("click", function () {
+    navTo("feed");
+    setTimeout(function () { $("composerText").focus(); }, 80);
+  });
   $("meChip").addEventListener("click", function () { if (state.me) navTo("menu"); });
   $("sideProfile").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
   $("legalBackBtn").addEventListener("click", function () {
@@ -439,7 +545,7 @@
         if (i.error) throw i.error;
         state.following.add(targetId);
         await notify(targetId, "follow", null);
-        toast("Followed ✅", "success");
+        toast("Followed", "success");
       }
     } catch (e) {
       toast(errMsg(e), "error");
@@ -447,11 +553,14 @@
       if (btn) btn.disabled = false;
     }
   }
+  function followLabel(on) {
+    return on ? icon("check", 16) + " Following" : "Follow";
+  }
   function followBtnHTML(profile) {
     if (profile.id === state.me.id) return "";
     var on = isFollowing(profile.id);
     return '<button class="btn ' + (on ? "btn-light" : "btn-primary") + ' follow-toggle" data-follow="' +
-      profile.id + '">' + (on ? "Following ✓" : "Follow") + "</button>";
+      profile.id + '">' + followLabel(on) + "</button>";
   }
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest("[data-follow]");
@@ -461,7 +570,7 @@
       // সব ফলো বাটনের লেখা হালনাগাদ
       document.querySelectorAll('[data-follow="' + id + '"]').forEach(function (x) {
         var on = isFollowing(id);
-        x.textContent = on ? "Following ✓" : "Follow";
+        x.innerHTML = followLabel(on);
         x.className = "btn " + (on ? "btn-light" : "btn-primary") + " follow-toggle";
       });
       if (state.page === "profile" && state.profileId === id) loadProfileCounts(id);
@@ -510,7 +619,7 @@
         .insert({ sender_id: state.me.id, receiver_id: targetId });
       if (ins.error) throw ins.error;
       await notify(targetId, "friend_request", null);
-      toast("Friend request sent ✅", "success");
+      toast("Friend request sent", "success");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -530,7 +639,7 @@
       var fu = await sb.from("follows").upsert(rows, { ignoreDuplicates: true });
       if (fu.error) throw fu.error;
       await notify(req.sender_id, "friend_accept", null);
-      toast("You are now friends 🎉", "success");
+      toast("You are now friends", "success");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -644,7 +753,7 @@
       await loadBlockSets();
       await refreshFollowing();
       await refreshFriends();
-      toast("Blocked 🚫");
+      toast("Blocked");
       navTo("feed");
     } catch (e) {
       toast(errMsg(e), "error");
@@ -656,7 +765,7 @@
         .eq("blocker_id", state.me.id).eq("blocked_id", targetId);
       if (d.error) throw d.error;
       await loadBlockSets();
-      toast("Unblocked ✅", "success");
+      toast("Unblocked", "success");
       if (state.page === "blocks") loadBlocksPage();
       else if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
       loadContacts();
@@ -748,7 +857,7 @@
         posts = (await fetchPosts(null, 20)).filter(function (p) { return !isBlockedEither(p.user_id); });
         if (posts.length > 0) {
           var note = el("div", "card");
-          note.innerHTML = "🌍 <b>Recent posts from everyone</b> — follow people to see their posts first in your feed.";
+          note.innerHTML = icon("globe", 18) + " <b>Recent posts from everyone</b> — follow people to see their posts first in your feed.";
           wrap.appendChild(note);
         }
       }
@@ -768,7 +877,7 @@
       var r = await sb.from("posts").select(POST_SELECT).eq("id", postId).maybeSingle();
       if (r.error) throw r.error;
       if (!r.data) {
-        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">🔍</div><h3>Post not found</h3><p>It may have been deleted.</p></div>';
+        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("search", 48) + '</div><h3>Post not found</h3><p>It may have been deleted.</p></div>';
         return;
       }
       wrap.innerHTML = "";
@@ -790,18 +899,21 @@
     var authorBtn = el("button", "post-author");
     authorBtn.innerHTML = avatarHTML(author) +
       '<span><span class="post-author-name">' + nameHtml(author) + "</span><br>" +
-      '<span class="post-time">' + esc(timeAgo(p.created_at)) + (author.username ? " · @" + esc(author.username) : "") + "</span></span>";
+      '<span class="post-sub">' + esc(timeAgo(p.created_at)) + " · " + icon("globe", 12) + "</span></span>";
     authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
     head.appendChild(authorBtn);
 
     var menu = el("div", "post-menu");
-    var menuBtn = el("button", "post-menu-btn", "•••");
+    var menuBtn = el("button", "post-menu-btn");
+    menuBtn.innerHTML = icon("dots", 20);
     var menuList = el("div", "post-menu-list hidden");
-    var shareItem = el("button", null, "🔗 Copy link");
+    var shareItem = el("button");
+    shareItem.innerHTML = icon("link", 18) + " Copy link";
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
     menuList.appendChild(shareItem);
     if (mine) {
-      var delItem = el("button", "danger", "🗑️ Delete post");
+      var delItem = el("button", "danger");
+      delItem.innerHTML = icon("trash", 18) + " Delete post";
       delItem.addEventListener("click", function () { deletePost(p.id, card); });
       menuList.appendChild(delItem);
     }
@@ -826,23 +938,31 @@
     }
 
     var stats = el("div", "post-stats");
-    var likeStat = el("span", null, "👍 " + bn(p.likeCount));
+    stats.setAttribute("data-stats", "");
+    var likeStat = el("span", "like-stat");
     likeStat.setAttribute("data-like-count", "");
+    paintLikeStat(p, likeStat);
     var cmtStat = el("span", null, p.commentCount + (p.commentCount === 1 ? " comment" : " comments"));
     cmtStat.setAttribute("data-comment-count", "");
+    cmtStat.classList.toggle("hidden", p.commentCount === 0);
     stats.appendChild(likeStat); stats.appendChild(cmtStat);
+    stats.classList.toggle("hidden", p.likeCount === 0 && p.commentCount === 0);
     card.appendChild(stats);
 
     var actions = el("div", "post-actions");
-    var likeBtn = el("button", "post-action" + (p.likedByMe ? " liked" : ""), "👍 Like");
+    var likeBtn = el("button", "post-action" + (p.likedByMe ? " liked" : ""));
+    likeBtn.innerHTML = icon("like", 20) + "<span>Like</span>";
     likeBtn.setAttribute("data-like-btn", "");
     likeBtn.addEventListener("click", function () { toggleLike(p, likeBtn, likeStat); });
-    var cmtBtn = el("button", "post-action", "💬 Comment");
+    var cmtBtn = el("button", "post-action");
+    cmtBtn.innerHTML = icon("comment", 20) + "<span>Comment</span>";
     cmtBtn.addEventListener("click", function () { toggleComments(card); });
-    var shareBtn = el("button", "post-action", "↗️ Share");
+    var shareBtn = el("button", "post-action");
+    shareBtn.innerHTML = icon("share", 20) + "<span>Share</span>";
     shareBtn.addEventListener("click", function () { sharePost(p.id); });
     var savedNow = state.savedPosts.has(p.id);
-    var saveBtn = el("button", "post-action" + (savedNow ? " saved" : ""), savedNow ? "✓ Saved" : "🔖 Save");
+    var saveBtn = el("button", "post-action" + (savedNow ? " saved" : ""));
+    saveBtn.innerHTML = saveLabel(savedNow);
     saveBtn.setAttribute("data-save-btn", p.id);
     saveBtn.addEventListener("click", function () { toggleSave(p, saveBtn); });
     actions.appendChild(likeBtn); actions.appendChild(cmtBtn); actions.appendChild(shareBtn); actions.appendChild(saveBtn);
@@ -856,7 +976,7 @@
 
   function sharePost(postId) {
     var link = location.origin + location.pathname + "#post/" + postId;
-    function done() { toast("Post link copied 🔗", "success"); }
+    function done() { toast("Post link copied", "success"); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link).then(done, function () { fallbackCopy(link); done(); });
     } else { fallbackCopy(link); done(); }
@@ -883,7 +1003,8 @@
         await notify(p.user_id, "like", p.id);
       }
       btn.classList.toggle("liked", p.likedByMe);
-      likeStat.textContent = "👍 " + bn(p.likeCount);
+      paintLikeStat(p, likeStat);
+      refreshStatsVisibility(btn.closest(".post-card"));
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
@@ -905,6 +1026,9 @@
   }
 
   // ---------------- সংরক্ষিত পোস্ট ----------------
+  function saveLabel(on) {
+    return icon(on ? "bookmarkFill" : "bookmark", 20) + "<span>" + (on ? "Saved" : "Save") + "</span>";
+  }
   async function refreshSaved() {
     if (!state.me) return;
     try {
@@ -925,12 +1049,12 @@
         var i = await sb.from("saves").insert({ user_id: state.me.id, post_id: p.id });
         if (i.error) throw i.error;
         state.savedPosts.add(p.id);
-        toast("Post saved 🔖", "success");
+        toast("Post saved", "success");
       }
       // একই পোস্টের সব সংরক্ষণ বাটন হালনাগাদ
       document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) {
         var on = state.savedPosts.has(p.id);
-        x.textContent = on ? "✓ Saved" : "🔖 Save";
+        x.innerHTML = saveLabel(on);
         x.classList.toggle("saved", on);
       });
       if (state.page === "saved" && was) loadSaved();
@@ -1019,7 +1143,12 @@
       (r.data || []).forEach(function (c) { area.appendChild(commentRow(c, postId, area, card)); });
       area.appendChild(commentForm(postId, area, card));
       var cnt = card.querySelector("[data-comment-count]");
-      if (cnt) cnt.textContent = (r.data || []).length + ((r.data || []).length === 1 ? " comment" : " comments");
+      if (cnt) {
+        var nC = (r.data || []).length;
+        cnt.textContent = nC + (nC === 1 ? " comment" : " comments");
+        cnt.classList.toggle("hidden", nC === 0);
+        refreshStatsVisibility(card);
+      }
     } catch (e) {
       area.innerHTML = '<div class="loading-row">Could not load comments</div>';
     }
@@ -1109,7 +1238,7 @@
       state.composerImageFile = null;
       $("composerFile").value = "";
       $("composerPreview").classList.add("hidden");
-      toast("Posted ✅", "success");
+      toast("Posted", "success");
       loadFeed();
     } catch (e) {
       toast(errMsg(e), "error");
@@ -1142,28 +1271,71 @@
       $("editProfileBtn").classList.toggle("hidden", !mine);
       renderProfileActions(p);
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
+      state.profileTab = "posts";
+      renderProfileTab();
       await loadProfileCounts(userId);
-      loadProfileFriendCount(userId);
+      loadProfileFriends(userId);
       var posts = await fetchPosts([userId], 50);
       var wrap = $("profilePosts");
       wrap.innerHTML = "";
       posts.forEach(function (post) { wrap.appendChild(postCard(post)); });
       $("profilePostsEmpty").classList.toggle("hidden", posts.length > 0);
+      renderProfilePhotos(posts);
     } catch (e) {
       toast("Couldn't load profile: " + errMsg(e), "error");
     }
   }
 
-  // পরিচিতি কার্ড — শুধু ভরা ঘরগুলোই দেখায়
+  // প্রোফাইল সাব-ট্যাব (Posts / Photos / Friends)
+  function renderProfileTab() {
+    var tab = state.profileTab || "posts";
+    document.querySelectorAll("#profTabs .ptab").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-ptab-view") === tab);
+    });
+    $("profViewPosts").classList.toggle("hidden", tab !== "posts");
+    $("profViewPhotos").classList.toggle("hidden", tab !== "photos");
+    $("profViewFriends").classList.toggle("hidden", tab !== "friends");
+  }
+  document.querySelectorAll("#profTabs .ptab").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.profileTab = b.getAttribute("data-ptab-view");
+      renderProfileTab();
+    });
+  });
+  $("stripSeeAll").addEventListener("click", function () {
+    state.profileTab = "friends";
+    renderProfileTab();
+  });
+
+  // Photos ভিউ — ওই প্রোফাইলের ছবিওয়ালা পোস্টের গ্রিড
+  function renderProfilePhotos(posts) {
+    var grid = $("profilePhotos");
+    grid.innerHTML = "";
+    var photos = (posts || []).filter(function (p) { return p.image_url; });
+    photos.forEach(function (p) {
+      var item = el("button", "gallery-item");
+      var img = el("img");
+      img.src = p.image_url; img.alt = "Photo"; img.loading = "lazy";
+      item.appendChild(img);
+      item.addEventListener("click", function () { navTo("post", p.id); });
+      grid.appendChild(item);
+    });
+    $("profilePhotosEmpty").classList.toggle("hidden", photos.length > 0);
+  }
+
+  // পরিচিতি কার্ড (At a glance) — শুধু ভরা ঘরগুলোই দেখায়, ধূসর SVG আইকনসহ
   function renderIntro(p) {
     var rows = [];
-    if (p.city) rows.push("📍 <span>Lives in <b>" + esc(p.city) + "</b></span>");
-    if (p.work) rows.push("💼 <span>Works at <b>" + esc(p.work) + "</b></span>");
-    if (p.education) rows.push("🎓 <span>Studied at <b>" + esc(p.education) + "</b></span>");
+    function row(ico, html) {
+      rows.push('<span class="intro-ico">' + icon(ico, 20) + "</span><span>" + html + "</span>");
+    }
+    if (p.city) row("pin", "Lives in <b>" + esc(p.city) + "</b>");
+    if (p.work) row("briefcase", "Works at <b>" + esc(p.work) + "</b>");
+    if (p.education) row("cap", "Studied at <b>" + esc(p.education) + "</b>");
     if (p.website) {
       var w = String(p.website).trim();
       var href = /^https?:\/\//i.test(w) ? w : "https://" + w;
-      rows.push('🔗 <a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>");
+      row("link", '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>");
     }
     $("introCard").classList.toggle("hidden", rows.length === 0);
     $("introList").innerHTML = rows.map(function (x) {
@@ -1182,7 +1354,7 @@
     if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
     var st = friendState(p.id);
     if (st === "blocked") {
-      b1.textContent = "Unblock";
+      b1.innerHTML = "Unblock";
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
       b1.onclick = function () { unblockUser(p.id); };
@@ -1193,17 +1365,17 @@
     msgBtn.classList.remove("hidden");
     msgBtn.onclick = function () { openChatWith(p); };
     if (st === "stranger") {
-      b1.textContent = "➕ Add Friend";
+      b1.innerHTML = icon("plus", 18) + " Add Friend";
       b1.className = "btn btn-primary";
       b1.classList.remove("hidden");
       b1.onclick = function () { sendFriendRequest(p.id); };
     } else if (st === "outgoing") {
-      b1.textContent = "🕐 Request sent · ✕ Cancel";
+      b1.innerHTML = icon("clock", 18) + " Request sent · Cancel";
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
       b1.onclick = function () { cancelFriendRequest(p.id); };
     } else if (st === "incoming") {
-      b1.textContent = "✅ Accept";
+      b1.innerHTML = icon("check", 18) + " Accept";
       b1.className = "btn btn-primary";
       b1.classList.remove("hidden");
       b1.onclick = function () {
@@ -1216,7 +1388,7 @@
         declineFriendRequest(state.friendReqIn[p.id]);
       };
     } else if (st === "friends") {
-      b1.textContent = "✓ Friends";
+      b1.innerHTML = icon("check", 18) + " Friends";
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
       b1.onclick = function () { unfriend(p.id); };
@@ -1233,25 +1405,62 @@
       $("profFollowingCount").textContent = bn(following.count || 0);
     } catch (e) { /* গণনা ব্যর্থ হলে নীরব */ }
   }
-  async function loadProfileFriendCount(userId) {
+  // কোনো প্রোফাইলের বন্ধুদের id — accepted অনুরোধ + পারস্পরিক ফলো
+  // (অন্যের প্রোফাইলে RLS-এর কারণে দর্শকের কাছে দৃশ্যমান অংশটুকুই পাওয়া যায়)
+  async function fetchProfileFriendIds(userId) {
+    var ids = new Set();
+    var fr = await sb.from("friend_requests").select("sender_id, receiver_id")
+      .eq("status", "accepted")
+      .or("sender_id.eq." + userId + ",receiver_id.eq." + userId);
+    (fr.data || []).forEach(function (x) {
+      ids.add(x.sender_id === userId ? x.receiver_id : x.sender_id);
+    });
+    var f1 = await sb.from("follows").select("following_id").eq("follower_id", userId);
+    var f2 = await sb.from("follows").select("follower_id").eq("following_id", userId);
+    var followers = new Set((f2.data || []).map(function (x) { return x.follower_id; }));
+    (f1.data || []).forEach(function (x) {
+      if (followers.has(x.following_id)) ids.add(x.following_id);
+    });
+    return Array.from(ids);
+  }
+
+  // বন্ধু সংখ্যা + Friends স্ট্রিপ + Friends সাব-ট্যাবের তালিকা
+  async function loadProfileFriends(userId) {
     try {
-      var ids = new Set();
-      // accepted অনুরোধ (RLS অনুযায়ী যা দেখা যায়)
-      var fr = await sb.from("friend_requests").select("sender_id, receiver_id")
-        .eq("status", "accepted")
-        .or("sender_id.eq." + userId + ",receiver_id.eq." + userId);
-      (fr.data || []).forEach(function (x) {
-        ids.add(x.sender_id === userId ? x.receiver_id : x.sender_id);
+      var ids = await fetchProfileFriendIds(userId);
+      $("profFriendCount").textContent = bn(ids.length);
+      var visible = ids.filter(function (id) { return !isBlockedEither(id); });
+      var profiles = await fetchProfilesByIds(visible);
+      var ordered = visible.map(function (id) { return profiles[id]; })
+        .filter(function (p) { return !!p; });
+      // স্ট্রিপ: সর্বোচ্চ ৬ জন (৩ কলাম × ২ সারি)
+      var strip = $("stripGrid");
+      strip.innerHTML = "";
+      ordered.slice(0, 6).forEach(function (p) {
+        var item = el("button", "strip-item");
+        item.innerHTML = avatarHTML(p) + '<span class="strip-name">' + esc(p.name) + "</span>";
+        item.addEventListener("click", function () { navTo("profile", p.id); });
+        strip.appendChild(item);
       });
-      // পারস্পরিক ফলো
-      var f1 = await sb.from("follows").select("following_id").eq("follower_id", userId);
-      var f2 = await sb.from("follows").select("follower_id").eq("following_id", userId);
-      var followers = new Set((f2.data || []).map(function (x) { return x.follower_id; }));
-      (f1.data || []).forEach(function (x) {
-        if (followers.has(x.following_id)) ids.add(x.following_id);
-      });
-      $("profFriendCount").textContent = bn(ids.size);
+      $("stripCount").textContent = ids.length + (ids.length === 1 ? " friend" : " friends");
+      $("friendsStrip").classList.toggle("hidden", ordered.length === 0);
+      // Friends সাব-ট্যাব: পূর্ণ তালিকা
+      var list = $("profileFriends");
+      list.innerHTML = "";
+      ordered.forEach(function (p) { list.appendChild(profileFriendRow(p)); });
+      $("profileFriendsEmpty").classList.toggle("hidden", ordered.length > 0);
     } catch (e) { /* নীরব */ }
+  }
+  function profileFriendRow(p) {
+    var row = el("div", "person-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "");
+    info.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(info);
+    return row;
   }
 
   // প্রোফাইল এডিট মোডাল
@@ -1296,7 +1505,7 @@
       state.me = up.data;
       paintMe();
       closeEditModal();
-      toast("Profile updated ✅", "success");
+      toast("Profile updated", "success");
       loadProfile(state.me.id);
     } catch (e) {
       toast(errMsg(e), "error");
@@ -1445,7 +1654,8 @@
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
     var acts = el("div", "person-actions");
-    var msgBtn = el("button", "btn btn-light", "💬 Message");
+    var msgBtn = el("button", "btn btn-light");
+    msgBtn.innerHTML = icon("messenger", 18) + " Message";
     msgBtn.addEventListener("click", function () { openChatWith(p); });
     var unfBtn = el("button", "btn btn-light", "Unfriend");
     unfBtn.setAttribute("data-unfriend", p.id);
@@ -1488,7 +1698,8 @@
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
     var acts = el("div", "person-actions");
-    var addBtn = el("button", "btn btn-primary", "➕ Add Friend");
+    var addBtn = el("button", "btn btn-primary");
+    addBtn.innerHTML = icon("plus", 18) + " Add Friend";
     addBtn.setAttribute("data-friend-add", p.id);
     acts.appendChild(addBtn);
     row.appendChild(acts);
@@ -1506,7 +1717,8 @@
     row.appendChild(info);
     var acts = el("div", "person-actions");
     acts.innerHTML = followBtnHTML(p);
-    var msgBtn = el("button", "btn btn-light", "💬");
+    var msgBtn = el("button", "btn btn-light");
+    msgBtn.innerHTML = icon("messenger", 18);
     msgBtn.title = "Send message";
     msgBtn.addEventListener("click", function () { openChatWith(p); });
     acts.appendChild(msgBtn);
@@ -1598,10 +1810,14 @@
       var m = await sb.from("messages").select("id", { count: "exact", head: true })
         .eq("receiver_id", state.me.id).eq("is_read", false);
       paintBadge($("notifBadge"), n.count || 0);
+      paintBadge($("notifBadgeB"), n.count || 0);
       paintBadge($("msgBadge"), m.count || 0);
+      paintBadge($("msgBadgeM"), m.count || 0);
+      paintBadge($("msgBadgeB"), m.count || 0);
     } catch (e) { /* ব্যাজ ঐচ্ছিক */ }
   }
   function paintBadge(elm, count) {
+    if (!elm) return;
     if (count > 0) { elm.textContent = bn(count); elm.classList.remove("hidden"); }
     else elm.classList.add("hidden");
   }
@@ -1695,14 +1911,20 @@
       var nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 140;
       wrap.innerHTML = "";
       if (msgs.length === 0) {
-        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">👋</div><h3>New conversation</h3><p>Send the first message to ' +
+        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>New conversation</h3><p>Send the first message to ' +
           esc(peer.name) + ".</p></div>";
       }
       msgs.forEach(function (m) {
-        var row = el("div", "msg-row" + (m.sender_id === state.me.id ? " mine" : ""));
+        var mineMsg = m.sender_id === state.me.id;
+        var row = el("div", "msg-row" + (mineMsg ? " mine" : ""));
+        if (!mineMsg) {
+          var av = el("span");
+          av.innerHTML = avatarHTML(peer);
+          row.appendChild(av);
+        }
         var bubble = el("div", "msg-bubble");
         bubble.innerHTML = esc(m.content) + '<div class="msg-time">' + esc(clockTime(m.created_at)) +
-          (m.sender_id === state.me.id && m.is_read ? " · Seen" : "") + "</div>";
+          (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
         row.appendChild(bubble);
         wrap.appendChild(row);
       });
@@ -1824,7 +2046,7 @@
       if (up.error) throw up.error;
       state.me = up.data;
       paintMe();
-      toast("Settings saved ✅", "success");
+      toast("Settings saved", "success");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -1837,7 +2059,7 @@
       var r = await sb.auth.updateUser({ password: pw });
       if (r.error) throw r.error;
       $("setNewPassword").value = "";
-      toast("Password changed ✅", "success");
+      toast("Password changed", "success");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -1853,17 +2075,17 @@
       var pr = await sb.from("posts").select("id, content, created_at")
         .eq("user_id", me).order("created_at", { ascending: false }).limit(50);
       (pr.data || []).forEach(function (p) {
-        items.push({ t: p.created_at, icon: "📝", label: "Posted", snippet: p.content, postId: p.id });
+        items.push({ t: p.created_at, icon: icon("pencil", 18), label: "Posted", snippet: p.content, postId: p.id });
       });
       var cr = await sb.from("comments").select("id, content, created_at, post_id")
         .eq("user_id", me).order("created_at", { ascending: false }).limit(50);
       (cr.data || []).forEach(function (c) {
-        items.push({ t: c.created_at, icon: "💬", label: "Commented", snippet: c.content, postId: c.post_id });
+        items.push({ t: c.created_at, icon: icon("comment", 18), label: "Commented", snippet: c.content, postId: c.post_id });
       });
       var lr = await sb.from("likes").select("post_id, created_at")
         .eq("user_id", me).order("created_at", { ascending: false }).limit(50);
       (lr.data || []).forEach(function (l) {
-        items.push({ t: l.created_at, icon: "👍", label: "Liked a post", snippet: "", postId: l.post_id });
+        items.push({ t: l.created_at, icon: icon("like", 18), label: "Liked a post", snippet: "", postId: l.post_id });
       });
       items.sort(function (a, b) { return new Date(b.t) - new Date(a.t); });
       items = items.slice(0, 50);
@@ -1992,11 +2214,11 @@
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-      toast("Your data has been downloaded ✅", "success");
+      toast("Your data has been downloaded", "success");
     } catch (e) {
       toast("Couldn't prepare your data: " + errMsg(e), "error");
     } finally {
-      btn.disabled = false; btn.textContent = "⬇️ Download my data";
+      btn.disabled = false; btn.innerHTML = icon("download", 18) + " Download my data";
     }
   });
 

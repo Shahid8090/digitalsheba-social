@@ -14,7 +14,7 @@
 
 <!-- ===================== সেটআপ সতর্কতা ===================== -->
 <div id="setupWarn" class="setup-warn hidden">
-  ⚠️ Supabase is not configured. Add the Project URL and anon key in <b>config.js</b> (see SETUP.md).
+  Supabase is not configured. Add the Project URL and anon key in <b>config.js</b> (see SETUP.md).
 </div>
 
 <!-- ===================== লোডিং ===================== -->
@@ -23,48 +23,41 @@
   <p>Loading…</p>
 </div>
 
-<!-- ===================== অথ (লগইন / সাইনআপ) ===================== -->
+<!-- ===================== অথ (লগইন / সাইনআপ) — facebook.com-ধাঁচের ===================== -->
 <section id="authView" class="hidden">
   <div class="auth-wrap">
     <div class="auth-brand">
-      <div class="logo-big">D</div>
-      <h1>Digital<span>Sheba</span></h1>
-      <p>Your own social network — connect with friends, share posts and send messages.</p>
+      <div class="auth-wordmark">DigitalSheba</div>
+      <p class="auth-tagline">Connect with friends and the world around you on DigitalSheba.</p>
     </div>
 
     <div class="auth-card">
-      <div class="auth-tabs">
+      <!-- ট্যাব বাটনগুলো লুকানো — showAuthTab লজিক এগুলোর উপরই চলে -->
+      <div class="auth-tabs hidden" aria-hidden="true">
         <button id="tabLogin" class="auth-tab active" type="button">Log in</button>
         <button id="tabSignup" class="auth-tab" type="button">Create new account</button>
       </div>
 
       <!-- লগইন ফর্ম -->
       <form id="loginForm" class="auth-form">
-        <label>Email
-          <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@example.com">
-        </label>
-        <label>Password
-          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
-        </label>
-        <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Log in</button>
+        <input type="email" id="loginEmail" required autocomplete="email" placeholder="Email address" aria-label="Email address">
+        <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Password" aria-label="Password">
+        <button type="submit" class="btn btn-login" id="loginBtn">Log in</button>
+        <button type="button" class="forgot-link" id="forgotBtn">Forgotten password?</button>
+        <hr class="auth-divider">
+        <button type="button" class="btn btn-create" id="showSignupBtn">Create new account</button>
       </form>
 
       <!-- সাইনআপ ফর্ম -->
       <form id="signupForm" class="auth-form hidden">
-        <label>Your name
-          <input type="text" id="suName" required maxlength="60" placeholder="e.g. Shahid Hossen">
-        </label>
-        <label>Username (English, unique)
-          <input type="text" id="suUsername" required maxlength="24" placeholder="e.g. shahid_hossen" autocomplete="username">
-          <small class="hint">Only a-z, 0-9, underscore (_) and dot (.) — in lowercase.</small>
-        </label>
-        <label>Email
-          <input type="email" id="suEmail" required autocomplete="email" placeholder="you@example.com">
-        </label>
-        <label>Password (at least 6 characters)
-          <input type="password" id="suPassword" required minlength="6" autocomplete="new-password" placeholder="••••••••">
-        </label>
-        <button type="submit" class="btn btn-primary btn-block" id="signupBtn">Create account</button>
+        <input type="text" id="suName" required maxlength="60" placeholder="Your name" aria-label="Your name">
+        <input type="text" id="suUsername" required maxlength="24" placeholder="Username (unique)" autocomplete="username" aria-label="Username">
+        <small class="hint">Only a-z, 0-9, underscore (_) and dot (.) — in lowercase.</small>
+        <input type="email" id="suEmail" required autocomplete="email" placeholder="Email address" aria-label="Email address">
+        <input type="password" id="suPassword" required minlength="6" autocomplete="new-password" placeholder="Password (at least 6 characters)" aria-label="Password">
+        <button type="submit" class="btn btn-login" id="signupBtn">Create account</button>
+        <hr class="auth-divider">
+        <button type="button" class="forgot-link" id="showLoginBtn">Already have an account? Log in</button>
       </form>
       <p id="authMsg" class="auth-msg"></p>
       <p class="auth-foot">
@@ -82,25 +75,30 @@
   <!-- টপবার -->
   <header class="topbar">
     <div class="topbar-left">
-      <button class="logo-btn" id="logoBtn" title="Home">D</button>
+      <button class="wordmark" id="logoBtn" title="Home">DigitalSheba</button>
       <div class="search-box">
-        <span class="search-ico">🔍</span>
-        <input type="text" id="globalSearch" placeholder="Search people…">
+        <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+        <input type="text" id="globalSearch" placeholder="Search DigitalSheba">
       </div>
-      <button class="icon-btn search-fab" data-nav="people" title="Search people">🔍</button>
     </div>
     <nav class="topbar-center">
-      <button class="nav-ico active" data-nav="feed" title="Home">🏠</button>
-      <button class="nav-ico" data-nav="people" title="People">👥</button>
+      <button class="nav-ico active" data-nav="feed" title="Home"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
+      <button class="nav-ico" data-nav="people" title="Friends"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></button>
       <button class="nav-ico badge-wrap" data-nav="messages" title="Messages">
-        💬<span class="badge hidden" id="msgBadge">0</span>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span class="badge hidden" id="msgBadge">0</span>
       </button>
       <button class="nav-ico badge-wrap" data-nav="notifications" title="Notifications">
-        🔔<span class="badge hidden" id="notifBadge">0</span>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span class="badge hidden" id="notifBadge">0</span>
       </button>
     </nav>
+    <!-- মোবাইল টপ অ্যাকশন (FB অ্যাপ হেডারের মতো) -->
+    <div class="mobile-actions">
+      <button class="icon-btn" id="quickPostBtn" title="Create post"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+      <button class="icon-btn" data-nav="people" title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+      <button class="icon-btn badge-wrap" data-nav="messages" title="Messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span class="badge hidden" id="msgBadgeM">0</span></button>
+    </div>
     <div class="topbar-right">
-      <button class="icon-btn" id="themeBtn" title="Dark mode">🌙</button>
+      <button class="icon-btn" id="themeBtn" title="Dark mode"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.71-3.22 2.26-4.4C12.92 3.04 12.46 3 12 3z"/></svg></button>
       <button class="me-chip" id="meChip">
         <img id="meAvatarTop" class="avatar-img hidden" alt="">
         <span id="meAvatarTopFallback" class="avatar-fallback">?</span>
@@ -117,13 +115,13 @@
         <span id="sideAvatarFallback" class="avatar-fallback">?</span>
         <span id="sideName">My profile</span>
       </button>
-      <button class="side-link" data-nav="menu">☰ <span>Menu</span></button>
-      <button class="side-link" data-nav="feed">🏠 <span>News Feed</span></button>
-      <button class="side-link" data-nav="people">👥 <span>Find people</span></button>
-      <button class="side-link" data-nav="messages">💬 <span>Messages</span></button>
-      <button class="side-link" data-nav="notifications">🔔 <span>Notifications</span></button>
-      <button class="side-link" data-nav="settings">⚙️ <span>Settings</span></button>
-      <button class="side-link" id="logoutBtnSide">🚪 <span>Log out</span></button>
+      <button class="side-link" data-nav="menu"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="3.5" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="3.5" y="15.9" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="15.9" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="15.9" width="4.6" height="4.6" rx="1"/></svg></span><span>Menu</span></button>
+      <button class="side-link" data-nav="feed"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span><span>News Feed</span></button>
+      <button class="side-link" data-nav="people"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span><span>Find people</span></button>
+      <button class="side-link" data-nav="messages"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg></span><span>Messages</span></button>
+      <button class="side-link" data-nav="notifications"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></span><span>Notifications</span></button>
+      <button class="side-link" data-nav="settings"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span>Settings</span></button>
+      <button class="side-link" id="logoutBtnSide"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span>Log out</span></button>
       <p class="side-foot">DigitalSheba · digitalsheba.pro.bd</p>
     </aside>
 
@@ -140,11 +138,11 @@
           </div>
           <div id="composerPreview" class="composer-preview hidden">
             <img id="composerPreviewImg" alt="Selected photo">
-            <button type="button" id="composerRemoveImg" class="mini-x" title="Remove photo">✕</button>
+            <button type="button" id="composerRemoveImg" class="mini-x" title="Remove photo"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
           </div>
           <div class="composer-actions">
             <label class="attach-btn">
-              🖼️ Photo
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg> Photo
               <input type="file" id="composerFile" accept="image/*" hidden>
             </label>
             <button class="btn btn-primary" id="postBtn">Post</button>
@@ -152,7 +150,7 @@
         </div>
         <div id="feedList"></div>
         <div id="feedEmpty" class="empty-state hidden">
-          <div class="empty-ico">📰</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></div>
           <h3>No posts yet</h3>
           <p>Be the first to post, or <button class="linklike" data-nav="people">follow people</button> — their posts will show up here.</p>
         </div>
@@ -161,7 +159,7 @@
 
       <!-- একক পোস্ট (শেয়ার লিংক) -->
       <section id="page-post" class="page hidden">
-        <button class="btn btn-ghost back-btn" data-nav="feed">← Back to Feed</button>
+        <button class="btn btn-ghost back-btn" data-nav="feed"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> Back to Feed</button>
         <div id="singlePostWrap"></div>
       </section>
 
@@ -181,28 +179,69 @@
             <div class="profile-meta">
               <h2 id="profName">…</h2>
               <p class="username" id="profUsername">@…</p>
-              <p class="bio" id="profBio"></p>
               <p class="counts"><b id="profPostCount">0</b> posts · <b id="profFriendCount">0</b> friends · <b id="profFollowerCount">0</b> followers · <b id="profFollowingCount">0</b> following</p>
+              <p class="bio" id="profBio"></p>
             </div>
             <div class="profile-actions">
               <button class="btn btn-primary hidden" id="friendBtn"></button>
               <button class="btn btn-light hidden" id="friendBtn2"></button>
-              <button class="btn btn-light hidden" id="profileMsgBtn">💬 Message</button>
-              <button class="btn btn-light hidden" id="editProfileBtn">✏️ Edit profile</button>
-              <button class="btn btn-ghost hidden" id="blockBtn">🚫 Block</button>
+              <button class="btn btn-light hidden" id="profileMsgBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg> Message</button>
+              <button class="btn btn-light hidden" id="editProfileBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Edit profile</button>
+              <button class="icon-btn hidden" id="blockBtn" title="Block"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></button>
             </div>
           </div>
+          <div class="profile-tabs" id="profTabs">
+            <button class="ptab active" data-ptab-view="posts" type="button">Posts</button>
+            <button class="ptab" data-ptab-view="photos" type="button">Photos</button>
+            <button class="ptab" data-ptab-view="friends" type="button">Friends</button>
+          </div>
         </div>
-        <div class="card intro-card hidden" id="introCard">
-          <h3 class="section-title">Intro</h3>
-          <div id="introList"></div>
+
+        <!-- Posts ভিউ: পরিচিতি + বন্ধু স্ট্রিপ + পোস্ট -->
+        <div id="profViewPosts">
+          <div class="card intro-card hidden" id="introCard">
+            <h3 class="section-title">At a glance</h3>
+            <div id="introList"></div>
+          </div>
+          <div class="card friends-strip hidden" id="friendsStrip">
+            <div class="strip-head">
+              <div>
+                <h3 class="section-title">Friends</h3>
+                <p class="strip-count" id="stripCount"></p>
+              </div>
+              <button class="linklike" id="stripSeeAll" type="button">See all</button>
+            </div>
+            <div class="strip-grid" id="stripGrid"></div>
+          </div>
+          <h3 class="section-title" id="profPostsTitle">Posts</h3>
+          <div id="profilePosts"></div>
+          <div id="profilePostsEmpty" class="empty-state hidden">
+            <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></div>
+            <h3>No posts</h3>
+            <p>This profile hasn't posted anything yet.</p>
+          </div>
         </div>
-        <h3 class="section-title" id="profPostsTitle">Posts</h3>
-        <div id="profilePosts"></div>
-        <div id="profilePostsEmpty" class="empty-state hidden">
-          <div class="empty-ico">📝</div>
-          <h3>No posts</h3>
-          <p>This profile hasn't posted anything yet.</p>
+
+        <!-- Photos ভিউ -->
+        <div id="profViewPhotos" class="hidden">
+          <h3 class="section-title">Photos</h3>
+          <div id="profilePhotos" class="gallery-grid"></div>
+          <div id="profilePhotosEmpty" class="empty-state hidden">
+            <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></div>
+            <h3>No photos</h3>
+            <p>Photos from this profile's posts will appear here.</p>
+          </div>
+        </div>
+
+        <!-- Friends ভিউ -->
+        <div id="profViewFriends" class="hidden">
+          <h3 class="section-title">Friends</h3>
+          <div id="profileFriends"></div>
+          <div id="profileFriendsEmpty" class="empty-state hidden">
+            <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div>
+            <h3>No friends to show</h3>
+            <p>Friends will appear here.</p>
+          </div>
         </div>
       </section>
 
@@ -211,7 +250,7 @@
         <div class="card people-head">
           <h3>People</h3>
           <div class="search-box wide">
-            <span class="search-ico">🔍</span>
+            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
             <input type="text" id="peopleSearch" placeholder="Search by name or username…">
           </div>
         </div>
@@ -224,7 +263,7 @@
         <div class="online-chip hidden" id="peopleOnlineChip"></div>
         <div id="peopleList"></div>
         <div id="peopleEmpty" class="empty-state hidden">
-          <div class="empty-ico">👥</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div>
           <h3>No one found</h3>
           <p>Try searching with a different name or username.</p>
         </div>
@@ -238,7 +277,7 @@
         </div>
         <div id="notifList"></div>
         <div id="notifEmpty" class="empty-state hidden">
-          <div class="empty-ico">🔔</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></div>
           <h3>No notifications</h3>
           <p>Likes, comments and follows on your posts will appear here.</p>
         </div>
@@ -251,14 +290,14 @@
             <h3 class="chat-list-title">Chats</h3>
             <div id="convList"></div>
             <div id="convEmpty" class="empty-state hidden">
-              <div class="empty-ico">💬</div>
+              <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg></div>
               <h3>No chats yet</h3>
               <p>Go to someone's profile and tap "Message" to start a chat here.</p>
             </div>
           </div>
           <div class="chat-window-col hidden" id="chatWindowCol">
             <div class="chat-head">
-              <button class="icon-btn" id="chatBackBtn">←</button>
+              <button class="icon-btn" id="chatBackBtn" title="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
               <img id="chatPeerAvatar" class="avatar-img hidden" alt="">
               <span id="chatPeerFallback" class="avatar-fallback">?</span>
               <div>
@@ -269,11 +308,11 @@
             <div id="chatMessages" class="chat-messages"></div>
             <form id="chatForm" class="chat-form">
               <input type="text" id="chatInput" placeholder="Type a message…" autocomplete="off">
-              <button type="submit" class="btn btn-primary">Send</button>
+              <button type="submit" class="icon-btn chat-send" title="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>
             </form>
           </div>
           <div class="chat-placeholder" id="chatPlaceholder">
-            <div class="empty-ico">💬</div>
+            <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg></div>
             <p>Select a chat from the left</p>
           </div>
         </div>
@@ -284,7 +323,7 @@
         <div class="card settings-card">
           <h3>Settings</h3>
           <div class="search-box wide">
-            <span class="search-ico">🔍</span>
+            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
             <input type="text" id="settingsSearch" placeholder="Search settings…">
           </div>
         </div>
@@ -292,15 +331,15 @@
         <div class="card settings-card settings-group">
           <h3>Accounts Center</h3>
           <div class="settings-row set-item">
-            <span>👤 Profile and personal details</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span>Profile and personal details</span>
             <button class="btn btn-light" data-nav="account">Open</button>
           </div>
           <div class="settings-row set-item">
-            <span>🔐 Password and security</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span>Password and security</span>
             <button class="btn btn-light" data-nav="security">Open</button>
           </div>
           <div class="settings-row set-item">
-            <span>🖼️ Your media gallery</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></span>Your media gallery</span>
             <button class="btn btn-light" data-nav="gallery">Open</button>
           </div>
         </div>
@@ -308,15 +347,15 @@
         <div class="card settings-card settings-group">
           <h3>Your account</h3>
           <div class="settings-row set-item">
-            <span>👤 My profile</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span>My profile</span>
             <button class="btn btn-light" data-nav="profile">View</button>
           </div>
           <div class="settings-row set-item">
-            <span>✏️ Edit profile</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>Edit profile</span>
             <button class="btn btn-light" id="settingsEditProfileBtn">Edit</button>
           </div>
           <div class="settings-row set-item">
-            <span>📧 Email</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg></span>Email</span>
             <span class="settings-email" id="setEmail">…</span>
           </div>
           <form id="settingsForm" class="set-item">
@@ -329,7 +368,7 @@
             <button type="submit" class="btn btn-primary">Save</button>
           </form>
           <div class="settings-row set-item">
-            <span>🔑 Change password</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.3 10.7 20 2"/><path d="M16.5 5.5l3 3"/><path d="M13.8 8.2l2.4 2.4"/></svg></span>Change password</span>
             <button class="btn btn-light" data-nav="security">Go to Security</button>
           </div>
         </div>
@@ -337,11 +376,11 @@
         <div class="card settings-card settings-group">
           <h3>Privacy</h3>
           <div class="settings-row set-item">
-            <span>🚫 Blocked list (<span id="setBlockCount">0</span>)</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span>Blocked list (<span id="setBlockCount">0</span>)</span>
             <button class="btn btn-light" data-nav="blocks">View</button>
           </div>
           <div class="settings-row set-item">
-            <span>🟢 Show active status</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span>Show active status</span>
             <label class="switch"><input type="checkbox" id="showActiveToggle"><span class="track"></span></label>
           </div>
         </div>
@@ -349,7 +388,7 @@
         <div class="card settings-card settings-group">
           <h3>Preferences</h3>
           <div class="settings-row set-item">
-            <span>🌙 Dark mode</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.71-3.22 2.26-4.4C12.92 3.04 12.46 3 12 3z"/></svg></span>Dark mode</span>
             <label class="switch"><input type="checkbox" id="darkToggle"><span class="track"></span></label>
           </div>
         </div>
@@ -357,7 +396,7 @@
         <div class="card settings-card settings-group">
           <h3>Your activity</h3>
           <div class="settings-row set-item">
-            <span>📋 Activity log</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span>Activity log</span>
             <button class="btn btn-light" data-nav="activity">View</button>
           </div>
         </div>
@@ -365,23 +404,23 @@
         <div class="card settings-card settings-group">
           <h3>Help and legal</h3>
           <div class="settings-row set-item">
-            <span>❓ Help and support</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 8H8a4 4 0 1 1 8 0c0 1.03-.54 1.93-1.35 2.44z"/></svg></span>Help and support</span>
             <button class="btn btn-light" data-nav="help">Open</button>
           </div>
           <div class="settings-row set-item">
-            <span>📜 Terms of Service</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></span>Terms of Service</span>
             <button class="btn btn-light" data-nav="legal" data-nav-param="terms">Read</button>
           </div>
           <div class="settings-row set-item">
-            <span>🔒 Privacy Policy</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span>Privacy Policy</span>
             <button class="btn btn-light" data-nav="legal" data-nav-param="privacy">Read</button>
           </div>
           <div class="settings-row set-item">
-            <span>🤝 Community Standards</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span>Community Standards</span>
             <button class="btn btn-light" data-nav="legal" data-nav-param="standards">Read</button>
           </div>
           <div class="settings-row set-item">
-            <span>🚪 Log out of this device</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span>Log out of this device</span>
             <button class="btn btn-danger" id="logoutBtnSettings">Log out</button>
           </div>
         </div>
@@ -398,27 +437,27 @@
           </div>
         </div>
         <div class="card menu-list">
-          <button class="menu-item" data-nav="profile">👤 <span>My profile</span></button>
-          <button class="menu-item" data-nav="feed">🏠 <span>News Feed</span></button>
-          <button class="menu-item" data-nav="people" data-nav-param="friends">👥 <span>Friends</span></button>
-          <button class="menu-item" data-nav="saved">🔖 <span>Saved posts</span></button>
-          <button class="menu-item" data-nav="gallery">🖼️ <span>Media gallery</span></button>
-          <button class="menu-item" data-nav="memories">🕰️ <span>Memories</span></button>
-          <button class="menu-item" data-nav="messages">💬 <span>Messages</span></button>
-          <button class="menu-item" data-nav="notifications">🔔 <span>Notifications</span></button>
-          <button class="menu-item" data-nav="activity">📋 <span>Activity log</span></button>
-          <button class="menu-item" data-nav="settings">⚙️ <span>Settings</span></button>
-          <button class="menu-item" data-nav="help">❓ <span>Help and support</span></button>
-          <button class="menu-item" id="logoutBtnMenu">🚪 <span>Log out</span></button>
+          <button class="menu-item" data-nav="profile"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span><span>My profile</span></button>
+          <button class="menu-item" data-nav="feed"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span><span>News Feed</span></button>
+          <button class="menu-item" data-nav="people" data-nav-param="friends"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span><span>Friends</span></button>
+          <button class="menu-item" data-nav="saved"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg></span><span>Saved posts</span></button>
+          <button class="menu-item" data-nav="gallery"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></span><span>Media gallery</span></button>
+          <button class="menu-item" data-nav="memories"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg></span><span>Memories</span></button>
+          <button class="menu-item" data-nav="messages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg></span><span>Messages</span></button>
+          <button class="menu-item" data-nav="notifications"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></span><span>Notifications</span></button>
+          <button class="menu-item" data-nav="activity"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span><span>Activity log</span></button>
+          <button class="menu-item" data-nav="settings"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span>Settings</span></button>
+          <button class="menu-item" data-nav="help"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 8H8a4 4 0 1 1 8 0c0 1.03-.54 1.93-1.35 2.44z"/></svg></span><span>Help and support</span></button>
+          <button class="menu-item" id="logoutBtnMenu"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span>Log out</span></button>
         </div>
       </section>
 
       <!-- সংরক্ষিত পোস্ট -->
       <section id="page-saved" class="page hidden">
-        <h3 class="section-title">🔖 Saved posts</h3>
+        <h3 class="section-title">Saved posts</h3>
         <div id="savedList"></div>
         <div id="savedEmpty" class="empty-state hidden">
-          <div class="empty-ico">🔖</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg></div>
           <h3>Nothing saved yet</h3>
           <p>Tap "Save" on any post and it will appear here.</p>
         </div>
@@ -426,17 +465,17 @@
 
       <!-- স্মৃতি -->
       <section id="page-memories" class="page hidden">
-        <h3 class="section-title">🕰️ On this day</h3>
+        <h3 class="section-title">On this day</h3>
         <div id="memoryTodayList"></div>
         <div id="memoryTodayEmpty" class="empty-state hidden">
-          <div class="empty-ico">📅</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg></div>
           <h3>No memories for today</h3>
           <p>Posts you made on this day in previous years will appear here.</p>
         </div>
-        <h3 class="section-title">📚 All your past posts</h3>
+        <h3 class="section-title">All your past posts</h3>
         <div id="memoryAllList"></div>
         <div id="memoryAllEmpty" class="empty-state hidden">
-          <div class="empty-ico">📝</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></div>
           <h3>No past posts</h3>
           <p>Posts from before today will appear here.</p>
         </div>
@@ -444,10 +483,10 @@
 
       <!-- অ্যাক্টিভিটি লগ -->
       <section id="page-activity" class="page hidden">
-        <h3 class="section-title">📋 Activity log</h3>
+        <h3 class="section-title">Activity log</h3>
         <div id="activityList"></div>
         <div id="activityEmpty" class="empty-state hidden">
-          <div class="empty-ico">📋</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></div>
           <h3>No activity yet</h3>
           <p>Your posts, comments and likes will be listed here.</p>
         </div>
@@ -455,10 +494,10 @@
 
       <!-- ব্লক তালিকা -->
       <section id="page-blocks" class="page hidden">
-        <h3 class="section-title">🚫 Blocked list</h3>
+        <h3 class="section-title">Blocked list</h3>
         <div id="blocksList"></div>
         <div id="blocksEmpty" class="empty-state hidden">
-          <div class="empty-ico">🚫</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></div>
           <h3>You haven't blocked anyone</h3>
           <p>People you block from their profile will appear here.</p>
         </div>
@@ -478,18 +517,18 @@
           </details>
           <details class="faq-item">
             <summary>How do I change my password?</summary>
-            <p>Go to Settings → Accounts Center → "Password and security", type a new password and tap "Change password". The password must be at least 6 characters.</p>
+            <p>Go to Settings, open Accounts Center and then "Password and security", type a new password and tap "Change password". The password must be at least 6 characters.</p>
           </details>
           <details class="faq-item">
             <summary>How do I turn on dark mode?</summary>
-            <p>Tap the 🌙 button in the top bar to turn dark mode on, and tap again to turn it off. You can also use the switch in Settings under "Preferences". Your choice is saved on this device.</p>
+            <p>Tap the moon button in the top bar to turn dark mode on, and tap again to turn it off. You can also use the switch in Settings under "Preferences". Your choice is saved on this device.</p>
           </details>
           <details class="faq-item">
             <summary>What if something goes wrong?</summary>
             <p>Try reloading the page once. If the problem continues, tap the button below to tell us on WhatsApp — describe where the problem happens, with a screenshot if possible.</p>
           </details>
           <p class="help-actions">
-            <a class="btn btn-primary" href="https://wa.me/8801724446328" target="_blank" rel="noopener">💬 Report a problem on WhatsApp</a>
+            <a class="btn btn-primary" href="https://wa.me/8801724446328" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></svg> Report a problem on WhatsApp</a>
           </p>
         </div>
         <div class="card">
@@ -500,7 +539,7 @@
 
       <!-- আইনি পেজ (শর্তাবলী / গোপনীয়তা / স্ট্যান্ডার্ড) -->
       <section id="page-legal" class="page hidden">
-        <button class="btn btn-ghost back-btn" id="legalBackBtn">← Go back</button>
+        <button class="btn btn-ghost back-btn" id="legalBackBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> Go back</button>
         <div class="card">
           <h3 id="legalTitle">…</h3>
           <div id="legalBody" class="legal-prose"></div>
@@ -509,7 +548,7 @@
 
       <!-- অ্যাকাউন্ট সেন্টার: প্রোফাইল ও ব্যক্তিগত তথ্য -->
       <section id="page-account" class="page hidden">
-        <button class="btn btn-ghost back-btn" data-nav="settings">← Back to Settings</button>
+        <button class="btn btn-ghost back-btn" data-nav="settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> Back to Settings</button>
         <div class="card account-card">
           <div class="account-head">
             <img id="accAvatar" class="avatar-img hidden" alt="">
@@ -520,28 +559,28 @@
             </div>
           </div>
           <div class="info-rows">
-            <div class="info-row"><span class="info-label">📧 Email</span><span class="info-value" id="accEmail">—</span></div>
-            <div class="info-row"><span class="info-label">📝 Bio</span><span class="info-value" id="accBio">—</span></div>
-            <div class="info-row"><span class="info-label">📍 City</span><span class="info-value" id="accCity">—</span></div>
-            <div class="info-row"><span class="info-label">💼 Work</span><span class="info-value" id="accWork">—</span></div>
-            <div class="info-row"><span class="info-label">🎓 Education</span><span class="info-value" id="accEducation">—</span></div>
-            <div class="info-row"><span class="info-label">🔗 Website</span><span class="info-value" id="accWebsite">—</span></div>
-            <div class="info-row"><span class="info-label">📅 Joined</span><span class="info-value" id="accJoined">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg> Email</span><span class="info-value" id="accEmail">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Bio</span><span class="info-value" id="accBio">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> City</span><span class="info-value" id="accCity">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 6V5a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1h5a2 2 0 0 1 2 2v3H2V8a2 2 0 0 1 2-2h5zm2-1v1h2V5a1 1 0 1 0-2 0zM2 13h20v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5zm9 1v2h2v-2h-2z"/></svg> Work</span><span class="info-value" id="accWork">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1 8.5l11 5.5 9-4.5V15h2V8.5L12 3z"/><path d="M5 10.8V16c0 1.7 3.1 3 7 3s7-1.3 7-3v-5.2l-7 3.5-7-3.5z"/></svg> Education</span><span class="info-value" id="accEducation">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg> Website</span><span class="info-value" id="accWebsite">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg> Joined</span><span class="info-value" id="accJoined">—</span></div>
           </div>
           <div class="account-actions">
-            <button class="btn btn-primary" id="accEditBtn">✏️ Edit profile</button>
+            <button class="btn btn-primary" id="accEditBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Edit profile</button>
           </div>
         </div>
         <div class="card">
           <h3>Your information and permissions</h3>
           <p class="about-text">You can download all of your data — profile, posts, comments, likes, friend connections, saved posts and messages — as a single JSON file.</p>
-          <p class="help-actions"><button class="btn btn-light" id="downloadDataBtn">⬇️ Download my data</button></p>
+          <p class="help-actions"><button class="btn btn-light" id="downloadDataBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg> Download my data</button></p>
         </div>
       </section>
 
       <!-- অ্যাকাউন্ট সেন্টার: পাসওয়ার্ড ও নিরাপত্তা -->
       <section id="page-security" class="page hidden">
-        <button class="btn btn-ghost back-btn" data-nav="settings">← Back to Settings</button>
+        <button class="btn btn-ghost back-btn" data-nav="settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> Back to Settings</button>
         <div class="card settings-card">
           <h3>Password and security</h3>
           <form id="passwordForm">
@@ -552,7 +591,7 @@
           </form>
           <hr>
           <div class="settings-row">
-            <span>🚪 Log out of all devices</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span>Log out of all devices</span>
             <button class="btn btn-danger" id="globalLogoutBtn">Log out</button>
           </div>
           <p class="about-text">Logging out of all devices will sign you out everywhere you are logged in, including this phone.</p>
@@ -561,10 +600,10 @@
 
       <!-- অ্যাকাউন্ট সেন্টার: মিডিয়া গ্যালারি -->
       <section id="page-gallery" class="page hidden">
-        <h3 class="section-title">🖼️ Your media gallery</h3>
+        <h3 class="section-title">Your media gallery</h3>
         <div id="galleryGrid" class="gallery-grid"></div>
         <div id="galleryEmpty" class="empty-state hidden">
-          <div class="empty-ico">🖼️</div>
+          <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></div>
           <h3>No photos yet</h3>
           <p>Photos from your posts will appear here in a grid.</p>
         </div>
@@ -581,6 +620,18 @@
       </div>
     </aside>
   </div>
+
+  <!-- মোবাইল বটম নেভ (FB অ্যাপের মতো) -->
+  <nav class="bottom-nav">
+    <button class="bn-item" data-nav="feed" title="Home"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
+    <button class="bn-item" data-nav="people" title="Friends"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></button>
+    <button class="bn-item badge-wrap" data-nav="messages" title="Messages"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span class="badge hidden" id="msgBadgeB">0</span></button>
+    <button class="bn-item badge-wrap" data-nav="notifications" title="Notifications"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span class="badge hidden" id="notifBadgeB">0</span></button>
+    <button class="bn-item" data-nav="menu" title="Menu">
+      <img id="bnAvatar" class="avatar-img hidden" alt="">
+      <span id="bnAvatarFallback" class="avatar-fallback">?</span>
+    </button>
+  </nav>
 </div>
 
 <!-- ===================== প্রোফাইল এডিট মোডাল ===================== -->
@@ -588,7 +639,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Edit profile</h3>
-      <button class="icon-btn" id="editCloseBtn">✕</button>
+      <button class="icon-btn" id="editCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
     </div>
     <form id="editProfileForm">
       <label>Name
