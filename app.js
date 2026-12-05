@@ -42,6 +42,7 @@
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
     state.chatPeer = null;
     document.body.classList.remove("chat-open");
+    document.body.classList.remove("reels-open");
     $("appView").classList.add("hidden");
     $("bootLoader").classList.add("hidden");
     $("authView").classList.remove("hidden");
@@ -445,7 +446,8 @@
   document.addEventListener("pointerdown", function (ev) {
     if (ev.target.closest(".post-menu-list") || ev.target.closest(".post-menu-btn") ||
         ev.target.closest(".comment-menu-btn") || ev.target.closest(".msg-menu-btn") ||
-        ev.target.closest(".chat-attach-wrap")) return;
+        ev.target.closest(".chat-attach-wrap") || ev.target.closest("[data-create-btn]") ||
+        ev.target.closest(".audience-pill")) return;
     hideAllPopovers();
   });
   window.addEventListener("scroll", function () { hideAllPopovers(); }, true);
@@ -505,8 +507,6 @@
     chatPeer: null,      // খোলা চ্যাটের প্রোফাইল
     chatTimer: null,
     chatChannel: null,
-    composerImageFile: null,
-    composerVideoFile: null,
   };
 
   // ---------------- থিম ----------------
@@ -803,8 +803,11 @@
     setAvatar("composerAvatar", "composerAvatarFallback", state.me);
     setAvatar("menuAvatar", "menuAvatarFallback", state.me);
     setAvatar("bnAvatar", "bnAvatarFallback", state.me);
+    setAvatar("ncAvatar", "ncAvatarFallback", state.me);
+    var ncNameEl = $("ncName");
+    if (ncNameEl) ncNameEl.innerHTML = nameHtml(state.me);
     var firstName = (state.me.name || "").trim().split(/\s+/)[0];
-    if (firstName) $("composerText").placeholder = "What's on your mind, " + firstName + "?";
+    if (firstName) $("composerPill").textContent = "What's on your mind, " + firstName + "?";
     $("meNameTop").textContent = state.me.name;
     $("sideName").textContent = state.me.name;
     $("menuName").innerHTML = nameHtml(state.me);
@@ -815,6 +818,7 @@
     userInitiatedLogout = true;
     teardownCallOnExit();
     document.body.classList.remove("chat-open");
+    document.body.classList.remove("reels-open");
     stopChatViewportFit();
     stopChat();
     if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
@@ -850,7 +854,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
-    "account", "security", "gallery", "reels"];
+    "account", "security", "gallery", "reels", "composer"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -868,6 +872,9 @@
   function navTo(page, param, skipRoute) {
     state.page = page;
     if (page !== "reels") pauseAllReels();
+    // রিলস পেজে থাকলে টপবার লুকিয়ে পুরো স্ক্রিন রিলের (Instagram-ধাঁচে);
+    // পেজ ছাড়লেই body ক্লাস সরিয়ে ফেলি
+    document.body.classList.toggle("reels-open", page === "reels");
     // পেজ ছাড়ার সময় ফিড-ভিডিওগুলো observer থেকে ছাড়ি (পুরনো DOM ধরে রাখা রোধ)
     if (feedVideoObserver) {
       document.querySelectorAll("video.post-video").forEach(function (v) {
@@ -1011,10 +1018,20 @@
     navTo(page, param);
   });
   $("logoBtn").addEventListener("click", function () { navTo("feed"); });
-  // মোবাইল টপবারের "+" বাটন — ফিডে গিয়ে কম্পোজারে ফোকাস
-  $("quickPostBtn").addEventListener("click", function () {
-    navTo("feed");
-    setTimeout(function () { $("composerText").focus(); }, 80);
+  // টপবারের "+" বাটন (মোবাইল + ডেস্কটপ) — "Create" মেনু খোলে:
+  // Photo post / Video post → ফুল-স্ক্রিন কম্পোজার; Reel post → রিল কম্পোজার
+  function toggleCreateMenu(btn) {
+    togglePopover($("createMenu"), btn);
+  }
+  $("quickPostBtn").addEventListener("click", function () { toggleCreateMenu(this); });
+  $("quickPostBtnD").addEventListener("click", function () { toggleCreateMenu(this); });
+  document.querySelectorAll("#createMenu [data-create]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      $("createMenu").classList.add("hidden");
+      var kind = b.getAttribute("data-create");
+      if (kind === "reel") { $("createReelFile").click(); return; }
+      openComposer({ media: kind });
+    });
   });
   $("meChip").addEventListener("click", function () { if (state.me) navTo("menu"); });
   $("sideProfile").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
@@ -1399,6 +1416,7 @@
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
     "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
+    "tagged, location, feeling, bg_color, " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
     "likes ( user_id, type ), comments ( id )";
 
@@ -1416,6 +1434,12 @@
       visibility: p.visibility || "public",
       shared_post_id: p.shared_post_id || null,
       is_edited: !!p.is_edited,
+      tagged: Array.isArray(p.tagged) ? p.tagged : [],
+      taggedProfiles: [],
+      location: p.location || null,
+      feeling: p.feeling || null,
+      // bg_color শুধু নিরাপদ hex হলেই মানি (স্টাইল-ইনজেকশন রোধ)
+      bg_color: /^#[0-9a-fA-F]{6}$/.test(p.bg_color || "") ? p.bg_color : null,
       likeCount: total,
       reactionCounts: counts,
       myReaction: mine,
@@ -1463,6 +1487,22 @@
         });
       } catch (e) { /* আসল পোস্ট না পেলে "unavailable" দেখাবে */ }
     }
+    // ট্যাগ করা ব্যবহারকারীদের প্রোফাইল জুড়ে দিই (হেডলাইনে "— with …" দেখাতে)
+    var tagIds = [];
+    posts.forEach(function (p) {
+      (p.tagged || []).forEach(function (id) {
+        if (tagIds.indexOf(id) === -1) tagIds.push(id);
+      });
+    });
+    if (tagIds.length) {
+      try {
+        var tmap = await fetchProfilesByIds(tagIds);
+        posts.forEach(function (p) {
+          p.taggedProfiles = (p.tagged || []).map(function (id) { return tmap[id]; })
+            .filter(function (x) { return !!x; });
+        });
+      } catch (e) { /* ট্যাগের নাম না পেলে হেডলাইন ছাড়াই চলবে */ }
+    }
     return posts;
   }
 
@@ -1492,22 +1532,6 @@
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
         posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p); });
         if (seq !== feedSeq) return;
-        var bannerOff = false;
-        try { bannerOff = localStorage.getItem("ds_feed_banner_dismissed") === "1"; } catch (e) { /* noop */ }
-        // × দিয়ে বন্ধ করা যায় (localStorage-তে থাকে); ≥৩ জনকে ফলো করলে আর দেখায় না
-        if (posts.length > 0 && !bannerOff && state.following.size < 3) {
-          var note = el("div", "card feed-note");
-          note.innerHTML = icon("globe", 18) + " <span><b>Recent posts from everyone</b> — follow people to see their posts first in your feed.</span>";
-          var noteX = el("button", "feed-note-x");
-          noteX.type = "button"; noteX.title = "Dismiss";
-          noteX.innerHTML = icon("close", 16);
-          noteX.addEventListener("click", function () {
-            try { localStorage.setItem("ds_feed_banner_dismissed", "1"); } catch (e) { /* noop */ }
-            note.remove();
-          });
-          note.appendChild(noteX);
-          wrap.appendChild(note);
-        }
       }
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
       $("feedEmpty").classList.toggle("hidden", posts.length > 0);
@@ -1776,6 +1800,22 @@
     if (p.is_edited) html += ' · <span class="edited-mark">Edited</span>';
     return html;
   }
+  // হেডলাইনের বাড়তি অংশ (FB-ধাঁচে): — with <নাম> · feeling … · at …
+  function postHeadlineSuffixHtml(p) {
+    var segs = [];
+    var tags = (p.taggedProfiles || []).filter(function (t) { return t && t.id !== p.user_id; });
+    if (tags.length) {
+      var names = tags.slice(0, 2).map(function (t) {
+        return '<span class="tag-link" data-tag-profile="' + t.id + '">' + esc(t.name || "User") + "</span>";
+      }).join(" and ");
+      if (tags.length > 2) names += " and " + (tags.length - 2) + " others";
+      segs.push("with " + names);
+    }
+    if (p.feeling) segs.push(esc(p.feeling));
+    if (p.location) segs.push("at " + esc(p.location));
+    if (!segs.length) return "";
+    return ' <span class="post-headline-extra">— ' + segs.join(" · ") + "</span>";
+  }
   // শেয়ার করা আসল পোস্টের ভেতরের কার্ড (অথবা unavailable বার্তা)
   function sharedEmbedHtml(p) {
     var orig = p.shared;
@@ -1795,19 +1835,65 @@
     return inner;
   }
 
-  // ফিড/প্রোফাইল ভিডিও: ≥৫০% দেখা গেলে নিঃশব্দে অটোপ্লে, সরে গেলে পজ (FB-ধাঁচে)
+  // ---------------- গ্লোবাল ভিডিও সাউন্ড (সব ভিডিওতে একটাই সেটিং) ----------------
+  // একবার যেকোনো ভিডিওতে unmute করলেই সব ভিডিওতে শব্দ চালু থাকে (এবং উল্টোটাও);
+  // পছন্দ localStorage-এ থাকে — পেজ বদলালেও মনে থাকে। চ্যাটের ভিডিও মেসেজ ও
+  // কলের ভিডিও এই ব্যবস্থার বাইরে (সেগুলো ব্যবহারকারীর নিজের ট্যাপে চলে)।
+  var soundOn = false;
+  try { soundOn = localStorage.getItem("ds_sound_on") === "1"; } catch (e) { /* noop */ }
+
+  function setSoundOn(on) {
+    soundOn = !!on;
+    try { localStorage.setItem("ds_sound_on", soundOn ? "1" : "0"); } catch (e) { /* noop */ }
+    document.querySelectorAll("video[data-sound-managed]").forEach(function (v) {
+      v.muted = !soundOn;
+      if (soundOn && !v.paused) { try { v.volume = 1; } catch (e) { /* noop */ } }
+    });
+    paintReelMuteBtns();
+  }
+  // ভিডিওটিকে গ্লোবাল সাউন্ড ব্যবস্থায় জুড়ি: বর্তমান সেটিং প্রয়োগ +
+  // নেটিভ কন্ট্রোলে ব্যবহারকারী mute/unmute বদলালে গ্লোবাল সেটিংও বদলে যায়।
+  // (প্রোগ্রাম দিয়ে বসানো অবস্থা গ্লোবালের সঙ্গে মিলে যায় বলে volumechange
+  // সেখানে no-op — ফিডব্যাক লুপ হয় না। ফলব্যাক-মিউটের জন্য _ignoreVc কাউন্টার।)
+  function wireSoundSync(v) {
+    if (!v || v.hasAttribute("data-sound-managed")) { if (v) v.muted = !soundOn; return; }
+    v.setAttribute("data-sound-managed", "");
+    v.muted = !soundOn;
+    v.addEventListener("volumechange", function () {
+      if (v._ignoreVc > 0) { v._ignoreVc--; return; }
+      var on = !v.muted && v.volume > 0;
+      if (on !== soundOn) setSoundOn(on);
+    });
+  }
+  // অটোপ্লে: শব্দ চালু থাকলে শব্দসহ চালানোর চেষ্টা; ব্রাউজার আটকালে শুধু এই
+  // ভিডিওটুকু নিঃশব্দে চালাই — সংরক্ষিত পছন্দ বদলাই না।
+  function playVideoSmart(v) {
+    if (!v) return;
+    v.muted = !soundOn;
+    var pr = v.play();
+    if (pr && pr.catch) {
+      pr.catch(function () {
+        if (!v.muted) {
+          v._ignoreVc = (v._ignoreVc || 0) + 1;
+          v.muted = true;
+          var pr2 = v.play();
+          if (pr2 && pr2.catch) pr2.catch(function () { /* noop */ });
+        }
+      });
+    }
+  }
+
+  // ফিড/প্রোফাইল ভিডিও: ≥৫০% দেখা গেলে অটোপ্লে, সরে গেলে পজ (FB-ধাঁচে)
   var feedVideoObserver = null;
   function observeFeedVideo(vid) {
     if (!vid || !("IntersectionObserver" in window)) return;
-    vid.muted = true;
+    wireSoundSync(vid);
     if (!feedVideoObserver) {
       feedVideoObserver = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
           var v = en.target;
           if (en.intersectionRatio >= 0.5) {
-            v.muted = true;
-            var pr = v.play();
-            if (pr && pr.catch) pr.catch(function () { /* autoplay আটকালে নীরব */ });
+            playVideoSmart(v);
           } else {
             try { v.pause(); } catch (e) { /* noop */ }
           }
@@ -1834,9 +1920,16 @@
     var head = el("div", "post-head");
     var authorBtn = el("button", "post-author");
     authorBtn.innerHTML = avatarHTML(author) +
-      '<span><span class="post-author-name">' + nameHtml(author) + "</span><br>" +
+      '<span><span class="post-author-name">' + nameHtml(author) + postHeadlineSuffixHtml(p) + "</span><br>" +
       '<span class="post-sub" data-post-sub>' + postSubHtml(p) + "</span></span>";
     authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    // ট্যাগ করা নামে আলাদা ক্লিক — লেখকের প্রোফাইলে না গিয়ে ট্যাগ হওয়া জনের প্রোফাইলে
+    authorBtn.querySelectorAll("[data-tag-profile]").forEach(function (tl) {
+      tl.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        navTo("profile", tl.getAttribute("data-tag-profile"));
+      });
+    });
     head.appendChild(authorBtn);
 
     var menu = el("div", "post-menu");
@@ -1892,7 +1985,14 @@
     head.appendChild(menu);
     card.appendChild(head);
 
-    if (p.content) {
+    if (p.content && p.bg_color && !p.image_url && !p.video_url) {
+      // রঙিন ব্যাকগ্রাউন্ড পোস্ট — FB-ধাঁচে বড় গাঢ় লেখা রঙিন ব্লকে
+      var bgBlock = el("div", "post-bg-block");
+      bgBlock.style.background = p.bg_color;
+      bgBlock.setAttribute("data-post-content", "");
+      setCollapsibleText(bgBlock, p.content, 450);
+      card.appendChild(bgBlock);
+    } else if (p.content) {
       var body = el("div", "post-content");
       body.setAttribute("data-post-content", "");
       setCollapsibleText(body, p.content, 450);
@@ -1956,7 +2056,7 @@
     cmtBtn.addEventListener("click", function () { toggleComments(card); });
     var shareBtn = el("button", "post-action");
     shareBtn.innerHTML = icon("share", 20) + "<span>Share</span>";
-    shareBtn.addEventListener("click", function () { openShare(p); });
+    shareBtn.addEventListener("click", function () { openShareSheet(p); });
     var savedNow = state.savedPosts.has(p.id);
     var saveBtn = el("button", "post-action" + (savedNow ? " saved" : ""));
     saveBtn.innerHTML = saveLabel(savedNow);
@@ -2188,6 +2288,8 @@
         });
         if (ins.error) throw ins.error;
         await notify(orig.user_id, "share", orig.id);
+        orig.shareCount = (orig.shareCount || 0) + 1;
+        repaintShareCounts(orig);
         closeShare();
         toast("Post shared to your timeline", "success");
         if (state.page === "feed") loadFeed();
@@ -2239,13 +2341,72 @@
     })();
   });
 
+  function postLink(postId) {
+    return location.origin + location.pathname + "#post/" + postId;
+  }
   function sharePost(postId) {
-    var link = location.origin + location.pathname + "#post/" + postId;
-    function done() { toast("Post link copied", "success"); }
+    var link = postLink(postId);
+    function done() { toast("Link copied", "success"); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link).then(done, function () { fallbackCopy(link); done(); });
     } else { fallbackCopy(link); done(); }
   }
+
+  // ---------------- শেয়ার শিট (অন্য অ্যাপ / লিংক কপি / রিপোস্ট) ----------------
+  var shareSheetPost = null;
+  function openShareSheet(p) {
+    if (!p) return;
+    shareSheetPost = p;
+    $("shareSheetModal").classList.remove("hidden");
+  }
+  function closeShareSheet() {
+    shareSheetPost = null;
+    $("shareSheetModal").classList.add("hidden");
+  }
+  $("shareSheetCloseBtn").addEventListener("click", closeShareSheet);
+  $("shareSheetModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeShareSheet();
+  });
+  // শেয়ার-সংখ্যা বদলালে সব দৃশ্যমান কার্ড/রিলে সংখ্যা মিলিয়ে দিই
+  function repaintShareCounts(p) {
+    document.querySelectorAll('[data-post-id="' + p.id + '"]').forEach(function (card) {
+      var cnt = card.querySelector("[data-counts]");
+      if (cnt) paintCounts(p, cnt);
+      refreshStatsVisibility(card);
+    });
+    document.querySelectorAll('[data-reel-id="' + p.id + '"]').forEach(function (s) {
+      paintReelCounts(s, p);
+    });
+  }
+  $("shareNativeBtn").addEventListener("click", async function () {
+    var p = shareSheetPost;
+    closeShareSheet();
+    if (!p) return;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "DigitalSheba",
+          text: (p.content || "").slice(0, 140),
+          url: postLink(p.id),
+        });
+        // শেয়ার সম্পন্ন হলেই সংখ্যা বাড়ে (বাতিল করলে promise reject হয়)
+        p.shareCount = (p.shareCount || 0) + 1;
+        repaintShareCounts(p);
+      } catch (e) { /* ব্যবহারকারী শেয়ার বাতিল করেছেন — কিছু করার নেই */ }
+    } else {
+      sharePost(p.id); // native share না থাকলে লিংক কপিই ফলব্যাক
+    }
+  });
+  $("shareCopyBtn").addEventListener("click", function () {
+    var p = shareSheetPost;
+    closeShareSheet();
+    if (p) sharePost(p.id);
+  });
+  $("shareRepostBtn").addEventListener("click", function () {
+    var p = shareSheetPost;
+    closeShareSheet();
+    if (p) openShare(p);
+  });
   function fallbackCopy(text) {
     var ta = document.createElement("textarea");
     ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -2684,36 +2845,264 @@
     return wrap;
   }
 
-  // ---------------- কম্পোজার ----------------
-  // ছবি অথবা ভিডিও — একটি পোস্টে যেকোনো একটি (দুটো একসাথে নয়)
-  function clearComposerMedia() {
-    state.composerImageFile = null;
-    state.composerVideoFile = null;
-    $("composerFile").value = "";
-    $("composerVideoFile").value = "";
-    var img = $("composerPreviewImg"), vid = $("composerPreviewVideo");
-    img.removeAttribute("src");
-    vid.pause && vid.pause();
-    vid.removeAttribute("src");
-    vid.load && vid.load();
-    img.classList.remove("hidden");
-    vid.classList.add("hidden");
-    $("composerPreview").classList.add("hidden");
-    syncPostBtn();
+  // ---------------- কম্পোজার (ফুল-স্ক্রিন "New post" পেজ) ----------------
+  // ফিডের পিল বা টপবারের "+" মেনু থেকে খোলে। অবস্থা একটাই অবজেক্টে থাকে।
+  var ncState = null;
+  var composerReturn = null; // { page, param } — ✕ চাপলে এখানে ফিরে যাই
+  var NC_FEELINGS = ["happy", "blessed", "excited", "sad", "tired", "grateful", "in love", "celebrating"];
+  var NC_BACKGROUNDS = ["#e41e3f", "#f5533d", "#ff8a00", "#7c4dff", "#1877f2", "#00a400", "#ec407a", "#242526"];
+  var NC_AUDIENCE_LABELS = { public: "Public", friends: "Friends", only_me: "Only me" };
+
+  function ncFreshState() {
+    return {
+      imageFile: null, videoFile: null, audience: "public",
+      tags: [],            // [{ id, name }]
+      location: "", feeling: "", bg: "",
+    };
   }
-  $("composerFile").addEventListener("change", function () {
-    var f = this.files && this.files[0];
-    if (!f) return;
-    state.composerVideoFile = null;
-    $("composerVideoFile").value = "";
-    $("composerPreviewVideo").classList.add("hidden");
-    state.composerImageFile = f;
-    $("composerPreviewImg").classList.remove("hidden");
-    $("composerPreviewImg").src = URL.createObjectURL(f);
-    $("composerPreview").classList.remove("hidden");
-    syncPostBtn();
+
+  function openComposer(opts) {
+    opts = opts || {};
+    if (!state.me) return;
+    if (state.page !== "composer") {
+      var r = parseHashRoute();
+      composerReturn = (r && r.page !== "composer") ? r
+        : { page: state.page, param: state.page === "profile" ? state.profileId : undefined };
+    }
+    ncState = ncFreshState();
+    $("ncText").value = "";
+    $("ncText").style.height = "";
+    $("ncLocationInput").value = "";
+    $("ncLocationRow").classList.add("hidden");
+    $("ncFeelingList").classList.add("hidden");
+    $("ncSwatchRow").classList.add("hidden");
+    paintNcAudience();
+    paintNcChips();
+    paintNcPreview();
+    paintNcBg();
+    syncNcPostBtn();
+    navTo("composer");
+    if (opts.media === "photo") $("ncPhotoFile").click();
+    else if (opts.media === "video") $("ncVideoFile").click();
+    else setTimeout(function () { $("ncText").focus(); }, 60);
+  }
+  function closeComposer() {
+    ncState = ncFreshState();
+    var r = composerReturn || { page: "feed", param: undefined };
+    composerReturn = null;
+    if (r.page === "messages" && r.param) { routeToPage(r); return; }
+    navTo(r.page || "feed", r.param);
+  }
+  $("composerCloseBtn").addEventListener("click", closeComposer);
+  $("composerPill").addEventListener("click", function () { openComposer(); });
+  $("composerAvatar").addEventListener("click", function () { openComposer(); });
+  $("composerAvatarFallback").addEventListener("click", function () { openComposer(); });
+
+  // --- অডিয়েন্স পিল (Public / Friends / Only me) ---
+  function paintNcAudience() {
+    if (!ncState) return;
+    $("ncAudienceLabel").textContent = NC_AUDIENCE_LABELS[ncState.audience] || "Public";
+    $("ncAudienceIcon").innerHTML = icon(audienceIconName(ncState.audience), 14);
+    document.querySelectorAll("#ncAudienceMenu [data-nc-audience]").forEach(function (b) {
+      b.classList.toggle("aud-selected", b.getAttribute("data-nc-audience") === ncState.audience);
+    });
+  }
+  $("ncAudienceBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    togglePopover($("ncAudienceMenu"), this);
   });
-  $("composerVideoFile").addEventListener("change", function () {
+  document.querySelectorAll("#ncAudienceMenu [data-nc-audience]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (ncState) ncState.audience = b.getAttribute("data-nc-audience");
+      $("ncAudienceMenu").classList.add("hidden");
+      paintNcAudience();
+    });
+  });
+
+  // --- সিলেক্ট করা ট্যাগ / ফিলিং / লোকেশনের চিপস (লেখকের সারির নিচে) ---
+  function paintNcChips() {
+    var wrap = $("ncChips");
+    wrap.innerHTML = "";
+    if (!ncState) { wrap.classList.add("hidden"); return; }
+    var any = false;
+    function chipX(title, onClick) {
+      var x = el("button", "nc-chip-x"); x.type = "button"; x.title = title;
+      x.innerHTML = icon("close", 12);
+      x.addEventListener("click", onClick);
+      return x;
+    }
+    ncState.tags.forEach(function (t) {
+      any = true;
+      var chip = el("span", "nc-chip");
+      chip.innerHTML = icon("friends", 14) + "<span>" + esc(t.name) + "</span>";
+      chip.appendChild(chipX("Remove tag", function () {
+        ncState.tags = ncState.tags.filter(function (y) { return y.id !== t.id; });
+        paintNcChips();
+      }));
+      wrap.appendChild(chip);
+    });
+    if (ncState.feeling) {
+      any = true;
+      var fchip = el("span", "nc-chip");
+      fchip.innerHTML = "<span>" + esc(ncState.feeling) + "</span>";
+      fchip.appendChild(chipX("Remove feeling", function () {
+        ncState.feeling = "";
+        paintNcChips();
+      }));
+      wrap.appendChild(fchip);
+    }
+    if (ncState.location) {
+      any = true;
+      var lchip = el("span", "nc-chip");
+      lchip.innerHTML = icon("pin", 14) + "<span>at " + esc(ncState.location) + "</span>";
+      lchip.appendChild(chipX("Remove location", function () {
+        ncState.location = "";
+        $("ncLocationInput").value = "";
+        paintNcChips();
+      }));
+      wrap.appendChild(lchip);
+    }
+    wrap.classList.toggle("hidden", !any);
+  }
+
+  // --- ট্যাগ পিকার (বন্ধুদের তালিকা + সার্চ + চেকবক্স) ---
+  var tagCandidates = []; // [{ id, name, username, avatar_url, verified }]
+  $("ncTagBtn").addEventListener("click", async function () {
+    $("tagModal").classList.remove("hidden");
+    $("tagSearch").value = "";
+    var list = $("tagList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var ids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
+      var map = await fetchProfilesByIds(ids);
+      tagCandidates = ids.map(function (id) { return map[id]; }).filter(function (p) { return !!p; });
+      tagCandidates.sort(function (a, b) { return (a.name || "").localeCompare(b.name || ""); });
+      renderTagList("");
+    } catch (e) {
+      list.innerHTML = '<div class="empty-note">Could not load your friends.</div>';
+    }
+  });
+  function renderTagList(q) {
+    var list = $("tagList");
+    list.innerHTML = "";
+    var query = (q || "").trim().toLowerCase();
+    var rows = tagCandidates.filter(function (p) {
+      if (!query) return true;
+      return (p.name || "").toLowerCase().indexOf(query) !== -1 ||
+        (p.username || "").toLowerCase().indexOf(query) !== -1;
+    });
+    if (!rows.length) {
+      list.innerHTML = '<div class="empty-note">No friends to tag yet.</div>';
+      return;
+    }
+    rows.forEach(function (p) {
+      var row = el("label", "tag-row");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!(ncState && ncState.tags.some(function (t) { return t.id === p.id; }));
+      cb.addEventListener("change", function () {
+        if (!ncState) return;
+        if (cb.checked) {
+          if (!ncState.tags.some(function (t) { return t.id === p.id; })) {
+            ncState.tags.push({ id: p.id, name: p.name });
+          }
+        } else {
+          ncState.tags = ncState.tags.filter(function (t) { return t.id !== p.id; });
+        }
+        paintNcChips();
+      });
+      row.appendChild(cb);
+      var av = el("span"); av.innerHTML = avatarHTML(p);
+      row.appendChild(av);
+      var meta = el("span", "tag-row-meta");
+      meta.innerHTML = "<b>" + esc(p.name || "User") + "</b><small>@" + esc(p.username || "") + "</small>";
+      row.appendChild(meta);
+      list.appendChild(row);
+    });
+  }
+  $("tagSearch").addEventListener("input", function () { renderTagList(this.value); });
+  function closeTagModal() { $("tagModal").classList.add("hidden"); }
+  $("tagCloseBtn").addEventListener("click", closeTagModal);
+  $("tagDoneBtn").addEventListener("click", closeTagModal);
+  $("tagModal").addEventListener("click", function (ev) { if (ev.target === this) closeTagModal(); });
+
+  // --- লোকেশন (চিপে ট্যাপ → টেক্সট ইনপুট সারি) ---
+  $("ncLocationBtn").addEventListener("click", function () {
+    var row = $("ncLocationRow");
+    row.classList.toggle("hidden");
+    if (!row.classList.contains("hidden")) $("ncLocationInput").focus();
+  });
+  $("ncLocationInput").addEventListener("input", function () {
+    if (!ncState) return;
+    ncState.location = this.value.trim();
+    paintNcChips();
+  });
+  $("ncLocationClear").addEventListener("click", function () {
+    if (ncState) ncState.location = "";
+    $("ncLocationInput").value = "";
+    $("ncLocationRow").classList.add("hidden");
+    paintNcChips();
+  });
+
+  // --- ফিলিং / অ্যাক্টিভিটি (প্রিসেট তালিকা) ---
+  function paintNcFeelingList() {
+    var list = $("ncFeelingList");
+    list.innerHTML = "";
+    NC_FEELINGS.forEach(function (f) {
+      var phrase = "feeling " + f;
+      var b = el("button", "feeling-opt" + (ncState && ncState.feeling === phrase ? " selected" : ""), phrase);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        if (!ncState) return;
+        ncState.feeling = ncState.feeling === phrase ? "" : phrase;
+        $("ncFeelingList").classList.add("hidden");
+        paintNcChips();
+      });
+      list.appendChild(b);
+    });
+  }
+  $("ncFeelingBtn").addEventListener("click", function () {
+    paintNcFeelingList();
+    $("ncFeelingList").classList.toggle("hidden");
+  });
+
+  // --- মিডিয়া (ছবি অথবা ভিডিও — একসাথে একটি) ---
+  function paintNcPreview() {
+    var wrap = $("ncPreview");
+    var img = $("ncPreviewImg"), vid = $("ncPreviewVideo");
+    if (ncState && ncState.imageFile) {
+      img.src = URL.createObjectURL(ncState.imageFile);
+      img.classList.remove("hidden");
+      vid.classList.add("hidden");
+      wrap.classList.remove("hidden");
+    } else if (ncState && ncState.videoFile) {
+      vid.src = URL.createObjectURL(ncState.videoFile);
+      vid.classList.remove("hidden");
+      img.classList.add("hidden");
+      wrap.classList.remove("hidden");
+    } else {
+      wrap.classList.add("hidden");
+      img.removeAttribute("src");
+      try { vid.pause(); } catch (e) { /* noop */ }
+      vid.removeAttribute("src");
+      if (vid.load) vid.load();
+    }
+  }
+  function ncSetMedia(kind, file) {
+    if (!ncState || !file) return;
+    if (kind === "photo") { ncState.imageFile = file; ncState.videoFile = null; $("ncVideoFile").value = ""; }
+    else { ncState.videoFile = file; ncState.imageFile = null; $("ncPhotoFile").value = ""; }
+    if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // মিডিয়া এলে ব্যাকগ্রাউন্ড বাতিল (FB-নিয়ম)
+    paintNcPreview();
+    syncNcPostBtn();
+  }
+  $("ncPhotoTile").addEventListener("click", function () { $("ncPhotoFile").click(); });
+  $("ncVideoTile").addEventListener("click", function () { $("ncVideoFile").click(); });
+  $("ncPhotoFile").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (f) ncSetMedia("photo", f);
+  });
+  $("ncVideoFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
     if (!f) return;
     if (f.size > 50 * 1024 * 1024) {
@@ -2721,31 +3110,78 @@
       this.value = "";
       return;
     }
-    state.composerImageFile = null;
-    $("composerFile").value = "";
-    $("composerPreviewImg").classList.add("hidden");
-    state.composerVideoFile = f;
-    var vid = $("composerPreviewVideo");
-    vid.src = URL.createObjectURL(f);
-    vid.classList.remove("hidden");
-    $("composerPreview").classList.remove("hidden");
-    syncPostBtn();
+    ncSetMedia("video", f);
   });
-  $("composerRemoveImg").addEventListener("click", function () { clearComposerMedia(); });
+  $("ncPreviewRemove").addEventListener("click", function () {
+    if (!ncState) return;
+    ncState.imageFile = null; ncState.videoFile = null;
+    $("ncPhotoFile").value = ""; $("ncVideoFile").value = "";
+    paintNcPreview();
+    syncNcPostBtn();
+  });
 
-  // Post বাটন: লেখা বা মিডিয়া না থাকলে নিষ্ক্রিয় থাকে (লাইভ হালনাগাদ)
-  function syncPostBtn() {
-    var has = $("composerText").value.trim().length > 0 ||
-      !!state.composerImageFile || !!state.composerVideoFile;
-    $("postBtn").disabled = !has;
+  // --- ব্যাকগ্রাউন্ড রং (শুধু টেক্সট-পোস্টে; মিডিয়া থাকলে নয়) ---
+  function paintNcBg() {
+    var ta = $("ncText");
+    var bg = ncState ? ncState.bg : "";
+    ta.classList.toggle("nc-text-colored", !!bg);
+    ta.style.background = bg || "";
+    document.querySelectorAll("#ncSwatchRow .swatch").forEach(function (s) {
+      s.classList.toggle("selected", (s.getAttribute("data-bg") || "") === (bg || ""));
+    });
   }
-  $("composerText").addEventListener("input", syncPostBtn);
-  syncPostBtn();
+  (function buildSwatches() {
+    var row = $("ncSwatchRow");
+    var def = el("button", "swatch swatch-default", "Aa");
+    def.type = "button";
+    def.setAttribute("data-bg", "");
+    def.title = "No background";
+    def.addEventListener("click", function () {
+      if (ncState) { ncState.bg = ""; paintNcBg(); }
+    });
+    row.appendChild(def);
+    NC_BACKGROUNDS.forEach(function (c) {
+      var s = el("button", "swatch");
+      s.type = "button";
+      s.setAttribute("data-bg", c);
+      s.style.background = c;
+      s.title = "Background color";
+      s.addEventListener("click", function () {
+        if (!ncState) return;
+        if (ncState.imageFile || ncState.videoFile) {
+          toast("Backgrounds work with text-only posts — remove the photo or video first", "error");
+          return;
+        }
+        ncState.bg = ncState.bg === c ? "" : c;
+        paintNcBg();
+      });
+      row.appendChild(s);
+    });
+  })();
+  $("ncBgTile").addEventListener("click", function () {
+    $("ncSwatchRow").classList.toggle("hidden");
+  });
 
-  $("postBtn").addEventListener("click", async function () {
-    var text = $("composerText").value.trim();
-    var file = state.composerImageFile;
-    var vfile = state.composerVideoFile;
+  // --- টেক্সট + Post বাটন ---
+  function syncNcPostBtn() {
+    var btn = $("composerPostBtn");
+    if (!btn) return;
+    var has = false;
+    if (ncState) {
+      has = $("ncText").value.trim().length > 0 || !!ncState.imageFile || !!ncState.videoFile;
+    }
+    btn.disabled = !has;
+  }
+  $("ncText").addEventListener("input", function () {
+    this.style.height = "auto";
+    this.style.height = Math.min(this.scrollHeight, 320) + "px";
+    syncNcPostBtn();
+  });
+
+  $("composerPostBtn").addEventListener("click", async function () {
+    if (!ncState) return;
+    var text = $("ncText").value.trim();
+    var file = ncState.imageFile, vfile = ncState.videoFile;
     if (!text && !file && !vfile) { toast("Write something, or add a photo or video", "error"); return; }
     var btn = this;
     btn.disabled = true; btn.textContent = "Posting…";
@@ -2755,202 +3191,258 @@
       if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
-        visibility: $("composerAudience").value || "public",
-      });
+        visibility: ncState.audience || "public",
+        tagged: ncState.tags.map(function (t) { return t.id; }),
+        location: ncState.location ? ncState.location.trim() : null,
+        feeling: ncState.feeling || null,
+        bg_color: (!file && !vfile && text && ncState.bg) ? ncState.bg : null,
+      }).select("id").single();
       if (ins.error) throw ins.error;
-      $("composerText").value = "";
-      clearComposerMedia();
+      var newId = ins.data && ins.data.id;
+      if (newId) {
+        for (var i = 0; i < ncState.tags.length; i++) {
+          await notify(ncState.tags[i].id, "tag", newId);
+        }
+      }
+      ncState = ncFreshState();
       toast("Posted", "success");
-      loadFeed();
+      navTo("feed");
     } catch (e) {
       toast(errMsg(e), "error");
+      btn.disabled = false;
     } finally {
       btn.textContent = "Post";
-      syncPostBtn();
     }
   });
 
   // ---------------- রিলস (ভার্টিক্যাল ভিডিও ফিড) ----------------
-  var reelsMuted = true;      // রিল সবসময় মিউট অবস্থায় শুরু হয়
+  // পোস্টের video_url থাকা পোস্টগুলোই রিল (আলাদা টেবিল নয়)।
+  // পেজটা Instagram-ধাঁচে ইমারসিভ: টপবার লুকানো, ভিডিও পুরো স্ক্রিন জুড়ে,
+  // ডানে অ্যাকশন রেল, নিচে-বাঁয়ে লেখক + Follow বাটন। রিল তৈরি হয় টপবারের
+  // "+" মেনু থেকে (পুরনো Reels-হেডার/Upload বাটন সরিয়ে দেওয়া হয়েছে)।
   var reelObserver = null;
-  var reelPendingFile = null; // আপলোড মোডালে অপেক্ষমাণ ভিডিও ফাইল
+  var reelPendingFile = null;
+  function setupReelObserver() {
+    if (reelObserver || !("IntersectionObserver" in window)) return;
+    reelObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var v = en.target.querySelector("video");
+        if (!v) return;
+        if (en.intersectionRatio >= 0.6) {
+          playVideoSmart(v);
+        } else {
+          try { v.pause(); } catch (e) { /* noop */ }
+        }
+      });
+    }, { root: $("reelsList"), threshold: [0, 0.6, 1] });
+  }
+  function observeReelSlide(slide) {
+    setupReelObserver();
+    if (reelObserver) reelObserver.observe(slide);
+  }
+  async function loadReels() {
+    var seq = ++reelsSeq;
+    $("reelsLoading").classList.remove("hidden");
+    $("reelsEmpty").classList.add("hidden");
+    var list = $("reelsList");
+    list.innerHTML = "";
+    try {
+      // সব ভিডিও পোস্ট (৫০টা) — visibility ফিল্টার canViewPost দিয়ে:
+      // friends/only_me রিল বন্ধু নয় এমন কারো কাছে ফাঁস হয় না
+      var res = await sb.from("posts").select(POST_SELECT)
+        .not("video_url", "is", null)
+        .order("created_at", { ascending: false }).limit(50);
+      if (res.error) throw res.error;
+      var posts = await enrichPosts((res.data || []).map(normalizePost));
+      posts = posts.filter(function (p) { return canViewPost(p); });
+      if (seq !== reelsSeq) return;
+      $("reelsLoading").classList.add("hidden");
+      if (!posts.length) {
+        $("reelsEmpty").classList.remove("hidden");
+        return;
+      }
+      posts.forEach(function (p) { list.appendChild(reelSlide(p)); });
+    } catch (e) {
+      if (seq !== reelsSeq) return;
+      $("reelsLoading").classList.add("hidden");
+      list.innerHTML = '<div class="empty-note">Could not load reels. ' + esc(errMsg(e)) + "</div>";
+    }
+  }
+  function paintReelCounts(slide, p) {
+    var likeC = slide.querySelector("[data-reel-like-count]");
+    if (likeC) likeC.textContent = bn(p.likeCount);
+    var cmtC = slide.querySelector("[data-reel-comment-count]");
+    if (cmtC) cmtC.textContent = bn(p.commentCount);
+    var shrC = slide.querySelector("[data-reel-share-count]");
+    if (shrC) shrC.textContent = bn(p.shareCount || 0);
+  }
+  function paintReelMuteBtns() {
+    document.querySelectorAll(".reel-mute-btn").forEach(function (b) {
+      b.innerHTML = icon(soundOn ? "speaker" : "speakerOff", 20);
+      b.title = soundOn ? "Mute" : "Unmute";
+    });
+  }
+  // রিলের রিঅ্যাকশন বাটনের মুখ: রিঅ্যাকশন না থাকলে সাদা থাম্ব আইকন,
+  // থাকলে পোস্টের মতোই রঙিন মুখ (like = SVG, বাকিগুলো ইমোজি গ্লিফ)
+  function reelFaceHtml(myType) {
+    if (!myType) return icon("like", 28);
+    if (myType === "like") return reactionSvg("like", 30);
+    return reactionEmojiHtml(myType, 28);
+  }
+  function reelSlide(p) {
+    var slide = el("div", "reel-slide");
+    slide.setAttribute("data-reel-id", p.id);
+    var author = p.author || {};
+    var isMine = p.user_id === state.me.id;
 
+    var vid = document.createElement("video");
+    vid.className = "reel-video";
+    vid.src = p.video_url;
+    vid.loop = true;
+    vid.playsInline = true;
+    vid.preload = "metadata";
+    wireSoundSync(vid); // গ্লোবাল সাউন্ড সেটিং (item 5)
+    slide.appendChild(vid);
+
+    // ট্যাপে play/pause
+    vid.addEventListener("click", function () {
+      if (vid.paused) playVideoSmart(vid); else vid.pause();
+    });
+
+    // মিউট বাটন (বাঁ-উপরে) — গ্লোবাল সাউন্ড অবস্থা বদলায়
+    var muteBtn = el("button", "reel-mute-btn");
+    muteBtn.type = "button";
+    muteBtn.innerHTML = icon(soundOn ? "speaker" : "speakerOff", 20);
+    muteBtn.title = soundOn ? "Mute" : "Unmute";
+    muteBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      setSoundOn(!soundOn);
+    });
+    slide.appendChild(muteBtn);
+
+    // ডানদিকের অ্যাকশন রেল (রিঅ্যাকশন / মন্তব্য / শেয়ার)
+    var rail = el("div", "reel-rail");
+
+    var reactWrap = el("div", "reel-action-wrap");
+    var likeBtn = el("button", "reel-action-btn");
+    likeBtn.type = "button";
+    function paintReelLike() {
+      likeBtn.innerHTML = reelFaceHtml(p.myReaction) +
+        '<span class="reel-count" data-reel-like-count>' + bn(p.likeCount) + "</span>";
+    }
+    function applyReelReaction(type) {
+      // card=null পাঠাই — স্লাইডের বাটন নিজে রং করি। setPostReaction আশাবাদী
+      // অবস্থা সঙ্গে সঙ্গে বসায়; ব্যর্থতায় rollback হলে দেরির রং-করায় মিলে যায়।
+      setPostReaction(p, type, null, null);
+      paintReelLike();
+      paintReelCounts(slide, p);
+      setTimeout(function () { paintReelLike(); paintReelCounts(slide, p); }, 1500);
+    }
+    paintReelLike();
+    // পোস্টের মতোই আচরণ: ট্যাপ = লাইক টগল, লং-প্রেস/হোভার = রিঅ্যাকশন পিকার
+    attachReactionPress(likeBtn, {
+      onToggle: function () { applyReelReaction(p.myReaction ? null : "like"); },
+      onPick: function (type) { applyReelReaction(type); },
+    });
+    reactWrap.appendChild(likeBtn);
+    rail.appendChild(reactWrap);
+
+    var cmtWrap = el("div", "reel-action-wrap");
+    var cmtBtn = el("button", "reel-action-btn");
+    cmtBtn.type = "button";
+    cmtBtn.innerHTML = icon("comment", 28) +
+      '<span class="reel-count" data-reel-comment-count>' + bn(p.commentCount) + "</span>";
+    cmtBtn.addEventListener("click", function () { navTo("post", p.id); });
+    cmtWrap.appendChild(cmtBtn);
+    rail.appendChild(cmtWrap);
+
+    var shrWrap = el("div", "reel-action-wrap");
+    var shrBtn = el("button", "reel-action-btn");
+    shrBtn.type = "button";
+    shrBtn.innerHTML = icon("share", 28) +
+      '<span class="reel-count" data-reel-share-count>' + bn(p.shareCount || 0) + "</span>";
+    shrBtn.addEventListener("click", function () { openShareSheet(p); });
+    shrWrap.appendChild(shrBtn);
+    rail.appendChild(shrWrap);
+
+    slide.appendChild(rail);
+
+    // নিচের ওভারলে: লেখক সারি (অবতার + নাম + Follow) + ক্যাপশন
+    var meta = el("div", "reel-meta");
+    var authorRow = el("div", "reel-author-row");
+    var authorBtn = el("button", "reel-author");
+    authorBtn.type = "button";
+    authorBtn.innerHTML = avatarHTML(author) +
+      '<span class="reel-author-name">' + nameHtml(author) + "</span>";
+    authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    authorRow.appendChild(authorBtn);
+    if (!isMine) {
+      var followBtn = el("button", "reel-follow-btn" + (state.following.has(p.user_id) ? " following" : ""));
+      followBtn.type = "button";
+      followBtn.textContent = state.following.has(p.user_id) ? "Following" : "Follow";
+      followBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        toggleFollow(p.user_id, followBtn);
+        var on = state.following.has(p.user_id);
+        followBtn.textContent = on ? "Following" : "Follow";
+        followBtn.classList.toggle("following", on);
+        refreshFriends(); // বন্ধু-তালিকা/কাউন্ট হালনাগাদ
+      });
+      authorRow.appendChild(followBtn);
+    }
+    meta.appendChild(authorRow);
+    if (p.content) {
+      var cap = el("div", "reel-caption");
+      cap.innerHTML = richTextHtml(p.content);
+      meta.appendChild(cap);
+    }
+    slide.appendChild(meta);
+
+    observeReelSlide(slide);
+    return slide;
+  }
   function pauseAllReels() {
     document.querySelectorAll("#reelsList video").forEach(function (v) {
       try { v.pause(); } catch (e) { /* noop */ }
     });
   }
-
-  async function loadReels() {
-    var list = $("reelsList");
-    $("reelsLoading").classList.remove("hidden");
-    $("reelsEmpty").classList.add("hidden");
-    if (reelObserver) { reelObserver.disconnect(); reelObserver = null; }
-    list.innerHTML = "";
-    try {
-      var r = await sb.from("posts").select(POST_SELECT)
-        .not("video_url", "is", null)
-        .order("created_at", { ascending: false }).limit(50);
-      if (r.error) throw r.error;
-      var posts = (await enrichPosts((r.data || []).map(normalizePost)))
-        .filter(function (p) { return canViewPost(p); });
-      posts.forEach(function (p) { list.appendChild(reelSlide(p)); });
-      $("reelsEmpty").classList.toggle("hidden", posts.length > 0);
-      setupReelObserver();
-    } catch (e) {
-      toast("Couldn't load reels: " + errMsg(e), "error");
-    } finally {
-      $("reelsLoading").classList.add("hidden");
-    }
-  }
-
-  function setupReelObserver() {
-    if (!("IntersectionObserver" in window)) return;
-    reelObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        var v = en.target;
-        if (en.intersectionRatio >= 0.55) {
-          var pr = v.play();
-          if (pr && pr.catch) pr.catch(function () { /* autoplay আটকালে নীরব */ });
-        } else {
-          v.pause();
-        }
-      });
-    }, { root: $("reelsList"), threshold: [0, 0.55, 1] });
-    document.querySelectorAll("#reelsList video").forEach(function (v) { reelObserver.observe(v); });
-  }
-
-  function paintReelCounts(slide, p) {
-    var rc = slide.querySelector("[data-reel-react-count]");
-    if (rc) rc.textContent = bn(p.likeCount);
-    var cc = slide.querySelector("[data-reel-comment-count]");
-    if (cc) cc.textContent = bn(p.commentCount);
-  }
-
-  function reelSlide(p) {
-    var slide = el("div", "reel-slide");
-    slide.setAttribute("data-reel-id", p.id);
-    var author = p.author || { name: "User", username: "", avatar_url: null };
-
-    var vid = el("video", "reel-video");
-    vid.src = p.video_url;
-    vid.loop = true;
-    vid.setAttribute("playsinline", "");
-    vid.preload = "metadata";
-    vid.muted = reelsMuted;
-    vid.defaultMuted = reelsMuted;
-    vid.addEventListener("click", function () {
-      if (vid.paused) { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
-      else vid.pause();
-    });
-    slide.appendChild(vid);
-
-    // মিউট টগল (সব রিলে একসাথে প্রযোজ্য)
-    var muteBtn = el("button", "reel-mute-btn");
-    muteBtn.type = "button";
-    muteBtn.title = "Sound on/off";
-    muteBtn.innerHTML = icon(reelsMuted ? "speakerOff" : "speaker", 20);
-    muteBtn.setAttribute("data-reel-mute", "");
-    muteBtn.addEventListener("click", function (ev) {
-      ev.stopPropagation();
-      reelsMuted = !reelsMuted;
-      document.querySelectorAll("#reelsList video").forEach(function (v) { v.muted = reelsMuted; });
-      document.querySelectorAll("[data-reel-mute]").forEach(function (b) {
-        b.innerHTML = icon(reelsMuted ? "speakerOff" : "speaker", 20);
-      });
-    });
-    slide.appendChild(muteBtn);
-
-    // নিচে-বামে: লেখক + ক্যাপশন + সময়
-    var info = el("div", "reel-info");
-    var authorBtn = el("button", "reel-author");
-    authorBtn.innerHTML = avatarHTML(author) +
-      '<span class="reel-author-name">' + nameHtml(author) + "</span>";
-    authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
-    info.appendChild(authorBtn);
-    if (p.content) {
-      var cap = el("div", "reel-caption");
-      cap.innerHTML = richTextHtml(p.content);
-      info.appendChild(cap);
-    }
-    info.appendChild(el("div", "reel-time", timeAgo(p.created_at)));
-    slide.appendChild(info);
-
-    // ডানদিকের অ্যাকশন রেল — রিঅ্যাকশন (v3 সিস্টেমই), কমেন্ট, শেয়ার
-    var rail = el("div", "reel-rail");
-    var reactWrap = el("div", "reel-action");
-    var reactBtn = el("button", "reel-act-btn");
-    reactBtn.type = "button";
-    reactBtn.setAttribute("data-like-btn", "");
-    paintReactionButton(reactBtn, p.myReaction, 26);
-    attachReactionPress(reactBtn, {
-      onToggle: function () {
-        setPostReaction(p, p.myReaction ? null : "like", slide, reactBtn).then(function () {
-          paintReactionButton(reactBtn, p.myReaction, 26); // রেলের বড় আইকন ঠিক রাখি
-          paintReelCounts(slide, p);
-        });
-      },
-      onPick: function (type) {
-        setPostReaction(p, type, slide, reactBtn).then(function () {
-          paintReactionButton(reactBtn, p.myReaction, 26);
-          paintReelCounts(slide, p);
-        });
-      },
-    });
-    var reactCount = el("span", "reel-count");
-    reactCount.setAttribute("data-reel-react-count", "");
-    reactWrap.appendChild(reactBtn); reactWrap.appendChild(reactCount);
-    rail.appendChild(reactWrap);
-
-    var cmtWrap = el("div", "reel-action");
-    var cmtBtn = el("button", "reel-act-btn");
-    cmtBtn.type = "button";
-    cmtBtn.innerHTML = icon("comment", 26);
-    cmtBtn.addEventListener("click", function () { navTo("post", p.id); });
-    var cmtCount = el("span", "reel-count");
-    cmtCount.setAttribute("data-reel-comment-count", "");
-    cmtWrap.appendChild(cmtBtn); cmtWrap.appendChild(cmtCount);
-    rail.appendChild(cmtWrap);
-
-    var shrWrap = el("div", "reel-action");
-    var shrBtn = el("button", "reel-act-btn");
-    shrBtn.type = "button";
-    shrBtn.innerHTML = icon("share", 26);
-    shrBtn.addEventListener("click", function () { openShare(p); });
-    var shrCount = el("span", "reel-count", bn(p.shareCount));
-    shrWrap.appendChild(shrBtn); shrWrap.appendChild(shrCount);
-    rail.appendChild(shrWrap);
-
-    slide.appendChild(rail);
-    paintReelCounts(slide, p);
-    return slide;
-  }
-
-  // রিল আপলোড — ফাইল বাছাই → ক্যাপশন মোডাল → পোস্ট → রিলসে দেখা
-  $("reelsUploadBtn").addEventListener("click", function () { $("reelsFile").click(); });
-  $("reelsFile").addEventListener("change", function () {
-    var f = this.files && this.files[0];
-    this.value = "";
-    if (!f) return;
-    if (f.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
-    reelPendingFile = f;
-    $("reelFileName").textContent = f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
-    $("reelCaption").value = "";
-    $("reelAudience").value = "public";
-    $("reelModal").classList.remove("hidden");
-  });
   function closeReelModal() {
     $("reelModal").classList.add("hidden");
     reelPendingFile = null;
+    $("reelForm").reset();
+    $("reelFileName").textContent = "";
+    var pv = $("reelPreview");
+    pv.classList.add("hidden");
+    pv.removeAttribute("src");
+    if (pv.load) pv.load();
   }
   $("reelCloseBtn").addEventListener("click", closeReelModal);
   $("reelCancelBtn").addEventListener("click", closeReelModal);
-  $("reelModal").addEventListener("click", function (ev) { if (ev.target === this) closeReelModal(); });
+  $("reelModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeReelModal();
+  });
+  // রিল তৈরি: টপবারের "+" মেনুর "Reel post" থেকে ফাইল বাছাই → কম্পোজার মোডাল
+  function handleReelFile(f) {
+    if (!f) return;
+    if (f.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
+    reelPendingFile = f;
+    $("reelFileName").textContent = "Video: " + f.name;
+    $("reelCaption").value = "";
+    $("reelAudience").value = "public";
+    var pv = $("reelPreview");
+    pv.src = URL.createObjectURL(f);
+    pv.classList.remove("hidden");
+    $("reelModal").classList.remove("hidden");
+  }
+  $("createReelFile").addEventListener("change", function () {
+    handleReelFile(this.files && this.files[0]);
+    this.value = "";
+  });
   $("reelForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
-    if (!reelPendingFile) { closeReelModal(); return; }
+    if (!reelPendingFile) { toast("Choose a video first", "error"); return; }
     var btn = $("reelSubmitBtn");
-    btn.disabled = true; btn.textContent = "Uploading…";
+    btn.disabled = true; btn.textContent = "Posting…";
     try {
       var url = await uploadMediaFile(reelPendingFile, "videos", 50);
       var ins = await sb.from("posts").insert({
@@ -2962,9 +3454,10 @@
       if (ins.error) throw ins.error;
       closeReelModal();
       toast("Reel posted", "success");
-      loadReels();
+      if (state.page === "reels") loadReels();
+      else if (state.page === "feed") loadFeed();
     } catch (e) {
-      toast("Couldn't post reel: " + errMsg(e), "error");
+      toast(errMsg(e), "error");
     } finally {
       btn.disabled = false; btn.textContent = "Post reel";
     }
@@ -3590,6 +4083,7 @@
     friend_request: "sent you a friend request",
     friend_accept: "accepted your friend request",
     share: "shared your post",
+    tag: "tagged you in a post",
   };
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {

@@ -21,8 +21,9 @@
 
 <!-- ===================== লোডিং ===================== -->
 <div id="bootLoader" class="boot-loader">
-  <div class="logo-big">D</div>
-  <p>Loading…</p>
+  <div class="logo-big logo-ds">DS</div>
+  <div class="boot-wordmark">DigitalSheba</div>
+  <div class="boot-dots" aria-hidden="true"><span></span><span></span><span></span></div>
 </div>
 
 <!-- ===================== অথ (লগইন / সাইনআপ) — facebook.com-ধাঁচের ===================== -->
@@ -122,11 +123,12 @@
     </nav>
     <!-- মোবাইল টপ অ্যাকশন (FB অ্যাপ হেডারের মতো) -->
     <div class="mobile-actions">
-      <button class="icon-btn" id="quickPostBtn" title="Create post"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+      <button class="icon-btn" id="quickPostBtn" data-create-btn title="Create"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
       <button class="icon-btn" data-nav="people" title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
       <button class="icon-btn badge-wrap" data-nav="messages" title="Messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span class="badge hidden" id="msgBadgeM">0</span></button>
     </div>
     <div class="topbar-right">
+      <button class="icon-btn" id="quickPostBtnD" data-create-btn title="Create"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
       <button class="icon-btn" id="themeBtn" title="Dark mode"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.71-3.22 2.26-4.4C12.92 3.04 12.46 3 12 3z"/></svg></button>
       <button class="me-chip" id="meChip">
         <img id="meAvatarTop" class="avatar-img hidden" alt="">
@@ -135,6 +137,14 @@
       </button>
     </div>
   </header>
+
+  <!-- তৈরি মেনু (টপবারের "+" বাটন থেকে খোলে) -->
+  <div id="createMenu" class="post-menu-list create-menu hidden">
+    <button type="button" data-create="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg> Photo post</button>
+    <button type="button" data-create="video"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg> Video post</button>
+    <button type="button" data-create="reel"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9zm5 7.27l5-2.77-5-2.77v5.54z"/></svg> Reel post</button>
+  </div>
+  <input type="file" id="createReelFile" accept="video/*" hidden>
 
   <div class="layout">
     <!-- বাম কলাম: শর্টকাট -->
@@ -160,34 +170,11 @@
 
       <!-- ফিড -->
       <section id="page-feed" class="page">
-        <div class="card composer">
+        <div class="card composer-entry">
           <div class="composer-top">
             <img id="composerAvatar" class="avatar-img hidden" alt="">
             <span id="composerAvatarFallback" class="avatar-fallback">?</span>
-            <textarea id="composerText" rows="2" placeholder="What's on your mind?"></textarea>
-          </div>
-          <div id="composerPreview" class="composer-preview hidden">
-            <img id="composerPreviewImg" alt="Selected photo">
-            <video id="composerPreviewVideo" class="hidden" controls playsinline preload="metadata"></video>
-            <button type="button" id="composerRemoveImg" class="mini-x" title="Remove media"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
-          </div>
-          <div class="composer-actions">
-            <span class="composer-left">
-              <label class="attach-btn">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg> Photo
-                <input type="file" id="composerFile" accept="image/*" hidden>
-              </label>
-              <label class="attach-btn video-attach">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg> Video
-                <input type="file" id="composerVideoFile" accept="video/*" hidden>
-              </label>
-              <select id="composerAudience" class="audience-select" title="Choose who can see this post" aria-label="Post audience">
-                <option value="public">Public</option>
-                <option value="friends">Friends</option>
-                <option value="only_me">Only me</option>
-              </select>
-            </span>
-            <button class="btn btn-primary" id="postBtn">Post</button>
+            <button type="button" id="composerPill" class="composer-pill">What's on your mind?</button>
           </div>
         </div>
         <div id="storiesRow" class="stories-row"></div>
@@ -588,7 +575,7 @@
           <h3>Help and support</h3>
           <details class="faq-item">
             <summary>How do I post?</summary>
-            <p>At the top of the News Feed there is a writing box. Write what's on your mind, optionally tap "Photo" to add a picture, then tap "Post". Your post will appear in the feed and on your profile.</p>
+            <p>Tap "What's on your mind?" at the top of the News Feed — or the + button in the top bar — to open the composer. Write your post, add a photo or video if you like, choose who can see it, then tap "Post". Your post will appear in the feed and on your profile.</p>
           </details>
           <details class="faq-item">
             <summary>How do I add friends?</summary>
@@ -693,21 +680,68 @@
         </div>
       </section>
 
-      <!-- রিলস (ভার্টিক্যাল ভিডিও ফিড) -->
+      <!-- রিলস (ভার্টিক্যাল ভিডিও ফিড — পুরো স্ক্রিন, Instagram-ধাঁচে) -->
       <section id="page-reels" class="page hidden">
-        <div class="reels-head">
-          <h3 class="reels-title">Reels</h3>
-          <button type="button" class="btn btn-primary reels-upload-btn" id="reelsUploadBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg> Upload</button>
-          <input type="file" id="reelsFile" accept="video/*" hidden>
-        </div>
         <div class="reels-shell">
           <div id="reelsList" class="reels-list"></div>
           <div id="reelsEmpty" class="empty-state hidden">
             <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></div>
             <h3>No reels yet</h3>
-            <p>Post a video and it will show up here. Tap Upload to share your first reel.</p>
+            <p>Post a video and it will show up here. Use the + button at the top to share your first reel.</p>
           </div>
           <div id="reelsLoading" class="loading-row">Loading…</div>
+        </div>
+      </section>
+
+      <!-- নতুন পোস্ট — ফুল-স্ক্রিন কম্পোজার (FB-ধাঁচের) -->
+      <section id="page-composer" class="page hidden">
+        <div class="composer-page-inner">
+          <div class="composer-head">
+            <button type="button" class="icon-btn" id="composerCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+            <h3 class="composer-title">New post</h3>
+            <button type="button" class="btn btn-primary" id="composerPostBtn" disabled>Post</button>
+          </div>
+          <div class="composer-author">
+            <img id="ncAvatar" class="avatar-img hidden" alt="">
+            <span id="ncAvatarFallback" class="avatar-fallback">?</span>
+            <div class="composer-author-meta">
+              <div class="composer-author-name" id="ncName">…</div>
+              <button type="button" class="audience-pill" id="ncAudienceBtn" title="Choose who can see this post">
+                <span id="ncAudienceIcon"></span><span id="ncAudienceLabel">Public</span><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+              </button>
+              <div id="ncAudienceMenu" class="post-menu-list hidden">
+                <button type="button" data-nc-audience="public">Public</button>
+                <button type="button" data-nc-audience="friends">Friends</button>
+                <button type="button" data-nc-audience="only_me">Only me</button>
+              </div>
+            </div>
+          </div>
+          <div id="ncChips" class="nc-chips hidden"></div>
+          <div class="composer-chips">
+            <button type="button" class="chip-btn" id="ncTagBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg> Tag people</button>
+            <button type="button" class="chip-btn" id="ncLocationBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> Location</button>
+            <button type="button" class="chip-btn" id="ncFeelingBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm-3.5 6A1.5 1.5 0 1 1 10 6.5 1.5 1.5 0 0 1 8.5 8zm7 0A1.5 1.5 0 1 1 17 6.5 1.5 1.5 0 0 1 15.5 8zM12 18.5c-2.9 0-5.4-1.9-6.2-4.5h2.1c.7 1.5 2.3 2.5 4.1 2.5s3.4-1 4.1-2.5h2.1c-.8 2.6-3.3 4.5-6.2 4.5z"/></svg> Feeling/activity</button>
+          </div>
+          <div id="ncLocationRow" class="nc-extra-row hidden">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg>
+            <input type="text" id="ncLocationInput" maxlength="80" placeholder="Add location" aria-label="Location">
+            <button type="button" class="mini-x-inline" id="ncLocationClear" title="Remove location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+          </div>
+          <div id="ncFeelingList" class="feeling-list hidden"></div>
+          <textarea id="ncText" class="nc-text" rows="5" maxlength="2000" placeholder="What's on your mind?" aria-label="Post text"></textarea>
+          <div id="ncPreview" class="composer-preview hidden">
+            <img id="ncPreviewImg" alt="Selected photo">
+            <video id="ncPreviewVideo" class="hidden" controls playsinline preload="metadata"></video>
+            <button type="button" id="ncPreviewRemove" class="mini-x" title="Remove media"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+          </div>
+          <div id="ncSwatchRow" class="swatch-row hidden"></div>
+          <div class="composer-tiles">
+            <button type="button" class="tile-btn" id="ncPhotoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg><span>Gallery</span></button>
+            <button type="button" class="tile-btn" id="ncVideoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg><span>Video</span></button>
+            <button type="button" class="tile-btn" id="ncBgTile"><span class="tile-a">A</span><span>Background</span></button>
+          </div>
+          <input type="file" id="ncPhotoFile" accept="image/*" hidden>
+          <input type="file" id="ncVideoFile" accept="video/*" hidden>
         </div>
       </section>
 
@@ -844,6 +878,37 @@
   </div>
 </div>
 
+<!-- ===================== ট্যাগ পিকার মোডাল ===================== -->
+<div id="tagModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Tag people</h3>
+      <button class="icon-btn" id="tagCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="search-box wide tag-search">
+      <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+      <input type="text" id="tagSearch" placeholder="Search friends…" aria-label="Search friends">
+    </div>
+    <div id="tagList" class="tag-list"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-primary" id="tagDoneBtn">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== শেয়ার শিট (অন্য অ্যাপ / লিংক কপি / রিপোস্ট) ===================== -->
+<div id="shareSheetModal" class="modal hidden">
+  <div class="modal-card share-sheet-card">
+    <div class="modal-head">
+      <h3>Share</h3>
+      <button class="icon-btn" id="shareSheetCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <button type="button" class="share-opt" id="shareNativeBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg><span>Share to other apps</span></button>
+    <button type="button" class="share-opt" id="shareCopyBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg><span>Copy link</span></button>
+    <button type="button" class="share-opt" id="shareRepostBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="translate(24 0) scale(-1 1)"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></g></svg><span>Repost to your timeline</span></button>
+  </div>
+</div>
+
 <!-- ===================== রিপোর্ট মোডাল ===================== -->
 <div id="reportModal" class="modal hidden">
   <div class="modal-card">
@@ -889,11 +954,12 @@
 <div id="reelModal" class="modal hidden">
   <div class="modal-card">
     <div class="modal-head">
-      <h3>Upload a reel</h3>
+      <h3>New reel</h3>
       <button class="icon-btn" id="reelCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
     </div>
     <form id="reelForm" class="modal-form">
       <p class="about-text" id="reelFileName"></p>
+      <video id="reelPreview" class="reel-preview hidden" controls playsinline></video>
       <label>Caption (optional)
         <textarea id="reelCaption" rows="3" maxlength="2000" placeholder="Write a caption…"></textarea>
       </label>
