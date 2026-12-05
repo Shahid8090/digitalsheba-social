@@ -23,6 +23,32 @@
     configured ? CFG.SUPABASE_ANON_KEY : "placeholder-anon-key"
   );
 
+  // সেশন পাহারা: নিজে লগআউট না করে SIGNED_OUT এলে (সেশন মেয়াদোত্তীর্ণ/বাতিল)
+  // অ্যাপ খোলা থাকলে অথ স্ক্রিনে ফেরত পাঠাই + বার্তা দেখাই।
+  var userInitiatedLogout = false;
+  sb.auth.onAuthStateChange(function (event) {
+    if (event !== "SIGNED_OUT") return;
+    if (typeof state === "undefined" || !state || !state.me || userInitiatedLogout) return;
+    try { teardownCallOnExit(); } catch (e) { /* noop */ }
+    try { stopChat(); } catch (e) { /* noop */ }
+    if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
+    if (typeof feedVideoObserver !== "undefined" && feedVideoObserver) {
+      try { feedVideoObserver.disconnect(); } catch (e) { /* noop */ }
+      feedVideoObserver = null;
+    }
+    state.user = null; state.me = null;
+    state.following = new Set(); state.friends = new Set();
+    state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
+    state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    state.chatPeer = null;
+    document.body.classList.remove("chat-open");
+    $("appView").classList.add("hidden");
+    $("bootLoader").classList.add("hidden");
+    $("authView").classList.remove("hidden");
+    showAuthTab("login");
+    toast("Your session has expired — please log in again", "error");
+  });
+
   // ---------------- DOM হেল্পার ----------------
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -42,7 +68,7 @@
     var then = new Date(iso).getTime();
     var diff = Math.floor((Date.now() - then) / 1000);
     if (isNaN(diff) || diff < 0) diff = 0;
-    if (diff < 45) return "Just now";
+    if (diff < 60) return "Just now";
     if (diff < 3600) return Math.max(1, Math.floor(diff / 60)) + "m";
     if (diff < 86400) return Math.floor(diff / 3600) + "h";
     if (diff < 86400 * 7) return Math.floor(diff / 86400) + "d";
@@ -68,6 +94,46 @@
     var d = parseDateOnly(s) || new Date(s);
     if (isNaN(d.getTime())) return "";
     return d.getDate() + " " + MONTH_NAMES[d.getMonth()] + " " + d.getFullYear();
+  }
+
+  // চ্যাটের দিন-বিভাজকের লেবেল: Today / Yesterday / 5 December 2026
+  function dayLabel(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var startOf = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    var diffDays = Math.round((startOf(new Date()) - startOf(d)) / 86400000);
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    return fmtFullDate(iso);
+  }
+  function dayKey(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+  }
+
+  // এস্কেপ করা লেখায় URL লিংক করি (সবসময় esc-এর পরে চালাই — XSS-নিরাপদ)
+  function richTextHtml(text) {
+    return esc(text).replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi, function (m) {
+      var href = /^https?:\/\//i.test(m) ? m : "https://" + m;
+      return '<a class="text-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + m + "</a>";
+    });
+  }
+  // লম্বা লেখা ভাঁজ করে "See more" দিই (FB-ধাঁচে, জায়গাতেই খোলে)
+  function setCollapsibleText(elm, text, limit) {
+    if (!elm) return;
+    text = text || "";
+    elm.innerHTML = "";
+    if (text.length <= limit) { elm.innerHTML = richTextHtml(text); return; }
+    var head = document.createElement("span");
+    head.innerHTML = richTextHtml(text.slice(0, limit)) + "… ";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "see-more-btn";
+    btn.textContent = "See more";
+    btn.addEventListener("click", function () { elm.innerHTML = richTextHtml(text); });
+    elm.appendChild(head);
+    elm.appendChild(btn);
   }
 
   function toast(msg, type) {
@@ -211,6 +277,19 @@
     for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].type === type) return REACTIONS[i];
     return REACTIONS[0];
   }
+  // আসল ইমোজি গ্লিফ — পিকার ও গোনা সংখ্যায় FB-এর আধুনিক চকচকে রিঅ্যাকশন মুখ
+  var REACTION_EMOJI = {
+    like: "\uD83D\uDC4D",   // 👍
+    love: "\u2764\uFE0F",   // ❤️
+    haha: "\uD83D\uDE06",   // 😆
+    wow: "\uD83D\uDE2E",    // 😮
+    sad: "\uD83D\uDE22",    // 😢
+    angry: "\uD83D\uDE21",  // 😡
+  };
+  function reactionEmojiHtml(type, px) {
+    return '<span class="reaction-emoji" style="font-size:' + (px || 20) + 'px">' +
+      (REACTION_EMOJI[type] || REACTION_EMOJI.like) + "</span>";
+  }
   // পূর্ণরঙা রিঅ্যাকশন মুখ — FB স্টাইলে আঁকা SVG (currentColor নয়, নির্দিষ্ট রং)
   var FACE_DARK = "#4e3400";
   function reactionSvg(type, size) {
@@ -258,7 +337,7 @@
     var types = Object.keys(counts || {}).filter(function (t) { return counts[t] > 0; });
     types.sort(function (a, b) { return counts[b] - counts[a]; });
     types = types.slice(0, 3);
-    var icons = types.map(function (t) { return reactionSvg(t, 18); }).join("");
+    var icons = types.map(function (t) { return reactionEmojiHtml(t, 15); }).join("");
     return '<span class="react-icons">' + icons + '</span><span class="react-total">' + esc(bn(total)) + "</span>";
   }
   function paintReactStat(p, span) {
@@ -288,15 +367,17 @@
     stats.classList.toggle("hidden", !any);
   }
 
-  // রিঅ্যাকশন বাছাই পপআপ — একটাই গ্লোবাল এলিমেন্ট, সব বাটন ভাগ করে নেয়
-  var pickerEl = null, pickerCb = null, pickerAnchor = null, pickerCloseTimer = null;
+  // রিঅ্যাকশন বাছাই পপআপ — একটাই গ্লোবাল এলিমেন্ট, সব বাটন ভাগ করে নেয়।
+  // FB-আচরণ: একবার খুললে ল্যাচ হয়ে থাকে — আঙুল/মাউস ছাড়লেও বন্ধ হয় না;
+  // রিঅ্যাকশনে ট্যাপ করলে বেছে নিয়ে বন্ধ হয়, বাইরে ট্যাপ করলে না বেছেই বন্ধ হয়।
+  var pickerEl = null, pickerCb = null, pickerAnchor = null;
   function ensurePicker() {
     if (pickerEl) return pickerEl;
     pickerEl = el("div", "reaction-picker hidden");
     REACTIONS.forEach(function (r) {
       var b = el("button", "reaction-pick");
       b.type = "button";
-      b.innerHTML = reactionSvg(r.type, 34);
+      b.innerHTML = reactionEmojiHtml(r.type, 30);
       b.title = r.label;
       b.setAttribute("aria-label", r.label);
       b.addEventListener("click", function (ev) {
@@ -307,27 +388,20 @@
       });
       pickerEl.appendChild(b);
     });
-    pickerEl.addEventListener("pointerenter", function () { clearTimeout(pickerCloseTimer); });
-    pickerEl.addEventListener("pointerleave", function () { scheduleClosePicker(); });
     document.body.appendChild(pickerEl);
     return pickerEl;
   }
   function openPicker(anchor, cb) {
     ensurePicker();
     pickerCb = cb; pickerAnchor = anchor;
-    clearTimeout(pickerCloseTimer);
     pickerEl.classList.remove("hidden");
     var r = anchor.getBoundingClientRect();
-    var pw = pickerEl.offsetWidth || 260, ph = pickerEl.offsetHeight || 52;
+    var pw = pickerEl.offsetWidth || 264, ph = pickerEl.offsetHeight || 54;
     var left = Math.min(Math.max(6, r.left), Math.max(6, window.innerWidth - pw - 6));
     var top = r.top - ph - 8;
-    if (top < 6) top = r.bottom + 8;
+    if (top < 6) top = Math.min(r.bottom + 8, window.innerHeight - ph - 6);
     pickerEl.style.left = left + "px";
     pickerEl.style.top = top + "px";
-  }
-  function scheduleClosePicker() {
-    clearTimeout(pickerCloseTimer);
-    pickerCloseTimer = setTimeout(closePicker, 350);
   }
   function closePicker() {
     if (pickerEl) pickerEl.classList.add("hidden");
@@ -342,7 +416,43 @@
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closePicker(); });
   window.addEventListener("scroll", function () { closePicker(); }, true);
 
-  // রিঅ্যাকশন বাটনের আচরণ: ক্লিক = টগল, হোভার (ডেস্কটপ) / লং-প্রেস (মোবাইল) = পিকার
+  // ---------------- পপওভার (পোস্ট ••• / কমেন্ট ••• / মেসেজ ••• / অ্যাটাচ মেনু) ----------------
+  // সব পপওভার বন্ধ — বাইরে পয়েন্টার-ডাউন / স্ক্রল / Escape-এ ডাকা হয়
+  function hideAllPopovers() {
+    document.querySelectorAll(".post-menu-list:not(.hidden)").forEach(function (m) { m.classList.add("hidden"); });
+    var am = $("chatAttachMenu");
+    if (am) am.classList.add("hidden");
+  }
+  // পপওভার খুলে fixed অবস্থানে ভিউপোর্টের ভেতরে বসাই — কার্ডের overflow:hidden-এও কাটে না
+  function placePopover(list, btn) {
+    document.querySelectorAll(".post-menu-list").forEach(function (m) { if (m !== list) m.classList.add("hidden"); });
+    list.classList.remove("hidden");
+    list.style.position = "fixed";
+    list.style.zIndex = "195";
+    var r = btn.getBoundingClientRect();
+    var w = list.offsetWidth || 190, h = list.offsetHeight || 160;
+    var left = Math.min(Math.max(6, r.right - w), Math.max(6, window.innerWidth - w - 6));
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - 6) top = Math.max(6, r.top - h - 6);
+    list.style.left = left + "px";
+    list.style.top = top + "px";
+    list.style.right = "auto";
+  }
+  function togglePopover(list, btn) {
+    if (list.classList.contains("hidden")) placePopover(list, btn);
+    else list.classList.add("hidden");
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (ev.target.closest(".post-menu-list") || ev.target.closest(".post-menu-btn") ||
+        ev.target.closest(".comment-menu-btn") || ev.target.closest(".msg-menu-btn") ||
+        ev.target.closest(".chat-attach-wrap")) return;
+    hideAllPopovers();
+  });
+  window.addEventListener("scroll", function () { hideAllPopovers(); }, true);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") hideAllPopovers(); });
+
+  // রিঅ্যাকশন বাটনের আচরণ: ক্লিক = টগল, হোভার (ডেস্কটপ) / লং-প্রেস (মোবাইল) = পিকার।
+  // পিকার ল্যাচড — ছাড়লেই বন্ধ হয় না; বাইরে ট্যাপ/ক্লিক বা বাছাই করলেই বন্ধ হয়।
   function attachReactionPress(btn, handlers) {
     var hoverTimer = null, pressTimer = null, suppressUntil = 0;
     btn.addEventListener("pointerenter", function (ev) {
@@ -351,9 +461,9 @@
       hoverTimer = setTimeout(function () { openPicker(btn, handlers.onPick); }, 600);
     });
     btn.addEventListener("pointerleave", function () {
+      // শুধু টাইমার বাতিল — পিকার খোলা থাকলে ল্যাচডই থাকে (FB-আচরণ)
       clearTimeout(hoverTimer);
       clearTimeout(pressTimer);
-      if (pickerAnchor === btn) scheduleClosePicker();
     });
     btn.addEventListener("pointerdown", function (ev) {
       if (ev.pointerType === "mouse") return;
@@ -368,7 +478,9 @@
     btn.addEventListener("pointercancel", function () { clearTimeout(pressTimer); });
     btn.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
     btn.addEventListener("click", function (ev) {
+      // লং-প্রেসের ঠিক পরের ক্লিক গিলে ফেলি — পিকার ল্যাচড থাকে, টগল হয় না
       if (Date.now() < suppressUntil) { ev.preventDefault(); ev.stopPropagation(); return; }
+      if (pickerAnchor === btn) closePicker(); // পিকার খোলা থাকলে বাটনে সাধারণ ক্লিকে বন্ধ + টগল
       handlers.onToggle();
     });
   }
@@ -522,6 +634,18 @@
     }
   });
 
+  // পাসওয়ার্ড দেখানো/লুকানো (চোখ বাটন) — লগইন, সাইনআপ ও Security পেজে
+  document.querySelectorAll("[data-pw-toggle]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var inp = $(b.getAttribute("data-pw-toggle"));
+      if (!inp) return;
+      var show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      b.classList.toggle("on", show);
+      b.title = show ? "Hide password" : "Show password";
+    });
+  });
+
   function setAuthMsg(msg, ok) {
     var m = $("authMsg");
     m.textContent = msg;
@@ -634,16 +758,17 @@
   }
 
   async function enterApp(user) {
+    userInitiatedLogout = false;
     state.user = user;
     try {
       state.me = await ensureProfile(user);
     } catch (e) {
+      // প্রোফাইল না এলে বুট-লোডারে আটকে না থেকে অথ স্ক্রিনে ফেরত যাই
+      $("bootLoader").classList.add("hidden");
+      $("authView").classList.remove("hidden");
       toast("Couldn't load profile: " + errMsg(e), "error");
       return;
     }
-    $("authView").classList.add("hidden");
-    $("bootLoader").classList.add("hidden");
-    $("appView").classList.remove("hidden");
     paintMe();
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
@@ -651,7 +776,9 @@
     await loadBlockSets();
     await refreshSaved();
     startPresence();
-    // বুট/লগইনের সময় ঠিকানা বারের রাউট থাকলে সেই ভিউই খুলি (রিফ্রেশে হোমে যায় না)
+    // বুট/লগইনের সময় ঠিকানা বারের রাউট থাকলে সেই ভিউই খুলি (রিফ্রেশে হোমে যায় না)।
+    // গুরুত্বপূর্ণ: রাউট প্রয়োগের আগে অ্যাপ দেখাই না — নইলে রিফ্রেশে আগে ফিড
+    // ঝলক দেখিয়ে তারপর আসল পেজে লাফ দেয় (ফ্লিকার)।
     var initial = pendingRoute || parseHashRoute();
     pendingRoute = null;
     if (initial && initial.page !== "feed") {
@@ -661,6 +788,10 @@
     } else {
       navTo("feed");
     }
+    // রাউট বসে গেছে — এখনই প্রথমবার অ্যাপটি দৃশ্যমান করি, সরাসরি ঠিক পেজে
+    $("authView").classList.add("hidden");
+    $("bootLoader").classList.add("hidden");
+    $("appView").classList.remove("hidden");
     refreshBadges();
     loadContacts();
   }
@@ -681,8 +812,12 @@
   }
 
   async function doLogout() {
+    userInitiatedLogout = true;
     teardownCallOnExit();
+    document.body.classList.remove("chat-open");
+    stopChatViewportFit();
     stopChat();
+    if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
     if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
     await sb.auth.signOut();
     state.user = null; state.me = null; state.following = new Set();
@@ -690,6 +825,7 @@
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
     $("appView").classList.add("hidden");
     $("authView").classList.remove("hidden");
+    userInitiatedLogout = false;
   }
   $("logoutBtnSide").addEventListener("click", doLogout);
   $("logoutBtnSettings").addEventListener("click", doLogout);
@@ -732,6 +868,13 @@
   function navTo(page, param, skipRoute) {
     state.page = page;
     if (page !== "reels") pauseAllReels();
+    // পেজ ছাড়ার সময় ফিড-ভিডিওগুলো observer থেকে ছাড়ি (পুরনো DOM ধরে রাখা রোধ)
+    if (feedVideoObserver) {
+      document.querySelectorAll("video.post-video").forEach(function (v) {
+        try { feedVideoObserver.unobserve(v); } catch (e) { /* noop */ }
+        try { v.pause(); } catch (e) { /* noop */ }
+      });
+    }
     PAGES.forEach(function (p) {
       $("page-" + p).classList.toggle("hidden", p !== page);
     });
@@ -759,6 +902,15 @@
     else if (page === "account") loadAccountPage();
     else if (page === "gallery") loadGallery();
     else if (page === "reels") loadReels();
+    // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
+    // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
+    if (page === "messages" && state.chatPeer) {
+      document.body.classList.add("chat-open");
+      startChatViewportFit();
+    } else if (page !== "messages") {
+      document.body.classList.remove("chat-open");
+      stopChatViewportFit();
+    }
     // ঠিকানা বারে রাউট মেলাই — রিফ্রেশ/ব্যাক করলে এই ভিউই ফিরে আসে
     if (!skipRoute) {
       var r = routeFor(page, param);
@@ -837,10 +989,10 @@
 
   // লগইন ছাড়া আইনি পেজ (অথ স্ক্রিনের ফুটার লিংক থেকে)
   function showGuestLegal(param) {
+    navTo("legal", param || "terms", true);
     $("authView").classList.add("hidden");
     $("bootLoader").classList.add("hidden");
     $("appView").classList.remove("hidden");
-    navTo("legal", param || "terms", true);
   }
 
   document.addEventListener("click", function (ev) {
@@ -952,6 +1104,7 @@
         x.innerHTML = followLabel(on);
         x.className = "btn " + (on ? "btn-light" : "btn-primary") + " follow-toggle";
       });
+      refreshFriends(); // পারস্পরিক ফলো বদলালে বন্ধু-তালিকাও হালনাগাদ রাখি
       if (state.page === "profile" && state.profileId === id) loadProfileCounts(id);
     });
   });
@@ -1052,19 +1205,32 @@
     if (!confirm("Remove this friend? You will also unfollow each other.")) return;
     try {
       var me = state.me.id;
-      await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
-      await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
-      await sb.from("friend_requests").delete()
+      var d1 = await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
+      if (d1.error) throw d1.error;
+      var d2 = await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
+      if (d2.error) throw d2.error;
+      var d3 = await sb.from("friend_requests").delete()
         .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
             ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
+      if (d3.error) throw d3.error;
       toast("Friend removed");
     } catch (e) {
       toast(errMsg(e), "error");
     }
     afterFriendChange();
   }
+  // অ্যাকশন চলাকালে ট্রিগার বাটন নিষ্ক্রিয় রাখি (ডাবল-ক্লিক/ডাবল-সাবমিট রোধ)
+  function guardBtn(btn, promise) {
+    if (!btn || !promise || !promise.then) return promise;
+    btn.disabled = true;
+    function done() { btn.disabled = false; }
+    promise.then(done, done);
+    return promise;
+  }
+
   // বন্ধু-সংক্রান্ত যেকোনো বদলের পর স্টেট ও বর্তমান পেজ রিফ্রেশ
   function afterFriendChange() {
+    state._mutualCache = {};
     refreshFollowing().then(function () {
       return refreshFriends();
     }).then(function () {
@@ -1078,29 +1244,29 @@
   // বন্ধু-অ্যাকশনের ডেলিগেটেড হ্যান্ডলার (মানুষ পেজ, নোটিফিকেশন, প্রোফাইল)
   document.addEventListener("click", function (ev) {
     var add = ev.target.closest("[data-friend-add]");
-    if (add) { sendFriendRequest(add.getAttribute("data-friend-add")); return; }
+    if (add) { guardBtn(add, sendFriendRequest(add.getAttribute("data-friend-add"))); return; }
     var acc = ev.target.closest("[data-req-accept]");
-    if (acc) { acceptFriendRequest(state.friendReqById[acc.getAttribute("data-req-accept")]); return; }
+    if (acc) { guardBtn(acc, acceptFriendRequest(state.friendReqById[acc.getAttribute("data-req-accept")])); return; }
     var dec = ev.target.closest("[data-req-decline]");
-    if (dec) { declineFriendRequest(state.friendReqById[dec.getAttribute("data-req-decline")]); return; }
+    if (dec) { guardBtn(dec, declineFriendRequest(state.friendReqById[dec.getAttribute("data-req-decline")])); return; }
     var nacc = ev.target.closest("[data-notif-accept]");
     if (nacc) {
       var req = state.friendReqIn[nacc.getAttribute("data-notif-accept")];
-      if (req) acceptFriendRequest(req);
+      if (req) guardBtn(nacc, acceptFriendRequest(req));
       else { toast("This request is no longer available"); loadNotifications(); }
       return;
     }
     var ndec = ev.target.closest("[data-notif-decline]");
     if (ndec) {
       var req2 = state.friendReqIn[ndec.getAttribute("data-notif-decline")];
-      if (req2) declineFriendRequest(req2);
+      if (req2) guardBtn(ndec, declineFriendRequest(req2));
       else { toast("This request is no longer available"); loadNotifications(); }
       return;
     }
     var unf = ev.target.closest("[data-unfriend]");
-    if (unf) { unfriend(unf.getAttribute("data-unfriend")); return; }
+    if (unf) { guardBtn(unf, unfriend(unf.getAttribute("data-unfriend"))); return; }
     var unb = ev.target.closest("[data-unblock]");
-    if (unb) { unblockUser(unb.getAttribute("data-unblock")); return; }
+    if (unb) { guardBtn(unb, unblockUser(unb.getAttribute("data-unblock"))); return; }
   });
 
   // ---------------- ব্লক ----------------
@@ -1124,11 +1290,14 @@
       if (ins.error) throw ins.error;
       // ব্লক মানেই বন্ধুত্ব/ফলো/অনুরোধ সব শেষ
       var me = state.me.id;
-      await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
-      await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
-      await sb.from("friend_requests").delete()
+      var b1 = await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
+      if (b1.error) throw b1.error;
+      var b2 = await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
+      if (b2.error) throw b2.error;
+      var b3 = await sb.from("friend_requests").delete()
         .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
             ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
+      if (b3.error) throw b3.error;
       await loadBlockSets();
       await refreshFollowing();
       await refreshFriends();
@@ -1306,21 +1475,37 @@
     return enrichPosts((r.data || []).map(normalizePost));
   }
 
+  var feedSeq = 0;
   async function loadFeed() {
     loadStories();
+    var seq = ++feedSeq;
     $("feedLoading").classList.remove("hidden");
     $("feedEmpty").classList.add("hidden");
     try {
       var ids = [state.me.id].concat(Array.from(state.following));
       var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p); });
+      if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
       var wrap = $("feedList");
+      releaseFeedVideos(wrap);
       wrap.innerHTML = "";
       if (posts.length === 0) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
         posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p); });
-        if (posts.length > 0) {
-          var note = el("div", "card");
-          note.innerHTML = icon("globe", 18) + " <b>Recent posts from everyone</b> — follow people to see their posts first in your feed.";
+        if (seq !== feedSeq) return;
+        var bannerOff = false;
+        try { bannerOff = localStorage.getItem("ds_feed_banner_dismissed") === "1"; } catch (e) { /* noop */ }
+        // × দিয়ে বন্ধ করা যায় (localStorage-তে থাকে); ≥৩ জনকে ফলো করলে আর দেখায় না
+        if (posts.length > 0 && !bannerOff && state.following.size < 3) {
+          var note = el("div", "card feed-note");
+          note.innerHTML = icon("globe", 18) + " <span><b>Recent posts from everyone</b> — follow people to see their posts first in your feed.</span>";
+          var noteX = el("button", "feed-note-x");
+          noteX.type = "button"; noteX.title = "Dismiss";
+          noteX.innerHTML = icon("close", 16);
+          noteX.addEventListener("click", function () {
+            try { localStorage.setItem("ds_feed_banner_dismissed", "1"); } catch (e) { /* noop */ }
+            note.remove();
+          });
+          note.appendChild(noteX);
           wrap.appendChild(note);
         }
       }
@@ -1387,29 +1572,42 @@
     row.innerHTML = "";
     var myGroup = null;
     storyGroups.forEach(function (g) { if (g.user.id === state.me.id) myGroup = g; });
-    // নিজের টাইল — সবসময় প্রথমে
-    var mine = el("button", "story-tile");
+    // নিজের কার্ড — সবসময় প্রথমে (FB ধাঁচে: উপরে ছবি, নিচে সাদা অংশে + বাটন ও লেবেল)
+    var mine = el("button", "story-card story-card-create");
+    mine.type = "button";
+    var myCover = myGroup
+      ? myGroup.stories[myGroup.stories.length - 1].image_url
+      : (state.me && state.me.avatar_url) || null;
+    var photoHtml = myCover
+      ? '<img class="story-create-img" src="' + esc(myCover) + '" alt="">'
+      : '<span class="story-create-fallback">' + esc(state.me && state.me.name ? state.me.name.trim().charAt(0).toUpperCase() : "?") + "</span>";
+    mine.innerHTML =
+      '<span class="story-create-photo">' + photoHtml + "</span>" +
+      '<span class="story-create-bottom">' +
+        '<span class="story-add-badge">' + icon("plus", 18) + "</span>" +
+        '<span class="story-create-label">' + (myGroup ? "Your story" : "Create story") + "</span>" +
+      "</span>";
     if (myGroup) {
-      mine.innerHTML = '<span class="story-ring">' + avatarHTML(state.me) +
-        '<span class="story-add-badge">' + icon("plus", 13) + "</span></span>" +
-        '<span class="story-label">Your story</span>';
       mine.addEventListener("click", function (ev) {
         if (ev.target.closest(".story-add-badge")) { $("storyFile").click(); return; }
         var gi = storyGroups.indexOf(myGroup);
         if (gi !== -1) openStoryViewer(gi);
       });
     } else {
-      mine.innerHTML = '<span class="story-ring viewed">' + avatarHTML(state.me) +
-        '<span class="story-add-badge">' + icon("plus", 13) + "</span></span>" +
-        '<span class="story-label">Create story</span>';
       mine.addEventListener("click", function () { $("storyFile").click(); });
     }
     row.appendChild(mine);
+    // অন্যদের কার্ড — কভার = সর্বশেষ স্টোরির ছবি, উপরে-বামে রিংসহ অবতার, নিচে নাম
     storyGroups.forEach(function (g, gi) {
       if (g.user.id === state.me.id) return;
-      var tile = el("button", "story-tile");
-      tile.innerHTML = '<span class="story-ring' + (g.viewedAll ? " viewed" : "") + '">' + avatarHTML(g.user) + "</span>" +
-        '<span class="story-label">' + esc((g.user.name || "User").split(" ")[0]) + "</span>";
+      var latest = g.stories[g.stories.length - 1];
+      var tile = el("button", "story-card" + (g.viewedAll ? " viewed" : ""));
+      tile.type = "button";
+      tile.innerHTML =
+        '<img class="story-card-cover" src="' + esc(latest.image_url) + '" alt="">' +
+        '<span class="story-card-scrim"></span>' +
+        '<span class="story-card-avatar">' + avatarHTML(g.user) + "</span>" +
+        '<span class="story-card-name">' + esc(g.user.name || "User") + "</span>";
       tile.addEventListener("click", function () { openStoryViewer(gi); });
       row.appendChild(tile);
     });
@@ -1495,14 +1693,19 @@
     if (mineStory) {
       try {
         var vr = await sb.from("story_views").select("viewer_id").eq("story_id", s.id);
+        // অপেক্ষার মধ্যে অন্য স্টোরিতে চলে গেলে এই (পুরনো) ফল বাতিল
+        if (!storyViewState) return;
+        var curG = storyGroups[storyViewState.gi];
+        if (!curG || !curG.stories[storyViewState.si] || curG.stories[storyViewState.si].id !== s.id) return;
         var n = (vr.data || []).length;
         foot.appendChild(el("span", null, "Seen by " + bn(n)));
       } catch (e) { /* ঐচ্ছিক */ }
       var del = el("button", "btn btn-light", "Delete story");
       del.addEventListener("click", async function (ev) {
         ev.stopPropagation();
+        del.disabled = true;
         var d = await sb.from("stories").delete().eq("id", s.id).eq("user_id", state.me.id);
-        if (d.error) { toast(errMsg(d.error), "error"); return; }
+        if (d.error) { toast(errMsg(d.error), "error"); del.disabled = false; return; }
         g.stories.splice(storyViewState.si, 1);
         if (!g.stories.length) {
           storyGroups.splice(storyViewState.gi, 1);
@@ -1528,6 +1731,10 @@
         if (allViewed) g.viewedAll = true;
       } catch (e) { /* ঐচ্ছিক */ }
     }
+    // টাইমার বসানোর আগে নিশ্চিত হই এখনো এই স্টোরিতেই আছি (নইলে দ্বিগুণ টাইমার চলত)
+    if (!storyViewState) return;
+    var curG2 = storyGroups[storyViewState.gi];
+    if (!curG2 || !curG2.stories[storyViewState.si] || curG2.stories[storyViewState.si].id !== s.id) return;
     if (storyViewState.timer) clearTimeout(storyViewState.timer);
     storyViewState.timer = setTimeout(storyAdvance, 5000);
   }
@@ -1537,6 +1744,7 @@
 
   async function loadSinglePost(postId) {
     var wrap = $("singlePostWrap");
+    releaseFeedVideos(wrap);
     wrap.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("posts").select(POST_SELECT).eq("id", postId).maybeSingle();
@@ -1579,12 +1787,41 @@
       '<button type="button" class="shared-embed-head">' + avatarHTML(oa) +
       '<span><span class="post-author-name">' + nameHtml(oa) + "</span><br>" +
       '<span class="post-sub">' + esc(timeAgo(orig.created_at)) + " · " + icon(audienceIconName(orig.visibility), 12) + "</span></span></button>";
-    if (orig.content) inner += '<div class="post-content">' + esc(orig.content) + "</div>";
+    if (orig.content) inner += '<div class="post-content">' + richTextHtml(orig.content) + "</div>";
     if (orig.image_url) inner += '<img class="post-image" src="' + esc(orig.image_url) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(orig.image_url) + '">';
     if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '" controls preload="metadata" playsinline></video>';
     inner += '<div class="shared-embed-stats">' + reactionSummaryHtml(orig.reactionCounts, orig.likeCount) +
       '<span>' + esc(countsText(orig)) + "</span></div></div>";
     return inner;
+  }
+
+  // ফিড/প্রোফাইল ভিডিও: ≥৫০% দেখা গেলে নিঃশব্দে অটোপ্লে, সরে গেলে পজ (FB-ধাঁচে)
+  var feedVideoObserver = null;
+  function observeFeedVideo(vid) {
+    if (!vid || !("IntersectionObserver" in window)) return;
+    vid.muted = true;
+    if (!feedVideoObserver) {
+      feedVideoObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          var v = en.target;
+          if (en.intersectionRatio >= 0.5) {
+            v.muted = true;
+            var pr = v.play();
+            if (pr && pr.catch) pr.catch(function () { /* autoplay আটকালে নীরব */ });
+          } else {
+            try { v.pause(); } catch (e) { /* noop */ }
+          }
+        });
+      }, { threshold: [0, 0.5, 1] });
+    }
+    feedVideoObserver.observe(vid);
+  }
+  // তালিকা ফের আঁকার আগে পুরনো ভিডিওগুলো observer থেকে ছাড়ি (মেমরি লিক রোধ)
+  function releaseFeedVideos(container) {
+    if (!feedVideoObserver || !container) return;
+    container.querySelectorAll("video").forEach(function (v) {
+      try { feedVideoObserver.unobserve(v); } catch (e) { /* noop */ }
+    });
   }
 
   function postCard(p) {
@@ -1638,22 +1875,27 @@
     if (mine) {
       var delItem = el("button", "danger");
       delItem.innerHTML = icon("trash", 18) + " Delete post";
-      delItem.addEventListener("click", function () { deletePost(p.id, card); });
+      delItem.addEventListener("click", function () {
+        menuList.classList.add("hidden");
+        delItem.disabled = true;
+        deletePost(p.id, card).then(
+          function () { delItem.disabled = false; },
+          function () { delItem.disabled = false; });
+      });
       menuList.appendChild(delItem);
     }
     menuBtn.addEventListener("click", function (ev) {
       ev.stopPropagation();
-      document.querySelectorAll(".post-menu-list").forEach(function (m) { if (m !== menuList) m.classList.add("hidden"); });
-      menuList.classList.toggle("hidden");
+      togglePopover(menuList, menuBtn);
     });
-    document.addEventListener("click", function () { menuList.classList.add("hidden"); });
     menu.appendChild(menuBtn); menu.appendChild(menuList);
     head.appendChild(menu);
     card.appendChild(head);
 
     if (p.content) {
-      var body = el("div", "post-content", p.content);
+      var body = el("div", "post-content");
       body.setAttribute("data-post-content", "");
+      setCollapsibleText(body, p.content, 450);
       card.appendChild(body);
     }
     if (p.image_url) {
@@ -1669,6 +1911,7 @@
       vid.preload = "metadata";
       vid.setAttribute("playsinline", "");
       card.appendChild(vid);
+      observeFeedVideo(vid);
     }
     if (p.shared_post_id) {
       var embedWrap = el("div");
@@ -1681,6 +1924,8 @@
       var embedImg = embedNode.querySelector("[data-lightbox]");
       if (embedImg) embedImg.addEventListener("click", function () { openLightbox(embedImg.getAttribute("data-lightbox")); });
       card.appendChild(embedNode);
+      var embedVid = embedNode.querySelector("video.post-video");
+      if (embedVid) observeFeedVideo(embedVid);
     }
 
     var stats = el("div", "post-stats");
@@ -1703,8 +1948,8 @@
     likeBtn.setAttribute("data-like-btn", "");
     paintReactionButton(likeBtn, p.myReaction, 20);
     attachReactionPress(likeBtn, {
-      onToggle: function () { setPostReaction(p, p.myReaction ? null : "like", card); },
-      onPick: function (type) { setPostReaction(p, type, card); },
+      onToggle: function () { setPostReaction(p, p.myReaction ? null : "like", card, likeBtn); },
+      onPick: function (type) { setPostReaction(p, type, card, likeBtn); },
     });
     var cmtBtn = el("button", "post-action");
     cmtBtn.innerHTML = icon("comment", 20) + "<span>Comment</span>";
@@ -1726,11 +1971,15 @@
     return card;
   }
 
-  // রিঅ্যাকশন বাটনের চেহারা: আমার রিঅ্যাকশন থাকলে তার আইকন + রঙিন নাম
+  // রিঅ্যাকশন বাটনের চেহারা: Like হলে ভেক্টর থাম্ব (FB-ধাঁচে), অন্য রিঅ্যাকশনে
+  // আসল ইমোজি গ্লিফ + রঙিন নাম (FB মোবাইলের মতো)
   function paintReactionButton(btn, myType, size) {
     if (myType) {
       var m = reactionMeta(myType);
-      btn.innerHTML = reactionSvg(myType, size || 20) + "<span>" + m.label + "</span>";
+      var glyph = myType === "like"
+        ? reactionSvg("like", size || 20)
+        : reactionEmojiHtml(myType, Math.round((size || 20) * 0.95));
+      btn.innerHTML = glyph + "<span>" + m.label + "</span>";
       btn.style.color = m.color;
       btn.classList.add("reacted");
     } else {
@@ -1741,9 +1990,10 @@
   }
 
   // পোস্টে আমার রিঅ্যাকশন সেট/বদল/তুলে নিই (newType null = সরিয়ে ফেলি)
-  async function setPostReaction(p, newType, card) {
+  async function setPostReaction(p, newType, card, btn) {
     var prevType = p.myReaction;
     if (prevType === newType) return;
+    if (btn) btn.disabled = true;
     // আশাবাদী হালনাগাদ
     if (prevType) { p.reactionCounts[prevType]--; p.likeCount--; }
     if (newType) { p.reactionCounts[newType] = (p.reactionCounts[newType] || 0) + 1; p.likeCount++; }
@@ -1771,6 +2021,7 @@
       paintPostReaction(card, p);
       toast(errMsg(e), "error");
     }
+    if (btn) btn.disabled = false;
   }
   function paintPostReaction(card, p) {
     if (!card) return;
@@ -1811,7 +2062,7 @@
         var row = el("button", "menu-user-row reactor-row");
         row.innerHTML = avatarHTML(prof) +
           '<span class="menu-user-meta"><b>' + nameHtml(prof) + "</b><small>@" + esc(prof.username || "") + "</small></span>" +
-          reactionSvg(x.type || "like", 24);
+          '<span class="reactor-emoji">' + reactionEmojiHtml(x.type || "like", 22) + "</span>";
         row.addEventListener("click", function () {
           $("reactorsModal").classList.add("hidden");
           navTo("profile", prof.id);
@@ -1880,10 +2131,11 @@
         p.content = text; p.visibility = vis; p.is_edited = true;
         if (card) {
           var body = card.querySelector("[data-post-content]");
-          if (body) body.textContent = text;
+          if (body) setCollapsibleText(body, text, 450);
           else if (text) {
             // আগে টেক্সট ছিল না — হেডারের পর নতুন করে বসাই
-            var nb = el("div", "post-content", text);
+            var nb = el("div", "post-content");
+            setCollapsibleText(nb, text, 450);
             nb.setAttribute("data-post-content", "");
             var headEl = card.querySelector(".post-head");
             if (headEl && headEl.nextSibling) card.insertBefore(nb, headEl.nextSibling);
@@ -2056,6 +2308,7 @@
   }
   async function loadSaved() {
     var wrap = $("savedList");
+    releaseFeedVideos(wrap);
     wrap.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("saves").select("post_id, created_at")
@@ -2084,6 +2337,7 @@
   // ---------------- স্মৃতি ----------------
   async function loadMemories() {
     var tWrap = $("memoryTodayList"), aWrap = $("memoryAllList");
+    releaseFeedVideos(tWrap); releaseFeedVideos(aWrap);
     tWrap.innerHTML = '<div class="loading-row">Loading…</div>';
     aWrap.innerHTML = "";
     try {
@@ -2181,6 +2435,7 @@
   async function setCommentReaction(c, newType, postId, badgeBtn, reactBtn) {
     var prevType = c.myReaction;
     if (prevType === newType) return;
+    if (reactBtn) reactBtn.disabled = true;
     if (prevType) { c.reactionCounts[prevType]--; c.reactionTotal--; }
     if (newType) { c.reactionCounts[newType] = (c.reactionCounts[newType] || 0) + 1; c.reactionTotal++; }
     c.myReaction = newType;
@@ -2204,6 +2459,7 @@
       paintCommentReaction(c, badgeBtn, reactBtn);
       toast(errMsg(e), "error");
     }
+    if (reactBtn) reactBtn.disabled = false;
   }
   function paintCommentReaction(c, badgeBtn, reactBtn) {
     if (badgeBtn) {
@@ -2213,7 +2469,10 @@
     if (reactBtn) {
       if (c.myReaction) {
         var m = reactionMeta(c.myReaction);
-        reactBtn.innerHTML = reactionSvg(c.myReaction, 14) + "<span>" + m.label + "</span>";
+        var glyph = c.myReaction === "like"
+          ? reactionSvg("like", 14)
+          : reactionEmojiHtml(c.myReaction, 14);
+        reactBtn.innerHTML = glyph + "<span>" + m.label + "</span>";
         reactBtn.style.color = m.color;
       } else {
         reactBtn.innerHTML = "<span>Like</span>";
@@ -2235,7 +2494,8 @@
     var wrap = el("div", "comment-bubble-wrap");
     var bubble = el("div", "comment-bubble");
     bubble.innerHTML = '<div class="c-name">' + nameHtml(author) + '</div>' +
-      '<div class="c-text" data-c-text>' + esc(c.content) + "</div>";
+      '<div class="c-text" data-c-text></div>';
+    setCollapsibleText(bubble.querySelector("[data-c-text]"), c.content, 280);
     wrap.appendChild(bubble);
     var badge = el("button", "c-react-badge");
     badge.type = "button";
@@ -2285,16 +2545,16 @@
         delItem.addEventListener("click", async function () {
           menuList.classList.add("hidden");
           if (!confirm("Delete this comment? Replies to it will also be removed.")) return;
+          delItem.disabled = true;
           var d = await sb.from("comments").delete().eq("id", c.id);
-          if (d.error) { toast(errMsg(d.error), "error"); return; }
+          if (d.error) { toast(errMsg(d.error), "error"); delItem.disabled = false; return; }
           loadComments(postId, area, card);
         });
         menuList.appendChild(delItem);
       }
       menuBtn.addEventListener("click", function (ev) {
         ev.stopPropagation();
-        document.querySelectorAll(".post-menu-list").forEach(function (m) { if (m !== menuList) m.classList.add("hidden"); });
-        menuList.classList.toggle("hidden");
+        togglePopover(menuList, menuBtn);
       });
       menu.appendChild(menuBtn); menu.appendChild(menuList);
       actions.appendChild(menu);
@@ -2345,7 +2605,7 @@
     form.dataset.parentId = c.id;
     form.dataset.parentUserId = c.user_id;
     var chip = form.querySelector("[data-reply-chip]");
-    var input = form.querySelector("input");
+    var input = form.querySelector("textarea");
     if (chip) {
       var txt = chip.querySelector("[data-reply-text]");
       if (txt) txt.innerHTML = "Replying to <b>" + esc((c.profiles || {}).name || "User") + "</b>";
@@ -2361,7 +2621,7 @@
     delete form.dataset.parentId;
     delete form.dataset.parentUserId;
     var chip = form.querySelector("[data-reply-chip]");
-    var input = form.querySelector("input");
+    var input = form.querySelector("textarea");
     if (chip) chip.classList.add("hidden");
     if (input) input.placeholder = "Write a comment…";
   }
@@ -2382,8 +2642,17 @@
     chip.appendChild(chipCancel);
     wrap.appendChild(chip);
     var av = el("span"); av.innerHTML = avatarHTML(state.me);
-    var input = el("input");
-    input.type = "text"; input.placeholder = "Write a comment…"; input.maxLength = 500;
+    var input = el("textarea");
+    input.rows = 1; input.placeholder = "Write a comment…"; input.maxLength = 500;
+    input.setAttribute("aria-label", "Write a comment");
+    // Enter = পাঠাই, Shift+Enter = নতুন লাইন
+    input.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.shiftKey) {
+        ev.preventDefault();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+    });
     var btn = el("button", "btn btn-primary", "Send");
     btn.type = "submit";
     form.appendChild(av); form.appendChild(input); form.appendChild(btn);
@@ -2430,6 +2699,7 @@
     img.classList.remove("hidden");
     vid.classList.add("hidden");
     $("composerPreview").classList.add("hidden");
+    syncPostBtn();
   }
   $("composerFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
@@ -2441,6 +2711,7 @@
     $("composerPreviewImg").classList.remove("hidden");
     $("composerPreviewImg").src = URL.createObjectURL(f);
     $("composerPreview").classList.remove("hidden");
+    syncPostBtn();
   });
   $("composerVideoFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
@@ -2458,8 +2729,18 @@
     vid.src = URL.createObjectURL(f);
     vid.classList.remove("hidden");
     $("composerPreview").classList.remove("hidden");
+    syncPostBtn();
   });
   $("composerRemoveImg").addEventListener("click", function () { clearComposerMedia(); });
+
+  // Post বাটন: লেখা বা মিডিয়া না থাকলে নিষ্ক্রিয় থাকে (লাইভ হালনাগাদ)
+  function syncPostBtn() {
+    var has = $("composerText").value.trim().length > 0 ||
+      !!state.composerImageFile || !!state.composerVideoFile;
+    $("postBtn").disabled = !has;
+  }
+  $("composerText").addEventListener("input", syncPostBtn);
+  syncPostBtn();
 
   $("postBtn").addEventListener("click", async function () {
     var text = $("composerText").value.trim();
@@ -2484,7 +2765,8 @@
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
-      btn.disabled = false; btn.textContent = "Post";
+      btn.textContent = "Post";
+      syncPostBtn();
     }
   });
 
@@ -2586,7 +2868,11 @@
       '<span class="reel-author-name">' + nameHtml(author) + "</span>";
     authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
     info.appendChild(authorBtn);
-    if (p.content) info.appendChild(el("div", "reel-caption", p.content));
+    if (p.content) {
+      var cap = el("div", "reel-caption");
+      cap.innerHTML = richTextHtml(p.content);
+      info.appendChild(cap);
+    }
     info.appendChild(el("div", "reel-time", timeAgo(p.created_at)));
     slide.appendChild(info);
 
@@ -2599,13 +2885,13 @@
     paintReactionButton(reactBtn, p.myReaction, 26);
     attachReactionPress(reactBtn, {
       onToggle: function () {
-        setPostReaction(p, p.myReaction ? null : "like", slide).then(function () {
+        setPostReaction(p, p.myReaction ? null : "like", slide, reactBtn).then(function () {
           paintReactionButton(reactBtn, p.myReaction, 26); // রেলের বড় আইকন ঠিক রাখি
           paintReelCounts(slide, p);
         });
       },
       onPick: function (type) {
-        setPostReaction(p, type, slide).then(function () {
+        setPostReaction(p, type, slide, reactBtn).then(function () {
           paintReactionButton(reactBtn, p.myReaction, 26);
           paintReelCounts(slide, p);
         });
@@ -2685,8 +2971,11 @@
   });
 
   // ---------------- প্রোফাইল ----------------
+  var profileSeq = 0;
   async function loadProfile(userId) {
     state.profileId = userId;
+    var seq = ++profileSeq;
+    $("profilePosts").innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("profiles").select("*").eq("id", userId).maybeSingle();
       if (r.error) throw r.error;
@@ -2696,9 +2985,19 @@
       if (p.cover_url) { cover.src = p.cover_url; cover.classList.remove("hidden"); coverFb.classList.add("hidden"); }
       else { cover.classList.add("hidden"); coverFb.classList.remove("hidden"); }
       setAvatar("profAvatar", "profAvatarFallback", p);
+      // কভার/অবতারে ক্লিক → লাইটবক্স (নিজের ও অন্যের প্রোফাইল দুটোতেই)
+      cover.style.cursor = p.cover_url ? "pointer" : "";
+      cover.onclick = p.cover_url ? function () { openLightbox(p.cover_url); } : null;
+      var pav = $("profAvatar");
+      pav.style.cursor = p.avatar_url ? "pointer" : "";
+      pav.onclick = p.avatar_url ? function () { openLightbox(p.avatar_url); } : null;
+      // পারস্পরিক বন্ধু (অন্যের প্রোফাইলে, FB-ধাঁচে নামের নিচে)
+      var mutEl = $("profMutual");
+      mutEl.classList.add("hidden"); mutEl.textContent = "";
+      if (p.id !== state.me.id) paintMutual(mutEl, p.id);
       $("profName").innerHTML = nameHtml(p);
       $("profUsername").textContent = "@" + p.username;
-      $("profBio").textContent = p.bio || "";
+      $("profBio").innerHTML = richTextHtml(p.bio || "");
       // নোট বাবল
       var note = $("profNote");
       if (p.status_note) { note.textContent = p.status_note; note.classList.remove("hidden"); }
@@ -2713,9 +3012,12 @@
       state.profileTab = "posts";
       renderProfileTab();
       await loadProfileCounts(userId);
+      if (seq !== profileSeq) return; // এর মধ্যে অন্য প্রোফাইলে চলে গেছে
       loadProfileFriends(userId);
       var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
+      if (seq !== profileSeq) return;
       var wrap = $("profilePosts");
+      releaseFeedVideos(wrap);
       wrap.innerHTML = "";
       posts.forEach(function (post) { wrap.appendChild(postCard(post)); });
       $("profilePostsEmpty").classList.toggle("hidden", posts.length > 0);
@@ -2797,41 +3099,41 @@
       b1.innerHTML = "Unblock";
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
-      b1.onclick = function () { unblockUser(p.id); };
+      b1.onclick = function () { guardBtn(b1, unblockUser(p.id)); };
       return;
     }
     blockBtn.classList.remove("hidden");
-    blockBtn.onclick = function () { blockUser(p.id); };
+    blockBtn.onclick = function () { guardBtn(blockBtn, blockUser(p.id)); };
     msgBtn.classList.remove("hidden");
     msgBtn.onclick = function () { openChatWith(p); };
     if (st === "stranger") {
       b1.innerHTML = icon("plus", 18) + " Add Friend";
       b1.className = "btn btn-primary";
       b1.classList.remove("hidden");
-      b1.onclick = function () { sendFriendRequest(p.id); };
+      b1.onclick = function () { guardBtn(b1, sendFriendRequest(p.id)); };
     } else if (st === "outgoing") {
       b1.innerHTML = icon("clock", 18) + " Request sent · Cancel";
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
-      b1.onclick = function () { cancelFriendRequest(p.id); };
+      b1.onclick = function () { guardBtn(b1, cancelFriendRequest(p.id)); };
     } else if (st === "incoming") {
       b1.innerHTML = icon("check", 18) + " Accept";
       b1.className = "btn btn-primary";
       b1.classList.remove("hidden");
       b1.onclick = function () {
-        acceptFriendRequest(state.friendReqIn[p.id]);
+        guardBtn(b1, acceptFriendRequest(state.friendReqIn[p.id]));
       };
       b2.textContent = "Delete";
       b2.className = "btn btn-light";
       b2.classList.remove("hidden");
       b2.onclick = function () {
-        declineFriendRequest(state.friendReqIn[p.id]);
+        guardBtn(b2, declineFriendRequest(state.friendReqIn[p.id]));
       };
     } else if (st === "friends") {
       b1.innerHTML = icon("check", 18) + " Friends";
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
-      b1.onclick = function () { unfriend(p.id); };
+      b1.onclick = function () { guardBtn(b1, unfriend(p.id)); };
     }
   }
 
@@ -2864,9 +3166,34 @@
     return Array.from(ids);
   }
 
+  // পারস্পরিক বন্ধু — দর্শকের বন্ধু তালিকা ∩ লক্ষ্যের (দৃশ্যমান) বন্ধু তালিকা।
+  // friend_requests RLS-তে অন্য দুজনের accepted সারি দেখা যায় না, তাই লক্ষ্যের
+  // বন্ধু তালিকা মূলত পারস্পরিক ফলো (সবার জন্য দৃশ্যমান) থেকে আসে — সম্ভব সেরা সঠিক গণনা।
+  async function mutualFriendCount(targetId) {
+    if (!state.me || !targetId || targetId === state.me.id) return 0;
+    state._mutualCache = state._mutualCache || {};
+    if (state._mutualCache[targetId] != null) return state._mutualCache[targetId];
+    var n = 0;
+    try {
+      var ids = await fetchProfileFriendIds(targetId);
+      ids.forEach(function (id) { if (state.friends.has(id)) n++; });
+    } catch (e) { /* গণনা ব্যর্থ হলে 0 */ }
+    state._mutualCache[targetId] = n;
+    return n;
+  }
+  async function paintMutual(elm, targetId) {
+    if (!elm) return;
+    var n = await mutualFriendCount(targetId);
+    if (n > 0 && document.contains(elm)) {
+      elm.textContent = bn(n) + (n === 1 ? " mutual friend" : " mutual friends");
+      elm.classList.remove("hidden");
+    }
+  }
+
   // বন্ধু সংখ্যা + Friends স্ট্রিপ + Friends সাব-ট্যাবের তালিকা
   async function loadProfileFriends(userId) {
     try {
+      $("profileFriends").innerHTML = '<div class="loading-row">Loading…</div>';
       var ids = await fetchProfileFriendIds(userId);
       $("profFriendCount").textContent = bn(ids.length);
       var visible = ids.filter(function (id) { return !isBlockedEither(id); });
@@ -2889,7 +3216,11 @@
       list.innerHTML = "";
       ordered.forEach(function (p) { list.appendChild(profileFriendRow(p)); });
       $("profileFriendsEmpty").classList.toggle("hidden", ordered.length > 0);
-    } catch (e) { /* নীরব */ }
+    } catch (e) {
+      // লোড ব্যর্থ হলে "Loading…" আটকে রাখি না
+      $("profileFriends").innerHTML = "";
+      $("profileFriendsEmpty").classList.remove("hidden");
+    }
   }
   function profileFriendRow(p) {
     var row = el("div", "person-row");
@@ -3061,6 +3392,11 @@
           }
         } catch (e) { /* পোস্ট খোঁজা ঐচ্ছিক */ }
       }
+      if (rows.length === 0 && postCount === 0) {
+        // অন্য ট্যাবের বদলে দেওয়া লেখা থাকলে ডিফল্টে ফেরত আনি
+        $("peopleEmpty").querySelector("h3").textContent = "No one found";
+        $("peopleEmpty").querySelector("p").textContent = "Try searching with a different name or username.";
+      }
       $("peopleEmpty").classList.toggle("hidden", rows.length > 0 || postCount > 0);
     } catch (e) {
       list.innerHTML = "";
@@ -3107,9 +3443,11 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
-      '<div class="p-bio">' + esc(timeAgo(req.created_at)) + "</div>";
+      '<div class="p-bio">' + esc(timeAgo(req.created_at)) + "</div>" +
+      '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
+    paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
     var conf = el("button", "btn btn-primary", "Confirm");
     conf.setAttribute("data-req-accept", req.id);
@@ -3192,9 +3530,11 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
-      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "");
+      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
+      '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
+    paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
     var addBtn = el("button", "btn btn-primary");
     addBtn.innerHTML = icon("plus", 18) + " Add Friend";
@@ -3277,7 +3617,8 @@
         .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(60);
       if (r.error) throw r.error;
       list.innerHTML = "";
-      (r.data || []).forEach(function (n) {
+      var allNotifs = r.data || [];
+      function appendNotif(n) {
         var actor = n.profiles || { name: "Someone" };
         var row = el("div", "notif-row" + (n.is_read ? "" : " unread"));
         row.innerHTML = avatarHTML(actor) +
@@ -3300,23 +3641,45 @@
           row.querySelector(".notif-text").appendChild(acts);
         }
         list.appendChild(row);
-      });
-      $("notifEmpty").classList.toggle("hidden", (r.data || []).length > 0);
-      // পেজ খুললেই সব পড়া হিসেবে চিহ্নিত
-      await sb.from("notifications").update({ is_read: true })
-        .eq("user_id", state.me.id).eq("is_read", false);
-      refreshBadges();
+      }
+      // FB-ধাঁচে ভাগ: আগে "New" (অপঠিত), তারপর "Earlier"
+      var freshN = allNotifs.filter(function (n) { return !n.is_read; });
+      var earlierN = allNotifs.filter(function (n) { return n.is_read; });
+      if (freshN.length) {
+        list.appendChild(el("h4", "notif-section", "New"));
+        freshN.forEach(appendNotif);
+      }
+      if (earlierN.length) {
+        list.appendChild(el("h4", "notif-section", "Earlier"));
+        earlierN.forEach(appendNotif);
+      }
+      $("notifEmpty").classList.toggle("hidden", allNotifs.length > 0);
+      // পেজ খুললেই সব পড়া হিসেবে চিহ্নিত (ব্যর্থ হলেও তালিকা থেকে যায়)
+      try {
+        await sb.from("notifications").update({ is_read: true })
+          .eq("user_id", state.me.id).eq("is_read", false);
+        refreshBadges();
+      } catch (e) { /* ঐচ্ছিক */ }
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load notifications: " + errMsg(e), "error");
     }
   }
   $("markAllReadBtn").addEventListener("click", async function () {
-    await sb.from("notifications").update({ is_read: true })
-      .eq("user_id", state.me.id).eq("is_read", false);
-    document.querySelectorAll(".notif-row.unread").forEach(function (x) { x.classList.remove("unread"); });
-    refreshBadges();
-    toast("All notifications marked as read");
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var r = await sb.from("notifications").update({ is_read: true })
+        .eq("user_id", state.me.id).eq("is_read", false);
+      if (r.error) throw r.error;
+      document.querySelectorAll(".notif-row.unread").forEach(function (x) { x.classList.remove("unread"); });
+      refreshBadges();
+      toast("All notifications marked as read");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   async function refreshBadges() {
@@ -3362,6 +3725,7 @@
         (pr.data || []).forEach(function (p) { profiles[p.id] = p; });
       }
       list.innerHTML = "";
+      var shownConvs = 0;
       peerIds.forEach(function (pid) {
         if (isBlockedEither(pid)) return; // ব্লক করা/ব্লককারী চ্যাট লুকানো
         var c = byPeer[pid];
@@ -3374,8 +3738,9 @@
           (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
         row.addEventListener("click", function () { openChatWith(p); });
         list.appendChild(row);
+        shownConvs++;
       });
-      $("convEmpty").classList.toggle("hidden", peerIds.length > 0);
+      $("convEmpty").classList.toggle("hidden", shownConvs > 0);
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load chats: " + errMsg(e), "error");
@@ -3413,6 +3778,49 @@
     return esc(m.content || "");
   }
 
+  // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট শেলকে visualViewport-এর দৃশ্যমান এলাকায়
+  // বসাই: কিবোর্ড উঠলে শেল সঙ্কুচিত হয় আর ইনপুট বার কিবোর্ডের ঠিক উপরে থাকে।
+  // চ্যাট ছাড়লেই লিসেনার সরিয়ে ফেলি (closeChatView / navTo থেকে ডাকা হয়)।
+  var chatVvApply = null;
+  function chatTopbarH() {
+    var v = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h"), 10);
+    return isNaN(v) ? 56 : v;
+  }
+  function startChatViewportFit() {
+    stopChatViewportFit();
+    if (!window.visualViewport) return;
+    if (!window.matchMedia || !window.matchMedia("(max-width: 760px)").matches) return;
+    var shell = document.querySelector("#page-messages .chat-shell");
+    if (!shell) return;
+    var vv = window.visualViewport;
+    chatVvApply = function () {
+      if (!document.body.classList.contains("chat-open")) return;
+      if (!window.matchMedia("(max-width: 760px)").matches) {
+        shell.style.top = ""; shell.style.height = "";
+        return;
+      }
+      var th = chatTopbarH();
+      shell.style.top = (vv.offsetTop + th) + "px";
+      shell.style.height = Math.max(220, vv.height - th) + "px";
+      if (document.activeElement === $("chatInput")) {
+        var wrap = $("chatMessages");
+        if (wrap) wrap.scrollTop = wrap.scrollHeight;
+      }
+    };
+    vv.addEventListener("resize", chatVvApply);
+    vv.addEventListener("scroll", chatVvApply);
+    chatVvApply();
+  }
+  function stopChatViewportFit() {
+    if (window.visualViewport && chatVvApply) {
+      window.visualViewport.removeEventListener("resize", chatVvApply);
+      window.visualViewport.removeEventListener("scroll", chatVvApply);
+    }
+    chatVvApply = null;
+    var shell = document.querySelector("#page-messages .chat-shell");
+    if (shell) { shell.style.top = ""; shell.style.height = ""; }
+  }
+
   function openChatWith(profile, skipRoute) {
     if (isBlockedEither(profile.id)) {
       toast("You can't message this person", "error");
@@ -3425,11 +3833,13 @@
     $("chatListCol").classList.add("mobile-hidden");
     setAvatar("chatPeerAvatar", "chatPeerFallback", profile);
     $("chatPeerName").innerHTML = nameHtml(profile);
-    $("chatPeerUsername").textContent = "@" + profile.username + (isOnline(profile) ? " · Active now" : "");
+    $("chatPeerUsername").textContent = "@" + profile.username;
+    paintChatPresence(profile);
     $("chatPeerName").style.cursor = "pointer";
     $("chatPeerName").onclick = function () { navTo("profile", profile.id); };
     loadChatMessages(true);
     startChatLive();
+    startTypingChannel(profile.id);
     loadConversations();
     if (!skipRoute) pushRoute("messages/" + profile.id);
   }
@@ -3439,6 +3849,8 @@
       endCallFromControl();
     }
     cancelVoiceRecording();
+    document.body.classList.remove("chat-open");
+    stopChatViewportFit();
     $("chatWindowCol").classList.add("hidden");
     $("chatPlaceholder").classList.remove("hidden");
     $("chatListCol").classList.remove("mobile-hidden");
@@ -3464,6 +3876,7 @@
       var msgs = r.data || [];
       var idsKey = msgs.map(function (m) { return m.id; }).join(",");
       if (idsKey === lastChatIds && !scrollAlways) return; // বদল না হলে রি-রেন্ডার নয়
+      if (state.chatPeer !== peer) return; // এর মধ্যে অন্য চ্যাট খুলে গেছে
       lastChatIds = idsKey;
       var wrap = $("chatMessages");
       var nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 140;
@@ -3472,7 +3885,16 @@
         wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>New conversation</h3><p>Send the first message to ' +
           esc(peer.name) + ".</p></div>";
       }
+      var lastDayKey = "";
       msgs.forEach(function (m) {
+        // দিন বদলালে মাঝখানে তারিখের লেবেল (Today / Yesterday / 5 December 2026)
+        var dk = dayKey(m.created_at);
+        if (dk && dk !== lastDayKey) {
+          lastDayKey = dk;
+          var sep = el("div", "msg-day-sep");
+          sep.appendChild(el("span", null, dayLabel(m.created_at)));
+          wrap.appendChild(sep);
+        }
         var mineMsg = m.sender_id === state.me.id;
         // কলের রেকর্ড — বাবল নয়, মাঝখানে সিস্টেম সারি
         if (m.call_info) {
@@ -3503,7 +3925,7 @@
         if (m.video_url) {
           inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
         }
-        if ((m.content || "").trim()) inner += "<div>" + esc(m.content) + "</div>";
+        if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
         inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
           (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
         bubble.innerHTML = inner;
@@ -3521,8 +3943,9 @@
           delItem.innerHTML = icon("trash", 16) + " Delete";
           delItem.addEventListener("click", async function () {
             menuList.classList.add("hidden");
+            delItem.disabled = true;
             var d = await sb.from("messages").delete().eq("id", m.id).eq("sender_id", state.me.id);
-            if (d.error) { toast(errMsg(d.error), "error"); return; }
+            if (d.error) { toast(errMsg(d.error), "error"); delItem.disabled = false; return; }
             lastChatIds = "";
             loadChatMessages(true);
             loadConversations();
@@ -3530,14 +3953,14 @@
           menuList.appendChild(delItem);
           menuBtn.addEventListener("click", function (ev) {
             ev.stopPropagation();
-            document.querySelectorAll(".post-menu-list").forEach(function (x) { if (x !== menuList) x.classList.add("hidden"); });
-            menuList.classList.toggle("hidden");
+            togglePopover(menuList, menuBtn);
           });
           menu.appendChild(menuBtn); menu.appendChild(menuList);
           row.appendChild(menu);
         }
         wrap.appendChild(row);
       });
+      renderTypingRow();
       if (scrollAlways || nearBottom) wrap.scrollTop = wrap.scrollHeight;
       // পাওয়া মেসেজ পড়া হিসেবে চিহ্নিত
       var unread = msgs.filter(function (m) { return m.receiver_id === state.me.id && !m.is_read; });
@@ -3571,8 +3994,13 @@
         .subscribe();
     } catch (e) { /* Realtime না চললেও পোলিং আছে */ }
     // পোলিং ফলব্যাক (প্রতি ৪ সেকেন্ড) — Realtime বন্ধ থাকলেও চ্যাট কাজ করবে
+    var presenceTick = 0;
     state.chatTimer = setInterval(function () {
-      if (state.chatPeer && state.page === "messages") loadChatMessages(false);
+      if (state.chatPeer && state.page === "messages") {
+        loadChatMessages(false);
+        presenceTick++;
+        if (presenceTick % 8 === 0) refreshChatPeerPresence(); // ~৩২ সেকেন্ডে উপস্থিতি হালনাগাদ
+      }
     }, 4000);
   }
   function stopChatTimersOnly() {
@@ -3583,7 +4011,130 @@
     }
     lastChatIds = "";
   }
-  function stopChat() { stopChatTimersOnly(); }
+  function stopChat() { stopChatTimersOnly(); stopTypingChannel(); }
+
+  // ---------------- টাইপিং ইন্ডিকেটর + চ্যাট উপস্থিতি ----------------
+  var typingState = {
+    channel: null, peerId: null, peerTyping: false,
+    expireTimer: null, idleTimer: null, lastSent: 0, sentTrue: false,
+  };
+  function typingChannelName(a, b) {
+    return "typing-" + (a < b ? a + "-" + b : b + "-" + a);
+  }
+  function startTypingChannel(peerId) {
+    stopTypingChannel();
+    if (!state.me || !peerId) return;
+    typingState.peerId = peerId;
+    try {
+      var ch = sb.channel(typingChannelName(state.me.id, peerId),
+        { config: { broadcast: { self: false } } });
+      ch.on("broadcast", { event: "typing" }, function (msg) {
+        var pl = (msg && msg.payload) || {};
+        if (pl.from !== peerId) return;
+        if (!state.chatPeer || state.chatPeer.id !== peerId) return;
+        if (pl.typing) showPeerTyping(); else hidePeerTyping();
+      });
+      ch.subscribe();
+      typingState.channel = ch;
+    } catch (e) { /* টাইপিং না চললেও চ্যাট চলবে */ }
+  }
+  function stopTypingChannel() {
+    if (typingState.idleTimer) { clearTimeout(typingState.idleTimer); typingState.idleTimer = null; }
+    typingState.sentTrue = false;
+    hidePeerTyping();
+    if (typingState.channel) {
+      try { sb.removeChannel(typingState.channel); } catch (e) { /* noop */ }
+      typingState.channel = null;
+    }
+    typingState.peerId = null;
+  }
+  function showPeerTyping() {
+    typingState.peerTyping = true;
+    if (typingState.expireTimer) clearTimeout(typingState.expireTimer);
+    typingState.expireTimer = setTimeout(hidePeerTyping, 3500);
+    renderTypingRow();
+  }
+  function hidePeerTyping() {
+    typingState.peerTyping = false;
+    if (typingState.expireTimer) { clearTimeout(typingState.expireTimer); typingState.expireTimer = null; }
+    var wrap = $("chatMessages");
+    var ex = wrap && wrap.querySelector(".msg-typing-row");
+    if (ex) ex.remove();
+  }
+  function renderTypingRow() {
+    var wrap = $("chatMessages");
+    if (!wrap || !state.chatPeer) return;
+    var ex = wrap.querySelector(".msg-typing-row");
+    if (!typingState.peerTyping || typingState.peerId !== state.chatPeer.id) {
+      if (ex) ex.remove();
+      return;
+    }
+    if (ex) return;
+    var row = el("div", "msg-row msg-typing-row");
+    var av = el("span");
+    av.innerHTML = avatarHTML(state.chatPeer);
+    row.appendChild(av);
+    var bub = el("div", "msg-bubble typing-bubble");
+    bub.innerHTML = '<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span>';
+    bub.setAttribute("aria-label", "Typing");
+    row.appendChild(bub);
+    wrap.appendChild(row);
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+  function sendTypingFlag(isTyping) {
+    var ch = typingState.channel;
+    if (!ch || !state.me) return;
+    try {
+      ch.send({ type: "broadcast", event: "typing", payload: { from: state.me.id, typing: isTyping } });
+    } catch (e) { /* noop */ }
+  }
+  function onChatTypingInput() {
+    if (!typingState.channel) return;
+    var now = Date.now();
+    if (now - typingState.lastSent >= 2000) {
+      typingState.lastSent = now;
+      typingState.sentTrue = true;
+      sendTypingFlag(true);
+    }
+    if (typingState.idleTimer) clearTimeout(typingState.idleTimer);
+    typingState.idleTimer = setTimeout(function () {
+      if (typingState.sentTrue) { typingState.sentTrue = false; sendTypingFlag(false); }
+    }, 2500);
+  }
+  function stopMyTyping() {
+    if (typingState.idleTimer) { clearTimeout(typingState.idleTimer); typingState.idleTimer = null; }
+    if (typingState.sentTrue) { typingState.sentTrue = false; sendTypingFlag(false); }
+  }
+  // চ্যাট হেডারের উপস্থিতি লেখা: "Active now" / "Active 2h ago" (বন্ধ থাকলে লুকানো)
+  function presenceText(p) {
+    if (!p || p.show_active === false || !p.last_seen) return "";
+    if (isOnline(p)) return "Active now";
+    var mins = Math.floor((Date.now() - new Date(p.last_seen).getTime()) / 60000);
+    if (mins < 1) return "Active just now";
+    if (mins < 60) return "Active " + mins + "m ago";
+    var hrs = Math.floor(mins / 60);
+    if (hrs < 24) return "Active " + hrs + "h ago";
+    return "Active " + Math.floor(hrs / 24) + "d ago";
+  }
+  function paintChatPresence(p) {
+    var elm = $("chatPeerPresence");
+    if (!elm) return;
+    var t = presenceText(p);
+    elm.textContent = t;
+    elm.classList.toggle("hidden", !t);
+    elm.classList.toggle("online", t === "Active now");
+  }
+  async function refreshChatPeerPresence() {
+    var peer = state.chatPeer;
+    if (!peer) return;
+    try {
+      var r = await sb.from("profiles").select("*").eq("id", peer.id).maybeSingle();
+      if (r.data && state.chatPeer && state.chatPeer.id === peer.id) {
+        state.chatPeer = r.data;
+        paintChatPresence(r.data);
+      }
+    } catch (e) { /* উপস্থিতি ঐচ্ছিক */ }
+  }
 
   $("chatForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
@@ -3593,6 +4144,8 @@
     if (!text) return;
     input.value = "";
     syncMicSend();
+    stopMyTyping();
+    $("chatSendBtn").disabled = true;
     try {
       var ins = await sb.from("messages").insert({
         sender_id: state.me.id, receiver_id: state.chatPeer.id, content: text,
@@ -3606,6 +4159,7 @@
       syncMicSend();
       toast("Couldn't send message: " + errMsg(e), "error");
     }
+    $("chatSendBtn").disabled = false;
   });
 
   // চ্যাটে ছবি পাঠানো (লেখাসহ বা লেখা ছাড়া)
@@ -3650,6 +4204,8 @@
     $("chatMicBtn").classList.toggle("hidden", has);
   }
   $("chatInput").addEventListener("input", syncMicSend);
+  $("chatInput").addEventListener("input", onChatTypingInput);
+  $("chatInput").addEventListener("blur", stopMyTyping);
 
   // চ্যাটে ভিডিও পাঠানো (সর্বোচ্চ ৫০ MB)
   $("chatVideoFile").addEventListener("change", async function () {
@@ -3752,6 +4308,7 @@
   }
   async function sendVoiceRecording() {
     if (!voiceRec || !state.chatPeer) return;
+    $("voiceSendBtn").disabled = true;
     var vr = voiceRec;
     var peer = state.chatPeer;
     var stopped = new Promise(function (res) { vr.recorder.onstop = res; });
@@ -3775,6 +4332,7 @@
     } catch (e) {
       toast("Couldn't send voice message: " + errMsg(e), "error");
     }
+    $("voiceSendBtn").disabled = false;
   }
   $("chatMicBtn").addEventListener("click", function () { startVoiceRecording(); });
   $("voiceCancelBtn").addEventListener("click", function () { cancelVoiceRecording(); });
@@ -4094,6 +4652,7 @@
     var c = call;
     stopRingtone();
     if (c.ringTimer) { clearTimeout(c.ringTimer); c.ringTimer = null; }
+    c.state = "connecting"; // ডাবল-ট্যাপে দ্বিতীয়বার accept ঢোকা রোধ
     var stream;
     try {
       stream = await getCallMedia(c.kind);
@@ -4408,6 +4967,7 @@
   // সক্রিয় অবস্থা টগল — বন্ধ করলে last_seen মুছে যায়
   $("showActiveToggle").addEventListener("change", async function () {
     var on = this.checked;
+    this.disabled = true;
     try {
       var patch = { show_active: on };
       if (!on) patch.last_seen = null;
@@ -4420,9 +4980,12 @@
       this.checked = !on;
       toast(errMsg(e), "error");
     }
+    this.disabled = false;
   });
   $("settingsForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
+    var sBtn = this.querySelector('button[type="submit"]');
+    if (sBtn) sBtn.disabled = true;
     try {
       var up = await sb.from("profiles")
         .update({ name: $("setName").value.trim(), bio: $("setBio").value.trim() })
@@ -4433,12 +4996,16 @@
       toast("Settings saved", "success");
     } catch (e) {
       toast(errMsg(e), "error");
+    } finally {
+      if (sBtn) sBtn.disabled = false;
     }
   });
   $("passwordForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
     var pw = $("setNewPassword").value;
     if (!pw || pw.length < 6) { toast("Password must be at least 6 characters", "error"); return; }
+    var pBtn = this.querySelector('button[type="submit"]');
+    if (pBtn) pBtn.disabled = true;
     try {
       var r = await sb.auth.updateUser({ password: pw });
       if (r.error) throw r.error;
@@ -4446,6 +5013,8 @@
       toast("Password changed", "success");
     } catch (e) {
       toast(errMsg(e), "error");
+    } finally {
+      if (pBtn) pBtn.disabled = false;
     }
   });
 
@@ -4611,6 +5180,7 @@
   // ---------------- নিরাপত্তা: সব ডিভাইস থেকে লগআউট ----------------
   $("globalLogoutBtn").addEventListener("click", async function () {
     if (!confirm("Log out of all devices? You'll need to log in again.")) return;
+    userInitiatedLogout = true;
     try {
       teardownCallOnExit();
       stopChat();
@@ -4623,6 +5193,7 @@
     $("appView").classList.add("hidden");
     $("authView").classList.remove("hidden");
     toast("Logged out of all devices");
+    userInitiatedLogout = false;
   });
 
   // ---------------- মিডিয়া গ্যালারি ----------------
