@@ -286,6 +286,7 @@
     comment: '<path d="M20 4H4a2 2 0 0 0-2 2v13.2L6.6 15H20a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>',
     share: '<path d="M12.5 5.4V2.9L21 9.8l-8.5 6.9v-2.9c-4.9 0-7.7 1.4-9.7 4.5.3-6.4 3.4-11.1 9.7-12.9z"/>',
     reply: '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h9a6 6 0 0 1 6 6v.5"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
     bookmark: '<path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/>',
     camera: '<rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -640,6 +641,8 @@
       share_to_group: "Share to a group", search_groups: "Search groups…",
       no_groups: "You're not a member of any group yet", browse_groups: "Browse groups",
       shared_to_group: "Shared to {name}", view_group: "View group",
+      birthdays: "Birthdays", today: "Today", tomorrow: "Tomorrow",
+      turns: "Turns {n}", in_days: "in {n} days", wish: "Wish",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -686,6 +689,8 @@
       share_to_group: "গ্রুপে শেয়ার করুন", search_groups: "গ্রুপ খুঁজুন…",
       no_groups: "আপনি এখনো কোনো গ্রুপের সদস্য নন", browse_groups: "গ্রুপ দেখুন",
       shared_to_group: "{name} গ্রুপে শেয়ার হয়েছে", view_group: "গ্রুপ দেখুন",
+      birthdays: "জন্মদিন", today: "আজ", tomorrow: "আগামীকাল",
+      turns: "{n} বছর পূর্ণ হবে", in_days: "{n} দিন পর", wish: "শুভেচ্ছা",
     },
   };
   var lang = "en";
@@ -5084,6 +5089,41 @@
     return row;
   }
 
+  // ---------------- জন্মদিন (আগামী ৩০ দিন) ----------------
+  function nextBirthday(dobStr) {
+    var birth = parseDateOnly(dobStr);
+    if (!birth) return null;
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var cand = new Date(today.getFullYear(), birth.getMonth(), birth.getDate());
+    if (cand.getTime() < today.getTime()) cand = new Date(today.getFullYear() + 1, birth.getMonth(), birth.getDate());
+    var days = Math.round((cand.getTime() - today.getTime()) / 86400000);
+    return { days: days, age: cand.getFullYear() - birth.getFullYear(), date: cand };
+  }
+  function birthdayLabel(info) {
+    var turns = t("turns").replace("{n}", bn(info.age));
+    if (info.days === 0) return t("today") + " · " + turns;
+    if (info.days === 1) return t("tomorrow") + " · " + turns;
+    return info.date.getDate() + " " + MONTH_NAMES[info.date.getMonth()] + " · " +
+      t("in_days").replace("{n}", bn(info.days)) + " · " + turns;
+  }
+  function birthdayRow(p, info) {
+    var row = el("div", "person-row birthday-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var infoEl = el("button", "person-info");
+    infoEl.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      '<div class="p-bio">' + esc(birthdayLabel(info)) + "</div>";
+    infoEl.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(infoEl);
+    var acts = el("div", "person-actions");
+    var wishBtn = el("button", "btn btn-light", t("wish"));
+    wishBtn.addEventListener("click", function () { openChatWith(p); });
+    acts.appendChild(wishBtn);
+    row.appendChild(acts);
+    return row;
+  }
+
   async function loadFriendsTab() {
     var list = $("peopleList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -5092,6 +5132,16 @@
       var ids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
       var profiles = await fetchProfilesByIds(ids);
       list.innerHTML = "";
+      var bdays = ids.map(function (id) { return profiles[id]; }).filter(Boolean)
+        .map(function (p) { return { p: p, info: nextBirthday(p.dob) }; })
+        .filter(function (x) { return x.info && x.info.days <= 30; })
+        .sort(function (a, b) { return a.info.days - b.info.days; });
+      if (bdays.length) {
+        var bTitle = el("h3", "section-title");
+        bTitle.innerHTML = icon("gift", 18) + " " + esc(t("birthdays"));
+        list.appendChild(bTitle);
+        bdays.forEach(function (x) { list.appendChild(birthdayRow(x.p, x.info)); });
+      }
       ids.forEach(function (id) {
         var p = profiles[id];
         if (p) list.appendChild(friendRow(p));
