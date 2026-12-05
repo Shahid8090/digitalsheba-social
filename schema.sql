@@ -549,8 +549,17 @@ create policy "groups_update_owner" on public.groups for update using (auth.uid(
 create policy "groups_delete_owner" on public.groups for delete using (auth.uid() = created_by);
 
 -- গ্রুপের সদস্য: সবাই দেখতে পারে; যোগ/ছাড়া শুধু নিজের নামে
+-- (v9: অ্যাডমিন অন্য সদস্যও যোগ করতে পারে — group_members_insert_own_or_admin)
 create policy "group_members_select_all" on public.group_members for select using (true);
-create policy "group_members_insert_own" on public.group_members for insert with check (auth.uid() = user_id);
+create policy "group_members_insert_own_or_admin" on public.group_members for insert with check (
+  auth.uid() = user_id
+  or exists (
+    select 1 from public.group_members gm
+    where gm.group_id = group_members.group_id
+      and gm.user_id = auth.uid()
+      and gm.role = 'admin'
+  )
+);
 create policy "group_members_delete_own" on public.group_members for delete using (auth.uid() = user_id);
 
 -- ----------------------------------------------------------------------------

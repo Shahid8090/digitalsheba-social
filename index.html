@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=62">
+<link rel="stylesheet" href="styles.css?v=63">
 </head>
 <body>
 
@@ -830,6 +830,7 @@
               <p id="grpDesc" class="about-text"></p>
               <p id="grpMeta" class="about-text"></p>
             </div>
+            <button class="btn btn-light hidden" id="grpAddBtn" data-i18n="add_members">Add members</button>
             <button class="btn btn-primary" id="grpJoinBtn">Join group</button>
           </div>
         </div>
@@ -1145,6 +1146,21 @@
   </div>
 </div>
 
+<!-- ===================== গ্রুপে সদস্য যোগ করা ===================== -->
+<div id="addMembersModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="add_members">Add members</h3>
+      <button class="icon-btn" id="addMembersCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-form">
+      <input type="text" id="addMembersSearch" data-i18n-ph="search_friends" placeholder="Search friends…" aria-label="Search friends">
+    </div>
+    <div id="addMembersList"></div>
+    <div id="addMembersEmpty" class="empty-state small hidden"><p data-i18n="no_friends_to_add">No friends to add</p></div>
+  </div>
+</div>
+
 <!-- ===================== রিপোর্ট মোডাল ===================== -->
 <div id="reportModal" class="modal hidden">
   <div class="modal-card">
@@ -1290,6 +1306,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=62"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>

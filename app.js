@@ -643,6 +643,9 @@
       shared_to_group: "Shared to {name}", view_group: "View group",
       birthdays: "Birthdays", today: "Today", tomorrow: "Tomorrow",
       turns: "Turns {n}", in_days: "in {n} days", wish: "Wish",
+      add_members: "Add members", search_friends: "Search friends…",
+      no_friends_to_add: "No friends to add", add: "Add", added: "Added",
+      added_to_group: "Added {name} to the group",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -691,6 +694,9 @@
       shared_to_group: "{name} গ্রুপে শেয়ার হয়েছে", view_group: "গ্রুপ দেখুন",
       birthdays: "জন্মদিন", today: "আজ", tomorrow: "আগামীকাল",
       turns: "{n} বছর পূর্ণ হবে", in_days: "{n} দিন পর", wish: "শুভেচ্ছা",
+      add_members: "সদস্য যোগ করুন", search_friends: "বন্ধু খুঁজুন…",
+      no_friends_to_add: "যোগ করার মতো কোনো বন্ধু নেই", add: "যোগ করুন", added: "যোগ হয়েছে",
+      added_to_group: "{name}-কে গ্রুপে যোগ করা হয়েছে",
     },
   };
   var lang = "en";
@@ -4279,6 +4285,8 @@
         (currentGroupMembers.length === 1 ? " member" : " members") +
         (isCreator ? " · Created by you" : "");
       var joinBtn = $("grpJoinBtn");
+      var isAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+      $("grpAddBtn").classList.toggle("hidden", !isAdmin); // শুধু অ্যাডমিন বন্ধু যোগ করতে পারে
       if (isCreator) {
         joinBtn.classList.add("hidden"); // নির্মাতা গ্রুপ ছাড়তে পারে না — অ্যাডমিন থাকে
       } else {
@@ -4288,15 +4296,7 @@
       }
       var mlist = $("grpMemberList");
       mlist.innerHTML = "";
-      currentGroupMembers.forEach(function (mm) {
-        var p = mm.profiles || { name: "User" };
-        var row = el("button", "member-row");
-        row.type = "button";
-        row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
-          '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") + "</span></span>";
-        row.addEventListener("click", function () { navTo("profile", p.id); });
-        mlist.appendChild(row);
-      });
+      currentGroupMembers.forEach(appendMemberRow);
       setAvatar("grpComposerAvatar", "grpComposerAvatarFallback", state.me);
       var wrap = $("grpPostList");
       releaseFeedVideos(wrap);
@@ -4333,6 +4333,95 @@
     if (!currentGroup) return;
     openComposer({ groupId: currentGroup.id, groupName: currentGroup.name });
   });
+
+  function appendMemberRow(mm) {
+    var p = mm.profiles || { name: "User" };
+    var row = el("button", "member-row");
+    row.type = "button";
+    row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
+      '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") + "</span></span>";
+    row.addEventListener("click", function () { navTo("profile", p.id); });
+    $("grpMemberList").appendChild(row);
+  }
+
+  // ---------------- গ্রুপে সদস্য যোগ করা (শুধু অ্যাডমিন; migration v9-এর পলিসি) ----------------
+  var addMembersCache = [];
+  function openAddMembersPicker() {
+    if (!currentGroup) return;
+    $("addMembersModal").classList.remove("hidden");
+    $("addMembersSearch").value = "";
+    loadAddMembersFriends();
+  }
+  function closeAddMembersPicker() { $("addMembersModal").classList.add("hidden"); }
+  $("grpAddBtn").addEventListener("click", openAddMembersPicker);
+  $("addMembersCloseBtn").addEventListener("click", closeAddMembersPicker);
+  $("addMembersModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeAddMembersPicker();
+  });
+  $("addMembersSearch").addEventListener("input", function () {
+    renderAddMembersList(this.value.trim());
+  });
+  async function loadAddMembersFriends() {
+    var list = $("addMembersList");
+    list.innerHTML = "";
+    try {
+      var memberIds = new Set(currentGroupMembers.map(function (m) { return m.user_id; }));
+      var ids = Array.from(state.friends).filter(function (id) {
+        return id !== state.me.id && !memberIds.has(id) && !isBlockedEither(id);
+      });
+      var map = await fetchProfilesByIds(ids);
+      addMembersCache = ids.map(function (id) { return map[id]; }).filter(Boolean);
+    } catch (e) { addMembersCache = []; }
+    renderAddMembersList($("addMembersSearch").value.trim());
+  }
+  function renderAddMembersList(q) {
+    var list = $("addMembersList");
+    list.innerHTML = "";
+    var needle = (q || "").toLowerCase();
+    var rows = addMembersCache.filter(function (p) {
+      if (!needle) return true;
+      return (p.name || "").toLowerCase().indexOf(needle) !== -1 ||
+        (p.username || "").toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.forEach(function (p) {
+      var row = el("div", "person-row");
+      var av = el("span"); av.innerHTML = avatarHTML(p);
+      row.appendChild(av);
+      var info = el("div", "person-info");
+      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username || "") + "</div>";
+      row.appendChild(info);
+      var acts = el("div", "person-actions");
+      var addBtn = el("button", "btn btn-light", t("add"));
+      addBtn.type = "button";
+      addBtn.addEventListener("click", function () { addMemberToGroup(p, addBtn); });
+      acts.appendChild(addBtn);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+    $("addMembersEmpty").classList.toggle("hidden", rows.length > 0);
+  }
+  async function addMemberToGroup(person, btn) {
+    if (!currentGroup || !person) return;
+    btn.disabled = true;
+    try {
+      var ins = await sb.from("group_members").insert({
+        group_id: currentGroup.id, user_id: person.id, role: "member",
+      });
+      if (ins.error) throw ins.error;
+      // স্থানীয় অবস্থা সঙ্গে সঙ্গে হালনাগাদ করি — মোডাল খোলা রেখেই
+      currentGroupMembers.push({ user_id: person.id, role: "member", profiles: person });
+      appendMemberRow({ user_id: person.id, role: "member", profiles: person });
+      $("grpMeta").textContent = bn(currentGroupMembers.length) +
+        (currentGroupMembers.length === 1 ? " member" : " members") +
+        (currentGroup.created_by === state.me.id ? " · Created by you" : "");
+      addMembersCache = addMembersCache.filter(function (p) { return p.id !== person.id; });
+      renderAddMembersList($("addMembersSearch").value.trim());
+      toast(t("added_to_group").replace("{name}", person.name || "User"), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't add: " + errMsg(e), "error");
+    }
+  }
 
   // ওয়াচ ট্যাব — সব ভিডিও পোস্ট ফিড-ধাঁচের কার্ডে (রিলসের মতো নয়, পুরো পোস্ট:
   // রিঅ্যাকশন/মন্তব্য/শেয়ারসহ)। visibility ফিল্টার canViewPost দিয়ে।
