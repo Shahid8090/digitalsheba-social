@@ -610,6 +610,7 @@
       feeling: "Feeling/activity", gallery: "Gallery", video: "Video", background: "Background",
       public_a: "Public", friends_a: "Friends", only_me: "Only me",
       photo_post: "Photo post", video_post: "Video post", reel_post: "Reel post",
+      poll: "Poll", add_option: "Add option",
       like: "Like", comment: "Comment", share: "Share",
     },
     bn: {
@@ -650,6 +651,7 @@
       feeling: "অনুভূতি/কার্যকলাপ", gallery: "গ্যালারি", video: "ভিডিও", background: "ব্যাকগ্রাউন্ড",
       public_a: "সর্বজনীন", friends_a: "বন্ধুরা", only_me: "শুধু আমি",
       photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", reel_post: "রিল পোস্ট",
+      poll: "পোল", add_option: "অপশন যোগ করুন",
       like: "পছন্দ", comment: "মন্তব্য", share: "শেয়ার",
     },
   };
@@ -1805,7 +1807,8 @@
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
     "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
-    "tagged, location, feeling, bg_color, " +
+    "tagged, location, feeling, bg_color, is_poll, " +
+    "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
     "likes ( user_id, type ), comments ( id )";
 
@@ -1829,6 +1832,11 @@
       feeling: p.feeling || null,
       // bg_color শুধু নিরাপদ hex হলেই মানি (স্টাইল-ইনজেকশন রোধ)
       bg_color: /^#[0-9a-fA-F]{6}$/.test(p.bg_color || "") ? p.bg_color : null,
+      // পোল: অপশন position-অনুযায়ী সাজানো; ভোট { user_id, option_id } তালিকা
+      is_poll: !!p.is_poll,
+      pollOptions: (p.poll_options || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); })
+        .map(function (o) { return { id: o.id, text: o.option_text || "" }; }),
+      pollVotes: (p.poll_votes || []).map(function (v) { return { user_id: v.user_id, option_id: v.option_id }; }),
       likeCount: total,
       reactionCounts: counts,
       myReaction: mine,
@@ -2299,6 +2307,78 @@
     });
   }
 
+  // ---------------- পোল (ভোট) ----------------
+  // পোলের গণনা: প্রতি অপশনে ভোট, মোট, আমার ভোট
+  function pollTallies(p) {
+    var counts = {}, total = 0, mine = null;
+    (p.pollVotes || []).forEach(function (v) {
+      counts[v.option_id] = (counts[v.option_id] || 0) + 1;
+      total++;
+      if (v.user_id === state.me.id) mine = v.option_id;
+    });
+    return { counts: counts, total: total, mine: mine };
+  }
+  // পোল ব্লক আঁকি (ভোট দেওয়ার আগে শুধু অপশন; ভোটের পরে বার + শতাংশ)
+  function pollBlock(p) {
+    var block = el("div", "poll-block");
+    block.setAttribute("data-poll", p.id);
+    paintPollBlock(p, block);
+    return block;
+  }
+  function paintPollBlock(p, block) {
+    var t = pollTallies(p);
+    block.innerHTML = "";
+    p.pollOptions.forEach(function (o) {
+      var c = t.counts[o.id] || 0;
+      var pct = t.total ? Math.round((c / t.total) * 100) : 0;
+      var btn = el("button", "poll-opt" + (t.mine === o.id ? " voted" : ""));
+      btn.type = "button";
+      if (t.mine) {
+        // ভোট দেওয়া হয়ে গেছে — বার + শতাংশ দেখাই, আবার ট্যাপে ভোট বদলানো যায়
+        btn.innerHTML = '<span class="poll-bar" style="width:' + pct + '%"></span>' +
+          '<span class="poll-label">' + esc(o.text) + "</span>" +
+          '<span class="poll-pct">' + bn(pct) + "%</span>";
+        btn.title = "Tap to change your vote";
+      } else {
+        btn.innerHTML = '<span class="poll-label">' + esc(o.text) + "</span>";
+        btn.title = "Tap to vote";
+      }
+      btn.addEventListener("click", function () { castPollVote(p, o.id, block); });
+      block.appendChild(btn);
+    });
+    var foot = el("div", "poll-total");
+    foot.textContent = bn(t.total) + (t.total === 1 ? " vote" : " votes") +
+      (t.mine ? " · You voted" : "");
+    block.appendChild(foot);
+  }
+  // ভোট দিই (প্রথমবার insert, বদলাতে update — unique (post_id, user_id) তাই
+  // এক ব্যবহারকারীর একটি পোলে একটি ভোটই থাকে); আশাবাদী UI, ব্যর্থতায় rollback
+  async function castPollVote(p, optionId, block) {
+    if (!state.me) return;
+    var before = pollTallies(p);
+    if (before.mine === optionId) return; // একই অপশনে আবার — কিছু করার নেই
+    var hadVote = !!before.mine;
+    p.pollVotes = (p.pollVotes || []).filter(function (v) { return v.user_id !== state.me.id; });
+    p.pollVotes.push({ user_id: state.me.id, option_id: optionId });
+    paintPollBlock(p, block);
+    try {
+      var res;
+      if (hadVote) {
+        res = await sb.from("poll_votes").update({ option_id: optionId })
+          .eq("post_id", p.id).eq("user_id", state.me.id);
+      } else {
+        res = await sb.from("poll_votes").insert({ post_id: p.id, option_id: optionId, user_id: state.me.id });
+      }
+      if (res.error) throw res.error;
+    } catch (e) {
+      // rollback — আগের ভোট-অবস্থা ফিরিয়ে আনি
+      p.pollVotes = (p.pollVotes || []).filter(function (v) { return v.user_id !== state.me.id; });
+      if (before.mine) p.pollVotes.push({ user_id: state.me.id, option_id: before.mine });
+      paintPollBlock(p, block);
+      toast("Couldn't save your vote: " + errMsg(e), "error");
+    }
+  }
+
   function postCard(p) {
     var card = el("div", "card post-card");
     card.setAttribute("data-post-id", p.id);
@@ -2415,6 +2495,10 @@
       card.appendChild(embedNode);
       var embedVid = embedNode.querySelector("video.post-video");
       if (embedVid) observeFeedVideo(embedVid);
+    }
+
+    if (p.is_poll && p.pollOptions.length) {
+      card.appendChild(pollBlock(p));
     }
 
     var stats = el("div", "post-stats");
@@ -3249,6 +3333,7 @@
       imageFile: null, videoFile: null, audience: "public",
       tags: [],            // [{ id, name }]
       location: "", feeling: "", bg: "",
+      poll: null,         // null বা { options: ["", ""] } (২–৪টি)
     };
   }
 
@@ -3271,6 +3356,7 @@
     paintNcChips();
     paintNcPreview();
     paintNcBg();
+    paintNcPoll();
     syncNcPostBtn();
     navTo("composer");
     if (opts.media === "photo") $("ncPhotoFile").click();
@@ -3486,6 +3572,7 @@
     if (kind === "photo") { ncState.imageFile = file; ncState.videoFile = null; $("ncVideoFile").value = ""; }
     else { ncState.videoFile = file; ncState.imageFile = null; $("ncPhotoFile").value = ""; }
     if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // মিডিয়া এলে ব্যাকগ্রাউন্ড বাতিল (FB-নিয়ম)
+    if (ncState.poll) { ncState.poll = null; paintNcPoll(); } // মিডিয়া এলে পোলও বাতিল
     paintNcPreview();
     syncNcPostBtn();
   }
@@ -3545,6 +3632,7 @@
           toast("Backgrounds work with text-only posts — remove the photo or video first", "error");
           return;
         }
+        if (ncState.poll) { ncState.poll = null; paintNcPoll(); } // ব্যাকগ্রাউন্ড + পোল একসাথে নয়
         ncState.bg = ncState.bg === c ? "" : c;
         paintNcBg();
       });
@@ -3555,13 +3643,81 @@
     $("ncSwatchRow").classList.toggle("hidden");
   });
 
+  // --- পোল (২–৪টি অপশন; টেক্সট-পোস্টে — মিডিয়া/ব্যাকগ্রাউন্ডের সঙ্গে নয়) ---
+  function ncPollValid() {
+    if (!ncState || !ncState.poll) return false;
+    var filled = ncState.poll.options.filter(function (o) { return (o || "").trim().length > 0; });
+    return filled.length >= 2;
+  }
+  function paintNcPoll() {
+    var row = $("ncPollRow");
+    if (!ncState || !ncState.poll) { row.classList.add("hidden"); return; }
+    row.classList.remove("hidden");
+    var wrap = $("ncPollOpts");
+    wrap.innerHTML = "";
+    ncState.poll.options.forEach(function (opt, i) {
+      var line = el("div", "nc-poll-line");
+      var input = document.createElement("input");
+      input.type = "text";
+      input.className = "nc-poll-opt";
+      input.maxLength = 80;
+      input.placeholder = "Option " + (i + 1);
+      input.value = opt;
+      input.setAttribute("aria-label", "Poll option " + (i + 1));
+      input.addEventListener("input", function () {
+        if (ncState && ncState.poll) ncState.poll.options[i] = this.value;
+        syncNcPostBtn();
+      });
+      line.appendChild(input);
+      if (ncState.poll.options.length > 2) {
+        var x = el("button", "mini-x-inline"); x.type = "button"; x.title = "Remove option";
+        x.innerHTML = icon("close", 16);
+        x.addEventListener("click", function () {
+          if (!ncState || !ncState.poll) return;
+          ncState.poll.options.splice(i, 1);
+          paintNcPoll(); syncNcPostBtn();
+        });
+        line.appendChild(x);
+      }
+      wrap.appendChild(line);
+    });
+    $("ncPollAddOpt").classList.toggle("hidden", ncState.poll.options.length >= 4);
+  }
+  $("ncPollTile").addEventListener("click", function () {
+    if (!ncState) return;
+    if (ncState.imageFile || ncState.videoFile) {
+      toast("Polls work with text posts — remove the photo or video first", "error");
+      return;
+    }
+    if (ncState.poll) { ncState.poll = null; }
+    else {
+      ncState.poll = { options: ["", ""] };
+      if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // পোল + রঙিন ব্যাকগ্রাউন্ড একসাথে নয়
+    }
+    paintNcPoll();
+    syncNcPostBtn();
+  });
+  $("ncPollRemove").addEventListener("click", function () {
+    if (!ncState) return;
+    ncState.poll = null;
+    paintNcPoll(); syncNcPostBtn();
+  });
+  $("ncPollAddOpt").addEventListener("click", function () {
+    if (!ncState || !ncState.poll) return;
+    if (ncState.poll.options.length >= 4) return;
+    ncState.poll.options.push("");
+    paintNcPoll();
+    var inputs = document.querySelectorAll("#ncPollOpts .nc-poll-opt");
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+
   // --- টেক্সট + Post বাটন ---
   function syncNcPostBtn() {
     var btn = $("composerPostBtn");
     if (!btn) return;
     var has = false;
     if (ncState) {
-      has = $("ncText").value.trim().length > 0 || !!ncState.imageFile || !!ncState.videoFile;
+      has = $("ncText").value.trim().length > 0 || !!ncState.imageFile || !!ncState.videoFile || ncPollValid();
     }
     btn.disabled = !has;
   }
@@ -3575,7 +3731,8 @@
     if (!ncState) return;
     var text = $("ncText").value.trim();
     var file = ncState.imageFile, vfile = ncState.videoFile;
-    if (!text && !file && !vfile) { toast("Write something, or add a photo or video", "error"); return; }
+    var wantPoll = ncPollValid();
+    if (!text && !file && !vfile && !wantPoll) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
     var btn = this;
     btn.disabled = true; btn.textContent = "Posting…";
     try {
@@ -3589,12 +3746,25 @@
         location: ncState.location ? ncState.location.trim() : null,
         feeling: ncState.feeling || null,
         bg_color: (!file && !vfile && text && ncState.bg) ? ncState.bg : null,
+        is_poll: wantPoll,
       }).select("id").single();
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
       if (newId) {
         for (var i = 0; i < ncState.tags.length; i++) {
           await notify(ncState.tags[i].id, "tag", newId);
+        }
+        if (wantPoll) {
+          var pollTexts = ncState.poll.options
+            .map(function (o) { return (o || "").trim(); })
+            .filter(function (o) { return o.length > 0; });
+          var oins = await sb.from("poll_options").insert(
+            pollTexts.map(function (txt, i) { return { post_id: newId, option_text: txt, position: i }; }));
+          if (oins.error) {
+            // অপশন না বসলে অসম্পূর্ণ পোল পোস্ট রাখি না — পোস্টটাই মুছে ফেলি
+            await sb.from("posts").delete().eq("id", newId);
+            throw oins.error;
+          }
         }
       }
       ncState = ncFreshState();

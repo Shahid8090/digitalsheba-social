@@ -47,8 +47,31 @@ create table if not exists public.posts (
   location       text,
   feeling        text,
   bg_color       text,
+  is_poll        boolean not null default false,
   created_at     timestamptz not null default now()
 );
+
+-- পোলের অপশন (২–৪টি; পোস্ট মুছলে অপশনগুলোও মুছে যায়)
+create table if not exists public.poll_options (
+  id          uuid primary key default gen_random_uuid(),
+  post_id     uuid not null references public.posts (id) on delete cascade,
+  option_text text not null,
+  position    int not null default 0,
+  created_at  timestamptz not null default now()
+);
+create index if not exists poll_options_post_id_idx on public.poll_options (post_id);
+
+-- পোলের ভোট (একজন ব্যবহারকারী একটি পোলে একটি ভোটই দিতে পারে)
+create table if not exists public.poll_votes (
+  id         uuid primary key default gen_random_uuid(),
+  post_id    uuid not null references public.posts (id) on delete cascade,
+  option_id  uuid not null references public.poll_options (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint poll_votes_one_per_user unique (post_id, user_id)
+);
+create index if not exists poll_votes_post_id_idx on public.poll_votes (post_id);
+create index if not exists poll_votes_option_id_idx on public.poll_votes (option_id);
 
 -- লাইক / রিঅ্যাকশন (একজন এক পোস্টে একবারই; type = রিঅ্যাকশনের ধরন)
 create table if not exists public.likes (
@@ -209,6 +232,9 @@ alter table public.messages add column if not exists call_info text;
 alter table public.messages add column if not exists parent_id uuid references public.messages (id) on delete set null;
 create index if not exists messages_parent_id_idx on public.messages (parent_id);
 
+-- v7: পোস্টে পোল — is_poll কলাম + poll_options/poll_votes টেবিল (উপরে create table আছে)
+alter table public.posts add column if not exists is_poll boolean not null default false;
+
 do $$
 begin
   if not exists (
@@ -343,6 +369,8 @@ alter table public.blocks       enable row level security;
 alter table public.stories      enable row level security;
 alter table public.story_views  enable row level security;
 alter table public.reports      enable row level security;
+alter table public.poll_options enable row level security;
+alter table public.poll_votes   enable row level security;
 
 -- এই অ্যাপের টেবিলগুলোতে পুরনো পলিসি থাকলে ফেলে দিয়ে নতুন করে বানাই (idempotent)
 do $$
@@ -354,7 +382,8 @@ begin
              and tablename in ('profiles','posts','likes','comments','comment_likes',
                                'follows','notifications','messages',
                                'friend_requests','saves','blocks',
-                               'stories','story_views','reports') loop
+                               'stories','story_views','reports',
+                               'poll_options','poll_votes') loop
     execute format('drop policy if exists %I on public.%I',
                    split_part(t, '|', 1), split_part(t, '|', 2));
   end loop;
@@ -465,6 +494,23 @@ create policy "story_views_insert_own" on public.story_views for insert
 -- রিপোর্ট: শুধু নিজের নামে পাঠানো যায়, নিজের পাঠানোই দেখা যায়
 create policy "reports_insert_own" on public.reports for insert with check (auth.uid() = reporter_id);
 create policy "reports_select_own" on public.reports for select using (auth.uid() = reporter_id);
+
+-- পোলের অপশন: সবাই পড়তে পারে; লেখা/মোছা শুধু পোস্টের মালিক
+create policy "poll_options_select_all" on public.poll_options for select using (true);
+create policy "poll_options_insert_post_author" on public.poll_options for insert
+  with check (exists (
+    select 1 from public.posts p where p.id = post_id and p.user_id = auth.uid()
+  ));
+create policy "poll_options_delete_post_author" on public.poll_options for delete
+  using (exists (
+    select 1 from public.posts p where p.id = post_id and p.user_id = auth.uid()
+  ));
+
+-- পোলের ভোট: সবাই দেখতে পারে; দেওয়া/বদলানো/তোলা শুধু নিজের নামে
+create policy "poll_votes_select_all" on public.poll_votes for select using (true);
+create policy "poll_votes_insert_own" on public.poll_votes for insert with check (auth.uid() = user_id);
+create policy "poll_votes_update_own" on public.poll_votes for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "poll_votes_delete_own" on public.poll_votes for delete using (auth.uid() = user_id);
 
 -- ----------------------------------------------------------------------------
 -- ৫) Storage: "media" বাকেট (ছবি আপলোডের জন্য, public read)

@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=55">
+<link rel="stylesheet" href="styles.css?v=56">
 </head>
 <body>
 
@@ -798,10 +798,19 @@
             <button type="button" id="ncPreviewRemove" class="mini-x" title="Remove media"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <div id="ncSwatchRow" class="swatch-row hidden"></div>
+          <div id="ncPollRow" class="nc-poll-row hidden">
+            <div class="nc-poll-head">
+              <span class="nc-poll-title" data-i18n="poll">Poll</span>
+              <button type="button" class="mini-x-inline" id="ncPollRemove" title="Remove poll"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div id="ncPollOpts"></div>
+            <button type="button" class="btn btn-light btn-sm" id="ncPollAddOpt" data-i18n="add_option">Add option</button>
+          </div>
           <div class="composer-tiles">
             <button type="button" class="tile-btn" id="ncPhotoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg><span data-i18n="gallery">Gallery</span></button>
             <button type="button" class="tile-btn" id="ncVideoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg><span data-i18n="video">Video</span></button>
             <button type="button" class="tile-btn" id="ncBgTile"><span class="tile-a">A</span><span data-i18n="background">Background</span></button>
+            <button type="button" class="tile-btn" id="ncPollTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M12 20V6M19 20v-9"/></svg><span data-i18n="poll">Poll</span></button>
           </div>
           </div>
           <input type="file" id="ncPhotoFile" accept="image/*" hidden>
@@ -1155,6 +1164,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 </body>
 </html>
