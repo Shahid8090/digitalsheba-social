@@ -260,8 +260,44 @@
     play: '<path d="M8 5v14l11-7z"/>',
     film: '<path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9z"/>',
   };
+  // v5.2: আধুনিক রাউন্ডেড লাইন-আইকন (বর্তমান FB/Instagram ধাঁচে) — এই নামগুলো
+  // fill না করে stroke দিয়ে আঁকা হয়। নামগুলো ICONS-এর সঙ্গে মিলিয়ে রাখা,
+  // যাতে সব কলার আগের মতোই icon("নাম") ব্যবহার করতে পারে।
+  var ICONS_STROKE = {
+    home: '<path d="M4.5 11.3 12 4.2l7.5 7.1"/><path d="M6.3 9.6V19a1 1 0 0 0 1 1h9.4a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.2h4V20"/>',
+    friends: '<circle cx="9" cy="8.3" r="3.4"/><path d="M3.6 19.4c.7-3 2.8-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><path d="M15.6 5.2a3.4 3.4 0 0 1 0 6.3"/><path d="M17.9 15.2c1.4.8 2.3 2.2 2.6 4.2"/>',
+    messenger: '<path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/>',
+    bell: '<path d="M18 16.5v-5.7c0-3.3-2.2-5.8-6-5.8s-6 2.5-6 5.8v5.7L4.6 19h14.8L18 16.5z"/><path d="M10.1 20.2a2.1 2.1 0 0 0 3.8 0"/>',
+    search: '<circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    like: '<path d="M7 11.2V20H4.8A1.3 1.3 0 0 1 3.5 18.7v-6.2A1.3 1.3 0 0 1 4.8 11.2H7z"/><path d="M7 11.2 11.6 3.9c1.1.2 1.9 1.1 1.9 2.3 0 .4 0 .7-.1 1L12.7 10h5.5a2 2 0 0 1 2 2.4l-1.1 5.9a2 2 0 0 1-2 1.6H8.6A1.6 1.6 0 0 1 7 18.3v-7.1z"/>',
+    comment: '<path d="M20 4H4a2 2 0 0 0-2 2v13.2L6.6 15H20a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>',
+    share: '<path d="M12.5 5.4V2.9L21 9.8l-8.5 6.9v-2.9c-4.9 0-7.7 1.4-9.7 4.5.3-6.4 3.4-11.1 9.7-12.9z"/>',
+    bookmark: '<path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/>',
+    camera: '<rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    check: '<path d="m4.8 12.6 4.7 4.7L19.2 7.2"/>',
+    globe: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/><path d="M12 3.4c2.3 2.3 3.5 5.2 3.5 8.6s-1.2 6.3-3.5 8.6c-2.3-2.3-3.5-5.2-3.5-8.6S9.7 5.7 12 3.4z"/>',
+    lock: '<rect x="5" y="10.8" width="14" height="9.4" rx="2"/><path d="M8 10.8V7.6a4 4 0 0 1 8 0v3.2"/><circle cx="12" cy="15.4" r="1.3"/>',
+    eye: '<path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/>',
+    download: '<path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/>',
+    gear: '<path d="M10.4 3.4h3.2l.5 2.7c.7.3 1.4.7 2 1.1l2.6-.8 1.6 2.8-1.9 1.9c.1.8.1 1.5 0 2.3l1.9 1.9-1.6 2.8-2.6-.8c-.6.5-1.3.9-2 1.1l-.5 2.7h-3.2l-.5-2.7a8.6 8.6 0 0 1-2-1.1l-2.6.8-1.6-2.8 1.9-1.9a8.8 8.8 0 0 1 0-2.3L3.7 9.2l1.6-2.8 2.6.8c.6-.5 1.3-.9 2-1.1l.5-2.7z"/><circle cx="12" cy="12" r="3"/>',
+    clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>',
+    photo: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/>',
+    videoCam: '<rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/>',
+    pin: '<path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/>',
+    play: '<path d="M8 5.3v13.4L18.5 12z"/>',
+    film: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/>',
+    moon: '<path d="M20.2 13.8A8.4 8.4 0 1 1 10.2 3.8a6.8 6.8 0 0 0 10 10z"/>',
+    tag: '<path d="M3.5 3.5H11L20.5 13a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0L3.5 11V3.5z"/><circle cx="8" cy="8" r="1.3"/>',
+    smile: '<circle cx="12" cy="12" r="8.6"/><path d="M8.3 14.2s1.3 2 3.7 2 3.7-2 3.7-2"/><circle cx="9" cy="9.6" r="1.05" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="1.05" fill="currentColor" stroke="none"/>',
+  };
   function icon(name, size) {
     var s = size || 24;
+    if (ICONS_STROKE[name]) {
+      return '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        ICONS_STROKE[name] + "</svg>";
+    }
     return '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
       (ICONS[name] || "") + "</svg>";
   }
@@ -530,6 +566,138 @@
     applyTheme(t);
   });
 
+  // ---------------- ভাষা (i18n) — v5.2 ----------------
+  // মূল ইন্টারফেসের সীমিত পরিসর অনুবাদ হয়: অথ স্ক্রিন, মেনু, সেটিংস,
+  // টপবার/বটম-নেভ শিরোনাম, কম্পোজার ও পোস্ট অ্যাকশন লেবেল।
+  // টোস্ট ও লম্বা লেজের লেখা ইংরেজিতেই থাকে (ইচ্ছাকৃত সীমা)।
+  var STRINGS = {
+    en: {
+      auth_tagline: "Connect with friends and the world around you on DigitalSheba.",
+      login: "Log in", create_account: "Create new account", forgot_password: "Forgotten password?",
+      email_ph: "Email address", password_ph: "Password",
+      already_account: "Already have an account? Log in",
+      check_email: "Check your email", back_to_login: "Back to log in",
+      terms: "Terms", privacy: "Privacy", standards: "Community Standards",
+      wz_name_title: "What's your name?", wz_name_sub: "Enter the name you use in everyday life.",
+      wz_dob_title: "What's your date of birth?", wz_gender_title: "What's your gender?",
+      wz_email_title: "Email and username",
+      wz_email_sub: "You'll use your email to log in. Your username is your unique identity on DigitalSheba.",
+      wz_pw_title: "Create a password", wz_pw_sub: "Use at least 6 characters.",
+      wz_first_ph: "First name", wz_last_ph: "Last name",
+      wz_username_ph: "Username (unique)", wz_username_hint: "Only lowercase a-z, 0-9, underscore (_) and dot (.).",
+      wz_next: "Next", wz_back: "Back", wz_create: "Create account", wz_step_of: "Step {n} of 6",
+      wz_resend: "Resend email",
+      female: "Female", male: "Male", other: "Other",
+      home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", messages: "Messages",
+      notifications: "Notifications", menu: "Menu", create: "Create", search: "Search",
+      dark_mode: "Dark mode", view_profile: "View profile",
+      my_profile: "My profile", news_feed: "News Feed", saved_posts: "Saved posts",
+      media_gallery: "Media gallery", memories: "Memories", activity_log: "Activity log",
+      settings: "Settings", help_support: "Help and support", log_out: "Log out",
+      settings_h: "Settings", accounts_center: "Accounts Center",
+      profile_details: "Profile and personal details", password_security: "Password and security",
+      your_media_gallery: "Your media gallery", your_account: "Your account",
+      edit_profile: "Edit profile", email_l: "Email", name_l: "Name", bio_l: "Bio",
+      bio_ph: "Write something about yourself…", save: "Save", change_password: "Change password",
+      privacy_h: "Privacy", blocked_list: "Blocked list", show_active: "Show active status",
+      preferences_h: "Preferences", your_activity_h: "Your activity", help_legal_h: "Help and legal",
+      terms_service: "Terms of Service", privacy_policy: "Privacy Policy",
+      community_standards: "Community Standards", logout_device: "Log out of this device",
+      language: "Language", search_settings_ph: "Search settings…",
+      pill: "What's on your mind, {name}?", pill_short: "What's on your mind?",
+      new_post: "New post", post: "Post", tag_people: "Tag people", location: "Location",
+      feeling: "Feeling/activity", gallery: "Gallery", video: "Video", background: "Background",
+      public_a: "Public", friends_a: "Friends", only_me: "Only me",
+      photo_post: "Photo post", video_post: "Video post", reel_post: "Reel post",
+      like: "Like", comment: "Comment", share: "Share",
+    },
+    bn: {
+      auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
+      login: "লগ ইন", create_account: "নতুন অ্যাকাউন্ট তৈরি করুন", forgot_password: "পাসওয়ার্ড ভুলে গেছেন?",
+      email_ph: "ইমেইল ঠিকানা", password_ph: "পাসওয়ার্ড",
+      already_account: "ইতিমধ্যে একটি অ্যাকাউন্ট আছে? লগ ইন করুন",
+      check_email: "আপনার ইমেইল দেখুন", back_to_login: "লগ ইনে ফিরে যান",
+      terms: "শর্তাবলী", privacy: "গোপনীয়তা", standards: "কমিউনিটি স্ট্যান্ডার্ড",
+      wz_name_title: "আপনার নাম কী?", wz_name_sub: "দৈনন্দিন জীবনে যে নামটি ব্যবহার করেন, সেটি লিখুন।",
+      wz_dob_title: "আপনার জন্ম তারিখ কী?", wz_gender_title: "আপনার লিঙ্গ কী?",
+      wz_email_title: "ইমেইল ও ব্যবহারকারীর নাম",
+      wz_email_sub: "লগ ইন করতে আপনার ইমেইল লাগবে। ব্যবহারকারীর নামটি DigitalSheba-তে আপনার অনন্য পরিচয়।",
+      wz_pw_title: "একটি পাসওয়ার্ড তৈরি করুন", wz_pw_sub: "কমপক্ষে ৬টি অক্ষর ব্যবহার করুন।",
+      wz_first_ph: "নামের প্রথম অংশ", wz_last_ph: "নামের শেষ অংশ",
+      wz_username_ph: "ব্যবহারকারীর নাম (অনন্য)", wz_username_hint: "শুধু ছোট হাতের a-z, 0-9, আন্ডারস্কোর (_) ও ডট (.) ব্যবহার করুন।",
+      wz_next: "পরবর্তী", wz_back: "পেছনে", wz_create: "অ্যাকাউন্ট তৈরি করুন", wz_step_of: "ধাপ {n} (মোট ৬টি)",
+      wz_resend: "আবার ইমেইল পাঠান",
+      female: "মহিলা", male: "পুরুষ", other: "অন্যান্য",
+      home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", messages: "বার্তা",
+      notifications: "বিজ্ঞপ্তি", menu: "মেনু", create: "তৈরি করুন", search: "খুঁজুন",
+      dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
+      my_profile: "আমার প্রোফাইল", news_feed: "নিউজ ফিড", saved_posts: "সংরক্ষিত পোস্ট",
+      media_gallery: "মিডিয়া গ্যালারি", memories: "স্মৃতি", activity_log: "কার্যকলাপের লগ",
+      settings: "সেটিংস", help_support: "সাহায্য ও সহায়তা", log_out: "লগ আউট",
+      settings_h: "সেটিংস", accounts_center: "অ্যাকাউন্ট সেন্টার",
+      profile_details: "প্রোফাইল ও ব্যক্তিগত বিবরণ", password_security: "পাসওয়ার্ড ও নিরাপত্তা",
+      your_media_gallery: "আপনার মিডিয়া গ্যালারি", your_account: "আপনার অ্যাকাউন্ট",
+      edit_profile: "প্রোফাইল সম্পাদনা করুন", email_l: "ইমেইল", name_l: "নাম", bio_l: "বায়ো",
+      bio_ph: "নিজের সম্পর্কে কিছু লিখুন…", save: "সংরক্ষণ করুন", change_password: "পাসওয়ার্ড পরিবর্তন করুন",
+      privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", show_active: "সক্রিয় অবস্থা দেখান",
+      preferences_h: "পছন্দসমূহ", your_activity_h: "আপনার কার্যকলাপ", help_legal_h: "সাহায্য ও আইনি বিষয়",
+      terms_service: "পরিষেবার শর্তাবলী", privacy_policy: "গোপনীয়তা নীতি",
+      community_standards: "কমিউনিটি স্ট্যান্ডার্ড", logout_device: "এই ডিভাইস থেকে লগ আউট করুন",
+      language: "ভাষা", search_settings_ph: "সেটিংস খুঁজুন…",
+      pill: "আপনার মনে কী আছে, {name}?", pill_short: "আপনার মনে কী আছে?",
+      new_post: "নতুন পোস্ট", post: "পোস্ট", tag_people: "মানুষদের ট্যাগ করুন", location: "অবস্থান",
+      feeling: "অনুভূতি/কার্যকলাপ", gallery: "গ্যালারি", video: "ভিডিও", background: "ব্যাকগ্রাউন্ড",
+      public_a: "সর্বজনীন", friends_a: "বন্ধুরা", only_me: "শুধু আমি",
+      photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", reel_post: "রিল পোস্ট",
+      like: "পছন্দ", comment: "মন্তব্য", share: "শেয়ার",
+    },
+  };
+  var lang = "en";
+  try { lang = localStorage.getItem("ds_lang") || "en"; } catch (e) { /* noop */ }
+  if (lang !== "bn") lang = "en";
+  function t(key) {
+    return (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.en[key] || key;
+  }
+  function paintPillText() {
+    if (!state.me) return;
+    var firstName = (state.me.name || "").trim().split(/\s+/)[0];
+    if (firstName) $("composerPill").textContent = t("pill").replace("{name}", firstName);
+  }
+  function applyLang() {
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
+      el.setAttribute("placeholder", t(el.getAttribute("data-i18n-ph")));
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
+      el.setAttribute("title", t(el.getAttribute("data-i18n-title")));
+    });
+    document.documentElement.lang = lang === "bn" ? "bn" : "en";
+    var sel = $("langSelect");
+    if (sel && sel.value !== lang) sel.value = lang;
+    paintPillText();
+    // ইতিমধ্যে রেন্ডার হওয়া পোস্ট অ্যাকশন লেবেলগুলোও সঙ্গে সঙ্গে বদলাই
+    document.querySelectorAll("[data-act-label]").forEach(function (b) {
+      var sp = b.querySelector("span");
+      if (sp) sp.textContent = t(b.getAttribute("data-act-label"));
+    });
+    document.querySelectorAll("[data-like-btn]").forEach(function (b) {
+      if (b.classList.contains("reacted")) return;
+      var sp = b.querySelector("span");
+      if (sp) sp.textContent = t("like");
+    });
+    if (typeof wizRender === "function" && wzState) wizRender();
+  }
+  function setLang(code) {
+    lang = code === "bn" ? "bn" : "en";
+    try { localStorage.setItem("ds_lang", lang); } catch (e) { /* noop */ }
+    applyLang();
+  }
+  var langSelEl = $("langSelect");
+  if (langSelEl) langSelEl.addEventListener("change", function () { setLang(this.value); });
+  applyLang();
+
   // ---------------- অথ ----------------
   var tabLogin = $("tabLogin"), tabSignup = $("tabSignup");
   function showAuthTab(which) {
@@ -542,6 +710,7 @@
     $("loginResendBtn").classList.add("hidden");
     $("authMsg").textContent = "";
     $("authMsg").className = "auth-msg";
+    if (!login && typeof resetWizard === "function") resetWizard();
   }
 
   // ---------------- ইমেইল যাচাই (সাইনআপ নিশ্চিতকরণ) — লিংক-ভিত্তিক ----------------
@@ -654,61 +823,278 @@
 
   function validUsername(u) { return /^[a-z0-9_.]{3,24}$/.test(u); }
 
-  $("signupForm").addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var name = $("suName").value.trim();
-    var username = $("suUsername").value.trim().toLowerCase();
-    var email = $("suEmail").value.trim();
-    var password = $("suPassword").value;
-    var dob = $("suDob").value;
-    var gender = $("suGender").value;
-    if (!validUsername(username)) {
-      setAuthMsg("Invalid username: use 3-24 characters — lowercase a-z, 0-9, _ or . only.", false);
-      return;
-    }
-    if (!dob) {
-      setAuthMsg("Please select your date of birth.", false);
-      return;
-    }
-    if (!gender) {
-      setAuthMsg("Please select your gender.", false);
-      return;
-    }
-    var btn = $("signupBtn");
-    btn.disabled = true; btn.textContent = "Please wait…";
-    (async function () {
-      try {
-        var taken = await sb.from("profiles").select("id").eq("username", username).maybeSingle();
-        if (taken.data) throw new Error("This username is already taken");
-        var res = await sb.auth.signUp({
-          email: email, password: password,
-          options: {
-            data: { name: name, username: username, dob: dob, gender: gender },
-            emailRedirectTo: location.origin + location.pathname,
-          },
-        });
-        if (res.error) throw res.error;
-        if (res.data.session) {
-          // ট্রিগার প্রোফাইল বানিয়ে দেয়; নিশ্চিত হতে upsert
-          await sb.from("profiles").upsert(
-            { id: res.data.user.id, name: name, username: username, dob: dob, gender: gender },
-            { onConflict: "id" }
-          );
-          toast("Account created! Welcome", "success");
-          await enterApp(res.data.user);
-        } else {
-          // ইমেইল নিশ্চিতকরণ চালু — কনফার্মেশন লিংকের জন্য "Check your email" স্ক্রিন দেখাই
-          showVerifyScreen(email);
-          startResendCooldown();
-          setAuthMsg("Account created! We've sent a confirmation link to your email — tap it to activate your account, then log in.", true);
-        }
-      } catch (e) {
-        setAuthMsg(errMsg(e), false);
-      } finally {
-        btn.disabled = false; btn.textContent = "Create account";
+  // ---------------- সাইনআপ উইজার্ড (FB-ধাঁচে ধাপে ধাপে) — v5.2 ----------------
+  // এক ফর্মের বদলে একেক স্ক্রিনে একেক প্রশ্ন: নাম → জন্মতারিখ → লিঙ্গ →
+  // ইমেইল/ব্যবহারকারীর নাম → পাসওয়ার্ড → ইমেইল নিশ্চিতকরণ (লিংক-ভিত্তিক;
+  // বর্তমান ইমেইল সেটআপে কোড পাঠানো যায় না, তাই কোড-বাক্স দেখানো হয় না)।
+  var WZ_TOTAL = 6;
+  var wzState = { step: 1, gender: "", usernameTouched: false, email: "" };
+  var wzResendUntil = 0;
+
+  function wizShowError(msg) {
+    var e = $("wizError");
+    if (!e) return;
+    e.textContent = msg || "";
+    e.classList.toggle("hidden", !msg);
+  }
+  function resetWizard() {
+    if (!wzState) return;
+    wzState.step = 1; wzState.gender = ""; wzState.usernameTouched = false; wzState.email = "";
+    ["wzFirst", "wzLast", "wzDob", "wzEmail", "wzUsername", "wzPassword"].forEach(function (id) {
+      var el = $(id); if (el) el.value = "";
+    });
+    document.querySelectorAll('input[name="wzGender"]').forEach(function (r) { r.checked = false; });
+    document.querySelectorAll(".gender-card").forEach(function (c) { c.classList.remove("selected"); });
+    wizShowError("");
+    wizRender();
+  }
+  function wizSuggestUsername() {
+    if (wzState.usernameTouched) return;
+    var first = $("wzFirst").value.trim(), last = $("wzLast").value.trim();
+    var sug = (first + last).toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 24);
+    if (sug) $("wzUsername").value = sug;
+  }
+  function wizRender() {
+    if (!wzState) return;
+    document.querySelectorAll(".wiz-step").forEach(function (s) {
+      s.classList.toggle("hidden", +s.getAttribute("data-wiz-step") !== wzState.step);
+    });
+    var bar = $("wizProgressBar");
+    if (bar) bar.style.width = Math.round((wzState.step / WZ_TOTAL) * 100) + "%";
+    var cnt = $("wizStepCount");
+    if (cnt) cnt.textContent = t("wz_step_of").replace("{n}", wzState.step);
+    var back = $("wizBackBtn");
+    if (back) back.classList.toggle("hidden", wzState.step === 1 || wzState.step === WZ_TOTAL);
+    var nav = $("wizNav");
+    if (nav) nav.classList.toggle("hidden", wzState.step === WZ_TOTAL);
+    var next = $("wizNextBtn");
+    if (next && document.activeElement !== next) next.textContent = wzState.step === 5 ? t("wz_create") : t("wz_next");
+    if (wzState.step === 4) wizSuggestUsername();
+  }
+  function wizGoTo(step) {
+    wzState.step = step;
+    wizShowError("");
+    wizRender();
+  }
+  function wizValidateStep() {
+    if (wzState.step === 1) {
+      if (!$("wzFirst").value.trim() || !$("wzLast").value.trim()) {
+        wizShowError("Please enter your first and last name."); return false;
       }
-    })();
+    } else if (wzState.step === 2) {
+      var dob = $("wzDob").value;
+      if (!dob) { wizShowError("Please select your date of birth."); return false; }
+      if (dob > new Date().toISOString().slice(0, 10)) {
+        wizShowError("Date of birth can't be in the future."); return false;
+      }
+    } else if (wzState.step === 3) {
+      if (!wzState.gender) { wizShowError("Please select your gender."); return false; }
+    } else if (wzState.step === 4) {
+      var email = $("wzEmail").value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        wizShowError("Please enter a valid email address."); return false;
+      }
+      if (!validUsername($("wzUsername").value.trim().toLowerCase())) {
+        wizShowError("Invalid username: use 3-24 characters — lowercase a-z, 0-9, _ or . only."); return false;
+      }
+    } else if (wzState.step === 5) {
+      if (($("wzPassword").value || "").length < 6) {
+        wizShowError("Password must be at least 6 characters."); return false;
+      }
+    }
+    wizShowError("");
+    return true;
+  }
+  async function wizSubmit() {
+    var first = $("wzFirst").value.trim(), last = $("wzLast").value.trim();
+    var name = (first + " " + last).trim();
+    var username = $("wzUsername").value.trim().toLowerCase();
+    var email = $("wzEmail").value.trim();
+    var password = $("wzPassword").value;
+    var dob = $("wzDob").value;
+    var gender = wzState.gender;
+    var btn = $("wizNextBtn");
+    btn.disabled = true; btn.textContent = "Please wait…";
+    try {
+      var taken = await sb.from("profiles").select("id").eq("username", username).maybeSingle();
+      if (taken.data) throw new Error("This username is already taken");
+      var res = await sb.auth.signUp({
+        email: email, password: password,
+        options: {
+          data: { name: name, username: username, dob: dob, gender: gender },
+          emailRedirectTo: location.origin + location.pathname,
+        },
+      });
+      if (res.error) throw res.error;
+      // অনবোর্ডিং পতাকা: প্রথম লগইনে স্বাগত-ধাপগুলো দেখাবে
+      try { localStorage.setItem("ds_onboard", "1"); } catch (e) { /* noop */ }
+      wzState.email = email;
+      if (res.data.session) {
+        // ট্রিগার প্রোফাইল বানিয়ে দেয়; নিশ্চিত হতে upsert
+        await sb.from("profiles").upsert(
+          { id: res.data.user.id, name: name, username: username, dob: dob, gender: gender },
+          { onConflict: "id" }
+        );
+        toast("Account created! Welcome", "success");
+        await enterApp(res.data.user);
+      } else {
+        // ইমেইল নিশ্চিতকরণ চালু — উইজার্ডের শেষ ধাপে লিংক-নিশ্চিতকরণের নির্দেশ
+        $("wzVerifyEmail").textContent = email;
+        wizGoTo(6);
+        setAuthMsg("Account created! Tap the confirmation link in your email, then log in.", true);
+      }
+    } catch (e) {
+      wizShowError(errMsg(e));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = wzState.step === 5 ? t("wz_create") : t("wz_next");
+    }
+  }
+  $("wizNextBtn").addEventListener("click", function () {
+    if (!wizValidateStep()) return;
+    if (wzState.step === 5) { wizSubmit(); return; }
+    wizGoTo(wzState.step + 1);
   });
+  $("wizBackBtn").addEventListener("click", function () {
+    if (wzState.step > 1) wizGoTo(wzState.step - 1);
+  });
+  document.querySelectorAll('input[name="wzGender"]').forEach(function (r) {
+    r.addEventListener("change", function () {
+      wzState.gender = r.value;
+      document.querySelectorAll(".gender-card").forEach(function (c) {
+        c.classList.toggle("selected", c.contains(r));
+      });
+    });
+  });
+  $("wzUsername").addEventListener("input", function () { wzState.usernameTouched = true; });
+  ["wzFirst", "wzLast", "wzEmail", "wzUsername", "wzPassword"].forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); $("wizNextBtn").click(); }
+    });
+  });
+  $("wzResendBtn").addEventListener("click", async function () {
+    if (Date.now() < wzResendUntil || !wzState.email) return;
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var r = await sb.auth.resend({
+        type: "signup", email: wzState.email,
+        options: { emailRedirectTo: location.origin + location.pathname },
+      });
+      if (r.error) throw r.error;
+      setAuthMsg("A new confirmation email has been sent to " + wzState.email + ".", true);
+      wzResendUntil = Date.now() + 30000;
+      var left = 30;
+      btn.textContent = "Resend email (" + left + "s)";
+      var iv = setInterval(function () {
+        left--;
+        if (left <= 0) {
+          clearInterval(iv);
+          btn.disabled = false;
+          btn.textContent = t("wz_resend");
+        } else {
+          btn.textContent = "Resend email (" + left + "s)";
+        }
+      }, 1000);
+    } catch (e) {
+      setAuthMsg(errMsg(e), false);
+      btn.disabled = false;
+    }
+  });
+  $("wzToLoginBtn").addEventListener("click", function () { showAuthTab("login"); });
+
+  // ---------------- অনবোর্ডিং (নতুন ব্যবহারকারীর প্রথম লগইন) — v5.2 ----------------
+  // উইজার্ডের সাইনআপ সফল হলে ds_onboard পতাকা বসে; enterApp-এর শেষে পতাকা
+  // থাকলেই পূর্ণ-স্ক্রিন স্বাগত-ধাপ দেখায়। প্রতিটি ধাপ এড়ানো যায়।
+  function obShow(step) {
+    document.querySelectorAll(".ob-step").forEach(function (s) {
+      s.classList.toggle("hidden", s.getAttribute("data-ob-step") !== step);
+    });
+    if (!state.me) return;
+    if (step === "avatar") setAvatar("obAvatarImg", "obAvatarFallback", state.me);
+    if (step === "cover") {
+      var img = $("obCoverImg"), fb = $("obCoverFallback");
+      if (state.me.cover_url) {
+        img.src = state.me.cover_url;
+        img.classList.remove("hidden"); fb.classList.add("hidden");
+      } else {
+        img.classList.add("hidden"); fb.classList.remove("hidden");
+      }
+    }
+    if (step === "lang") {
+      document.querySelectorAll(".lang-card").forEach(function (c) {
+        c.classList.toggle("selected", c.getAttribute("data-ob-lang") === lang);
+      });
+    }
+  }
+  function maybeStartOnboarding() {
+    var flag = false;
+    try { flag = localStorage.getItem("ds_onboard") === "1"; } catch (e) { /* noop */ }
+    if (!flag || !state.me) return;
+    $("onboardView").classList.remove("hidden");
+    obShow("avatar");
+  }
+  function obFinish() {
+    try { localStorage.removeItem("ds_onboard"); } catch (e) { /* noop */ }
+    $("onboardView").classList.add("hidden");
+    toast("Welcome to DigitalSheba", "success");
+    navTo("feed");
+  }
+  $("obAvatarAddBtn").addEventListener("click", function () { $("obAvatarFile").click(); });
+  $("obAvatarFile").addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f || !state.me) return;
+    var btn = $("obAvatarAddBtn");
+    btn.disabled = true; btn.textContent = "Uploading…";
+    try {
+      var url = await uploadImage(f, "avatar");
+      var upd = await sb.from("profiles").update({ avatar_url: url }).eq("id", state.me.id).select().single();
+      if (upd.error) throw upd.error;
+      state.me = upd.data;
+      paintMe();
+      setAvatar("obAvatarImg", "obAvatarFallback", state.me);
+      toast("Profile picture added", "success");
+      obShow("cover");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false; btn.textContent = "Add picture";
+    }
+  });
+  $("obAvatarSkipBtn").addEventListener("click", function () { obShow("cover"); });
+  $("obCoverAddBtn").addEventListener("click", function () { $("obCoverFile").click(); });
+  $("obCoverFile").addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f || !state.me) return;
+    var btn = $("obCoverAddBtn");
+    btn.disabled = true; btn.textContent = "Uploading…";
+    try {
+      var url = await uploadImage(f, "cover");
+      var upd = await sb.from("profiles").update({ cover_url: url }).eq("id", state.me.id).select().single();
+      if (upd.error) throw upd.error;
+      state.me = upd.data;
+      paintMe();
+      toast("Cover photo added", "success");
+      obShow("lang");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false; btn.textContent = "Add cover photo";
+    }
+  });
+  $("obCoverSkipBtn").addEventListener("click", function () { obShow("lang"); });
+  document.querySelectorAll(".lang-card").forEach(function (c) {
+    c.addEventListener("click", function () {
+      setLang(c.getAttribute("data-ob-lang"));
+      document.querySelectorAll(".lang-card").forEach(function (x) {
+        x.classList.toggle("selected", x === c);
+      });
+    });
+  });
+  $("obFinishBtn").addEventListener("click", obFinish);
 
   $("loginForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -794,6 +1180,7 @@
     $("appView").classList.remove("hidden");
     refreshBadges();
     loadContacts();
+    maybeStartOnboarding();
   }
 
   function paintMe() {
@@ -806,8 +1193,7 @@
     setAvatar("ncAvatar", "ncAvatarFallback", state.me);
     var ncNameEl = $("ncName");
     if (ncNameEl) ncNameEl.innerHTML = nameHtml(state.me);
-    var firstName = (state.me.name || "").trim().split(/\s+/)[0];
-    if (firstName) $("composerPill").textContent = "What's on your mind, " + firstName + "?";
+    paintPillText();
     $("meNameTop").textContent = state.me.name;
     $("sideName").textContent = state.me.name;
     $("menuName").innerHTML = nameHtml(state.me);
@@ -827,6 +1213,7 @@
     state.user = null; state.me = null; state.following = new Set();
     state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    $("onboardView").classList.add("hidden");
     $("appView").classList.add("hidden");
     $("authView").classList.remove("hidden");
     userInitiatedLogout = false;
@@ -2052,10 +2439,12 @@
       onPick: function (type) { setPostReaction(p, type, card, likeBtn); },
     });
     var cmtBtn = el("button", "post-action");
-    cmtBtn.innerHTML = icon("comment", 20) + "<span>Comment</span>";
+    cmtBtn.setAttribute("data-act-label", "comment");
+    cmtBtn.innerHTML = icon("comment", 20) + "<span>" + t("comment") + "</span>";
     cmtBtn.addEventListener("click", function () { toggleComments(card); });
     var shareBtn = el("button", "post-action");
-    shareBtn.innerHTML = icon("share", 20) + "<span>Share</span>";
+    shareBtn.setAttribute("data-act-label", "share");
+    shareBtn.innerHTML = icon("share", 20) + "<span>" + t("share") + "</span>";
     shareBtn.addEventListener("click", function () { openShareSheet(p); });
     var savedNow = state.savedPosts.has(p.id);
     var saveBtn = el("button", "post-action" + (savedNow ? " saved" : ""));
@@ -2083,7 +2472,7 @@
       btn.style.color = m.color;
       btn.classList.add("reacted");
     } else {
-      btn.innerHTML = icon("like", size || 20) + "<span>Like</span>";
+      btn.innerHTML = icon("like", size || 20) + "<span>" + t("like") + "</span>";
       btn.style.color = "";
       btn.classList.remove("reacted");
     }
@@ -2636,7 +3025,7 @@
         reactBtn.innerHTML = glyph + "<span>" + m.label + "</span>";
         reactBtn.style.color = m.color;
       } else {
-        reactBtn.innerHTML = "<span>Like</span>";
+        reactBtn.innerHTML = "<span>" + t("like") + "</span>";
         reactBtn.style.color = "";
       }
     }
@@ -2895,13 +3284,15 @@
   }
   $("composerCloseBtn").addEventListener("click", closeComposer);
   $("composerPill").addEventListener("click", function () { openComposer(); });
-  $("composerAvatar").addEventListener("click", function () { openComposer(); });
-  $("composerAvatarFallback").addEventListener("click", function () { openComposer(); });
+  // ফিডের ছোট অবতার: কম্পোজার নয় — ক্লিকে নিজের প্রোফাইলে যায় (v5.2)
+  $("composerAvatar").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
+  $("composerAvatarFallback").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
 
   // --- অডিয়েন্স পিল (Public / Friends / Only me) ---
   function paintNcAudience() {
     if (!ncState) return;
-    $("ncAudienceLabel").textContent = NC_AUDIENCE_LABELS[ncState.audience] || "Public";
+    var ncAudKey = { public: "public_a", friends: "friends_a", only_me: "only_me" }[ncState.audience] || "public_a";
+    $("ncAudienceLabel").textContent = t(ncAudKey);
     $("ncAudienceIcon").innerHTML = icon(audienceIconName(ncState.audience), 14);
     document.querySelectorAll("#ncAudienceMenu [data-nc-audience]").forEach(function (b) {
       b.classList.toggle("aud-selected", b.getAttribute("data-nc-audience") === ncState.audience);
@@ -3211,7 +3602,7 @@
       toast(errMsg(e), "error");
       btn.disabled = false;
     } finally {
-      btn.textContent = "Post";
+      btn.textContent = t("post");
     }
   });
 
@@ -5693,6 +6084,7 @@
     state.user = null; state.me = null; state.following = new Set();
     state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    $("onboardView").classList.add("hidden");
     $("appView").classList.add("hidden");
     $("authView").classList.remove("hidden");
     toast("Logged out of all devices");

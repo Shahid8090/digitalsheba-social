@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="styles.css?v=53">
 </head>
 <body>
 
@@ -31,7 +31,7 @@
   <div class="auth-wrap">
     <div class="auth-brand">
       <div class="auth-wordmark">DigitalSheba</div>
-      <p class="auth-tagline">Connect with friends and the world around you on DigitalSheba.</p>
+      <p class="auth-tagline" data-i18n="auth_tagline">Connect with friends and the world around you on DigitalSheba.</p>
     </div>
 
     <div class="auth-card">
@@ -43,56 +43,89 @@
 
       <!-- লগইন ফর্ম -->
       <form id="loginForm" class="auth-form">
-        <input type="email" id="loginEmail" required autocomplete="email" placeholder="Email address" aria-label="Email address">
+        <input type="email" id="loginEmail" required autocomplete="email" data-i18n-ph="email_ph" placeholder="Email address" aria-label="Email address">
         <div class="pw-wrap">
-          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Password" aria-label="Password">
-          <button type="button" class="pw-eye" data-pw-toggle="loginPassword" title="Show password" aria-label="Show password"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
+          <input type="password" id="loginPassword" required autocomplete="current-password" data-i18n-ph="password_ph" placeholder="Password" aria-label="Password">
+          <button type="button" class="pw-eye" data-pw-toggle="loginPassword" title="Show password" aria-label="Show password"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
         </div>
-        <button type="submit" class="btn btn-login" id="loginBtn">Log in</button>
+        <button type="submit" class="btn btn-login" id="loginBtn" data-i18n="login">Log in</button>
         <button type="button" class="forgot-link hidden" id="loginResendBtn">Email not confirmed — resend the confirmation email</button>
-        <button type="button" class="forgot-link" id="forgotBtn">Forgotten password?</button>
+        <button type="button" class="forgot-link" id="forgotBtn" data-i18n="forgot_password">Forgotten password?</button>
         <hr class="auth-divider">
-        <button type="button" class="btn btn-create" id="showSignupBtn">Create new account</button>
+        <button type="button" class="btn btn-create" id="showSignupBtn" data-i18n="create_account">Create new account</button>
       </form>
 
-      <!-- সাইনআপ ফর্ম -->
-      <form id="signupForm" class="auth-form hidden">
-        <input type="text" id="suName" required maxlength="60" placeholder="Your name" aria-label="Your name">
-        <input type="text" id="suUsername" required maxlength="24" placeholder="Username (unique)" autocomplete="username" aria-label="Username">
-        <small class="hint">Only a-z, 0-9, underscore (_) and dot (.) — in lowercase.</small>
-        <input type="email" id="suEmail" required autocomplete="email" placeholder="Email address" aria-label="Email address">
-        <div class="pw-wrap">
-          <input type="password" id="suPassword" required minlength="6" autocomplete="new-password" placeholder="Password (at least 6 characters)" aria-label="Password">
-          <button type="button" class="pw-eye" data-pw-toggle="suPassword" title="Show password" aria-label="Show password"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
+      <!-- সাইনআপ উইজার্ড (FB-ধাঁচে ধাপে ধাপে) — v5.2 -->
+      <div id="signupForm" class="auth-form hidden">
+        <div class="wiz-progress"><div class="wiz-progress-bar" id="wizProgressBar"></div></div>
+        <p class="wiz-step-count" id="wizStepCount">Step 1 of 6</p>
+
+        <div class="wiz-step" data-wiz-step="1">
+          <h3 class="wiz-title" data-i18n="wz_name_title">What's your name?</h3>
+          <p class="wiz-sub" data-i18n="wz_name_sub">Enter the name you use in everyday life.</p>
+          <input type="text" id="wzFirst" maxlength="40" autocomplete="given-name" data-i18n-ph="wz_first_ph" placeholder="First name" aria-label="First name">
+          <input type="text" id="wzLast" maxlength="40" autocomplete="family-name" data-i18n-ph="wz_last_ph" placeholder="Last name" aria-label="Last name">
         </div>
-        <label class="auth-label" for="suDob">Date of birth</label>
-        <input type="date" id="suDob" required aria-label="Date of birth">
-        <label class="auth-label" for="suGender">Gender</label>
-        <select id="suGender" required aria-label="Gender">
-          <option value="">Select gender</option>
-          <option value="Female">Female</option>
-          <option value="Male">Male</option>
-          <option value="Other">Other</option>
-          <option value="Prefer not to say">Prefer not to say</option>
-        </select>
-        <button type="submit" class="btn btn-login" id="signupBtn">Create account</button>
+
+        <div class="wiz-step hidden" data-wiz-step="2">
+          <h3 class="wiz-title" data-i18n="wz_dob_title">What's your date of birth?</h3>
+          <input type="date" id="wzDob" aria-label="Date of birth">
+        </div>
+
+        <div class="wiz-step hidden" data-wiz-step="3">
+          <h3 class="wiz-title" data-i18n="wz_gender_title">What's your gender?</h3>
+          <label class="gender-card"><input type="radio" name="wzGender" value="Female"><span data-i18n="female">Female</span></label>
+          <label class="gender-card"><input type="radio" name="wzGender" value="Male"><span data-i18n="male">Male</span></label>
+          <label class="gender-card"><input type="radio" name="wzGender" value="Other"><span data-i18n="other">Other</span></label>
+        </div>
+
+        <div class="wiz-step hidden" data-wiz-step="4">
+          <h3 class="wiz-title" data-i18n="wz_email_title">Email and username</h3>
+          <p class="wiz-sub" data-i18n="wz_email_sub">You'll use your email to log in. Your username is your unique identity on DigitalSheba.</p>
+          <input type="email" id="wzEmail" autocomplete="email" data-i18n-ph="email_ph" placeholder="Email address" aria-label="Email address">
+          <input type="text" id="wzUsername" maxlength="24" autocomplete="username" data-i18n-ph="wz_username_ph" placeholder="Username (unique)" aria-label="Username">
+          <small class="hint" data-i18n="wz_username_hint">Only lowercase a-z, 0-9, underscore (_) and dot (.).</small>
+        </div>
+
+        <div class="wiz-step hidden" data-wiz-step="5">
+          <h3 class="wiz-title" data-i18n="wz_pw_title">Create a password</h3>
+          <p class="wiz-sub" data-i18n="wz_pw_sub">Use at least 6 characters.</p>
+          <div class="pw-wrap">
+            <input type="password" id="wzPassword" minlength="6" autocomplete="new-password" data-i18n-ph="password_ph" placeholder="Password" aria-label="Password">
+            <button type="button" class="pw-eye" data-pw-toggle="wzPassword" title="Show password" aria-label="Show password"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
+          </div>
+        </div>
+
+        <div class="wiz-step hidden" data-wiz-step="6">
+          <h3 class="wiz-title" data-i18n="check_email">Check your email</h3>
+          <p class="wiz-sub">We've sent a confirmation link to <b id="wzVerifyEmail"></b>. Tap "Confirm your email address" in that email to activate your account — then come back here and log in.</p>
+          <button type="button" class="btn btn-login" id="wzResendBtn" data-i18n="wz_resend">Resend email</button>
+          <hr class="auth-divider">
+          <button type="button" class="forgot-link" id="wzToLoginBtn" data-i18n="back_to_login">Back to log in</button>
+        </div>
+
+        <p class="wiz-error hidden" id="wizError"></p>
+        <div class="wiz-nav" id="wizNav">
+          <button type="button" class="btn btn-light hidden" id="wizBackBtn" data-i18n="wz_back">Back</button>
+          <button type="button" class="btn btn-login" id="wizNextBtn" data-i18n="wz_next">Next</button>
+        </div>
         <hr class="auth-divider">
-        <button type="button" class="forgot-link" id="showLoginBtn">Already have an account? Log in</button>
-      </form>
+        <button type="button" class="forgot-link" id="showLoginBtn" data-i18n="already_account">Already have an account? Log in</button>
+      </div>
 
       <!-- ইমেইল যাচাই — লিংক-ভিত্তিক (ইমেইলের লিংকে ক্লিক করলেই অ্যাকাউন্ট সক্রিয়) -->
       <div id="verifyForm" class="auth-form hidden">
-        <h3 class="verify-title">Check your email</h3>
+        <h3 class="verify-title" data-i18n="check_email">Check your email</h3>
         <p class="verify-text">We've sent a confirmation link to <b id="verifyEmailText"></b>. Tap "Confirm your email address" in that email to activate your account — then come back here and log in.</p>
         <button type="button" class="btn btn-login" id="resendCodeBtn">Resend email</button>
         <hr class="auth-divider">
-        <button type="button" class="forgot-link" id="verifyBackBtn">Back to log in</button>
+        <button type="button" class="forgot-link" id="verifyBackBtn" data-i18n="back_to_login">Back to log in</button>
       </div>
       <p id="authMsg" class="auth-msg"></p>
       <p class="auth-foot">
-        <button type="button" class="linklike" data-nav="legal" data-nav-param="terms">Terms</button> ·
-        <button type="button" class="linklike" data-nav="legal" data-nav-param="privacy">Privacy</button> ·
-        <button type="button" class="linklike" data-nav="legal" data-nav-param="standards">Community Standards</button>
+        <button type="button" class="linklike" data-nav="legal" data-nav-param="terms" data-i18n="terms">Terms</button> ·
+        <button type="button" class="linklike" data-nav="legal" data-nav-param="privacy" data-i18n="privacy">Privacy</button> ·
+        <button type="button" class="linklike" data-nav="legal" data-nav-param="standards" data-i18n="standards">Community Standards</button>
       </p>
     </div>
   </div>
@@ -104,32 +137,32 @@
   <!-- টপবার -->
   <header class="topbar">
     <div class="topbar-left">
-      <button class="wordmark" id="logoBtn" title="Home">DigitalSheba</button>
+      <button class="wordmark" id="logoBtn" title="Home" data-i18n-title="home">DigitalSheba</button>
       <div class="search-box">
-        <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+        <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/></svg></span>
         <input type="text" id="globalSearch" placeholder="Search DigitalSheba">
       </div>
     </div>
     <nav class="topbar-center">
-      <button class="nav-ico active" data-nav="feed" title="Home"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
-      <button class="nav-ico" data-nav="people" title="Friends"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></button>
-      <button class="nav-ico" data-nav="reels" title="Reels"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9zm5 7.27l5-2.77-5-2.77v5.54z"/></svg></button>
-      <button class="nav-ico badge-wrap" data-nav="messages" title="Messages">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span class="badge hidden" id="msgBadge">0</span>
+      <button class="nav-ico active" data-nav="feed" title="Home" data-i18n-title="home"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.3 12 4.2l7.5 7.1"/><path d="M6.3 9.6V19a1 1 0 0 0 1 1h9.4a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.2h4V20"/></svg></button>
+      <button class="nav-ico" data-nav="people" title="Friends" data-i18n-title="friends"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.3" r="3.4"/><path d="M3.6 19.4c.7-3 2.8-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><path d="M15.6 5.2a3.4 3.4 0 0 1 0 6.3"/><path d="M17.9 15.2c1.4.8 2.3 2.2 2.6 4.2"/></svg></button>
+      <button class="nav-ico" data-nav="reels" title="Reels" data-i18n-title="reels"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/></svg></button>
+      <button class="nav-ico badge-wrap" data-nav="messages" title="Messages" data-i18n-title="messages">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/></svg><span class="badge hidden" id="msgBadge">0</span>
       </button>
-      <button class="nav-ico badge-wrap" data-nav="notifications" title="Notifications">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span class="badge hidden" id="notifBadge">0</span>
+      <button class="nav-ico badge-wrap" data-nav="notifications" title="Notifications" data-i18n-title="notifications">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 16.5v-5.7c0-3.3-2.2-5.8-6-5.8s-6 2.5-6 5.8v5.7L4.6 19h14.8L18 16.5z"/><path d="M10.1 20.2a2.1 2.1 0 0 0 3.8 0"/></svg><span class="badge hidden" id="notifBadge">0</span>
       </button>
     </nav>
     <!-- মোবাইল টপ অ্যাকশন (FB অ্যাপ হেডারের মতো) -->
     <div class="mobile-actions">
-      <button class="icon-btn" id="quickPostBtn" data-create-btn title="Create"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
-      <button class="icon-btn" data-nav="people" title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
-      <button class="icon-btn badge-wrap" data-nav="messages" title="Messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span class="badge hidden" id="msgBadgeM">0</span></button>
+      <button class="icon-btn" id="quickPostBtn" data-create-btn title="Create" data-i18n-title="create"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="icon-btn" data-nav="people" title="Search" data-i18n-title="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/></svg></button>
+      <button class="icon-btn badge-wrap" data-nav="messages" title="Messages" data-i18n-title="messages"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/></svg><span class="badge hidden" id="msgBadgeM">0</span></button>
     </div>
     <div class="topbar-right">
-      <button class="icon-btn" id="quickPostBtnD" data-create-btn title="Create"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
-      <button class="icon-btn" id="themeBtn" title="Dark mode"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.71-3.22 2.26-4.4C12.92 3.04 12.46 3 12 3z"/></svg></button>
+      <button class="icon-btn" id="quickPostBtnD" data-create-btn title="Create" data-i18n-title="create"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="icon-btn" id="themeBtn" title="Dark mode" data-i18n-title="dark_mode"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 13.8A8.4 8.4 0 1 1 10.2 3.8a6.8 6.8 0 0 0 10 10z"/></svg></button>
       <button class="me-chip" id="meChip">
         <img id="meAvatarTop" class="avatar-img hidden" alt="">
         <span id="meAvatarTopFallback" class="avatar-fallback">?</span>
@@ -140,9 +173,9 @@
 
   <!-- তৈরি মেনু (টপবারের "+" বাটন থেকে খোলে) -->
   <div id="createMenu" class="post-menu-list create-menu hidden">
-    <button type="button" data-create="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg> Photo post</button>
-    <button type="button" data-create="video"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg> Video post</button>
-    <button type="button" data-create="reel"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9zm5 7.27l5-2.77-5-2.77v5.54z"/></svg> Reel post</button>
+    <button type="button" data-create="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg> <span data-i18n="photo_post">Photo post</span></button>
+    <button type="button" data-create="video"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg> <span data-i18n="video_post">Video post</span></button>
+    <button type="button" data-create="reel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/></svg> <span data-i18n="reel_post">Reel post</span></button>
   </div>
   <input type="file" id="createReelFile" accept="video/*" hidden>
 
@@ -154,14 +187,14 @@
         <span id="sideAvatarFallback" class="avatar-fallback">?</span>
         <span id="sideName">My profile</span>
       </button>
-      <button class="side-link" data-nav="menu"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="3.5" width="4.6" height="4.6" rx="1"/><rect x="3.5" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="9.7" width="4.6" height="4.6" rx="1"/><rect x="3.5" y="15.9" width="4.6" height="4.6" rx="1"/><rect x="9.7" y="15.9" width="4.6" height="4.6" rx="1"/><rect x="15.9" y="15.9" width="4.6" height="4.6" rx="1"/></svg></span><span>Menu</span></button>
-      <button class="side-link" data-nav="feed"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span><span>News Feed</span></button>
-      <button class="side-link" data-nav="people"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span><span>Find people</span></button>
-      <button class="side-link" data-nav="reels"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9zm5 7.27l5-2.77-5-2.77v5.54z"/></svg></span><span>Reels</span></button>
-      <button class="side-link" data-nav="messages"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65-.44z"/></svg></span><span>Messages</span></button>
-      <button class="side-link" data-nav="notifications"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></span><span>Notifications</span></button>
-      <button class="side-link" data-nav="settings"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span>Settings</span></button>
-      <button class="side-link" id="logoutBtnSide"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span>Log out</span></button>
+      <button class="side-link" data-nav="menu"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="4.6" height="4.6" rx="1.2"/><rect x="9.7" y="3.5" width="4.6" height="4.6" rx="1.2"/><rect x="15.9" y="3.5" width="4.6" height="4.6" rx="1.2"/><rect x="3.5" y="9.7" width="4.6" height="4.6" rx="1.2"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="1.2"/><rect x="15.9" y="9.7" width="4.6" height="4.6" rx="1.2"/><rect x="3.5" y="15.9" width="4.6" height="4.6" rx="1.2"/><rect x="9.7" y="15.9" width="4.6" height="4.6" rx="1.2"/><rect x="15.9" y="15.9" width="4.6" height="4.6" rx="1.2"/></svg></span><span data-i18n="menu">Menu</span></button>
+      <button class="side-link" data-nav="feed"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.3 12 4.2l7.5 7.1"/><path d="M6.3 9.6V19a1 1 0 0 0 1 1h9.4a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.2h4V20"/></svg></span><span data-i18n="news_feed">News Feed</span></button>
+      <button class="side-link" data-nav="people"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.3" r="3.4"/><path d="M3.6 19.4c.7-3 2.8-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><path d="M15.6 5.2a3.4 3.4 0 0 1 0 6.3"/><path d="M17.9 15.2c1.4.8 2.3 2.2 2.6 4.2"/></svg></span><span data-i18n="find_people">Find people</span></button>
+      <button class="side-link" data-nav="reels"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/></svg></span><span data-i18n="reels">Reels</span></button>
+      <button class="side-link" data-nav="messages"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65-.44z"/></svg></span><span data-i18n="messages">Messages</span></button>
+      <button class="side-link" data-nav="notifications"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 16.5v-5.7c0-3.3-2.2-5.8-6-5.8s-6 2.5-6 5.8v5.7L4.6 19h14.8L18 16.5z"/><path d="M10.1 20.2a2.1 2.1 0 0 0 3.8 0"/></svg></span><span data-i18n="notifications">Notifications</span></button>
+      <button class="side-link" data-nav="settings"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 3.4h3.2l.5 2.7c.7.3 1.4.7 2 1.1l2.6-.8 1.6 2.8-1.9 1.9c.1.8.1 1.5 0 2.3l1.9 1.9-1.6 2.8-2.6-.8c-.6.5-1.3.9-2 1.1l-.5 2.7h-3.2l-.5-2.7a8.6 8.6 0 0 1-2-1.1l-2.6.8-1.6-2.8 1.9-1.9a8.8 8.8 0 0 1 0-2.3L3.7 9.2l1.6-2.8 2.6.8c.6-.5 1.3-.9 2-1.1l.5-2.7z"/><circle cx="12" cy="12" r="3"/></svg></span><span data-i18n="settings">Settings</span></button>
+      <button class="side-link" id="logoutBtnSide"><span class="side-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span data-i18n="log_out">Log out</span></button>
       <p class="side-foot">DigitalSheba · digitalsheba.pro.bd</p>
     </aside>
 
@@ -172,8 +205,8 @@
       <section id="page-feed" class="page">
         <div class="card composer-entry">
           <div class="composer-top">
-            <img id="composerAvatar" class="avatar-img hidden" alt="">
-            <span id="composerAvatarFallback" class="avatar-fallback">?</span>
+            <img id="composerAvatar" class="avatar-img hidden" alt="" title="View profile" data-i18n-title="view_profile">
+            <span id="composerAvatarFallback" class="avatar-fallback" title="View profile" data-i18n-title="view_profile">?</span>
             <button type="button" id="composerPill" class="composer-pill">What's on your mind?</button>
           </div>
         </div>
@@ -200,14 +233,14 @@
           <div class="cover-wrap">
             <img id="profCover" class="cover-img hidden" alt="">
             <div id="profCoverFallback" class="cover-fallback"></div>
-            <button type="button" class="cam-btn cover-cam hidden" id="profCoverCam" title="Change cover photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg></button>
+            <button type="button" class="cam-btn cover-cam hidden" id="profCoverCam" title="Change cover photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
             <input type="file" id="coverQuickFile" accept="image/*" hidden>
           </div>
           <div class="profile-head">
             <div class="profile-avatar-wrap">
               <img id="profAvatar" class="avatar-img-lg hidden" alt="">
               <span id="profAvatarFallback" class="avatar-fallback-lg">?</span>
-              <button type="button" class="cam-btn avatar-cam hidden" id="profAvatarCam" title="Change profile photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg></button>
+              <button type="button" class="cam-btn avatar-cam hidden" id="profAvatarCam" title="Change profile photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
               <input type="file" id="avatarQuickFile" accept="image/*" hidden>
               <div id="profNote" class="note-bubble hidden"></div>
             </div>
@@ -221,9 +254,9 @@
             <div class="profile-actions">
               <button class="btn btn-primary hidden" id="friendBtn"></button>
               <button class="btn btn-light hidden" id="friendBtn2"></button>
-              <button class="btn btn-light hidden" id="profileMsgBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg> Message</button>
-              <button class="btn btn-light hidden" id="editProfileBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Edit profile</button>
-              <button class="icon-btn hidden" id="blockBtn" title="Block"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></button>
+              <button class="btn btn-light hidden" id="profileMsgBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/></svg> Message</button>
+              <button class="btn btn-light hidden" id="editProfileBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/></svg> Edit profile</button>
+              <button class="icon-btn hidden" id="blockBtn" title="Block"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M6.1 6.1l11.8 11.8"/></svg></button>
             </div>
           </div>
           <div class="profile-tabs" id="profTabs">
@@ -286,7 +319,7 @@
         <div class="card people-head">
           <h3>People</h3>
           <div class="search-box wide">
-            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/></svg></span>
             <input type="text" id="peopleSearch" placeholder="Search by name or username…">
           </div>
         </div>
@@ -343,21 +376,21 @@
               </div>
               <div class="chat-head-actions">
                 <button type="button" class="icon-btn" id="callAudioBtn" title="Audio call" aria-label="Audio call"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.4 11.4 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg></button>
-                <button type="button" class="icon-btn" id="callVideoBtn" title="Video call" aria-label="Video call"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg></button>
+                <button type="button" class="icon-btn" id="callVideoBtn" title="Video call" aria-label="Video call"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg></button>
               </div>
             </div>
             <div id="chatMessages" class="chat-messages"></div>
             <form id="chatForm" class="chat-form">
               <div class="chat-attach-wrap">
-                <button type="button" class="icon-btn chat-attach" id="chatAttachBtn" title="Attach" aria-label="Attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
+                <button type="button" class="icon-btn chat-attach" id="chatAttachBtn" title="Attach" aria-label="Attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
                 <div class="chat-attach-menu hidden" id="chatAttachMenu">
                   <label class="attach-menu-item">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg>
                     <span>Photo</span>
                     <input type="file" id="chatFile" accept="image/*" hidden>
                   </label>
                   <label class="attach-menu-item">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg>
                     <span>Video</span>
                     <input type="file" id="chatVideoFile" accept="video/*" hidden>
                   </label>
@@ -386,106 +419,113 @@
       <!-- সেটিংস -->
       <section id="page-settings" class="page hidden">
         <div class="card settings-card">
-          <h3>Settings</h3>
+          <h3 data-i18n="settings_h">Settings</h3>
           <div class="search-box wide">
-            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
-            <input type="text" id="settingsSearch" placeholder="Search settings…">
+            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/></svg></span>
+            <input type="text" id="settingsSearch" data-i18n-ph="search_settings_ph" placeholder="Search settings…">
           </div>
         </div>
 
         <div class="card settings-card settings-group">
-          <h3>Accounts Center</h3>
+          <h3 data-i18n="accounts_center">Accounts Center</h3>
           <div class="settings-row set-item row-link" data-nav="account">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span>Profile and personal details</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.6c.9-3.2 3.6-5 7-5s6.1 1.8 7 5"/></svg></span><span data-i18n="profile_details">Profile and personal details</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link" data-nav="security">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span>Password and security</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.8" width="14" height="9.4" rx="2"/><path d="M8 10.8V7.6a4 4 0 0 1 8 0v3.2"/><circle cx="12" cy="15.4" r="1.3"/></svg></span><span data-i18n="password_security">Password and security</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link" data-nav="gallery">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></span>Your media gallery</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg></span><span data-i18n="your_media_gallery">Your media gallery</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
         </div>
 
         <div class="card settings-card settings-group">
-          <h3>Your account</h3>
+          <h3 data-i18n="your_account">Your account</h3>
           <div class="settings-row set-item row-link" data-nav="profile">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span>My profile</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.6c.9-3.2 3.6-5 7-5s6.1 1.8 7 5"/></svg></span><span data-i18n="my_profile">My profile</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link" id="settingsEditProfileBtn">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>Edit profile</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/></svg></span><span data-i18n="edit_profile">Edit profile</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg></span>Email</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m4 7.5 8 6 8-6"/></svg></span><span data-i18n="email_l">Email</span></span>
             <span class="settings-email" id="setEmail">…</span>
           </div>
           <form id="settingsForm" class="set-item">
-            <label>Name
+            <label><span data-i18n="name_l">Name</span>
               <input type="text" id="setName" maxlength="60" required>
             </label>
-            <label>Bio
-              <textarea id="setBio" rows="3" maxlength="200" placeholder="Write something about yourself…"></textarea>
+            <label><span data-i18n="bio_l">Bio</span>
+              <textarea id="setBio" rows="3" maxlength="200" data-i18n-ph="bio_ph" placeholder="Write something about yourself…"></textarea>
             </label>
-            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="submit" class="btn btn-primary" data-i18n="save">Save</button>
           </form>
           <div class="settings-row set-item row-link" data-nav="security">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.3 10.7 20 2"/><path d="M16.5 5.5l3 3"/><path d="M13.8 8.2l2.4 2.4"/></svg></span>Change password</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.3 10.7 20 2"/><path d="M16.5 5.5l3 3"/><path d="M13.8 8.2l2.4 2.4"/></svg></span><span data-i18n="change_password">Change password</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
         </div>
 
         <div class="card settings-card settings-group">
-          <h3>Privacy</h3>
+          <h3 data-i18n="privacy_h">Privacy</h3>
           <div class="settings-row set-item row-link" data-nav="blocks">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></svg></span>Blocked list (<span id="setBlockCount">0</span>)</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M6.1 6.1l11.8 11.8"/></svg></span><span data-i18n="blocked_list">Blocked list</span> (<span id="setBlockCount">0</span>)</span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-toggle">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span>Show active status</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/></svg></span><span data-i18n="show_active">Show active status</span></span>
             <label class="switch"><input type="checkbox" id="showActiveToggle"><span class="track"></span></label>
           </div>
         </div>
 
         <div class="card settings-card settings-group">
-          <h3>Preferences</h3>
+          <h3 data-i18n="preferences_h">Preferences</h3>
           <div class="settings-row set-item row-toggle">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-5.4-5.4c0-1.81 1.71-3.22 2.26-4.4C12.92 3.04 12.46 3 12 3z"/></svg></span>Dark mode</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 13.8A8.4 8.4 0 1 1 10.2 3.8a6.8 6.8 0 0 0 10 10z"/></svg></span><span data-i18n="dark_mode">Dark mode</span></span>
             <label class="switch"><input type="checkbox" id="darkToggle"><span class="track"></span></label>
           </div>
-        </div>
-
-        <div class="card settings-card settings-group">
-          <h3>Your activity</h3>
-          <div class="settings-row set-item row-link" data-nav="activity">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span>Activity log</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+          <div class="settings-row set-item">
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/><path d="M12 3.4c2.3 2.3 3.5 5.2 3.5 8.6s-1.2 6.3-3.5 8.6c-2.3-2.3-3.5-5.2-3.5-8.6S9.7 5.7 12 3.4z"/></svg></span><span data-i18n="language">Language</span></span>
+            <select id="langSelect" class="lang-select" aria-label="Language">
+              <option value="en">English</option>
+              <option value="bn">বাংলা</option>
+            </select>
           </div>
         </div>
 
         <div class="card settings-card settings-group">
-          <h3>Help and legal</h3>
+          <h3 data-i18n="your_activity_h">Your activity</h3>
+          <div class="settings-row set-item row-link" data-nav="activity">
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.2h10.5M9 12h10.5M9 17.8h10.5"/><path d="M4.2 6.2h.01M4.2 12h.01M4.2 17.8h.01"/></svg></span><span data-i18n="activity_log">Activity log</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
+          </div>
+        </div>
+
+        <div class="card settings-card settings-group">
+          <h3 data-i18n="help_legal_h">Help and legal</h3>
           <div class="settings-row set-item row-link" data-nav="help">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 8H8a4 4 0 1 1 8 0c0 1.03-.54 1.93-1.35 2.44z"/></svg></span>Help and support</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M9.7 9.3A2.4 2.4 0 1 1 12 11.6c-.8.1-1 .6-1 1.4"/><circle cx="11.9" cy="16.7" r=".5" fill="currentColor" stroke="none"/></svg></span><span data-i18n="help_support">Help and support</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link" data-nav="legal" data-nav-param="terms">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></span>Terms of Service</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10A1.5 1.5 0 0 0 18.5 19V8.5L14 3.5z"/><path d="M14 3.5v5h4.5"/><path d="M8.8 13h6.4M8.8 16.5h6.4"/></svg></span><span data-i18n="terms_service">Terms of Service</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link" data-nav="legal" data-nav-param="privacy">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg></span>Privacy Policy</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.8" width="14" height="9.4" rx="2"/><path d="M8 10.8V7.6a4 4 0 0 1 8 0v3.2"/><circle cx="12" cy="15.4" r="1.3"/></svg></span><span data-i18n="privacy_policy">Privacy Policy</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link" data-nav="legal" data-nav-param="standards">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span>Community Standards</span>
-            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.4 5.4 8 6.8 13.2 12 8 17.2l1.4 1.4L16 12z"/></svg></span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.3" r="3.4"/><path d="M3.6 19.4c.7-3 2.8-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><path d="M15.6 5.2a3.4 3.4 0 0 1 0 6.3"/><path d="M17.9 15.2c1.4.8 2.3 2.2 2.6 4.2"/></svg></span><span data-i18n="community_standards">Community Standards</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
           </div>
           <div class="settings-row set-item row-link row-danger" id="logoutBtnSettings">
-            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span>Log out of this device</span>
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span data-i18n="logout_device">Log out of this device</span></span>
           </div>
         </div>
       </section>
@@ -501,19 +541,19 @@
           </div>
         </div>
         <div class="card menu-list">
-          <button class="menu-item" data-nav="profile"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span><span>My profile</span></button>
-          <button class="menu-item" data-nav="feed"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span><span>News Feed</span></button>
-          <button class="menu-item" data-nav="people" data-nav-param="friends"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></span><span>Friends</span></button>
-          <button class="menu-item" data-nav="reels"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9zm5 7.27l5-2.77-5-2.77v5.54z"/></svg></span><span>Reels</span></button>
-          <button class="menu-item" data-nav="saved"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg></span><span>Saved posts</span></button>
-          <button class="menu-item" data-nav="gallery"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></span><span>Media gallery</span></button>
-          <button class="menu-item" data-nav="memories"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg></span><span>Memories</span></button>
-          <button class="menu-item" data-nav="messages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg></span><span>Messages</span></button>
-          <button class="menu-item" data-nav="notifications"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></span><span>Notifications</span></button>
-          <button class="menu-item" data-nav="activity"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg></span><span>Activity log</span></button>
-          <button class="menu-item" data-nav="settings"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span><span>Settings</span></button>
-          <button class="menu-item" data-nav="help"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 8H8a4 4 0 1 1 8 0c0 1.03-.54 1.93-1.35 2.44z"/></svg></span><span>Help and support</span></button>
-          <button class="menu-item" id="logoutBtnMenu"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span>Log out</span></button>
+          <button class="menu-item" data-nav="profile"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.6c.9-3.2 3.6-5 7-5s6.1 1.8 7 5"/></svg></span><span data-i18n="my_profile">My profile</span></button>
+          <button class="menu-item" data-nav="feed"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.3 12 4.2l7.5 7.1"/><path d="M6.3 9.6V19a1 1 0 0 0 1 1h9.4a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.2h4V20"/></svg></span><span data-i18n="news_feed">News Feed</span></button>
+          <button class="menu-item" data-nav="people" data-nav-param="friends"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.3" r="3.4"/><path d="M3.6 19.4c.7-3 2.8-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><path d="M15.6 5.2a3.4 3.4 0 0 1 0 6.3"/><path d="M17.9 15.2c1.4.8 2.3 2.2 2.6 4.2"/></svg></span><span data-i18n="friends">Friends</span></button>
+          <button class="menu-item" data-nav="reels"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/></svg></span><span data-i18n="reels">Reels</span></button>
+          <button class="menu-item" data-nav="saved"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><span data-i18n="saved_posts">Saved posts</span></button>
+          <button class="menu-item" data-nav="gallery"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg></span><span data-i18n="media_gallery">Media gallery</span></button>
+          <button class="menu-item" data-nav="memories"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg></span><span data-i18n="memories">Memories</span></button>
+          <button class="menu-item" data-nav="messages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/></svg></span><span data-i18n="messages">Messages</span></button>
+          <button class="menu-item" data-nav="notifications"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 16.5v-5.7c0-3.3-2.2-5.8-6-5.8s-6 2.5-6 5.8v5.7L4.6 19h14.8L18 16.5z"/><path d="M10.1 20.2a2.1 2.1 0 0 0 3.8 0"/></svg></span><span data-i18n="notifications">Notifications</span></button>
+          <button class="menu-item" data-nav="activity"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.2h10.5M9 12h10.5M9 17.8h10.5"/><path d="M4.2 6.2h.01M4.2 12h.01M4.2 17.8h.01"/></svg></span><span data-i18n="activity_log">Activity log</span></button>
+          <button class="menu-item" data-nav="settings"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 3.4h3.2l.5 2.7c.7.3 1.4.7 2 1.1l2.6-.8 1.6 2.8-1.9 1.9c.1.8.1 1.5 0 2.3l1.9 1.9-1.6 2.8-2.6-.8c-.6.5-1.3.9-2 1.1l-.5 2.7h-3.2l-.5-2.7a8.6 8.6 0 0 1-2-1.1l-2.6.8-1.6-2.8 1.9-1.9a8.8 8.8 0 0 1 0-2.3L3.7 9.2l1.6-2.8 2.6.8c.6-.5 1.3-.9 2-1.1l.5-2.7z"/><circle cx="12" cy="12" r="3"/></svg></span><span data-i18n="settings">Settings</span></button>
+          <button class="menu-item" data-nav="help"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M9.7 9.3A2.4 2.4 0 1 1 12 11.6c-.8.1-1 .6-1 1.4"/><circle cx="11.9" cy="16.7" r=".5" fill="currentColor" stroke="none"/></svg></span><span data-i18n="help_support">Help and support</span></button>
+          <button class="menu-item" id="logoutBtnMenu"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h12"/><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></span><span data-i18n="log_out">Log out</span></button>
         </div>
       </section>
 
@@ -624,24 +664,24 @@
             </div>
           </div>
           <div class="info-rows">
-            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg> Email</span><span class="info-value" id="accEmail">—</span></div>
-            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Bio</span><span class="info-value" id="accBio">—</span></div>
-            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> City</span><span class="info-value" id="accCity">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m4 7.5 8 6 8-6"/></svg> Email</span><span class="info-value" id="accEmail">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/></svg> Bio</span><span class="info-value" id="accBio">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/></svg> City</span><span class="info-value" id="accCity">—</span></div>
             <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 6V5a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1h5a2 2 0 0 1 2 2v3H2V8a2 2 0 0 1 2-2h5zm2-1v1h2V5a1 1 0 1 0-2 0zM2 13h20v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5zm9 1v2h2v-2h-2z"/></svg> Work</span><span class="info-value" id="accWork">—</span></div>
             <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1 8.5l11 5.5 9-4.5V15h2V8.5L12 3z"/><path d="M5 10.8V16c0 1.7 3.1 3 7 3s7-1.3 7-3v-5.2l-7 3.5-7-3.5z"/></svg> Education</span><span class="info-value" id="accEducation">—</span></div>
             <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg> Website</span><span class="info-value" id="accWebsite">—</span></div>
             <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg> Birthday</span><span class="info-value" id="accDob">—</span></div>
-            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg> Gender</span><span class="info-value" id="accGender">—</span></div>
-            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg> Joined</span><span class="info-value" id="accJoined">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.6c.9-3.2 3.6-5 7-5s6.1 1.8 7 5"/></svg> Gender</span><span class="info-value" id="accGender">—</span></div>
+            <div class="info-row"><span class="info-label"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg> Joined</span><span class="info-value" id="accJoined">—</span></div>
           </div>
           <div class="account-actions">
-            <button class="btn btn-primary" id="accEditBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg> Edit profile</button>
+            <button class="btn btn-primary" id="accEditBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/></svg> Edit profile</button>
           </div>
         </div>
         <div class="card">
           <h3>Your information and permissions</h3>
           <p class="about-text">You can download all of your data — profile, posts, comments, likes, friend connections, saved posts and messages — as a single JSON file.</p>
-          <p class="help-actions"><button class="btn btn-light" id="downloadDataBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg> Download my data</button></p>
+          <p class="help-actions"><button class="btn btn-light" id="downloadDataBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/></svg> Download my data</button></p>
         </div>
       </section>
 
@@ -654,7 +694,7 @@
             <label>New password (at least 6 characters)
               <span class="pw-wrap">
                 <input type="password" id="setNewPassword" minlength="6" autocomplete="new-password">
-                <button type="button" class="pw-eye" data-pw-toggle="setNewPassword" title="Show password" aria-label="Show password"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
+                <button type="button" class="pw-eye" data-pw-toggle="setNewPassword" title="Show password" aria-label="Show password"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
               </span>
             </label>
             <button type="submit" class="btn btn-light">Change password</button>
@@ -696,9 +736,9 @@
       <section id="page-composer" class="page hidden">
         <div class="composer-page-inner">
           <div class="composer-page-head">
-            <button type="button" class="icon-btn" id="composerCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
-            <h3 class="composer-page-title">New post</h3>
-            <button type="button" class="btn btn-primary composer-post-btn" id="composerPostBtn" disabled>Post</button>
+            <button type="button" class="icon-btn" id="composerCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            <h3 class="composer-page-title" data-i18n="new_post">New post</h3>
+            <button type="button" class="btn btn-primary composer-post-btn" id="composerPostBtn" disabled data-i18n="post">Post</button>
           </div>
           <div class="composer-page-body">
           <div class="nc-author-row">
@@ -707,38 +747,38 @@
             <div class="composer-author-meta">
               <div class="nc-author-name" id="ncName">…</div>
               <button type="button" class="audience-pill" id="ncAudienceBtn" title="Choose who can see this post">
-                <span id="ncAudienceIcon"></span><span id="ncAudienceLabel">Public</span><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+                <span id="ncAudienceIcon"></span><span id="ncAudienceLabel">Public</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
               </button>
               <div id="ncAudienceMenu" class="post-menu-list hidden">
-                <button type="button" data-nc-audience="public">Public</button>
-                <button type="button" data-nc-audience="friends">Friends</button>
-                <button type="button" data-nc-audience="only_me">Only me</button>
+                <button type="button" data-nc-audience="public" data-i18n="public_a">Public</button>
+                <button type="button" data-nc-audience="friends" data-i18n="friends_a">Friends</button>
+                <button type="button" data-nc-audience="only_me" data-i18n="only_me">Only me</button>
               </div>
             </div>
           </div>
           <div id="ncChips" class="nc-chips hidden"></div>
           <div class="nc-chip-row">
-            <button type="button" class="chip-btn" id="ncTagBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg> Tag people</button>
-            <button type="button" class="chip-btn" id="ncLocationBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg> Location</button>
-            <button type="button" class="chip-btn" id="ncFeelingBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm-3.5 6A1.5 1.5 0 1 1 10 6.5 1.5 1.5 0 0 1 8.5 8zm7 0A1.5 1.5 0 1 1 17 6.5 1.5 1.5 0 0 1 15.5 8zM12 18.5c-2.9 0-5.4-1.9-6.2-4.5h2.1c.7 1.5 2.3 2.5 4.1 2.5s3.4-1 4.1-2.5h2.1c-.8 2.6-3.3 4.5-6.2 4.5z"/></svg> Feeling/activity</button>
+            <button type="button" class="chip-btn" id="ncTagBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5H11L20.5 13a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0L3.5 11V3.5z"/><circle cx="8" cy="8" r="1.3"/></svg> <span data-i18n="tag_people">Tag people</span></button>
+            <button type="button" class="chip-btn" id="ncLocationBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/></svg> <span data-i18n="location">Location</span></button>
+            <button type="button" class="chip-btn" id="ncFeelingBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M8.3 14.2s1.3 2 3.7 2 3.7-2 3.7-2"/><circle cx="9" cy="9.6" r="1.05" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="1.05" fill="currentColor" stroke="none"/></svg> <span data-i18n="feeling">Feeling/activity</span></button>
           </div>
           <div id="ncLocationRow" class="nc-extra-row hidden">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 14.5 9 2.5 2.5 0 0 1 12 11.5z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/></svg>
             <input type="text" id="ncLocationInput" maxlength="80" placeholder="Add location" aria-label="Location">
-            <button type="button" class="mini-x-inline" id="ncLocationClear" title="Remove location"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+            <button type="button" class="mini-x-inline" id="ncLocationClear" title="Remove location"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <div id="ncFeelingList" class="feeling-list hidden"></div>
-          <textarea id="ncText" class="nc-text" rows="5" maxlength="2000" placeholder="What's on your mind?" aria-label="Post text"></textarea>
+          <textarea id="ncText" class="nc-text" rows="5" maxlength="2000" data-i18n-ph="pill_short" placeholder="What's on your mind?" aria-label="Post text"></textarea>
           <div id="ncPreview" class="nc-preview hidden">
             <img id="ncPreviewImg" alt="Selected photo">
             <video id="ncPreviewVideo" class="hidden" controls playsinline preload="metadata"></video>
-            <button type="button" id="ncPreviewRemove" class="mini-x" title="Remove media"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+            <button type="button" id="ncPreviewRemove" class="mini-x" title="Remove media"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
           <div id="ncSwatchRow" class="swatch-row hidden"></div>
           <div class="composer-tiles">
-            <button type="button" class="tile-btn" id="ncPhotoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg><span>Gallery</span></button>
-            <button type="button" class="tile-btn" id="ncVideoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg><span>Video</span></button>
-            <button type="button" class="tile-btn" id="ncBgTile"><span class="tile-a">A</span><span>Background</span></button>
+            <button type="button" class="tile-btn" id="ncPhotoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg><span data-i18n="gallery">Gallery</span></button>
+            <button type="button" class="tile-btn" id="ncVideoTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg><span data-i18n="video">Video</span></button>
+            <button type="button" class="tile-btn" id="ncBgTile"><span class="tile-a">A</span><span data-i18n="background">Background</span></button>
           </div>
           </div>
           <input type="file" id="ncPhotoFile" accept="image/*" hidden>
@@ -760,15 +800,52 @@
 
   <!-- মোবাইল বটম নেভ (FB অ্যাপের মতো) -->
   <nav class="bottom-nav">
-    <button class="bn-item" data-nav="feed" title="Home"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
-    <button class="bn-item" data-nav="people" title="Friends"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></button>
-    <button class="bn-item" data-nav="reels" title="Reels"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9zm5 7.27l5-2.77-5-2.77v5.54z"/></svg></button>
-    <button class="bn-item badge-wrap" data-nav="notifications" title="Notifications"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span class="badge hidden" id="notifBadgeB">0</span></button>
-    <button class="bn-item" data-nav="menu" title="Menu">
+    <button class="bn-item" data-nav="feed" title="Home" data-i18n-title="home"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.3 12 4.2l7.5 7.1"/><path d="M6.3 9.6V19a1 1 0 0 0 1 1h9.4a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.2h4V20"/></svg></button>
+    <button class="bn-item" data-nav="people" title="Friends" data-i18n-title="friends"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.3" r="3.4"/><path d="M3.6 19.4c.7-3 2.8-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><path d="M15.6 5.2a3.4 3.4 0 0 1 0 6.3"/><path d="M17.9 15.2c1.4.8 2.3 2.2 2.6 4.2"/></svg></button>
+    <button class="bn-item" data-nav="reels" title="Reels" data-i18n-title="reels"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/></svg></button>
+    <button class="bn-item badge-wrap" data-nav="notifications" title="Notifications" data-i18n-title="notifications"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 16.5v-5.7c0-3.3-2.2-5.8-6-5.8s-6 2.5-6 5.8v5.7L4.6 19h14.8L18 16.5z"/><path d="M10.1 20.2a2.1 2.1 0 0 0 3.8 0"/></svg><span class="badge hidden" id="notifBadgeB">0</span></button>
+    <button class="bn-item" data-nav="menu" title="Menu" data-i18n-title="menu">
       <img id="bnAvatar" class="avatar-img hidden" alt="">
       <span id="bnAvatarFallback" class="avatar-fallback">?</span>
     </button>
   </nav>
+</div>
+
+<!-- ===================== অনবোর্ডিং (নতুন ব্যবহারকারীর প্রথম লগইন) — v5.2 ===================== -->
+<div id="onboardView" class="onboard hidden">
+  <div class="onboard-card">
+    <div class="ob-step" data-ob-step="avatar">
+      <h3 class="ob-title">Add a profile picture</h3>
+      <p class="ob-sub">Help your friends recognise you.</p>
+      <div class="ob-avatar-preview">
+        <img id="obAvatarImg" class="avatar-img hidden" alt="">
+        <span id="obAvatarFallback" class="avatar-fallback">?</span>
+      </div>
+      <button type="button" class="btn btn-login" id="obAvatarAddBtn">Add picture</button>
+      <button type="button" class="btn btn-light" id="obAvatarSkipBtn">Skip</button>
+      <input type="file" id="obAvatarFile" accept="image/*" hidden>
+    </div>
+    <div class="ob-step hidden" data-ob-step="cover">
+      <h3 class="ob-title">Add a cover photo</h3>
+      <p class="ob-sub">A wide photo shown at the top of your profile.</p>
+      <div class="ob-cover-preview">
+        <img id="obCoverImg" class="cover-img hidden" alt="">
+        <div id="obCoverFallback" class="cover-fallback"></div>
+      </div>
+      <button type="button" class="btn btn-login" id="obCoverAddBtn">Add cover photo</button>
+      <button type="button" class="btn btn-light" id="obCoverSkipBtn">Skip</button>
+      <input type="file" id="obCoverFile" accept="image/*" hidden>
+    </div>
+    <div class="ob-step hidden" data-ob-step="lang">
+      <h3 class="ob-title">Choose your language</h3>
+      <p class="ob-sub">You can change this later in Settings.</p>
+      <div class="lang-cards">
+        <button type="button" class="lang-card" data-ob-lang="en"><span class="lang-card-name">English</span></button>
+        <button type="button" class="lang-card" data-ob-lang="bn"><span class="lang-card-name">বাংলা</span><span class="lang-card-sub">Bangla</span></button>
+      </div>
+      <button type="button" class="btn btn-login" id="obFinishBtn">Finish</button>
+    </div>
+  </div>
 </div>
 
 <!-- ===================== প্রোফাইল এডিট মোডাল ===================== -->
@@ -776,7 +853,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Edit profile</h3>
-      <button class="icon-btn" id="editCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="editCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="editProfileForm">
       <label>Name
@@ -831,7 +908,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Edit post</h3>
-      <button class="icon-btn" id="editPostCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="editPostCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="editPostForm" class="modal-form">
       <label>Post text
@@ -857,7 +934,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Share post</h3>
-      <button class="icon-btn" id="shareCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="shareCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="shareForm" class="modal-form">
       <label>Say something about this (optional)
@@ -884,10 +961,10 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Tag people</h3>
-      <button class="icon-btn" id="tagCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="tagCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="search-box wide tag-search">
-      <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></span>
+      <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/></svg></span>
       <input type="text" id="tagSearch" placeholder="Search friends…" aria-label="Search friends">
     </div>
     <div id="tagList" class="tag-list"></div>
@@ -902,7 +979,7 @@
   <div class="modal-card share-sheet-card">
     <div class="modal-head">
       <h3>Share</h3>
-      <button class="icon-btn" id="shareSheetCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="shareSheetCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <button type="button" class="share-opt" id="shareNativeBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg><span>Share to other apps</span></button>
     <button type="button" class="share-opt" id="shareCopyBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg><span>Copy link</span></button>
@@ -915,7 +992,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Report post</h3>
-      <button class="icon-btn" id="reportCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="reportCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="reportForm" class="modal-form">
       <p class="about-text">Why are you reporting this post?</p>
@@ -939,7 +1016,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>Reactions</h3>
-      <button class="icon-btn" id="reactorsCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="reactorsCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="reactorsList"></div>
   </div>
@@ -947,7 +1024,7 @@
 
 <!-- ===================== ফটো লাইটবক্স ===================== -->
 <div id="lightbox" class="lightbox hidden">
-  <button class="lightbox-close" id="lightboxClose" title="Close"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+  <button class="lightbox-close" id="lightboxClose" title="Close"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   <img id="lightboxImg" alt="Photo">
 </div>
 
@@ -956,7 +1033,7 @@
   <div class="modal-card">
     <div class="modal-head">
       <h3>New reel</h3>
-      <button class="icon-btn" id="reelCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+      <button class="icon-btn" id="reelCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="reelForm" class="modal-form">
       <p class="about-text" id="reelFileName"></p>
@@ -1045,7 +1122,7 @@
   <div class="story-segments" id="storySegments"></div>
   <div class="story-top">
     <span id="storyAuthor" class="story-author"></span>
-    <button class="story-close" id="storyCloseBtn" title="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    <button class="story-close" id="storyCloseBtn" title="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   </div>
   <img id="storyImg" class="story-img" alt="Story">
   <button class="story-nav prev" id="storyPrev" title="Previous"></button>
@@ -1055,6 +1132,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=51"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

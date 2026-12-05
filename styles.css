@@ -318,6 +318,10 @@ img { max-width: 100%; }
 
 /* ---------- কম্পোজার এন্ট্রি (ফিডের পিল; পুরো কম্পোজার #page-composer-এ) ---------- */
 .composer-entry { display: flex; align-items: center; gap: 10px; padding: 12px; }
+/* v5.2 audit fix (overnight 01:45): .composer-top wraps avatar+pill inside the
+   flex .composer-entry, so it must itself be flex — otherwise .composer-pill's
+   flex:1 does nothing and the pill shrinks to its text width. */
+.composer-top { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
 .composer-entry .avatar-img, .composer-entry .avatar-fallback { flex: none; cursor: pointer; }
 .composer-pill {
   flex: 1; min-width: 0; text-align: left; border: none; cursor: pointer;
@@ -528,7 +532,7 @@ img { max-width: 100%; }
 #reelsEmpty p { color: rgba(255, 255, 255, 0.75); }
 .set-label { display: inline-flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 500; min-width: 0; }
 .set-ico {
-  width: 36px; height: 36px; border-radius: 50%; background: var(--chip); color: var(--text);
+  width: 36px; height: 36px; border-radius: 50%; background: var(--input-bg); color: var(--text);
   display: inline-flex; align-items: center; justify-content: center; flex: none;
 }
 .modal {
@@ -601,7 +605,7 @@ img { max-width: 100%; }
 .menu-item:last-child { border-bottom: none; }
 .menu-item:hover { background: var(--hover); }
 .menu-ico {
-  width: 40px; height: 40px; border-radius: 50%; background: var(--chip); color: var(--text);
+  width: 40px; height: 40px; border-radius: 50%; background: var(--input-bg); color: var(--text);
   display: inline-flex; align-items: center; justify-content: center; flex: none;
 }
 
@@ -688,7 +692,11 @@ img { max-width: 100%; }
 .react-icons .reaction-emoji:first-child { margin-left: 0; }
 .post-counts { color: var(--text-2); font-size: 14px; }
 .post-action.reacted { font-weight: 700; }
-.reactor-row { width: 100%; border: none; font: inherit; cursor: pointer; box-shadow: none; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 0; }
+/* v5.2 audit fix (overnight 01:45): reactors rows need flex so the emoji is
+   pushed right (margin-left:auto) and name/@username stack like .person-info. */
+.reactor-row { width: 100%; border: none; font: inherit; cursor: pointer; box-shadow: none; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.menu-user-meta { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.menu-user-meta small { color: var(--text-2); font-size: 13px; }
 .reactor-emoji { margin-left: auto; display: inline-flex; align-items: center; }
 
 /* ---------- v3: কমেন্ট রিঅ্যাকশন / রিপ্লাই / এডিট ---------- */
@@ -1374,3 +1382,58 @@ body.reels-open .topbar { display: none; }
 }
 .share-opt:hover { background: var(--hover); }
 .share-opt svg { color: var(--blue); flex: none; }
+
+/* ---------- v5.2: সাইনআপ উইজার্ড ---------- */
+.wiz-step { animation: wizIn 0.18s ease; }
+@keyframes wizIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.wiz-progress { height: 4px; background: var(--input-bg); border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
+.wiz-progress-bar { height: 100%; width: 17%; background: var(--blue); border-radius: 999px; transition: width 0.25s ease; }
+.wiz-step-count { font-size: 13px; color: var(--text-2); margin-bottom: 10px; text-align: left; }
+.wiz-title { font-size: 22px; font-weight: 700; margin: 2px 0 6px; text-align: left; color: var(--text); }
+.wiz-sub { font-size: 15px; color: var(--text-2); line-height: 1.45; margin-bottom: 14px; text-align: left; }
+.wiz-error { color: var(--danger); font-size: 14px; line-height: 1.4; margin-top: 10px; text-align: left; }
+.wiz-nav { display: flex; gap: 10px; margin-top: 16px; }
+.wiz-nav .btn { flex: 1; }
+.gender-card {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  border: 1px solid var(--divider); border-radius: 8px; padding: 13px 14px;
+  margin-bottom: 10px; font-size: 16px; color: var(--text); background: var(--card);
+}
+.gender-card input { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: var(--blue); }
+.gender-card.selected { border-color: var(--blue); background: var(--input-bg); }
+.gender-card:has(input:checked) { border-color: var(--blue); }
+
+/* ---------- v5.2: অনবোর্ডিং ---------- */
+.onboard {
+  position: fixed; inset: 0; z-index: 145; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; overflow-y: auto;
+}
+.onboard-card {
+  background: var(--card); border-radius: 12px; padding: 22px;
+  width: 420px; max-width: 100%; text-align: center;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+.ob-title { font-size: 21px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+.ob-sub { font-size: 15px; color: var(--text-2); line-height: 1.45; margin-bottom: 16px; }
+.ob-step .btn { width: 100%; margin-top: 10px; }
+.ob-avatar-preview { display: flex; justify-content: center; margin-bottom: 16px; }
+.ob-avatar-preview .avatar-img, .ob-avatar-preview .avatar-fallback { width: 112px; height: 112px; font-size: 42px; }
+.ob-cover-preview { margin-bottom: 16px; border-radius: 10px; overflow: hidden; }
+.ob-cover-preview .cover-img, .ob-cover-preview .cover-fallback { width: 100%; height: 150px; object-fit: cover; display: block; }
+.lang-cards { display: flex; gap: 10px; }
+.lang-card {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 16px 10px; border: 1.5px solid var(--divider); border-radius: 10px;
+  background: var(--card); color: var(--text); cursor: pointer; font-family: inherit;
+}
+.lang-card.selected { border-color: var(--blue); background: var(--input-bg); }
+.lang-card-name { font-size: 17px; font-weight: 600; }
+.lang-card-sub { font-size: 13px; color: var(--text-2); }
+
+/* ---------- v5.2: সেটিংস — ভাষা সিলেক্ট ---------- */
+.lang-select {
+  padding: 8px 10px; font-size: 15px; font-family: inherit;
+  border: 1px solid var(--divider); border-radius: 6px;
+  background: var(--card); color: var(--text); cursor: pointer;
+}
