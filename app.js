@@ -289,6 +289,7 @@
     pin: '<path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/>',
     play: '<path d="M8 5.3v13.4L18.5 12z"/>',
     film: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/>',
+    groups: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/>',
     moon: '<path d="M20.2 13.8A8.4 8.4 0 1 1 10.2 3.8a6.8 6.8 0 0 0 10 10z"/>',
     tag: '<path d="M3.5 3.5H11L20.5 13a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0L3.5 11V3.5z"/><circle cx="8" cy="8" r="1.3"/>',
     smile: '<circle cx="12" cy="12" r="8.6"/><path d="M8.3 14.2s1.3 2 3.7 2 3.7-2 3.7-2"/><circle cx="9" cy="9.6" r="1.05" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="1.05" fill="currentColor" stroke="none"/>',
@@ -589,7 +590,7 @@
       wz_next: "Next", wz_back: "Back", wz_create: "Create account", wz_step_of: "Step {n} of 6",
       wz_resend: "Resend email",
       female: "Female", male: "Male", other: "Other",
-      home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", watch: "Watch", messages: "Messages",
+      home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", watch: "Watch", groups: "Groups", messages: "Messages",
       notifications: "Notifications", menu: "Menu", create: "Create", search: "Search",
       dark_mode: "Dark mode", view_profile: "View profile",
       my_profile: "My profile", news_feed: "News Feed", saved_posts: "Saved posts",
@@ -630,7 +631,7 @@
       wz_next: "পরবর্তী", wz_back: "পেছনে", wz_create: "অ্যাকাউন্ট তৈরি করুন", wz_step_of: "ধাপ {n} (মোট ৬টি)",
       wz_resend: "আবার ইমেইল পাঠান",
       female: "মহিলা", male: "পুরুষ", other: "অন্যান্য",
-      home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", watch: "ওয়াচ", messages: "বার্তা",
+      home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", watch: "ওয়াচ", groups: "গ্রুপ", messages: "বার্তা",
       notifications: "বিজ্ঞপ্তি", menu: "মেনু", create: "তৈরি করুন", search: "খুঁজুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
       my_profile: "আমার প্রোফাইল", news_feed: "নিউজ ফিড", saved_posts: "সংরক্ষিত পোস্ট",
@@ -1244,7 +1245,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
-    "account", "security", "gallery", "reels", "watch", "composer"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -1300,6 +1301,8 @@
     else if (page === "gallery") loadGallery();
     else if (page === "reels") loadReels();
     else if (page === "watch") loadWatch();
+    else if (page === "groups") loadGroups();
+    else if (page === "group") loadGroup(param);
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
     if (page === "messages" && state.chatPeer) {
@@ -1322,6 +1325,7 @@
       var pid = param || state.profileId || (state.me && state.me.id);
       return pid ? "profile/" + pid : "profile";
     }
+    if (page === "group") return param ? "group/" + param : "groups";
     if (page === "post") return param ? "post/" + param : null;
     if (page === "people") {
       var t = (param && PEOPLE_TABS.indexOf(param) !== -1) ? param : state.peopleTab;
@@ -1807,7 +1811,7 @@
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
     "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
-    "tagged, location, feeling, bg_color, is_poll, " +
+    "tagged, location, feeling, bg_color, is_poll, group_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
     "likes ( user_id, type ), comments ( id )";
@@ -1834,6 +1838,8 @@
       bg_color: /^#[0-9a-fA-F]{6}$/.test(p.bg_color || "") ? p.bg_color : null,
       // পোল: অপশন position-অনুযায়ী সাজানো; ভোট { user_id, option_id } তালিকা
       is_poll: !!p.is_poll,
+      group_id: p.group_id || null,
+      group: null,
       pollOptions: (p.poll_options || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); })
         .map(function (o) { return { id: o.id, text: o.option_text || "" }; }),
       pollVotes: (p.poll_votes || []).map(function (v) { return { user_id: v.user_id, option_id: v.option_id }; }),
@@ -1899,6 +1905,19 @@
             .filter(function (x) { return !!x; });
         });
       } catch (e) { /* ট্যাগের নাম না পেলে হেডলাইন ছাড়াই চলবে */ }
+    }
+    // গ্রুপ পোস্ট হলে গ্রুপের নাম জুড়ে দিই (ফিডে "in …" দেখাতে)
+    var groupIds = [];
+    posts.forEach(function (p) {
+      if (p.group_id && groupIds.indexOf(p.group_id) === -1) groupIds.push(p.group_id);
+    });
+    if (groupIds.length) {
+      try {
+        var gr = await sb.from("groups").select("id, name").in("id", groupIds);
+        var gmap = {};
+        (gr.data || []).forEach(function (g) { gmap[g.id] = g; });
+        posts.forEach(function (p) { if (p.group_id) p.group = gmap[p.group_id] || null; });
+      } catch (e) { /* গ্রুপের নাম না পেলে চিপ ছাড়াই চলবে */ }
     }
     return posts;
   }
@@ -2195,6 +2214,7 @@
   function postSubHtml(p) {
     var html = esc(timeAgo(p.created_at)) + " · " + icon(audienceIconName(p.visibility), 12);
     if (p.is_edited) html += ' · <span class="edited-mark">Edited</span>';
+    if (p.group) html += ' · <span class="group-link" data-group-link="' + p.group.id + '">' + esc(p.group.name) + "</span>";
     return html;
   }
   // হেডলাইনের বাড়তি অংশ (FB-ধাঁচে): — with <নাম> · feeling … · at …
@@ -2392,6 +2412,13 @@
       '<span><span class="post-author-name">' + nameHtml(author) + postHeadlineSuffixHtml(p) + "</span><br>" +
       '<span class="post-sub" data-post-sub>' + postSubHtml(p) + "</span></span>";
     authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    // গ্রুপের নামে আলাদা ক্লিক — গ্রুপের পেজে যায়
+    authorBtn.querySelectorAll("[data-group-link]").forEach(function (gl) {
+      gl.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        navTo("group", gl.getAttribute("data-group-link"));
+      });
+    });
     // ট্যাগ করা নামে আলাদা ক্লিক — লেখকের প্রোফাইলে না গিয়ে ট্যাগ হওয়া জনের প্রোফাইলে
     authorBtn.querySelectorAll("[data-tag-profile]").forEach(function (tl) {
       tl.addEventListener("click", function (ev) {
@@ -3334,6 +3361,7 @@
       tags: [],            // [{ id, name }]
       location: "", feeling: "", bg: "",
       poll: null,         // null বা { options: ["", ""] } (২–৪টি)
+      groupId: null, groupName: "",  // গ্রুপে পোস্ট করলে গ্রুপের id/নাম
     };
   }
 
@@ -3346,6 +3374,7 @@
         : { page: state.page, param: state.page === "profile" ? state.profileId : undefined };
     }
     ncState = ncFreshState();
+    if (opts.groupId) { ncState.groupId = opts.groupId; ncState.groupName = opts.groupName || ""; }
     $("ncText").value = "";
     $("ncText").style.height = "";
     $("ncLocationInput").value = "";
@@ -3420,6 +3449,16 @@
       }));
       wrap.appendChild(chip);
     });
+    if (ncState.groupId) {
+      any = true;
+      var gchip = el("span", "nc-chip");
+      gchip.innerHTML = icon("groups", 14) + "<span>" + esc(ncState.groupName || "Group") + "</span>";
+      gchip.appendChild(chipX("Post to feed instead", function () {
+        ncState.groupId = null; ncState.groupName = "";
+        paintNcChips();
+      }));
+      wrap.appendChild(gchip);
+    }
     if (ncState.feeling) {
       any = true;
       var fchip = el("span", "nc-chip");
@@ -3747,6 +3786,7 @@
         feeling: ncState.feeling || null,
         bg_color: (!file && !vfile && text && ncState.bg) ? ncState.bg : null,
         is_poll: wantPoll,
+        group_id: ncState.groupId || null,
       }).select("id").single();
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
@@ -3767,9 +3807,11 @@
           }
         }
       }
+      var postGroupId = ncState.groupId || null;
       ncState = ncFreshState();
       toast("Posted", "success");
-      navTo("feed");
+      if (postGroupId) navTo("group", postGroupId);
+      else navTo("feed");
     } catch (e) {
       toast(errMsg(e), "error");
       btn.disabled = false;
@@ -3832,6 +3874,167 @@
       list.innerHTML = '<div class="empty-note">Could not load reels. ' + esc(errMsg(e)) + "</div>";
     }
   }
+  // ---------------- গ্রুপ ----------------
+  var groupsSeq = 0, groupSeq = 0;
+  var currentGroup = null;        // খোলা গ্রুপ { id, name, description, created_by, ... }
+  var currentGroupMembers = [];   // [{ user_id, role, profiles }]
+  var myGroupIds = new Set();
+
+  async function groupMemberCounts(ids) {
+    var counts = {};
+    if (!ids.length) return counts;
+    try {
+      var r = await sb.from("group_members").select("group_id").in("group_id", ids);
+      (r.data || []).forEach(function (x) { counts[x.group_id] = (counts[x.group_id] || 0) + 1; });
+    } catch (e) { /* সদস্য-সংখ্যা ঐচ্ছিক */ }
+    return counts;
+  }
+  function renderGroupList(wrap, groups, counts) {
+    wrap.innerHTML = "";
+    groups.forEach(function (g) {
+      var row = el("button", "group-row");
+      row.type = "button";
+      var n = counts[g.id] || 0;
+      row.innerHTML = '<span class="group-row-ico">' + icon("groups", 22) + '</span>' +
+        '<span class="group-row-meta"><span class="group-row-name">' + esc(g.name) + "</span><br>" +
+        '<span class="group-row-desc">' + esc((g.description || "").slice(0, 90)) + ((g.description || "").length > 90 ? "…" : "") + "</span><br>" +
+        '<span class="group-row-count">' + bn(n) + (n === 1 ? " member" : " members") + "</span></span>";
+      row.addEventListener("click", function () { navTo("group", g.id); });
+      wrap.appendChild(row);
+    });
+  }
+  async function loadGroups() {
+    var seq = ++groupsSeq;
+    try {
+      var r = await sb.from("groups").select("id, name, description, created_by, created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var all = r.data || [];
+      var m = await sb.from("group_members").select("group_id").eq("user_id", state.me.id);
+      myGroupIds = new Set((m.data || []).map(function (x) { return x.group_id; }));
+      var counts = await groupMemberCounts(all.map(function (g) { return g.id; }));
+      if (seq !== groupsSeq) return;
+      var mine = all.filter(function (g) { return myGroupIds.has(g.id); });
+      var rest = all.filter(function (g) { return !myGroupIds.has(g.id); });
+      renderGroupList($("myGroupsList"), mine, counts);
+      renderGroupList($("allGroupsList"), rest, counts);
+      $("myGroupsEmpty").classList.toggle("hidden", mine.length > 0);
+      $("allGroupsEmpty").classList.toggle("hidden", all.length > 0);
+    } catch (e) {
+      toast("Couldn't load groups: " + errMsg(e), "error");
+    }
+  }
+  $("createGroupBtn").addEventListener("click", function () {
+    $("groupCreateForm").classList.remove("hidden");
+    $("groupNameInput").focus();
+  });
+  $("groupCreateCancel").addEventListener("click", function () {
+    $("groupCreateForm").classList.add("hidden");
+    $("groupNameInput").value = ""; $("groupDescInput").value = "";
+  });
+  $("groupCreateSubmit").addEventListener("click", async function () {
+    var name = $("groupNameInput").value.trim();
+    var desc = $("groupDescInput").value.trim();
+    if (!name) { toast("Give your group a name", "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var ins = await sb.from("groups").insert({ name: name, description: desc, created_by: state.me.id }).select("id").single();
+      if (ins.error) throw ins.error;
+      var gid = ins.data && ins.data.id;
+      if (!gid) throw new Error("Group was not created");
+      var mi = await sb.from("group_members").insert({ group_id: gid, user_id: state.me.id, role: "admin" });
+      if (mi.error) throw mi.error;
+      $("groupCreateForm").classList.add("hidden");
+      $("groupNameInput").value = ""; $("groupDescInput").value = "";
+      toast("Group created");
+      navTo("group", gid);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  async function loadGroup(gid) {
+    var seq = ++groupSeq;
+    if (!gid) { navTo("groups"); return; }
+    try {
+      var r = await sb.from("groups").select("id, name, description, created_by, created_at").eq("id", gid).single();
+      if (r.error) throw r.error;
+      var g = r.data;
+      if (!g) { toast("Group not found", "error"); navTo("groups"); return; }
+      currentGroup = g;
+      var mr = await sb.from("group_members")
+        .select("user_id, role, profiles!group_members_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .eq("group_id", gid).order("created_at", { ascending: true });
+      currentGroupMembers = mr.data || [];
+      var isMember = currentGroupMembers.some(function (x) { return x.user_id === state.me.id; });
+      var isCreator = g.created_by === state.me.id;
+      var pr = await sb.from("posts").select(POST_SELECT).eq("group_id", gid)
+        .order("created_at", { ascending: false }).limit(50);
+      if (pr.error) throw pr.error;
+      var posts = await enrichPosts((pr.data || []).map(normalizePost));
+      posts = posts.filter(function (p) { return canViewPost(p); });
+      if (seq !== groupSeq) return;
+      $("grpName").textContent = g.name;
+      $("grpDesc").textContent = g.description || "";
+      $("grpMeta").textContent = bn(currentGroupMembers.length) +
+        (currentGroupMembers.length === 1 ? " member" : " members") +
+        (isCreator ? " · Created by you" : "");
+      var joinBtn = $("grpJoinBtn");
+      if (isCreator) {
+        joinBtn.classList.add("hidden"); // নির্মাতা গ্রুপ ছাড়তে পারে না — অ্যাডমিন থাকে
+      } else {
+        joinBtn.classList.remove("hidden");
+        joinBtn.textContent = isMember ? "Leave group" : "Join group";
+        joinBtn.className = isMember ? "btn btn-light" : "btn btn-primary";
+      }
+      var mlist = $("grpMemberList");
+      mlist.innerHTML = "";
+      currentGroupMembers.forEach(function (mm) {
+        var p = mm.profiles || { name: "User" };
+        var row = el("button", "member-row");
+        row.type = "button";
+        row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
+          '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") + "</span></span>";
+        row.addEventListener("click", function () { navTo("profile", p.id); });
+        mlist.appendChild(row);
+      });
+      setAvatar("grpComposerAvatar", "grpComposerAvatarFallback", state.me);
+      var wrap = $("grpPostList");
+      releaseFeedVideos(wrap);
+      wrap.innerHTML = "";
+      posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
+      $("grpPostEmpty").classList.toggle("hidden", posts.length > 0);
+      $("grpComposerCard").classList.toggle("hidden", !isMember);
+    } catch (e) {
+      toast("Couldn't load group: " + errMsg(e), "error");
+      navTo("groups");
+    }
+  }
+  $("grpJoinBtn").addEventListener("click", async function () {
+    if (!currentGroup) return;
+    var btn = this; btn.disabled = true;
+    var isMember = currentGroupMembers.some(function (x) { return x.user_id === state.me.id; });
+    try {
+      var res;
+      if (isMember) {
+        res = await sb.from("group_members").delete().eq("group_id", currentGroup.id).eq("user_id", state.me.id);
+        if (res.error) throw res.error;
+        toast("You left " + currentGroup.name);
+      } else {
+        res = await sb.from("group_members").insert({ group_id: currentGroup.id, user_id: state.me.id, role: "member" });
+        if (res.error) throw res.error;
+        toast("You joined " + currentGroup.name);
+      }
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  $("grpComposerPill").addEventListener("click", function () {
+    if (!currentGroup) return;
+    openComposer({ groupId: currentGroup.id, groupName: currentGroup.name });
+  });
+
   // ওয়াচ ট্যাব — সব ভিডিও পোস্ট ফিড-ধাঁচের কার্ডে (রিলসের মতো নয়, পুরো পোস্ট:
   // রিঅ্যাকশন/মন্তব্য/শেয়ারসহ)। visibility ফিল্টার canViewPost দিয়ে।
   var watchSeq = 0;

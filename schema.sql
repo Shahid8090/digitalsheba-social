@@ -31,6 +31,29 @@ create table if not exists public.profiles (
   created_at  timestamptz not null default now()
 );
 
+-- গ্রুপ: নাম + বিবরণ + তৈরি করেছে যে (পোস্টের group_id FK-এর আগে থাকতে হবে)
+create table if not exists public.groups (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null,
+  description text not null default '',
+  created_by  uuid not null references public.profiles (id) on delete cascade,
+  created_at  timestamptz not null default now()
+);
+create index if not exists groups_created_by_idx on public.groups (created_by);
+
+-- গ্রুপের সদস্য (একজন একটি গ্রুপে একবারই; role: member/admin)
+create table if not exists public.group_members (
+  id         uuid primary key default gen_random_uuid(),
+  group_id   uuid not null references public.groups (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  role       text not null default 'member'
+             constraint group_members_role_check check (role in ('member', 'admin')),
+  created_at timestamptz not null default now(),
+  constraint group_members_one_per_user unique (group_id, user_id)
+);
+create index if not exists group_members_group_id_idx on public.group_members (group_id);
+create index if not exists group_members_user_id_idx on public.group_members (user_id);
+
 -- পোস্ট
 create table if not exists public.posts (
   id             uuid primary key default gen_random_uuid(),
@@ -48,6 +71,7 @@ create table if not exists public.posts (
   feeling        text,
   bg_color       text,
   is_poll        boolean not null default false,
+  group_id       uuid references public.groups (id) on delete set null,
   created_at     timestamptz not null default now()
 );
 
@@ -235,6 +259,9 @@ create index if not exists messages_parent_id_idx on public.messages (parent_id)
 -- v7: পোস্টে পোল — is_poll কলাম + poll_options/poll_votes টেবিল (উপরে create table আছে)
 alter table public.posts add column if not exists is_poll boolean not null default false;
 
+-- v8: গ্রুপ — groups/group_members টেবিল (উপরে create table আছে) + posts.group_id
+alter table public.posts add column if not exists group_id uuid references public.groups (id) on delete set null;
+
 do $$
 begin
   if not exists (
@@ -371,6 +398,8 @@ alter table public.story_views  enable row level security;
 alter table public.reports      enable row level security;
 alter table public.poll_options enable row level security;
 alter table public.poll_votes   enable row level security;
+alter table public.groups       enable row level security;
+alter table public.group_members enable row level security;
 
 -- এই অ্যাপের টেবিলগুলোতে পুরনো পলিসি থাকলে ফেলে দিয়ে নতুন করে বানাই (idempotent)
 do $$
@@ -383,7 +412,8 @@ begin
                                'follows','notifications','messages',
                                'friend_requests','saves','blocks',
                                'stories','story_views','reports',
-                               'poll_options','poll_votes') loop
+                               'poll_options','poll_votes',
+                               'groups','group_members') loop
     execute format('drop policy if exists %I on public.%I',
                    split_part(t, '|', 1), split_part(t, '|', 2));
   end loop;
@@ -511,6 +541,17 @@ create policy "poll_votes_select_all" on public.poll_votes for select using (tru
 create policy "poll_votes_insert_own" on public.poll_votes for insert with check (auth.uid() = user_id);
 create policy "poll_votes_update_own" on public.poll_votes for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "poll_votes_delete_own" on public.poll_votes for delete using (auth.uid() = user_id);
+
+-- গ্রুপ: সবাই দেখতে পারে; তৈরি শুধু নিজের নামে; বদল/মোছা শুধু নির্মাতা
+create policy "groups_select_all" on public.groups for select using (true);
+create policy "groups_insert_own" on public.groups for insert with check (auth.uid() = created_by);
+create policy "groups_update_owner" on public.groups for update using (auth.uid() = created_by) with check (auth.uid() = created_by);
+create policy "groups_delete_owner" on public.groups for delete using (auth.uid() = created_by);
+
+-- গ্রুপের সদস্য: সবাই দেখতে পারে; যোগ/ছাড়া শুধু নিজের নামে
+create policy "group_members_select_all" on public.group_members for select using (true);
+create policy "group_members_insert_own" on public.group_members for insert with check (auth.uid() = user_id);
+create policy "group_members_delete_own" on public.group_members for delete using (auth.uid() = user_id);
 
 -- ----------------------------------------------------------------------------
 -- ৫) Storage: "media" বাকেট (ছবি আপলোডের জন্য, public read)

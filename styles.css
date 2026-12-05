@@ -971,6 +971,33 @@ img { max-width: 100%; }
   border-radius: 8px; padding: 8px 10px; font-size: 14.5px; color: var(--text); font-family: inherit; outline: none; }
 #ncPollAddOpt { margin-top: 8px; }
 
+/* ---------- গ্রুপ ---------- */
+.group-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  margin-bottom: 8px; cursor: pointer; color: var(--text); font-family: inherit; }
+.group-row:hover { background: var(--hover); }
+.group-row-ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--input-bg);
+  color: var(--blue); display: inline-flex; align-items: center; justify-content: center; }
+.group-row-meta { flex: 1; min-width: 0; }
+.group-row-name { font-weight: 700; font-size: 15px; }
+.group-row-desc { font-size: 13.5px; color: var(--text-2); }
+.group-row-count { font-size: 12.5px; color: var(--text-2); }
+.group-head-card { margin-bottom: 12px; }
+.group-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.group-head-top h3 { margin: 0 0 4px; }
+.member-row { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  margin-bottom: 6px; cursor: pointer; color: var(--text); font-family: inherit; }
+.member-row:hover { background: var(--hover); }
+.member-row-meta { text-align: left; }
+.member-row-sub { font-size: 12.5px; color: var(--text-2); }
+.group-link { color: var(--blue); font-weight: 600; cursor: pointer; }
+#groupCreateForm label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+#groupCreateForm input, #groupCreateForm textarea { width: 100%; margin-top: 5px; padding: 10px 12px;
+  font-size: 15px; font-weight: 400; border: 1px solid var(--divider); border-radius: 6px; background: var(--card); }
+#groupCreateForm input:focus, #groupCreateForm textarea:focus { outline: 2px solid var(--blue); border-color: transparent; }
+#groupCreateForm textarea { resize: vertical; }
+
 /* ---------- v3: সার্চে পোস্ট ফলাফল ---------- */
 .search-section-title { margin: 18px 2px 10px; font-size: 17px; font-weight: 700; }
 
