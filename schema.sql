@@ -43,6 +43,10 @@ create table if not exists public.posts (
                  check (visibility in ('public', 'friends', 'only_me')),
   shared_post_id uuid references public.posts (id) on delete set null,
   is_edited      boolean not null default false,
+  tagged         uuid[] not null default '{}',
+  location       text,
+  feeling        text,
+  bg_color       text,
   created_at     timestamptz not null default now()
 );
 
@@ -93,7 +97,7 @@ create table if not exists public.notifications (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles (id) on delete cascade, -- যার কাছে যাবে
   actor_id    uuid not null references public.profiles (id) on delete cascade, -- যে কাজটি করেছে
-  type        text not null check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share', 'call')),
+  type        text not null check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share', 'call', 'tag')),
   post_id     uuid references public.posts (id) on delete cascade,
   detail      text,
   is_read     boolean not null default false,
@@ -110,6 +114,7 @@ create table if not exists public.messages (
   audio_url   text,
   video_url   text,
   call_info   text,
+  parent_id   uuid references public.messages (id) on delete set null,
   is_read     boolean not null default false,
   created_at  timestamptz not null default now(),
   constraint messages_no_self check (sender_id <> receiver_id)
@@ -192,9 +197,17 @@ alter table public.notifications add column if not exists detail text;
 
 -- v4: পুরনো ডাটাবেসে schema.sql আবার চালালে v4 কলাম যোগ হবে
 alter table public.posts    add column if not exists video_url text;
+alter table public.posts    add column if not exists tagged   uuid[] not null default '{}';
+alter table public.posts    add column if not exists location text;
+alter table public.posts    add column if not exists feeling  text;
+alter table public.posts    add column if not exists bg_color text;
 alter table public.messages add column if not exists audio_url text;
 alter table public.messages add column if not exists video_url text;
 alter table public.messages add column if not exists call_info text;
+
+-- v6: চ্যাটে রিপ্লাই (quoted reply) — যে মেসেজের জবাব, তার id
+alter table public.messages add column if not exists parent_id uuid references public.messages (id) on delete set null;
+create index if not exists messages_parent_id_idx on public.messages (parent_id);
 
 do $$
 begin
@@ -218,7 +231,7 @@ begin
   end if;
 end $$;
 
--- নোটিফিকেশনের type চেকে 'call' না থাকলে পুরনো চেক ফেলে নতুনটি বসাই
+-- নোটিফিকেশনের type চেকে 'call'/'tag' না থাকলে পুরনো চেক ফেলে নতুনটি বসাই
 do $$
 declare c text;
 begin
@@ -227,7 +240,7 @@ begin
     where conrelid = 'public.notifications'::regclass
       and contype = 'c'
       and pg_get_constraintdef(oid) ilike '%type%'
-      and pg_get_constraintdef(oid) not ilike '%call%'
+      and pg_get_constraintdef(oid) not ilike '%tag%'
   ) then
     for c in select conname
              from pg_constraint
@@ -238,7 +251,7 @@ begin
     end loop;
     alter table public.notifications
       add constraint notifications_type_check
-      check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share', 'call'));
+      check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share', 'call', 'tag'));
   end if;
 end $$;
 

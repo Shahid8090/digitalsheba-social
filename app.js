@@ -273,6 +273,7 @@
     like: '<path d="M7 11.2V20H4.8A1.3 1.3 0 0 1 3.5 18.7v-6.2A1.3 1.3 0 0 1 4.8 11.2H7z"/><path d="M7 11.2 11.6 3.9c1.1.2 1.9 1.1 1.9 2.3 0 .4 0 .7-.1 1L12.7 10h5.5a2 2 0 0 1 2 2.4l-1.1 5.9a2 2 0 0 1-2 1.6H8.6A1.6 1.6 0 0 1 7 18.3v-7.1z"/>',
     comment: '<path d="M20 4H4a2 2 0 0 0-2 2v13.2L6.6 15H20a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>',
     share: '<path d="M12.5 5.4V2.9L21 9.8l-8.5 6.9v-2.9c-4.9 0-7.7 1.4-9.7 4.5.3-6.4 3.4-11.1 9.7-12.9z"/>',
+    reply: '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h9a6 6 0 0 1 6 6v.5"/>',
     bookmark: '<path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/>',
     camera: '<rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -4778,6 +4779,7 @@
       return;
     }
     state.chatPeer = profile;
+    clearReplyTo();
     navTo("messages", undefined, true);
     $("chatPlaceholder").classList.add("hidden");
     $("chatWindowCol").classList.remove("hidden");
@@ -4800,6 +4802,7 @@
       endCallFromControl();
     }
     cancelVoiceRecording();
+    clearReplyTo();
     document.body.classList.remove("chat-open");
     stopChatViewportFit();
     $("chatWindowCol").classList.add("hidden");
@@ -4813,6 +4816,37 @@
     closeChatView();
     pushRoute("messages");
   });
+
+  // ---------------- চ্যাট রিপ্লাই (quoted reply) ----------------
+  // কোন মেসেজের জবাব দিচ্ছি (null = সাধারণ মেসেজ)
+  var replyToMsg = null;
+  // উদ্ধৃতিতে দেখানোর ছোট সারাংশ — লেখা না থাকলে মিডিয়ার ধরন
+  function msgSnippet(m) {
+    if ((m.content || "").trim()) {
+      var s = m.content.trim().replace(/\s+/g, " ");
+      return s.length > 80 ? s.slice(0, 80) + "…" : s;
+    }
+    if (m.image_url) return "Photo";
+    if (m.video_url) return "Video";
+    if (m.audio_url) return "Voice message";
+    if (m.call_info) return "Call";
+    return "Message";
+  }
+  function setReplyTo(m) {
+    replyToMsg = m;
+    var peer = state.chatPeer;
+    var name = m.sender_id === state.me.id ? "You" : (peer ? peer.name : "…");
+    $("chatReplyAuthor").textContent = "Replying to " + name;
+    $("chatReplySnippet").textContent = msgSnippet(m);
+    $("chatReplyBar").classList.remove("hidden");
+    $("chatInput").focus();
+  }
+  function clearReplyTo() {
+    replyToMsg = null;
+    var bar = $("chatReplyBar");
+    if (bar) bar.classList.add("hidden");
+  }
+  $("chatReplyCancel").addEventListener("click", clearReplyTo);
 
   var lastChatIds = "";
   async function loadChatMessages(scrollAlways) {
@@ -4829,6 +4863,20 @@
       if (idsKey === lastChatIds && !scrollAlways) return; // বদল না হলে রি-রেন্ডার নয়
       if (state.chatPeer !== peer) return; // এর মধ্যে অন্য চ্যাট খুলে গেছে
       lastChatIds = idsKey;
+      // রিপ্লাইয়ের মা-মেসেজগুলো জোগাড় করি (বেশিরভাগই এই ৩০০টার মধ্যেই থাকে;
+      // পুরনো হলে এক কুয়েরিতে এনে নিই, যাতে উদ্ধৃতি দেখানো যায়)
+      var msgById = {};
+      msgs.forEach(function (m) { msgById[m.id] = m; });
+      var missingParents = [];
+      msgs.forEach(function (m) {
+        if (m.parent_id && !msgById[m.parent_id] && missingParents.indexOf(m.parent_id) === -1) missingParents.push(m.parent_id);
+      });
+      if (missingParents.length) {
+        try {
+          var pr = await sb.from("messages").select("id, content, image_url, audio_url, video_url, sender_id, call_info").in("id", missingParents);
+          (pr.data || []).forEach(function (pm) { msgById[pm.id] = pm; });
+        } catch (e) { /* মা-মেসেজ না পেলে উদ্ধৃতি ছাড়াই দেখাবে */ }
+      }
       var wrap = $("chatMessages");
       var nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 140;
       wrap.innerHTML = "";
@@ -4880,16 +4928,32 @@
         inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
           (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
         bubble.innerHTML = inner;
+        // রিপ্লাই হলে বাবলের উপরে উদ্ধৃতি (quote) দেখাই
+        if (m.parent_id && msgById[m.parent_id]) {
+          var pm = msgById[m.parent_id];
+          var q = el("div", "msg-quote");
+          var qName = pm.sender_id === state.me.id ? "You" : (peer.name || "…");
+          q.innerHTML = '<span class="msg-quote-author">' + esc(qName) + '</span><span class="msg-quote-text">' + esc(msgSnippet(pm)) + "</span>";
+          bubble.insertBefore(q, bubble.firstChild);
+        }
         var msgImg = bubble.querySelector(".msg-image");
         if (msgImg) msgImg.addEventListener("click", function () { openLightbox(m.image_url); });
         row.appendChild(bubble);
+        // ... মেনু — Reply সবার মেসেজে, Delete শুধু নিজেরটায়
+        var menu = el("span", "msg-menu");
+        var menuBtn = el("button", "msg-menu-btn");
+        menuBtn.type = "button";
+        menuBtn.title = "Message options";
+        menuBtn.innerHTML = icon("dots", 16);
+        var menuList = el("div", "post-menu-list hidden");
+        var replyItem = el("button");
+        replyItem.innerHTML = icon("reply", 16) + " Reply";
+        replyItem.addEventListener("click", function () {
+          menuList.classList.add("hidden");
+          setReplyTo(m);
+        });
+        menuList.appendChild(replyItem);
         if (mineMsg) {
-          var menu = el("span", "msg-menu");
-          var menuBtn = el("button", "msg-menu-btn");
-          menuBtn.type = "button";
-          menuBtn.title = "Message options";
-          menuBtn.innerHTML = icon("dots", 16);
-          var menuList = el("div", "post-menu-list hidden");
           var delItem = el("button", "danger");
           delItem.innerHTML = icon("trash", 16) + " Delete";
           delItem.addEventListener("click", async function () {
@@ -4902,13 +4966,13 @@
             loadConversations();
           });
           menuList.appendChild(delItem);
-          menuBtn.addEventListener("click", function (ev) {
-            ev.stopPropagation();
-            togglePopover(menuList, menuBtn);
-          });
-          menu.appendChild(menuBtn); menu.appendChild(menuList);
-          row.appendChild(menu);
         }
+        menuBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          togglePopover(menuList, menuBtn);
+        });
+        menu.appendChild(menuBtn); menu.appendChild(menuList);
+        row.appendChild(menu);
         wrap.appendChild(row);
       });
       renderTypingRow();
@@ -5100,8 +5164,10 @@
     try {
       var ins = await sb.from("messages").insert({
         sender_id: state.me.id, receiver_id: state.chatPeer.id, content: text,
+        parent_id: replyToMsg ? replyToMsg.id : null,
       });
       if (ins.error) throw ins.error;
+      clearReplyTo();
       lastChatIds = ""; // জোর করে রি-রেন্ডার
       loadChatMessages(true);
       loadConversations();
@@ -5127,6 +5193,7 @@
         content: text, image_url: url,
       });
       if (ins.error) throw ins.error;
+      clearReplyTo();
       $("chatInput").value = "";
       syncMicSend();
       lastChatIds = "";
@@ -5173,6 +5240,7 @@
         content: text, video_url: url,
       });
       if (ins.error) throw ins.error;
+      clearReplyTo();
       $("chatInput").value = "";
       syncMicSend();
       lastChatIds = "";
@@ -5277,6 +5345,7 @@
         sender_id: state.me.id, receiver_id: peer.id, content: "", audio_url: url,
       });
       if (ins.error) throw ins.error;
+      clearReplyTo();
       lastChatIds = "";
       loadChatMessages(true);
       loadConversations();
