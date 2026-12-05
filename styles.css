@@ -898,3 +898,167 @@ img { max-width: 100%; }
   .note-bubble { max-width: 170px; }
   .person-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
+
+/* ==================== v4: ভিডিও পোস্ট, রিলস, ভয়েস/ভিডিও মেসেজ, কল ==================== */
+.btn-sm { padding: 6px 14px; font-size: 14px; }
+.verify-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.verify-text { color: var(--text-2); font-size: 15px; line-height: 1.45; margin-bottom: 16px; }
+
+/* পোস্টে ভিডিও */
+.post-video { width: 100%; max-height: 560px; background: #000; display: block; }
+.composer-preview video { width: 100%; border-radius: 8px; max-height: 320px; background: #000; display: block; }
+.attach-btn.video-attach svg { color: var(--danger); }
+
+/* ---------- রিলস ---------- */
+.reels-shell { position: relative; }
+.reels-list {
+  height: calc(100dvh - var(--topbar-h) - 40px); min-height: 420px;
+  overflow-y: auto; scroll-snap-type: y mandatory;
+  border-radius: 8px; background: #000; scrollbar-width: none;
+}
+.reels-list::-webkit-scrollbar { display: none; }
+.reel-slide {
+  position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+  background: #000; overflow: hidden;
+}
+.reel-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.reels-upload-btn {
+  position: absolute; top: 10px; right: 10px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+}
+.reel-mute-btn {
+  position: absolute; top: 12px; left: 12px; z-index: 5;
+  width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(0, 0, 0, 0.45); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.reel-info { position: absolute; left: 12px; bottom: 14px; right: 86px; z-index: 4; color: #fff; }
+.reel-author {
+  display: flex; align-items: center; gap: 9px; background: none; border: none; cursor: pointer;
+  color: #fff; padding: 0; margin-bottom: 8px; text-align: left;
+}
+.reel-author .avatar-img, .reel-author .avatar-fallback { width: 36px; height: 36px; font-size: 15px; border: 2px solid rgba(255,255,255,.65); }
+.reel-author-name { font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 4px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.reel-caption { font-size: 14px; line-height: 1.4; text-shadow: 0 1px 3px rgba(0,0,0,.65); white-space: pre-wrap; word-break: break-word; }
+.reel-time { font-size: 12px; opacity: 0.85; margin-top: 4px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.reel-rail {
+  position: absolute; right: 8px; bottom: 14px; z-index: 4;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.reel-action { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.reel-act-btn {
+  width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(255, 255, 255, 0.16); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.reel-act-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.reel-act-btn span { display: none; }
+.reel-count { color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+
+/* ---------- চ্যাট: অ্যাটাচ মেনু, ভয়েস, ভিডিও, কলের সারি ---------- */
+.chat-head-actions { margin-left: auto; display: flex; gap: 4px; }
+.chat-head-actions .icon-btn { color: var(--blue); }
+.chat-attach-wrap { position: relative; flex-shrink: 0; }
+.chat-attach { color: var(--blue); }
+.chat-mic { color: var(--blue); flex-shrink: 0; }
+.chat-attach-menu {
+  position: absolute; bottom: 52px; left: 0; z-index: 40; min-width: 168px;
+  background: var(--card); border-radius: 8px; box-shadow: var(--shadow-lg);
+  border: 1px solid var(--line); padding: 6px;
+}
+.attach-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box;
+  padding: 9px 10px; border-radius: 6px; cursor: pointer; font-size: 15px; color: var(--text);
+}
+.attach-menu-item:hover { background: var(--hover); }
+.attach-menu-item svg { color: var(--blue); }
+.voice-rec-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-top: 1px solid var(--line); background: var(--card);
+}
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); animation: recPulse 1s ease-in-out infinite; flex-shrink: 0; }
+@keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.rec-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rec-hint { color: var(--text-2); font-size: 14px; }
+.rec-spacer { flex: 1; }
+.msg-audio { width: 210px; max-width: 58vw; height: 36px; display: block; }
+.msg-video { max-width: 240px; width: 100%; border-radius: 12px; display: block; background: #000; }
+.msg-call-wrap { display: flex; justify-content: center; padding: 4px 0; }
+.msg-call-row {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--input-bg); color: var(--text-2);
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600;
+}
+.msg-call-row.missed { color: var(--danger); }
+.msg-call-time { font-weight: 400; opacity: 0.8; }
+
+/* ---------- কল UI ---------- */
+.call-overlay {
+  position: fixed; inset: 0; z-index: 250;
+  background: linear-gradient(160deg, #1c2b4a, #0b1220);
+  color: #fff;
+}
+.call-screen {
+  position: relative; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 24px; box-sizing: border-box; text-align: center;
+}
+.call-avatar-wrap { border-radius: 50%; }
+.call-avatar-wrap .avatar-img, .call-avatar-wrap .avatar-fallback {
+  width: 120px; height: 120px; font-size: 48px; border-radius: 50%;
+}
+.call-pulse { animation: callPulse 1.7s ease-out infinite; border-radius: 50%; }
+@keyframes callPulse {
+  0% { box-shadow: 0 0 0 0 rgba(24, 119, 242, 0.45); }
+  70% { box-shadow: 0 0 0 30px rgba(24, 119, 242, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(24, 119, 242, 0); }
+}
+.call-name { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 6px; justify-content: center; }
+.call-status { font-size: 15px; opacity: 0.85; }
+.call-btn-row { display: flex; gap: 56px; margin-top: 30px; }
+.call-btn-col { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
+.call-round-btn {
+  width: 66px; height: 66px; border-radius: 50%; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+}
+.call-accept { background: #31a24c; }
+.call-accept:hover { background: #2b8a41; }
+.call-decline { background: var(--danger); }
+.call-decline:hover { background: #c41730; }
+.call-active { padding: 0; gap: 0; }
+.remote-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.local-video {
+  position: absolute; top: 14px; right: 14px; z-index: 3;
+  width: 104px; height: 148px; object-fit: cover;
+  border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.55);
+  transform: scaleX(-1); background: #222;
+}
+.call-active-info {
+  position: absolute; top: 18px; left: 0; right: 0; z-index: 2;
+  text-align: center; pointer-events: none; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.75);
+}
+.call-active .call-avatar-wrap { position: relative; z-index: 1; }
+.call-controls {
+  position: absolute; bottom: 28px; left: 0; right: 0; z-index: 3;
+  display: flex; justify-content: center; align-items: center; gap: 16px;
+}
+.call-ctl-btn {
+  width: 56px; height: 56px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(255, 255, 255, 0.18); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.call-ctl-btn:hover { background: rgba(255, 255, 255, 0.3); }
+.call-ctl-btn.off { background: var(--danger); }
+.call-ctl-end { background: var(--danger); width: 72px; border-radius: 999px; }
+.call-ctl-end:hover { background: #c41730; }
+
+@media (max-width: 760px) {
+  /* নিচের ট্যাব বার (56px) + লেআউট প্যাডিং বাদ দিয়ে রিলের উচ্চতা */
+  .reels-list { height: calc(100dvh - var(--topbar-h) - 56px - 22px); min-height: 380px; }
+  .local-video { width: 84px; height: 120px; }
+  .call-btn-row { gap: 40px; }
+}
+
+/* অডিও কলে নাম+টাইমার অবতারের ঠিক নিচে (ভিডিওতে উপরে ওভারলে থাকে) */
+.call-active.audio-call .call-active-info { position: static; margin-top: 16px; text-shadow: none; pointer-events: auto; }

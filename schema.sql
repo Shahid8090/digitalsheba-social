@@ -37,6 +37,7 @@ create table if not exists public.posts (
   user_id        uuid not null references public.profiles (id) on delete cascade,
   content        text not null default '',
   image_url      text,
+  video_url      text,
   visibility     text not null default 'public'
                  constraint posts_visibility_check
                  check (visibility in ('public', 'friends', 'only_me')),
@@ -87,25 +88,28 @@ create table if not exists public.follows (
   constraint follows_no_self check (follower_id <> following_id)
 );
 
--- নোটিফিকেশন (like / comment / follow / friend / share ইভেন্ট)
+-- নোটিফিকেশন (like / comment / follow / friend / share / call ইভেন্ট)
 create table if not exists public.notifications (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles (id) on delete cascade, -- যার কাছে যাবে
   actor_id    uuid not null references public.profiles (id) on delete cascade, -- যে কাজটি করেছে
-  type        text not null check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share')),
+  type        text not null check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share', 'call')),
   post_id     uuid references public.posts (id) on delete cascade,
   detail      text,
   is_read     boolean not null default false,
   created_at  timestamptz not null default now()
 );
 
--- ১-১ মেসেজ (ছবিসহ পাঠানো যায় — image_url)
+-- ১-১ মেসেজ (ছবি/ভয়েস/ভিডিও পাঠানো যায়; call_info-তে কলের রেকর্ড থাকে)
 create table if not exists public.messages (
   id          uuid primary key default gen_random_uuid(),
   sender_id   uuid not null references public.profiles (id) on delete cascade,
   receiver_id uuid not null references public.profiles (id) on delete cascade,
   content     text not null,
   image_url   text,
+  audio_url   text,
+  video_url   text,
+  call_info   text,
   is_read     boolean not null default false,
   created_at  timestamptz not null default now(),
   constraint messages_no_self check (sender_id <> receiver_id)
@@ -186,6 +190,12 @@ alter table public.posts    add column if not exists is_edited boolean not null 
 alter table public.messages add column if not exists image_url text;
 alter table public.notifications add column if not exists detail text;
 
+-- v4: পুরনো ডাটাবেসে schema.sql আবার চালালে v4 কলাম যোগ হবে
+alter table public.posts    add column if not exists video_url text;
+alter table public.messages add column if not exists audio_url text;
+alter table public.messages add column if not exists video_url text;
+alter table public.messages add column if not exists call_info text;
+
 do $$
 begin
   if not exists (
@@ -208,7 +218,7 @@ begin
   end if;
 end $$;
 
--- নোটিফিকেশনের type চেকে 'share' না থাকলে পুরনো চেক ফেলে নতুনটি বসাই
+-- নোটিফিকেশনের type চেকে 'call' না থাকলে পুরনো চেক ফেলে নতুনটি বসাই
 do $$
 declare c text;
 begin
@@ -217,7 +227,7 @@ begin
     where conrelid = 'public.notifications'::regclass
       and contype = 'c'
       and pg_get_constraintdef(oid) ilike '%type%'
-      and pg_get_constraintdef(oid) not ilike '%share%'
+      and pg_get_constraintdef(oid) not ilike '%call%'
   ) then
     for c in select conname
              from pg_constraint
@@ -228,7 +238,7 @@ begin
     end loop;
     alter table public.notifications
       add constraint notifications_type_check
-      check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share'));
+      check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share', 'call'));
   end if;
 end $$;
 

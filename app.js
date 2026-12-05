@@ -180,6 +180,18 @@
     doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>',
     list: '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>',
     send: '<path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/>',
+    edit: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
+    phone: '<path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.4 11.4 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/>',
+    phoneDown: '<path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.73 9.18 6.18 7.5 12 7.5s9.27 1.68 11.71 4.17c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/>',
+    videoCam: '<path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/>',
+    videoOff: '<path d="M21 6.5l-4-4v2.99L17 5a1 1 0 0 0-1-1H4a1 1 0 0 0-.36.07L21 21.5V6.5zM3.27 2 2 3.27l4.73 4.73H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12c.21 0 .39-.08.54-.18l2.19 2.19L21 19.73 3.27 2z"/>',
+    mic: '<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>',
+    micOff: '<path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.17.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l6 6 1.83 1.83c.01-.06.02-.12.02-.18V11zM4.27 3 3 4.27l6 6V11c0 1.66 1.34 3 3 3 .23 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/>',
+    switchCam: '<path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08a6 6 0 1 1-1.41-6.24L13 11h7V4l-2.35 2.35z"/>',
+    speaker: '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/>',
+    speakerOff: '<path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/>',
+    play: '<path d="M8 5v14l11-7z"/>',
+    film: '<path d="M18.6 3.29A1.5 1.5 0 0 0 17.36 3H6.64a1.5 1.5 0 0 0-1.34.83L3.37 7.4A2 2 0 0 0 3 8.33V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-.72-1.48l-1.68-1.23zM7.28 5h2.1l-1.2 2H6.03l1.25-2zm4.4 0h2.1l-1.2 2h-2.15l1.25-2zm4.4 0h1.28l1.03 2h-3.51l1.2-2zM5 9h14v10H5V9z"/>',
   };
   function icon(name, size) {
     var s = size || 24;
@@ -382,6 +394,7 @@
     chatTimer: null,
     chatChannel: null,
     composerImageFile: null,
+    composerVideoFile: null,
   };
 
   // ---------------- থিম ----------------
@@ -419,7 +432,9 @@
     $("authMsg").className = "auth-msg";
   }
 
-  // ---------------- ইমেইল কোড যাচাই (সাইনআপ নিশ্চিতকরণ) ----------------
+  // ---------------- ইমেইল যাচাই (সাইনআপ নিশ্চিতকরণ) — লিংক-ভিত্তিক ----------------
+  // Supabase-এর ডিফল্ট ইমেইল টেমপ্লেটে শুধু কনফার্মেশন লিংক থাকে (কোড থাকে না),
+  // তাই যাচাই হয় লিংকে ক্লিক করে; কোড-লেখার স্ক্রিন নেই।
   var pendingVerifyEmail = "";
   var resendCooldownUntil = 0, resendTickTimer = null;
   function showVerifyScreen(email) {
@@ -428,8 +443,6 @@
     $("signupForm").classList.add("hidden");
     $("verifyForm").classList.remove("hidden");
     $("verifyEmailText").textContent = email;
-    $("verifyCode").value = "";
-    setTimeout(function () { $("verifyCode").focus(); }, 60);
   }
   function startResendCooldown() {
     resendCooldownUntil = Date.now() + 30000;
@@ -438,22 +451,25 @@
       var left = Math.ceil((resendCooldownUntil - Date.now()) / 1000);
       if (left <= 0) {
         btn.disabled = false;
-        btn.textContent = "Resend code";
+        btn.textContent = "Resend email";
         if (resendTickTimer) { clearInterval(resendTickTimer); resendTickTimer = null; }
         return;
       }
       btn.disabled = true;
-      btn.textContent = "Resend code (" + left + "s)";
+      btn.textContent = "Resend email (" + left + "s)";
     }
     tick();
     if (resendTickTimer) clearInterval(resendTickTimer);
     resendTickTimer = setInterval(tick, 500);
   }
   async function resendSignupCode(email) {
-    var r = await sb.auth.resend({ type: "signup", email: email });
+    var r = await sb.auth.resend({
+      type: "signup", email: email,
+      options: { emailRedirectTo: location.origin + location.pathname },
+    });
     if (r.error) throw r.error;
     startResendCooldown();
-    setAuthMsg("A new code has been sent to " + email + ".", true);
+    setAuthMsg("A new confirmation email has been sent to " + email + " — tap the link in it to activate your account.", true);
   }
   $("resendCodeBtn").addEventListener("click", async function () {
     if (!pendingVerifyEmail || Date.now() < resendCooldownUntil) return;
@@ -464,32 +480,7 @@
     }
   });
   $("verifyBackBtn").addEventListener("click", function () { showAuthTab("login"); });
-  $("verifyForm").addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var code = $("verifyCode").value.trim();
-    if (!/^\d{6}$/.test(code)) {
-      setAuthMsg("Enter the 6-digit code from your email.", false);
-      return;
-    }
-    var btn = $("verifyBtn");
-    btn.disabled = true; btn.textContent = "Verifying…";
-    (async function () {
-      try {
-        var res = await sb.auth.verifyOtp({
-          email: pendingVerifyEmail, token: code, type: "signup",
-        });
-        if (res.error) throw res.error;
-        if (!res.data.user) throw new Error("Verification failed");
-        toast("Email verified! Welcome", "success");
-        await enterApp(res.data.user);
-      } catch (e) {
-        setAuthMsg("That code doesn't look right — it may be wrong or expired. Check the code and try again, or resend a new code.", false);
-      } finally {
-        btn.disabled = false; btn.textContent = "Verify";
-      }
-    })();
-  });
-  // লগইনে "email not confirmed" এলে কোড পাঠিয়ে যাচাই স্ক্রিনে নিয়ে যায়
+  // লগইনে "email not confirmed" এলে কনফার্মেশন ইমেইল আবার পাঠিয়ে যাচাই স্ক্রিনে নিয়ে যায়
   $("loginResendBtn").addEventListener("click", async function () {
     var email = pendingVerifyEmail || $("loginEmail").value.trim();
     if (!email) return;
@@ -523,7 +514,7 @@
         redirectTo: location.origin + location.pathname,
       });
       if (r.error) throw r.error;
-      setAuthMsg("Password reset email sent. Open the link in your email, then go to Settings and open “Password and security” to set a new password.", true);
+      setAuthMsg("Password reset email sent. Open the link in your email — you'll be brought back here to set a new password.", true);
     } catch (e) {
       setAuthMsg(errMsg(e), false);
     } finally {
@@ -567,7 +558,10 @@
         if (taken.data) throw new Error("This username is already taken");
         var res = await sb.auth.signUp({
           email: email, password: password,
-          options: { data: { name: name, username: username, dob: dob, gender: gender } },
+          options: {
+            data: { name: name, username: username, dob: dob, gender: gender },
+            emailRedirectTo: location.origin + location.pathname,
+          },
         });
         if (res.error) throw res.error;
         if (res.data.session) {
@@ -579,10 +573,10 @@
           toast("Account created! Welcome", "success");
           await enterApp(res.data.user);
         } else {
-          // ইমেইল নিশ্চিতকরণ চালু — ৬-সংখ্যার কোড যাচাই স্ক্রিন দেখাই
+          // ইমেইল নিশ্চিতকরণ চালু — কনফার্মেশন লিংকের জন্য "Check your email" স্ক্রিন দেখাই
           showVerifyScreen(email);
           startResendCooldown();
-          setAuthMsg("Account created! Enter the 6-digit code sent to your email to finish signing up.", true);
+          setAuthMsg("Account created! We've sent a confirmation link to your email — tap it to activate your account, then log in.", true);
         }
       } catch (e) {
         setAuthMsg(errMsg(e), false);
@@ -607,7 +601,7 @@
       } catch (e) {
         if (/email not confirmed/i.test((e && e.message) || "")) {
           pendingVerifyEmail = $("loginEmail").value.trim();
-          setAuthMsg("Your email isn't confirmed yet. Enter the 6-digit code we sent you — or tap below to resend a new code.", false);
+          setAuthMsg("Your email isn't confirmed yet. Tap the confirmation link in your email — or tap below to resend the confirmation email.", false);
           $("loginResendBtn").classList.remove("hidden");
         } else {
           setAuthMsg(errMsg(e), false);
@@ -651,6 +645,7 @@
     $("bootLoader").classList.add("hidden");
     $("appView").classList.remove("hidden");
     paintMe();
+    subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
     await refreshFriends();
     await loadBlockSets();
@@ -686,6 +681,7 @@
   }
 
   async function doLogout() {
+    teardownCallOnExit();
     stopChat();
     if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
     await sb.auth.signOut();
@@ -718,7 +714,16 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
-    "account", "security", "gallery"];
+    "account", "security", "gallery", "reels"];
+
+  // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
+  // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
+  function isAuthCallbackHash() {
+    var h = location.hash || "";
+    return h.indexOf("access_token") !== -1 ||
+      h.indexOf("type=recovery") !== -1 ||
+      h.indexOf("type=signup") !== -1;
+  }
   var PEOPLE_TABS = ["all", "requests", "friends", "suggest"];
   var LEGAL_SECTIONS = ["terms", "privacy", "standards"];
   var pendingRoute = null;  // লগইনের আগে আসা রাউট — লগইনের পর প্রয়োগ হয়
@@ -726,6 +731,7 @@
 
   function navTo(page, param, skipRoute) {
     state.page = page;
+    if (page !== "reels") pauseAllReels();
     PAGES.forEach(function (p) {
       $("page-" + p).classList.toggle("hidden", p !== page);
     });
@@ -752,6 +758,7 @@
     else if (page === "legal") renderLegal(param || "terms");
     else if (page === "account") loadAccountPage();
     else if (page === "gallery") loadGallery();
+    else if (page === "reels") loadReels();
     // ঠিকানা বারে রাউট মেলাই — রিফ্রেশ/ব্যাক করলে এই ভিউই ফিরে আসে
     if (!skipRoute) {
       var r = routeFor(page, param);
@@ -812,6 +819,7 @@
     navTo(r.page, r.param, true);
   }
   function applyHashRoute() {
+    if (isAuthCallbackHash()) return; // অথ রিডাইরেক্টের হ্যাশ রাউট নয়
     var routeStr = currentHashRoute();
     if (routeStr === lastRoute) return; // আমাদের নিজের pushState — কিছু করার নেই
     var r = parseHashRoute();
@@ -1190,6 +1198,22 @@
     return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
   }
 
+  // যেকোনো মিডিয়া ফাইল আপলোড (ভিডিও পোস্ট / চ্যাট ভিডিও / ভয়েস নোট)
+  // পাথ: <uid>/<folder>/<file> — maxMB সীমা পেরোলে বন্ধুসুলভ এরর
+  async function uploadMediaFile(file, folder, maxMB) {
+    if (!file) return null;
+    if (file.size > maxMB * 1024 * 1024) {
+      throw new Error("File is larger than " + maxMB + " MB");
+    }
+    var ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+    var path = state.me.id + "/" + folder + "/" + Date.now() + "-" +
+      Math.random().toString(36).slice(2, 8) + "." + (ext || "bin");
+    var up = await sb.storage.from("media").upload(path, file,
+      { upsert: true, contentType: file.type || undefined });
+    if (up.error) throw up.error;
+    return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+  }
+
   // সাবফোল্ডারে আপলোড (স্টোরি/চ্যাট) — পাথ: <uid>/<folder>/<file>
   async function uploadImageTo(file, folder) {
     if (!file) return null;
@@ -1205,7 +1229,7 @@
 
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
-    "id, user_id, content, image_url, created_at, visibility, shared_post_id, is_edited, " +
+    "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
     "likes ( user_id, type ), comments ( id )";
 
@@ -1218,6 +1242,7 @@
     });
     return {
       id: p.id, user_id: p.user_id, content: p.content, image_url: p.image_url,
+      video_url: p.video_url || null,
       created_at: p.created_at, author: p.profiles,
       visibility: p.visibility || "public",
       shared_post_id: p.shared_post_id || null,
@@ -1556,6 +1581,7 @@
       '<span class="post-sub">' + esc(timeAgo(orig.created_at)) + " · " + icon(audienceIconName(orig.visibility), 12) + "</span></span></button>";
     if (orig.content) inner += '<div class="post-content">' + esc(orig.content) + "</div>";
     if (orig.image_url) inner += '<img class="post-image" src="' + esc(orig.image_url) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(orig.image_url) + '">';
+    if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '" controls preload="metadata" playsinline></video>';
     inner += '<div class="shared-embed-stats">' + reactionSummaryHtml(orig.reactionCounts, orig.likeCount) +
       '<span>' + esc(countsText(orig)) + "</span></div></div>";
     return inner;
@@ -1635,6 +1661,14 @@
       img.src = p.image_url; img.alt = "Post photo"; img.loading = "lazy";
       img.addEventListener("click", function () { openLightbox(p.image_url); });
       card.appendChild(img);
+    }
+    if (p.video_url) {
+      var vid = el("video", "post-video");
+      vid.src = p.video_url;
+      vid.controls = true;
+      vid.preload = "metadata";
+      vid.setAttribute("playsinline", "");
+      card.appendChild(vid);
     }
     if (p.shared_post_id) {
       var embedWrap = el("div");
@@ -2382,46 +2416,271 @@
   }
 
   // ---------------- কম্পোজার ----------------
+  // ছবি অথবা ভিডিও — একটি পোস্টে যেকোনো একটি (দুটো একসাথে নয়)
+  function clearComposerMedia() {
+    state.composerImageFile = null;
+    state.composerVideoFile = null;
+    $("composerFile").value = "";
+    $("composerVideoFile").value = "";
+    var img = $("composerPreviewImg"), vid = $("composerPreviewVideo");
+    img.removeAttribute("src");
+    vid.pause && vid.pause();
+    vid.removeAttribute("src");
+    vid.load && vid.load();
+    img.classList.remove("hidden");
+    vid.classList.add("hidden");
+    $("composerPreview").classList.add("hidden");
+  }
   $("composerFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
-    state.composerImageFile = f || null;
-    if (f) {
-      $("composerPreviewImg").src = URL.createObjectURL(f);
-      $("composerPreview").classList.remove("hidden");
-    } else {
-      $("composerPreview").classList.add("hidden");
-    }
+    if (!f) return;
+    state.composerVideoFile = null;
+    $("composerVideoFile").value = "";
+    $("composerPreviewVideo").classList.add("hidden");
+    state.composerImageFile = f;
+    $("composerPreviewImg").classList.remove("hidden");
+    $("composerPreviewImg").src = URL.createObjectURL(f);
+    $("composerPreview").classList.remove("hidden");
   });
-  $("composerRemoveImg").addEventListener("click", function () {
+  $("composerVideoFile").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    if (f.size > 50 * 1024 * 1024) {
+      toast("Video is larger than 50 MB", "error");
+      this.value = "";
+      return;
+    }
     state.composerImageFile = null;
     $("composerFile").value = "";
-    $("composerPreview").classList.add("hidden");
+    $("composerPreviewImg").classList.add("hidden");
+    state.composerVideoFile = f;
+    var vid = $("composerPreviewVideo");
+    vid.src = URL.createObjectURL(f);
+    vid.classList.remove("hidden");
+    $("composerPreview").classList.remove("hidden");
   });
+  $("composerRemoveImg").addEventListener("click", function () { clearComposerMedia(); });
 
   $("postBtn").addEventListener("click", async function () {
     var text = $("composerText").value.trim();
     var file = state.composerImageFile;
-    if (!text && !file) { toast("Write something or add a photo", "error"); return; }
+    var vfile = state.composerVideoFile;
+    if (!text && !file && !vfile) { toast("Write something, or add a photo or video", "error"); return; }
     var btn = this;
     btn.disabled = true; btn.textContent = "Posting…";
     try {
-      var imageUrl = null;
+      var imageUrl = null, videoUrl = null;
       if (file) imageUrl = await uploadImage(file, "post");
+      if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
       var ins = await sb.from("posts").insert({
-        user_id: state.me.id, content: text, image_url: imageUrl,
+        user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
         visibility: $("composerAudience").value || "public",
       });
       if (ins.error) throw ins.error;
       $("composerText").value = "";
-      state.composerImageFile = null;
-      $("composerFile").value = "";
-      $("composerPreview").classList.add("hidden");
+      clearComposerMedia();
       toast("Posted", "success");
       loadFeed();
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
       btn.disabled = false; btn.textContent = "Post";
+    }
+  });
+
+  // ---------------- রিলস (ভার্টিক্যাল ভিডিও ফিড) ----------------
+  var reelsMuted = true;      // রিল সবসময় মিউট অবস্থায় শুরু হয়
+  var reelObserver = null;
+  var reelPendingFile = null; // আপলোড মোডালে অপেক্ষমাণ ভিডিও ফাইল
+
+  function pauseAllReels() {
+    document.querySelectorAll("#reelsList video").forEach(function (v) {
+      try { v.pause(); } catch (e) { /* noop */ }
+    });
+  }
+
+  async function loadReels() {
+    var list = $("reelsList");
+    $("reelsLoading").classList.remove("hidden");
+    $("reelsEmpty").classList.add("hidden");
+    if (reelObserver) { reelObserver.disconnect(); reelObserver = null; }
+    list.innerHTML = "";
+    try {
+      var r = await sb.from("posts").select(POST_SELECT)
+        .not("video_url", "is", null)
+        .order("created_at", { ascending: false }).limit(50);
+      if (r.error) throw r.error;
+      var posts = (await enrichPosts((r.data || []).map(normalizePost)))
+        .filter(function (p) { return canViewPost(p); });
+      posts.forEach(function (p) { list.appendChild(reelSlide(p)); });
+      $("reelsEmpty").classList.toggle("hidden", posts.length > 0);
+      setupReelObserver();
+    } catch (e) {
+      toast("Couldn't load reels: " + errMsg(e), "error");
+    } finally {
+      $("reelsLoading").classList.add("hidden");
+    }
+  }
+
+  function setupReelObserver() {
+    if (!("IntersectionObserver" in window)) return;
+    reelObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var v = en.target;
+        if (en.intersectionRatio >= 0.55) {
+          var pr = v.play();
+          if (pr && pr.catch) pr.catch(function () { /* autoplay আটকালে নীরব */ });
+        } else {
+          v.pause();
+        }
+      });
+    }, { root: $("reelsList"), threshold: [0, 0.55, 1] });
+    document.querySelectorAll("#reelsList video").forEach(function (v) { reelObserver.observe(v); });
+  }
+
+  function paintReelCounts(slide, p) {
+    var rc = slide.querySelector("[data-reel-react-count]");
+    if (rc) rc.textContent = bn(p.likeCount);
+    var cc = slide.querySelector("[data-reel-comment-count]");
+    if (cc) cc.textContent = bn(p.commentCount);
+  }
+
+  function reelSlide(p) {
+    var slide = el("div", "reel-slide");
+    slide.setAttribute("data-reel-id", p.id);
+    var author = p.author || { name: "User", username: "", avatar_url: null };
+
+    var vid = el("video", "reel-video");
+    vid.src = p.video_url;
+    vid.loop = true;
+    vid.setAttribute("playsinline", "");
+    vid.preload = "metadata";
+    vid.muted = reelsMuted;
+    vid.defaultMuted = reelsMuted;
+    vid.addEventListener("click", function () {
+      if (vid.paused) { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      else vid.pause();
+    });
+    slide.appendChild(vid);
+
+    // মিউট টগল (সব রিলে একসাথে প্রযোজ্য)
+    var muteBtn = el("button", "reel-mute-btn");
+    muteBtn.type = "button";
+    muteBtn.title = "Sound on/off";
+    muteBtn.innerHTML = icon(reelsMuted ? "speakerOff" : "speaker", 20);
+    muteBtn.setAttribute("data-reel-mute", "");
+    muteBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      reelsMuted = !reelsMuted;
+      document.querySelectorAll("#reelsList video").forEach(function (v) { v.muted = reelsMuted; });
+      document.querySelectorAll("[data-reel-mute]").forEach(function (b) {
+        b.innerHTML = icon(reelsMuted ? "speakerOff" : "speaker", 20);
+      });
+    });
+    slide.appendChild(muteBtn);
+
+    // নিচে-বামে: লেখক + ক্যাপশন + সময়
+    var info = el("div", "reel-info");
+    var authorBtn = el("button", "reel-author");
+    authorBtn.innerHTML = avatarHTML(author) +
+      '<span class="reel-author-name">' + nameHtml(author) + "</span>";
+    authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    info.appendChild(authorBtn);
+    if (p.content) info.appendChild(el("div", "reel-caption", p.content));
+    info.appendChild(el("div", "reel-time", timeAgo(p.created_at)));
+    slide.appendChild(info);
+
+    // ডানদিকের অ্যাকশন রেল — রিঅ্যাকশন (v3 সিস্টেমই), কমেন্ট, শেয়ার
+    var rail = el("div", "reel-rail");
+    var reactWrap = el("div", "reel-action");
+    var reactBtn = el("button", "reel-act-btn");
+    reactBtn.type = "button";
+    reactBtn.setAttribute("data-like-btn", "");
+    paintReactionButton(reactBtn, p.myReaction, 26);
+    attachReactionPress(reactBtn, {
+      onToggle: function () {
+        setPostReaction(p, p.myReaction ? null : "like", slide).then(function () {
+          paintReactionButton(reactBtn, p.myReaction, 26); // রেলের বড় আইকন ঠিক রাখি
+          paintReelCounts(slide, p);
+        });
+      },
+      onPick: function (type) {
+        setPostReaction(p, type, slide).then(function () {
+          paintReactionButton(reactBtn, p.myReaction, 26);
+          paintReelCounts(slide, p);
+        });
+      },
+    });
+    var reactCount = el("span", "reel-count");
+    reactCount.setAttribute("data-reel-react-count", "");
+    reactWrap.appendChild(reactBtn); reactWrap.appendChild(reactCount);
+    rail.appendChild(reactWrap);
+
+    var cmtWrap = el("div", "reel-action");
+    var cmtBtn = el("button", "reel-act-btn");
+    cmtBtn.type = "button";
+    cmtBtn.innerHTML = icon("comment", 26);
+    cmtBtn.addEventListener("click", function () { navTo("post", p.id); });
+    var cmtCount = el("span", "reel-count");
+    cmtCount.setAttribute("data-reel-comment-count", "");
+    cmtWrap.appendChild(cmtBtn); cmtWrap.appendChild(cmtCount);
+    rail.appendChild(cmtWrap);
+
+    var shrWrap = el("div", "reel-action");
+    var shrBtn = el("button", "reel-act-btn");
+    shrBtn.type = "button";
+    shrBtn.innerHTML = icon("share", 26);
+    shrBtn.addEventListener("click", function () { openShare(p); });
+    var shrCount = el("span", "reel-count", bn(p.shareCount));
+    shrWrap.appendChild(shrBtn); shrWrap.appendChild(shrCount);
+    rail.appendChild(shrWrap);
+
+    slide.appendChild(rail);
+    paintReelCounts(slide, p);
+    return slide;
+  }
+
+  // রিল আপলোড — ফাইল বাছাই → ক্যাপশন মোডাল → পোস্ট → রিলসে দেখা
+  $("reelsUploadBtn").addEventListener("click", function () { $("reelsFile").click(); });
+  $("reelsFile").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    if (f.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
+    reelPendingFile = f;
+    $("reelFileName").textContent = f.name + " (" + (f.size / (1024 * 1024)).toFixed(1) + " MB)";
+    $("reelCaption").value = "";
+    $("reelAudience").value = "public";
+    $("reelModal").classList.remove("hidden");
+  });
+  function closeReelModal() {
+    $("reelModal").classList.add("hidden");
+    reelPendingFile = null;
+  }
+  $("reelCloseBtn").addEventListener("click", closeReelModal);
+  $("reelCancelBtn").addEventListener("click", closeReelModal);
+  $("reelModal").addEventListener("click", function (ev) { if (ev.target === this) closeReelModal(); });
+  $("reelForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    if (!reelPendingFile) { closeReelModal(); return; }
+    var btn = $("reelSubmitBtn");
+    btn.disabled = true; btn.textContent = "Uploading…";
+    try {
+      var url = await uploadMediaFile(reelPendingFile, "videos", 50);
+      var ins = await sb.from("posts").insert({
+        user_id: state.me.id,
+        content: $("reelCaption").value.trim(),
+        image_url: null, video_url: url,
+        visibility: $("reelAudience").value || "public",
+      });
+      if (ins.error) throw ins.error;
+      closeReelModal();
+      toast("Reel posted", "success");
+      loadReels();
+    } catch (e) {
+      toast("Couldn't post reel: " + errMsg(e), "error");
+    } finally {
+      btn.disabled = false; btn.textContent = "Post reel";
     }
   });
 
@@ -2994,6 +3253,7 @@
   };
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {
+    if (n.type === "call") return n.detail || "called you";
     if (n.type === "like") {
       var d = n.detail || "";
       if (d.indexOf("comment:") === 0) {
@@ -3026,6 +3286,7 @@
         row.addEventListener("click", function (ev) {
           if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
           if (n.post_id) navTo("post", n.post_id);
+          else if (n.type === "call") navTo("messages");
           else navTo("profile", n.actor_id);
         });
         // বন্ধুত্বের অনুরোধ হলে ইনলাইন গ্রহণ/মুছুন বাটন (অনুরোধ এখনো pending থাকলে)
@@ -3069,7 +3330,7 @@
       paintBadge($("notifBadgeB"), n.count || 0);
       paintBadge($("msgBadge"), m.count || 0);
       paintBadge($("msgBadgeM"), m.count || 0);
-      paintBadge($("msgBadgeB"), m.count || 0);
+      // মোবাইল নিচের বারে মেসেজ ট্যাব নেই (v4) — মেসেজ ব্যাজ থাকে টপবার/হেডার আইকনে
     } catch (e) { /* ব্যাজ ঐচ্ছিক */ }
   }
   function paintBadge(elm, count) {
@@ -3121,8 +3382,31 @@
     }
   }
 
-  // কথোপকথন তালিকায় শেষ মেসেজের প্রিভিউ — শুধু ছবি হলে ছবি-আইকন + "Photo"
+  // কলের রেকর্ড (call_info: '<kind>:<outcome>') থেকে পাঠযোগ্য লেবেল
+  function callInfoLabel(callInfo) {
+    var s = String(callInfo || "");
+    var idx = s.indexOf(":");
+    var kind = idx === -1 ? "audio" : s.slice(0, idx);
+    var outcome = idx === -1 ? "" : s.slice(idx + 1);
+    var k = kind === "video" ? "Video call" : "Audio call";
+    if (outcome.indexOf("ended") === 0) {
+      var dur = outcome.slice(5).trim();
+      return { text: k + (dur ? " · " + dur : ""), missed: false, kind: kind };
+    }
+    if (outcome === "missed") return { text: "Missed " + (kind === "video" ? "video call" : "audio call"), missed: true, kind: kind };
+    if (outcome === "declined") return { text: k + " declined", missed: true, kind: kind };
+    if (outcome === "busy") return { text: "Call busy", missed: true, kind: kind };
+    return { text: k, missed: false, kind: kind };
+  }
+
+  // কথোপকথন তালিকায় শেষ মেসেজের প্রিভিউ
   function lastPreviewHtml(m) {
+    if (m.call_info) {
+      var ci = callInfoLabel(m.call_info);
+      return icon(ci.kind === "video" ? "videoCam" : "phone", 13) + " " + esc(ci.text);
+    }
+    if (m.audio_url) return icon("mic", 13) + " Voice message";
+    if (m.video_url) return icon("videoCam", 13) + " Video";
     if (m.image_url && !(m.content || "").trim()) {
       return icon("photo", 13) + " Photo";
     }
@@ -3150,6 +3434,11 @@
     if (!skipRoute) pushRoute("messages/" + profile.id);
   }
   function closeChatView() {
+    // চ্যাট ছেড়ে গেলে এই পিয়ারের সঙ্গে চলমান কল থাকলে শেষ করি
+    if (call && state.chatPeer && call.peer && call.peer.id === state.chatPeer.id) {
+      endCallFromControl();
+    }
+    cancelVoiceRecording();
     $("chatWindowCol").classList.add("hidden");
     $("chatPlaceholder").classList.remove("hidden");
     $("chatListCol").classList.remove("mobile-hidden");
@@ -3185,6 +3474,18 @@
       }
       msgs.forEach(function (m) {
         var mineMsg = m.sender_id === state.me.id;
+        // কলের রেকর্ড — বাবল নয়, মাঝখানে সিস্টেম সারি
+        if (m.call_info) {
+          var ci = callInfoLabel(m.call_info);
+          var callWrap = el("div", "msg-call-wrap");
+          var pill = el("div", "msg-call-row" + (ci.missed ? " missed" : ""));
+          pill.innerHTML = icon(ci.kind === "video" ? "videoCam" : "phone", 15) +
+            "<span>" + esc(ci.text) + "</span>" +
+            '<span class="msg-call-time">' + esc(clockTime(m.created_at)) + "</span>";
+          callWrap.appendChild(pill);
+          wrap.appendChild(callWrap);
+          return;
+        }
         var row = el("div", "msg-row" + (mineMsg ? " mine" : ""));
         if (!mineMsg) {
           var av = el("span");
@@ -3195,6 +3496,12 @@
         var inner = "";
         if (m.image_url) {
           inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
+        }
+        if (m.audio_url) {
+          inner += '<audio class="msg-audio" controls preload="metadata" src="' + esc(m.audio_url) + '"></audio>';
+        }
+        if (m.video_url) {
+          inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
         }
         if ((m.content || "").trim()) inner += "<div>" + esc(m.content) + "</div>";
         inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
@@ -3285,6 +3592,7 @@
     var text = input.value.trim();
     if (!text) return;
     input.value = "";
+    syncMicSend();
     try {
       var ins = await sb.from("messages").insert({
         sender_id: state.me.id, receiver_id: state.chatPeer.id, content: text,
@@ -3295,12 +3603,14 @@
       loadConversations();
     } catch (e) {
       input.value = text;
+      syncMicSend();
       toast("Couldn't send message: " + errMsg(e), "error");
     }
   });
 
   // চ্যাটে ছবি পাঠানো (লেখাসহ বা লেখা ছাড়া)
   $("chatFile").addEventListener("change", async function () {
+    $("chatAttachMenu").classList.add("hidden");
     var f = this.files && this.files[0];
     this.value = "";
     if (!f || !state.chatPeer) return;
@@ -3313,11 +3623,760 @@
       });
       if (ins.error) throw ins.error;
       $("chatInput").value = "";
+      syncMicSend();
       lastChatIds = "";
       loadChatMessages(true);
       loadConversations();
     } catch (e) {
       toast("Couldn't send photo: " + errMsg(e), "error");
+    }
+  });
+
+  // অ্যাটাচ মেনু (Photo / Video) খোলা-বন্ধ
+  $("chatAttachBtn").addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    $("chatAttachMenu").classList.toggle("hidden");
+  });
+  document.addEventListener("click", function (ev) {
+    var menu = $("chatAttachMenu");
+    if (!menu || menu.classList.contains("hidden")) return;
+    if (!ev.target.closest(".chat-attach-wrap")) menu.classList.add("hidden");
+  });
+
+  // লেখা থাকলে Send, না থাকলে মাইক বাটন
+  function syncMicSend() {
+    var has = $("chatInput").value.trim().length > 0;
+    $("chatSendBtn").classList.toggle("hidden", !has);
+    $("chatMicBtn").classList.toggle("hidden", has);
+  }
+  $("chatInput").addEventListener("input", syncMicSend);
+
+  // চ্যাটে ভিডিও পাঠানো (সর্বোচ্চ ৫০ MB)
+  $("chatVideoFile").addEventListener("change", async function () {
+    $("chatAttachMenu").classList.add("hidden");
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f || !state.chatPeer) return;
+    if (f.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
+    var text = $("chatInput").value.trim();
+    try {
+      var url = await uploadMediaFile(f, "chat-videos", 50);
+      var ins = await sb.from("messages").insert({
+        sender_id: state.me.id, receiver_id: state.chatPeer.id,
+        content: text, video_url: url,
+      });
+      if (ins.error) throw ins.error;
+      $("chatInput").value = "";
+      syncMicSend();
+      lastChatIds = "";
+      loadChatMessages(true);
+      loadConversations();
+    } catch (e) {
+      toast("Couldn't send video: " + errMsg(e), "error");
+    }
+  });
+
+  // ---------------- ভয়েস মেসেজ (রেকর্ডিং) ----------------
+  var voiceRec = null; // { recorder, stream, chunks, mime, timer, startedAt }
+  function fmtRecTime(ms) {
+    var s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+  function voiceExt(mime) {
+    var m = String(mime || "").toLowerCase();
+    if (m.indexOf("ogg") !== -1) return "ogg";
+    if (m.indexOf("mp4") !== -1 || m.indexOf("aac") !== -1 || m.indexOf("m4a") !== -1) return "m4a";
+    return "webm";
+  }
+  function showVoiceBar(show) {
+    $("voiceRecBar").classList.toggle("hidden", !show);
+    $("chatForm").classList.toggle("hidden", show);
+  }
+  function stopVoiceStream() {
+    if (!voiceRec) return;
+    if (voiceRec.timer) { clearInterval(voiceRec.timer); voiceRec.timer = null; }
+    if (voiceRec.stream) {
+      voiceRec.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      voiceRec.stream = null;
+    }
+  }
+  async function startVoiceRecording() {
+    if (voiceRec || !state.chatPeer) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast("Voice recording isn't supported in this browser", "error");
+      return;
+    }
+    var stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      toast("Microphone permission denied — allow microphone access to send a voice message", "error");
+      return;
+    }
+    var mime = "";
+    var candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+    for (var i = 0; i < candidates.length; i++) {
+      try { if (window.MediaRecorder.isTypeSupported(candidates[i])) { mime = candidates[i]; break; } }
+      catch (e) { /* পরেরটি চেষ্টা */ }
+    }
+    var rec;
+    try {
+      rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    } catch (e) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      toast("Voice recording isn't supported in this browser", "error");
+      return;
+    }
+    var vr = {
+      recorder: rec, stream: stream, chunks: [],
+      mime: rec.mimeType || mime || "audio/webm",
+      timer: null, startedAt: Date.now(),
+    };
+    voiceRec = vr;
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) vr.chunks.push(e.data); };
+    rec.start(250);
+    $("voiceRecTime").textContent = "0:00";
+    showVoiceBar(true);
+    vr.timer = setInterval(function () {
+      $("voiceRecTime").textContent = fmtRecTime(Date.now() - vr.startedAt);
+    }, 250);
+  }
+  function cancelVoiceRecording() {
+    if (!voiceRec) { showVoiceBar(false); return; }
+    var vr = voiceRec;
+    voiceRec = null;
+    try { vr.recorder.onstop = null; vr.recorder.stop(); } catch (e) { /* noop */ }
+    if (vr.timer) clearInterval(vr.timer);
+    if (vr.stream) vr.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+    showVoiceBar(false);
+  }
+  async function sendVoiceRecording() {
+    if (!voiceRec || !state.chatPeer) return;
+    var vr = voiceRec;
+    var peer = state.chatPeer;
+    var stopped = new Promise(function (res) { vr.recorder.onstop = res; });
+    try { vr.recorder.stop(); } catch (e) { /* noop */ }
+    await stopped;
+    stopVoiceStream();
+    voiceRec = null;
+    showVoiceBar(false);
+    var blob = new Blob(vr.chunks, { type: vr.mime });
+    if (!blob.size) { toast("Recording was empty", "error"); return; }
+    try {
+      var file = new File([blob], "voice-" + Date.now() + "." + voiceExt(vr.mime), { type: vr.mime });
+      var url = await uploadMediaFile(file, "voice", 25);
+      var ins = await sb.from("messages").insert({
+        sender_id: state.me.id, receiver_id: peer.id, content: "", audio_url: url,
+      });
+      if (ins.error) throw ins.error;
+      lastChatIds = "";
+      loadChatMessages(true);
+      loadConversations();
+    } catch (e) {
+      toast("Couldn't send voice message: " + errMsg(e), "error");
+    }
+  }
+  $("chatMicBtn").addEventListener("click", function () { startVoiceRecording(); });
+  $("voiceCancelBtn").addEventListener("click", function () { cancelVoiceRecording(); });
+  $("voiceSendBtn").addEventListener("click", function () { sendVoiceRecording(); });
+
+  // ---------------- অডিও / HD ভিডিও কল (WebRTC + Realtime broadcast সিগন্যালিং) ----------------
+  // সিগন্যালিং: আমার ইনবক্স চ্যানেল "calls-<আমার id>", পিয়ারের কাছে পাঠাই "calls-<পিয়ারের id>"।
+  // ICE: শুধু Google STUN — কোনো TURN সার্ভার নেই (কিছু কঠোর নেটওয়ার্কে কল নাও লাগতে পারে)।
+  // লগের নিয়ম: কলের মেসেজ-রেকর্ড শুধু কলারই লেখে (ডুপ্লিকেট এড়াতে)।
+  var call = null;        // সক্রিয় কলের সব অবস্থা একটাই অবজেক্টে
+  var callInbox = null;   // লগইন থাকা পর্যন্ত আমার ইনবক্স চ্যানেল
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (ch) {
+      var r = (Math.random() * 16) | 0;
+      var v = ch === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+  function fmtCallDuration(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+  function myMiniProfile() {
+    return {
+      id: state.me.id, name: state.me.name, username: state.me.username,
+      avatar_url: state.me.avatar_url || null, verified: !!state.me.verified,
+    };
+  }
+  function freshCallState() {
+    return {
+      id: null, kind: "audio", role: "caller", peer: null, state: "outgoing",
+      pc: null, localStream: null,
+      peerChannel: null, peerChannelReady: false, peerSendQueue: [],
+      timeoutId: null, ringTimer: null, timerInt: null, disconnectTimer: null,
+      connectedAt: null, iceQueue: [], facingMode: "user",
+      muted: false, camOff: false, hint: "",
+    };
+  }
+
+  // ---- চ্যানেল ----
+  function subscribeCallInbox() {
+    if (!state.me || callInbox) return;
+    try {
+      var ch = sb.channel("calls-" + state.me.id, { config: { broadcast: { self: false } } });
+      ["invite", "accept", "reject", "cancel", "offer", "answer", "ice", "end", "busy"]
+        .forEach(function (evName) {
+          ch.on("broadcast", { event: evName }, function (msg) {
+            handleCallEvent(evName, (msg && msg.payload) || {});
+          });
+        });
+      ch.subscribe();
+      callInbox = ch;
+    } catch (e) { /* কল না চললেও বাকি অ্যাপ চলবে */ }
+  }
+  function unsubscribeCallInbox() {
+    if (callInbox) {
+      try { sb.removeChannel(callInbox); } catch (e) { /* noop */ }
+      callInbox = null;
+    }
+  }
+  // পিয়ারের চ্যানেলে ইভেন্ট পাঠাই (চ্যানেল তৈরি/সাবস্ক্রাইব প্রয়োজনে এখানেই)
+  function sendToPeer(event, payload) {
+    if (!call || !call.peer) return;
+    var c = call;
+    if (!c.peerChannel) {
+      c.peerChannelReady = false;
+      c.peerSendQueue = [];
+      var ch = sb.channel("calls-" + c.peer.id);
+      c.peerChannel = ch;
+      ch.subscribe(function (status) {
+        if (status === "SUBSCRIBED") {
+          c.peerChannelReady = true;
+          var q = c.peerSendQueue || [];
+          c.peerSendQueue = [];
+          q.forEach(function (m) { try { ch.send(m); } catch (e) { /* noop */ } });
+        }
+      });
+    }
+    var msg = { type: "broadcast", event: event, payload: payload };
+    if (c.peerChannelReady) { try { c.peerChannel.send(msg); } catch (e) { /* noop */ } }
+    else c.peerSendQueue.push(msg);
+  }
+  // ব্যস্ত থাকলে কলারকে 'busy' জানাই (সক্রিয় কল না থাকায় আলাদা অস্থায়ী চ্যানেল)
+  function sendBusyReply(toId, callId) {
+    try {
+      var ch = sb.channel("calls-" + toId);
+      ch.subscribe(function (status) {
+        if (status === "SUBSCRIBED") {
+          try { ch.send({ type: "broadcast", event: "busy", payload: { callId: callId } }); } catch (e) { /* noop */ }
+          setTimeout(function () { try { sb.removeChannel(ch); } catch (e) { /* noop */ } }, 1500);
+        }
+      });
+    } catch (e) { /* noop */ }
+  }
+
+  // ---- রিংটোন (WebAudio দুই-স্বর লুপ; বাইরের ফাইল নেই) ----
+  var ringCtx = null, ringTimer = null;
+  function ringBurst() {
+    if (!ringCtx) return;
+    try {
+      var t0 = ringCtx.currentTime + 0.05;
+      [440, 480].forEach(function (freq) {
+        var o = ringCtx.createOscillator();
+        var g = ringCtx.createGain();
+        o.type = "sine";
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.05);
+        g.gain.setValueAtTime(0.06, t0 + 1.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.2);
+        o.connect(g); g.connect(ringCtx.destination);
+        o.start(t0); o.stop(t0 + 1.25);
+      });
+    } catch (e) { /* noop */ }
+  }
+  function startRingtone() {
+    stopRingtone();
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ringCtx = new AC();
+      if (ringCtx.resume) { var rp = ringCtx.resume(); if (rp && rp.catch) rp.catch(function () {}); }
+      ringBurst();
+      ringTimer = setInterval(ringBurst, 3000);
+    } catch (e) { ringCtx = null; }
+  }
+  function stopRingtone() {
+    if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+    if (ringCtx) { try { ringCtx.close(); } catch (e) { /* noop */ } ringCtx = null; }
+  }
+
+  // ---- মিডিয়া ----
+  function getCallMedia(kind) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return Promise.reject(new Error("Calls aren't supported in this browser"));
+    }
+    var audio = { echoCancellation: true, noiseSuppression: true };
+    if (kind === "video") {
+      return navigator.mediaDevices.getUserMedia({
+        audio: audio,
+        video: {
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30 },
+          facingMode: "user",
+        },
+      });
+    }
+    return navigator.mediaDevices.getUserMedia({ audio: audio });
+  }
+
+  // ---- UI ----
+  function showCallScreen(which) {
+    $("callOverlay").classList.toggle("hidden", !which);
+    $("callIncoming").classList.toggle("hidden", which !== "incoming");
+    $("callOutgoing").classList.toggle("hidden", which !== "outgoing");
+    $("callActive").classList.toggle("hidden", which !== "active");
+  }
+  function paintCallStatus() {
+    if (!call) return;
+    var s = $("callActiveStatus");
+    if (call.hint) s.textContent = call.hint;
+    else if (call.connectedAt) s.textContent = fmtCallDuration((Date.now() - call.connectedAt) / 1000);
+    else s.textContent = "Connecting…";
+  }
+  function paintCallControls() {
+    if (!call) return;
+    $("callMuteBtn").innerHTML = icon(call.muted ? "micOff" : "mic", 24);
+    $("callMuteBtn").classList.toggle("off", !!call.muted);
+    $("callCamBtn").innerHTML = icon(call.camOff ? "videoOff" : "videoCam", 24);
+    $("callCamBtn").classList.toggle("off", !!call.camOff);
+    $("callSwitchBtn").innerHTML = icon("switchCam", 24);
+  }
+  function paintActiveScreen() {
+    if (!call) return;
+    setAvatar("callActiveAvatar", "callActiveFallback", call.peer);
+    $("callActiveName").innerHTML = nameHtml(call.peer);
+    var isVideo = call.kind === "video";
+    $("callActive").classList.toggle("audio-call", !isVideo);
+    $("remoteVideo").classList.toggle("hidden", !isVideo);
+    $("callAvatarPulse").classList.toggle("hidden", isVideo);
+    $("localVideo").classList.toggle("hidden", !isVideo || call.camOff);
+    $("callCamBtn").classList.toggle("hidden", !isVideo);
+    $("callSwitchBtn").classList.toggle("hidden", !isVideo);
+    if (isVideo && call.localStream) $("localVideo").srcObject = call.localStream;
+    paintCallControls();
+    paintCallStatus();
+  }
+
+  // ---- কলের রেকর্ড লেখা (শুধু কলার) ----
+  async function logCallMessage(outcome) {
+    if (!call) return;
+    var peerId = call.peer.id, kind = call.kind;
+    try {
+      var ins = await sb.from("messages").insert({
+        sender_id: state.me.id, receiver_id: peerId, content: "",
+        call_info: kind + ":" + outcome,
+      });
+      if (ins.error) throw ins.error;
+      if (state.chatPeer && state.chatPeer.id === peerId) {
+        lastChatIds = "";
+        loadChatMessages(true);
+      }
+      loadConversations();
+    } catch (e) { /* রেকর্ড না লেখা গেলে কল তাতে আটকায় না */ }
+  }
+
+  // ---- পরিষ্কার ----
+  function cleanupCall() {
+    stopRingtone();
+    if (!call) { showCallScreen(null); return; }
+    var c = call;
+    call = null;
+    if (c.timeoutId) clearTimeout(c.timeoutId);
+    if (c.ringTimer) clearTimeout(c.ringTimer);
+    if (c.timerInt) clearInterval(c.timerInt);
+    if (c.disconnectTimer) clearTimeout(c.disconnectTimer);
+    if (c.pc) {
+      try {
+        c.pc.onicecandidate = null; c.pc.ontrack = null;
+        c.pc.oniceconnectionstatechange = null; c.pc.close();
+      } catch (e) { /* noop */ }
+    }
+    if (c.localStream) {
+      c.localStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+    }
+    if (c.peerChannel) { try { sb.removeChannel(c.peerChannel); } catch (e) { /* noop */ } }
+    var rv = $("remoteVideo"); if (rv) { try { rv.srcObject = null; } catch (e) { /* noop */ } }
+    var lv = $("localVideo"); if (lv) { try { lv.srcObject = null; } catch (e) { /* noop */ } }
+    showCallScreen(null);
+  }
+  // লগআউট/ট্যাব বন্ধ — 'end' জানিয়ে সব বন্ধ (এখানে কোনো লগ লেখা হয় না)
+  function teardownCallOnExit() {
+    if (call) {
+      try { sendToPeer("end", { callId: call.id }); } catch (e) { /* noop */ }
+      cleanupCall();
+    }
+    unsubscribeCallInbox();
+  }
+  window.addEventListener("beforeunload", function () {
+    if (call) { try { sendToPeer("end", { callId: call.id }); } catch (e) { /* noop */ } }
+  });
+
+  // ---- যাওয়া কল ----
+  async function startCall(kind) {
+    var peer = state.chatPeer;
+    if (!peer || !state.me) return;
+    if (call) { toast("You're already in a call", "error"); return; }
+    if (isBlockedEither(peer.id)) { toast("You can't call this person", "error"); return; }
+    var stream;
+    try {
+      stream = await getCallMedia(kind);
+    } catch (e) {
+      toast(kind === "video"
+        ? "Couldn't access camera/microphone — check permissions"
+        : "Couldn't access microphone — check permissions", "error");
+      return;
+    }
+    if (call) { // ইতিমধ্যে আরেকটা কল শুরু হয়ে গেলে এই মিডিয়া ছেড়ে দিই
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      return;
+    }
+    var c = freshCallState();
+    c.id = uuid();
+    c.kind = kind;
+    c.role = "caller";
+    c.state = "outgoing";
+    c.peer = {
+      id: peer.id, name: peer.name, username: peer.username,
+      avatar_url: peer.avatar_url || null, verified: !!peer.verified,
+    };
+    c.localStream = stream;
+    call = c;
+    setAvatar("callOutAvatar", "callOutFallback", c.peer);
+    $("callOutName").innerHTML = nameHtml(c.peer);
+    $("callOutStatus").textContent = "Calling…";
+    showCallScreen("outgoing");
+    sendToPeer("invite", { callId: c.id, kind: kind, from: myMiniProfile() });
+    c.timeoutId = setTimeout(function () {
+      if (!call || call !== c || c.state !== "outgoing") return;
+      sendToPeer("cancel", { callId: c.id });
+      notify(c.peer.id, "call", null, c.kind === "video" ? "Missed video call" : "Missed audio call");
+      logCallMessage("missed");
+      toast("No answer", "error");
+      cleanupCall();
+    }, 30000);
+  }
+
+  // ---- আসা কল ----
+  function onInvite(payload) {
+    var from = payload && payload.from;
+    if (!from || !from.id || !payload.callId) return;
+    if (isBlockedEither(from.id)) return;
+    if (call) { sendBusyReply(from.id, payload.callId); return; }
+    var c = freshCallState();
+    c.id = payload.callId;
+    c.kind = payload.kind === "video" ? "video" : "audio";
+    c.role = "callee";
+    c.state = "incoming";
+    c.peer = from;
+    call = c;
+    setAvatar("callIncAvatar", "callIncFallback", from);
+    $("callIncName").innerHTML = nameHtml(from);
+    $("callIncStatus").textContent = c.kind === "video" ? "Incoming video call…" : "Incoming audio call…";
+    showCallScreen("incoming");
+    startRingtone();
+    c.ringTimer = setTimeout(function () {
+      // ৩০ সেকেন্ডে উত্তর না দিলে নিজে থেকে বন্ধ — লগ কলারই লিখবে
+      if (call && call === c && c.state === "incoming") cleanupCall();
+    }, 30000);
+  }
+  async function acceptCall() {
+    if (!call || call.state !== "incoming") return;
+    var c = call;
+    stopRingtone();
+    if (c.ringTimer) { clearTimeout(c.ringTimer); c.ringTimer = null; }
+    var stream;
+    try {
+      stream = await getCallMedia(c.kind);
+    } catch (e) {
+      toast("Couldn't access camera/microphone — check permissions", "error");
+      if (call === c) { sendToPeer("reject", { callId: c.id }); cleanupCall(); }
+      return;
+    }
+    if (call !== c) { // অপেক্ষা করতে করতে কল শেষ হয়ে গেছে
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      return;
+    }
+    c.localStream = stream;
+    c.state = "connecting";
+    showCallScreen("active");
+    paintActiveScreen();
+    sendToPeer("accept", { callId: c.id });
+    // কলার offer না পাঠালে অনির্দিষ্ট ঝুলে না থেকে নিজে থেকে বন্ধ
+    c.timeoutId = setTimeout(function () {
+      if (call === c && !c.connectedAt) cleanupCall();
+    }, 35000);
+  }
+  function declineCall() {
+    if (!call || call.state !== "incoming") return;
+    sendToPeer("reject", { callId: call.id });
+    cleanupCall();
+  }
+
+  // ---- End বাটন (অবস্থা অনুযায়ী) ----
+  function endCallFromControl() {
+    if (!call) return;
+    var c = call;
+    if (c.state === "incoming") { declineCall(); return; }
+    if (c.state === "outgoing") {
+      sendToPeer("cancel", { callId: c.id });
+      logCallMessage("missed");
+      cleanupCall();
+      return;
+    }
+    sendToPeer("end", { callId: c.id });
+    if (c.role === "caller" && c.connectedAt) {
+      logCallMessage("ended " + fmtCallDuration((Date.now() - c.connectedAt) / 1000));
+    }
+    cleanupCall();
+  }
+
+  // ---- WebRTC ----
+  function createPeerConnection() {
+    var c = call;
+    if (!c || c.pc) return;
+    var pc;
+    try {
+      pc = new RTCPeerConnection({ iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+      ] });
+    } catch (e) { return; }
+    c.pc = pc;
+    if (c.localStream) {
+      c.localStream.getTracks().forEach(function (t) { pc.addTrack(t, c.localStream); });
+    }
+    pc.onicecandidate = function (e) {
+      if (e.candidate && call === c) {
+        sendToPeer("ice", { callId: c.id, candidate: e.candidate.toJSON() });
+      }
+    };
+    pc.ontrack = function (e) {
+      if (call !== c) return;
+      var rv = $("remoteVideo");
+      if (e.streams && e.streams[0]) rv.srcObject = e.streams[0];
+      else {
+        if (!rv.srcObject) rv.srcObject = new MediaStream();
+        rv.srcObject.addTrack(e.track);
+      }
+    };
+    pc.oniceconnectionstatechange = function () {
+      if (call !== c) return;
+      var s = pc.iceConnectionState;
+      if (s === "connected" || s === "completed") {
+        if (c.disconnectTimer) { clearTimeout(c.disconnectTimer); c.disconnectTimer = null; }
+        onCallConnected();
+      } else if (s === "disconnected" || s === "failed") {
+        if (c.connectedAt) { c.hint = "Reconnecting…"; paintCallStatus(); }
+        if (!c.disconnectTimer) {
+          c.disconnectTimer = setTimeout(function () {
+            if (call !== c || !c.pc) return;
+            var st = c.pc.iceConnectionState;
+            if (st === "disconnected" || st === "failed" || st === "closed") endCallDueToDisconnect();
+          }, 5000);
+        }
+      }
+    };
+  }
+  function onCallConnected() {
+    if (!call) return;
+    call.hint = "";
+    if (!call.connectedAt) {
+      call.connectedAt = Date.now();
+      if (call.timerInt) clearInterval(call.timerInt);
+      call.timerInt = setInterval(paintCallStatus, 500);
+      capVideoBitrate();
+    }
+    paintCallStatus();
+  }
+  // HD লক্ষ্য: ভিডিও সেন্ডারের বিটরেট ~2.5 Mbps-এ সীমাবদ্ধ (সমর্থন না করলে নীরব)
+  function capVideoBitrate() {
+    if (!call || !call.pc || call.kind !== "video") return;
+    try {
+      call.pc.getSenders().forEach(function (sender) {
+        if (!sender.track || sender.track.kind !== "video" || !sender.setParameters) return;
+        var params = sender.getParameters() || {};
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 2500000;
+        var pr = sender.setParameters(params);
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      });
+    } catch (e) { /* noop */ }
+  }
+  function endCallDueToDisconnect() {
+    if (!call) return;
+    var c = call;
+    try { sendToPeer("end", { callId: c.id }); } catch (e) { /* noop */ }
+    if (c.role === "caller" && c.connectedAt) {
+      logCallMessage("ended " + fmtCallDuration((Date.now() - c.connectedAt) / 1000));
+    }
+    cleanupCall();
+  }
+  async function beginCallerConnection() {
+    var c = call;
+    if (!c || c.role !== "caller") return;
+    if (c.timeoutId) { clearTimeout(c.timeoutId); c.timeoutId = null; }
+    c.state = "connecting";
+    showCallScreen("active");
+    paintActiveScreen();
+    createPeerConnection();
+    if (!c.pc) { cleanupCall(); return; }
+    // answer/সংযোগ না এলে ৩৫ সেকেন্ড পর নিজে থেকে বন্ধ
+    c.timeoutId = setTimeout(function () {
+      if (call === c && !c.connectedAt) {
+        try { sendToPeer("end", { callId: c.id }); } catch (e) { /* noop */ }
+        cleanupCall();
+      }
+    }, 35000);
+    try {
+      var offer = await c.pc.createOffer();
+      await c.pc.setLocalDescription(offer);
+      if (call !== c) return;
+      sendToPeer("offer", { callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
+    } catch (e) { /* সংযোগ ব্যর্থ হলে ICE টাইমআউট পথ পরিষ্কার করবে */ }
+  }
+  async function handleOffer(payload) {
+    var c = call;
+    if (!c || c.role !== "callee" || !payload.sdp) return;
+    createPeerConnection();
+    if (!c.pc) return;
+    try {
+      await c.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      flushIceQueue();
+      var answer = await c.pc.createAnswer();
+      await c.pc.setLocalDescription(answer);
+      if (call !== c) return;
+      sendToPeer("answer", { callId: c.id, sdp: { type: answer.type, sdp: answer.sdp } });
+    } catch (e) { /* noop */ }
+  }
+  async function handleAnswer(payload) {
+    var c = call;
+    if (!c || c.role !== "caller" || !c.pc || !payload.sdp) return;
+    try {
+      await c.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      flushIceQueue();
+    } catch (e) { /* noop */ }
+  }
+  function flushIceQueue() {
+    if (!call || !call.pc) return;
+    var q = call.iceQueue || [];
+    call.iceQueue = [];
+    q.forEach(function (cand) {
+      try {
+        var pr = call.pc.addIceCandidate(new RTCIceCandidate(cand));
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      } catch (e) { /* noop */ }
+    });
+  }
+  function handleRemoteIce(payload) {
+    if (!call || !payload.candidate) return;
+    if (call.pc && call.pc.remoteDescription) {
+      try {
+        var pr = call.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      } catch (e) { /* noop */ }
+    } else {
+      call.iceQueue.push(payload.candidate);
+    }
+  }
+
+  // ---- ইনবক্স ইভেন্ট বণ্টন ----
+  function handleCallEvent(event, payload) {
+    if (!state.me) return;
+    if (event === "invite") { onInvite(payload); return; }
+    if (!call || !payload || payload.callId !== call.id) return;
+    if (event === "accept") {
+      if (call.role === "caller" && call.state === "outgoing") beginCallerConnection();
+    } else if (event === "reject") {
+      if (call.role === "caller" && call.state === "outgoing") {
+        toast("Declined", "error");
+        logCallMessage("declined");
+        cleanupCall();
+      }
+    } else if (event === "busy") {
+      if (call.role === "caller" && call.state === "outgoing") {
+        toast("Busy", "error");
+        logCallMessage("busy");
+        cleanupCall();
+      }
+    } else if (event === "cancel") {
+      cleanupCall(); // কলার রেখে দিয়েছে — আমার দিকে কোনো লগ নয়
+    } else if (event === "end") {
+      if (call.role === "caller" && call.connectedAt) {
+        logCallMessage("ended " + fmtCallDuration((Date.now() - call.connectedAt) / 1000));
+      }
+      cleanupCall();
+    } else if (event === "offer") {
+      handleOffer(payload);
+    } else if (event === "answer") {
+      handleAnswer(payload);
+    } else if (event === "ice") {
+      handleRemoteIce(payload);
+    }
+  }
+
+  // ---- কল কন্ট্রোল ----
+  $("callAudioBtn").addEventListener("click", function () { startCall("audio"); });
+  $("callVideoBtn").addEventListener("click", function () { startCall("video"); });
+  $("callAcceptBtn").addEventListener("click", function () { acceptCall(); });
+  $("callDeclineBtn").addEventListener("click", function () { declineCall(); });
+  $("callOutEndBtn").addEventListener("click", function () { endCallFromControl(); });
+  $("callEndBtn").addEventListener("click", function () { endCallFromControl(); });
+  $("callMuteBtn").addEventListener("click", function () {
+    if (!call || !call.localStream) return;
+    call.muted = !call.muted;
+    call.localStream.getAudioTracks().forEach(function (t) { t.enabled = !call.muted; });
+    paintCallControls();
+  });
+  $("callCamBtn").addEventListener("click", function () {
+    if (!call || !call.localStream) return;
+    call.camOff = !call.camOff;
+    call.localStream.getVideoTracks().forEach(function (t) { t.enabled = !call.camOff; });
+    $("localVideo").classList.toggle("hidden", call.camOff || call.kind !== "video");
+    paintCallControls();
+  });
+  $("callSwitchBtn").addEventListener("click", async function () {
+    if (!call || call.kind !== "video" || !call.pc || !call.localStream) return;
+    var c = call;
+    var next = c.facingMode === "user" ? "environment" : "user";
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30 },
+          facingMode: next,
+        },
+      });
+      if (call !== c) {
+        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+        return;
+      }
+      var newTrack = stream.getVideoTracks()[0];
+      if (!newTrack) {
+        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+        return;
+      }
+      var sender = null;
+      c.pc.getSenders().forEach(function (s) { if (s.track && s.track.kind === "video") sender = s; });
+      if (sender) await sender.replaceTrack(newTrack);
+      var old = c.localStream.getVideoTracks()[0];
+      if (old) { c.localStream.removeTrack(old); try { old.stop(); } catch (e) { /* noop */ } }
+      c.localStream.addTrack(newTrack);
+      newTrack.enabled = !c.camOff;
+      $("localVideo").srcObject = c.localStream;
+      c.facingMode = next;
+    } catch (e) {
+      toast("Couldn't switch camera", "error");
     }
   });
 
@@ -3553,6 +4612,7 @@
   $("globalLogoutBtn").addEventListener("click", async function () {
     if (!confirm("Log out of all devices? You'll need to log in again.")) return;
     try {
+      teardownCallOnExit();
       stopChat();
       if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
       await sb.auth.signOut({ scope: "global" });
@@ -3594,7 +4654,17 @@
   // ---------------- শুরু ----------------
   (async function init() {
     try {
+      // অথ রিডাইরেক্ট (#access_token=…&type=…) হলে: getSession দিয়ে supabase-js-কে
+      // হ্যাশটি খেতে দিই, তারপর URL পরিষ্কার করি যেন রাউটারের সঙ্গে ধাক্কা না লাগে।
+      var authCb = isAuthCallbackHash();
+      var authRecovery = authCb && (location.hash || "").indexOf("type=recovery") !== -1;
       var res = await sb.auth.getSession();
+      if (authCb) {
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* noop */ }
+        lastRoute = "";
+        // পাসওয়ার্ড রিকভারি লিংক হলে লগইনের পর সরাসরি Security পেজে নিয়ে যাই
+        if (authRecovery) pendingRoute = { page: "security" };
+      }
       var session = res.data && res.data.session;
       if (session && session.user) {
         await enterApp(session.user); // enterApp ঠিকানা বারের রাউট নিজেই প্রয়োগ করে
