@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DigitalSheba — ডিজিটাল সেবা সোশ্যাল</title>
+<meta name="description" content="DigitalSheba — বাংলাদেশি সোশ্যাল নেটওয়ার্ক। পোস্ট করুন, মানুষকে ফলো করুন, মেসেজ পাঠান।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ===================== টোস্ট ===================== -->
+<div id="toastWrap" aria-live="polite"></div>
+
+<!-- ===================== সেটআপ সতর্কতা ===================== -->
+<div id="setupWarn" class="setup-warn hidden">
+  ⚠️ Supabase কনফিগ বসানো হয়নি। <b>config.js</b> ফাইলে Project URL ও anon key বসান (SETUP.md দেখুন)।
+</div>
+
+<!-- ===================== লোডিং ===================== -->
+<div id="bootLoader" class="boot-loader">
+  <div class="logo-big">D</div>
+  <p>লোড হচ্ছে…</p>
+</div>
+
+<!-- ===================== অথ (লগইন / সাইনআপ) ===================== -->
+<section id="authView" class="hidden">
+  <div class="auth-wrap">
+    <div class="auth-brand">
+      <div class="logo-big">D</div>
+      <h1>Digital<span>Sheba</span></h1>
+      <p>বাংলাদেশের নিজের সোশ্যাল নেটওয়ার্ক — বন্ধুদের সাথে যুক্ত হোন, পোস্ট শেয়ার করুন, মেসেজ পাঠান।</p>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button id="tabLogin" class="auth-tab active" type="button">লগইন</button>
+        <button id="tabSignup" class="auth-tab" type="button">নতুন অ্যাকাউন্ট</button>
+      </div>
+
+      <!-- লগইন ফর্ম -->
+      <form id="loginForm" class="auth-form">
+        <label>ইমেইল
+          <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@example.com">
+        </label>
+        <label>পাসওয়ার্ড
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="loginBtn">লগইন করুন</button>
+      </form>
+
+      <!-- সাইনআপ ফর্ম -->
+      <form id="signupForm" class="auth-form hidden">
+        <label>আপনার নাম
+          <input type="text" id="suName" required maxlength="60" placeholder="যেমন: শাহিদ হোসেন">
+        </label>
+        <label>ইউজারনেম (ইংরেজি, অনন্য)
+          <input type="text" id="suUsername" required maxlength="24" placeholder="যেমন: shahid_hossen" autocomplete="username">
+          <small class="hint">শুধু a–z, 0–9, আন্ডারস্কোর (_) ও ডট (.) — ছোট হাতের অক্ষরে লিখুন।</small>
+        </label>
+        <label>ইমেইল
+          <input type="email" id="suEmail" required autocomplete="email" placeholder="you@example.com">
+        </label>
+        <label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+          <input type="password" id="suPassword" required minlength="6" autocomplete="new-password" placeholder="••••••••">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" id="signupBtn">অ্যাকাউন্ট খুলুন</button>
+      </form>
+      <p id="authMsg" class="auth-msg"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== মূল অ্যাপ ===================== -->
+<div id="appView" class="hidden">
+
+  <!-- টপবার -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="logo-btn" id="logoBtn" title="হোম">D</button>
+      <div class="search-box">
+        <span class="search-ico">🔍</span>
+        <input type="text" id="globalSearch" placeholder="মানুষ খুঁজুন…">
+      </div>
+    </div>
+    <nav class="topbar-center">
+      <button class="nav-ico active" data-nav="feed" title="হোম">🏠</button>
+      <button class="nav-ico" data-nav="people" title="মানুষ">👥</button>
+      <button class="nav-ico badge-wrap" data-nav="messages" title="মেসেজ">
+        💬<span class="badge hidden" id="msgBadge">0</span>
+      </button>
+      <button class="nav-ico badge-wrap" data-nav="notifications" title="নোটিফিকেশন">
+        🔔<span class="badge hidden" id="notifBadge">0</span>
+      </button>
+    </nav>
+    <div class="topbar-right">
+      <button class="icon-btn" id="themeBtn" title="ডার্ক মোড">🌙</button>
+      <button class="me-chip" id="meChip">
+        <img id="meAvatarTop" class="avatar-img hidden" alt="">
+        <span id="meAvatarTopFallback" class="avatar-fallback">?</span>
+        <span id="meNameTop" class="me-name"></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- বাম কলাম: শর্টকাট -->
+    <aside class="col-left">
+      <button class="side-link" id="sideProfile">
+        <img id="sideAvatar" class="avatar-img hidden" alt="">
+        <span id="sideAvatarFallback" class="avatar-fallback">?</span>
+        <span id="sideName">আমার প্রোফাইল</span>
+      </button>
+      <button class="side-link" data-nav="feed">🏠 <span>নিউজ ফিড</span></button>
+      <button class="side-link" data-nav="people">👥 <span>মানুষ খুঁজুন</span></button>
+      <button class="side-link" data-nav="messages">💬 <span>মেসেজ</span></button>
+      <button class="side-link" data-nav="notifications">🔔 <span>নোটিফিকেশন</span></button>
+      <button class="side-link" data-nav="settings">⚙️ <span>সেটিংস</span></button>
+      <button class="side-link" id="logoutBtnSide">🚪 <span>লগআউট</span></button>
+      <p class="side-foot">DigitalSheba · digitalsheba.pro.bd</p>
+    </aside>
+
+    <!-- মাঝের কলাম: পেজসমূহ -->
+    <main class="col-center">
+
+      <!-- ফিড -->
+      <section id="page-feed" class="page">
+        <div class="card composer">
+          <div class="composer-top">
+            <img id="composerAvatar" class="avatar-img hidden" alt="">
+            <span id="composerAvatarFallback" class="avatar-fallback">?</span>
+            <textarea id="composerText" rows="2" placeholder="মনের কথা লিখুন…"></textarea>
+          </div>
+          <div id="composerPreview" class="composer-preview hidden">
+            <img id="composerPreviewImg" alt="নির্বাচিত ছবি">
+            <button type="button" id="composerRemoveImg" class="mini-x" title="ছবি সরান">✕</button>
+          </div>
+          <div class="composer-actions">
+            <label class="attach-btn">
+              🖼️ ছবি
+              <input type="file" id="composerFile" accept="image/*" hidden>
+            </label>
+            <button class="btn btn-primary" id="postBtn">পোস্ট করুন</button>
+          </div>
+        </div>
+        <div id="feedList"></div>
+        <div id="feedEmpty" class="empty-state hidden">
+          <div class="empty-ico">📰</div>
+          <h3>এখনো কোনো পোস্ট নেই</h3>
+          <p>প্রথম পোস্টটি আপনিই করুন, অথবা <button class="linklike" data-nav="people">মানুষকে ফলো করুন</button> — তাদের পোস্ট এখানে দেখা যাবে।</p>
+        </div>
+        <div id="feedLoading" class="loading-row">লোড হচ্ছে…</div>
+      </section>
+
+      <!-- একক পোস্ট (শেয়ার লিংক) -->
+      <section id="page-post" class="page hidden">
+        <button class="btn btn-ghost back-btn" data-nav="feed">← ফিডে ফিরুন</button>
+        <div id="singlePostWrap"></div>
+      </section>
+
+      <!-- প্রোফাইল -->
+      <section id="page-profile" class="page hidden">
+        <div class="card profile-card">
+          <div class="cover-wrap">
+            <img id="profCover" class="cover-img hidden" alt="">
+            <div id="profCoverFallback" class="cover-fallback"></div>
+          </div>
+          <div class="profile-head">
+            <div class="profile-avatar-wrap">
+              <img id="profAvatar" class="avatar-img-lg hidden" alt="">
+              <span id="profAvatarFallback" class="avatar-fallback-lg">?</span>
+            </div>
+            <div class="profile-meta">
+              <h2 id="profName">…</h2>
+              <p class="username" id="profUsername">@…</p>
+              <p class="bio" id="profBio"></p>
+              <p class="counts"><b id="profPostCount">০</b> পোস্ট · <b id="profFollowerCount">০</b> ফলোয়ার · <b id="profFollowingCount">০</b> ফলো করছেন</p>
+            </div>
+            <div class="profile-actions">
+              <button class="btn btn-primary hidden" id="followBtn">ফলো করুন</button>
+              <button class="btn btn-light hidden" id="profileMsgBtn">💬 মেসেজ</button>
+              <button class="btn btn-light hidden" id="editProfileBtn">✏️ প্রোফাইল এডিট</button>
+            </div>
+          </div>
+        </div>
+        <h3 class="section-title" id="profPostsTitle">পোস্টসমূহ</h3>
+        <div id="profilePosts"></div>
+        <div id="profilePostsEmpty" class="empty-state hidden">
+          <div class="empty-ico">📝</div>
+          <h3>কোনো পোস্ট নেই</h3>
+          <p>এই প্রোফাইলে এখনো কোনো পোস্ট করা হয়নি।</p>
+        </div>
+      </section>
+
+      <!-- মানুষ -->
+      <section id="page-people" class="page hidden">
+        <div class="card people-head">
+          <h3>মানুষ খুঁজুন</h3>
+          <div class="search-box wide">
+            <span class="search-ico">🔍</span>
+            <input type="text" id="peopleSearch" placeholder="নাম বা ইউজারনেম লিখুন…">
+          </div>
+        </div>
+        <div id="peopleList"></div>
+        <div id="peopleEmpty" class="empty-state hidden">
+          <div class="empty-ico">👥</div>
+          <h3>কাউকে পাওয়া যায়নি</h3>
+          <p>অন্য নাম বা ইউজারনেম দিয়ে আবার খুঁজুন।</p>
+        </div>
+      </section>
+
+      <!-- নোটিফিকেশন -->
+      <section id="page-notifications" class="page hidden">
+        <div class="card notif-head">
+          <h3>নোটিফিকেশন</h3>
+          <button class="btn btn-light" id="markAllReadBtn">সব পড়া হয়েছে</button>
+        </div>
+        <div id="notifList"></div>
+        <div id="notifEmpty" class="empty-state hidden">
+          <div class="empty-ico">🔔</div>
+          <h3>কোনো নোটিফিকেশন নেই</h3>
+          <p>কেউ আপনার পোস্টে লাইক/মন্তব্য করলে বা ফলো করলে এখানে দেখা যাবে।</p>
+        </div>
+      </section>
+
+      <!-- মেসেজ -->
+      <section id="page-messages" class="page hidden">
+        <div class="card chat-shell">
+          <div class="chat-list-col" id="chatListCol">
+            <h3 class="chat-list-title">চ্যাটসমূহ</h3>
+            <div id="convList"></div>
+            <div id="convEmpty" class="empty-state hidden">
+              <div class="empty-ico">💬</div>
+              <h3>কোনো চ্যাট নেই</h3>
+              <p>কারো প্রোফাইলে গিয়ে "মেসেজ" বাটনে চাপ দিলে এখানে চ্যাট শুরু হবে।</p>
+            </div>
+          </div>
+          <div class="chat-window-col hidden" id="chatWindowCol">
+            <div class="chat-head">
+              <button class="icon-btn" id="chatBackBtn">←</button>
+              <img id="chatPeerAvatar" class="avatar-img hidden" alt="">
+              <span id="chatPeerFallback" class="avatar-fallback">?</span>
+              <div>
+                <div id="chatPeerName" class="chat-peer-name">…</div>
+                <div id="chatPeerUsername" class="chat-peer-user">@…</div>
+              </div>
+            </div>
+            <div id="chatMessages" class="chat-messages"></div>
+            <form id="chatForm" class="chat-form">
+              <input type="text" id="chatInput" placeholder="মেসেজ লিখুন…" autocomplete="off">
+              <button type="submit" class="btn btn-primary">পাঠান</button>
+            </form>
+          </div>
+          <div class="chat-placeholder" id="chatPlaceholder">
+            <div class="empty-ico">💬</div>
+            <p>বাম থেকে একটি চ্যাট বেছে নিন</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- সেটিংস -->
+      <section id="page-settings" class="page hidden">
+        <div class="card settings-card">
+          <h3>সেটিংস</h3>
+          <form id="settingsForm">
+            <label>নাম
+              <input type="text" id="setName" maxlength="60" required>
+            </label>
+            <label>বায়ো
+              <textarea id="setBio" rows="3" maxlength="200" placeholder="নিজের সম্পর্কে কিছু লিখুন…"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">সংরক্ষণ করুন</button>
+          </form>
+          <hr>
+          <form id="passwordForm">
+            <label>নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
+              <input type="password" id="setNewPassword" minlength="6" autocomplete="new-password">
+            </label>
+            <button type="submit" class="btn btn-light">পাসওয়ার্ড বদলান</button>
+          </form>
+          <hr>
+          <div class="settings-row">
+            <span>🌙 ডার্ক মোড</span>
+            <button class="btn btn-light" id="themeBtnSettings">চালু/বন্ধ করুন</button>
+          </div>
+          <div class="settings-row">
+            <span>🚪 এই ডিভাইস থেকে লগআউট</span>
+            <button class="btn btn-danger" id="logoutBtnSettings">লগআউট</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ডান কলাম: কন্টাক্ট -->
+    <aside class="col-right">
+      <h4 class="contacts-title">মানুষজন</h4>
+      <div id="contactsList"></div>
+      <div id="contactsEmpty" class="empty-state small hidden">
+        <p>এখনো কেউ নেই — <button class="linklike" data-nav="people">মানুষ খুঁজুন</button></p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ===================== প্রোফাইল এডিট মোডাল ===================== -->
+<div id="editModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>প্রোফাইল এডিট করুন</h3>
+      <button class="icon-btn" id="editCloseBtn">✕</button>
+    </div>
+    <form id="editProfileForm">
+      <label>নাম
+        <input type="text" id="editName" maxlength="60" required>
+      </label>
+      <label>বায়ো
+        <textarea id="editBio" rows="3" maxlength="200"></textarea>
+      </label>
+      <label>প্রোফাইল ছবি
+        <input type="file" id="editAvatarFile" accept="image/*">
+      </label>
+      <label>কভার ছবি
+        <input type="file" id="editCoverFile" accept="image/*">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="editCancelBtn">বাতিল</button>
+        <button type="submit" class="btn btn-primary" id="editSaveBtn">সংরক্ষণ করুন</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
