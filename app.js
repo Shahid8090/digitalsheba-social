@@ -137,8 +137,19 @@
     elm.appendChild(btn);
   }
 
-  function toast(msg, type) {
+  // টোস্ট — action থাকলে (যেমন লুকানো পোস্টের Undo) একটি বোতাম দেখায়
+  function toast(msg, type, action) {
     var t = el("div", "toast" + (type ? " " + type : ""), msg);
+    if (action && action.label) {
+      t.classList.add("has-action");
+      var b = el("button", "toast-action", action.label);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        try { if (action.fn) action.fn(); } catch (e) { /* noop */ }
+        t.remove();
+      });
+      t.appendChild(b);
+    }
     $("toastWrap").appendChild(t);
     setTimeout(function () { t.remove(); }, 3400);
   }
@@ -243,6 +254,7 @@
     mail: '<path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>',
     key: '<circle cx="8" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.3 10.7 20 2M16.5 5.5l3 3M13.8 8.2l2.4 2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     eye: '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
+    eyeOff: '<path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.77.29-4.01.81l2.9 2.9C10.74 7.25 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>',
     help: '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 17h-2v-2h2v2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 8H8a4 4 0 1 1 8 0c0 1.03-.54 1.93-1.35 2.44z"/>',
     doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>',
     list: '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>',
@@ -281,6 +293,7 @@
     globe: '<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/><path d="M12 3.4c2.3 2.3 3.5 5.2 3.5 8.6s-1.2 6.3-3.5 8.6c-2.3-2.3-3.5-5.2-3.5-8.6S9.7 5.7 12 3.4z"/>',
     lock: '<rect x="5" y="10.8" width="14" height="9.4" rx="2"/><path d="M8 10.8V7.6a4 4 0 0 1 8 0v3.2"/><circle cx="12" cy="15.4" r="1.3"/>',
     eye: '<path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/>',
+    eyeOff: '<path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/><path d="m4 4 16 16"/>',
     download: '<path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/>',
     gear: '<path d="M10.4 3.4h3.2l.5 2.7c.7.3 1.4.7 2 1.1l2.6-.8 1.6 2.8-1.9 1.9c.1.8.1 1.5 0 2.3l1.9 1.9-1.6 2.8-2.6-.8c-.6.5-1.3.9-2 1.1l-.5 2.7h-3.2l-.5-2.7a8.6 8.6 0 0 1-2-1.1l-2.6.8-1.6-2.8 1.9-1.9a8.8 8.8 0 0 1 0-2.3L3.7 9.2l1.6-2.8 2.6.8c.6-.5 1.3-.9 2-1.1l.5-2.7z"/><circle cx="12" cy="12" r="3"/>',
     clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>',
@@ -526,6 +539,14 @@
   }
 
   // ---------------- গ্লোবাল স্টেট ----------------
+  // লুকানো পোস্ট — শুধু এই ডিভাইসে থাকে (localStorage), সার্ভারে যায় না
+  function loadHiddenPostIds() {
+    try {
+      var raw = JSON.parse(localStorage.getItem("ds_hidden_posts") || "[]");
+      if (!Array.isArray(raw)) return new Set();
+      return new Set(raw.filter(function (x) { return typeof x === "string"; }));
+    } catch (e) { return new Set(); }
+  }
   var state = {
     user: null,          // auth user
     me: null,            // আমার প্রোফাইল row
@@ -539,6 +560,7 @@
     blockedByMe: new Set(), // যাদের আমি ব্লক করেছি
     blockedMe: new Set(),   // যারা আমাকে ব্লক করেছে
     savedPosts: new Set(),  // সংরক্ষিত পোস্টের id
+    hiddenPosts: loadHiddenPostIds(), // এই ডিভাইসে লুকানো পোস্টের id
     peopleTab: "all",       // মানুষ পেজের সক্রিয় ট্যাব
     profileTab: "posts",    // প্রোফাইল পেজের সক্রিয় সাব-ট্যাব
     presenceTimer: null,
@@ -601,7 +623,7 @@
       your_media_gallery: "Your media gallery", your_account: "Your account",
       edit_profile: "Edit profile", email_l: "Email", name_l: "Name", bio_l: "Bio",
       bio_ph: "Write something about yourself…", save: "Save", change_password: "Change password",
-      privacy_h: "Privacy", blocked_list: "Blocked list", show_active: "Show active status",
+      privacy_h: "Privacy", blocked_list: "Blocked list", hidden_posts: "Hidden posts", show_active: "Show active status",
       preferences_h: "Preferences", your_activity_h: "Your activity", help_legal_h: "Help and legal",
       terms_service: "Terms of Service", privacy_policy: "Privacy Policy",
       community_standards: "Community Standards", logout_device: "Log out of this device",
@@ -642,7 +664,7 @@
       your_media_gallery: "আপনার মিডিয়া গ্যালারি", your_account: "আপনার অ্যাকাউন্ট",
       edit_profile: "প্রোফাইল সম্পাদনা করুন", email_l: "ইমেইল", name_l: "নাম", bio_l: "বায়ো",
       bio_ph: "নিজের সম্পর্কে কিছু লিখুন…", save: "সংরক্ষণ করুন", change_password: "পাসওয়ার্ড পরিবর্তন করুন",
-      privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", show_active: "সক্রিয় অবস্থা দেখান",
+      privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", hidden_posts: "লুকানো পোস্ট", show_active: "সক্রিয় অবস্থা দেখান",
       preferences_h: "পছন্দসমূহ", your_activity_h: "আপনার কার্যকলাপ", help_legal_h: "সাহায্য ও আইনি বিষয়",
       terms_service: "পরিষেবার শর্তাবলী", privacy_policy: "গোপনীয়তা নীতি",
       community_standards: "কমিউনিটি স্ট্যান্ডার্ড", logout_device: "এই ডিভাইস থেকে লগ আউট করুন",
@@ -1244,7 +1266,7 @@
 
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
-    "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
+    "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
     "account", "security", "gallery", "reels", "watch", "composer", "groups", "group"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
@@ -1296,6 +1318,7 @@
     else if (page === "memories") loadMemories();
     else if (page === "activity") loadActivity();
     else if (page === "blocks") loadBlocksPage();
+    else if (page === "hidden") loadHiddenPage();
     else if (page === "legal") renderLegal(param || "terms");
     else if (page === "account") loadAccountPage();
     else if (page === "gallery") loadGallery();
@@ -1679,6 +1702,12 @@
     if (unf) { guardBtn(unf, unfriend(unf.getAttribute("data-unfriend"))); return; }
     var unb = ev.target.closest("[data-unblock]");
     if (unb) { guardBtn(unb, unblockUser(unb.getAttribute("data-unblock"))); return; }
+    var unh = ev.target.closest("[data-unhide-post]");
+    if (unh) {
+      unhidePost(unh.getAttribute("data-unhide-post"));
+      toast("Post unhidden", "success");
+      return;
+    }
   });
 
   // ---------------- ব্লক ----------------
@@ -1733,6 +1762,76 @@
       toast(errMsg(e), "error");
     }
   }
+  // ---------------- লুকানো পোস্ট ----------------
+  function saveHiddenPosts() {
+    try { localStorage.setItem("ds_hidden_posts", JSON.stringify(Array.from(state.hiddenPosts))); } catch (e) { /* noop */ }
+  }
+  function isHiddenPost(id) { return state.hiddenPosts.has(id); }
+  function hidePost(id, card) {
+    state.hiddenPosts.add(id);
+    saveHiddenPosts();
+    if (card && card.remove) card.remove();
+    toast("Post hidden", "success", { label: "Undo", fn: function () { unhidePost(id, true); } });
+  }
+  function unhidePost(id, reloadList) {
+    state.hiddenPosts.delete(id);
+    saveHiddenPosts();
+    if (state.page === "hidden") loadHiddenPage();
+    else if (reloadList && state.page === "feed") loadFeed();
+    else if (reloadList && state.page === "watch") loadWatch();
+  }
+  async function loadHiddenPage() {
+    var list = $("hiddenList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var ids = Array.from(state.hiddenPosts);
+      var byId = {};
+      if (ids.length) {
+        var pr = await sb.from("posts").select(POST_SELECT).in("id", ids);
+        (pr.data || []).forEach(function (p) { byId[p.id] = normalizePost(p); });
+      }
+      var posts = await enrichPosts(ids.map(function (id) { return byId[id]; }).filter(function (x) { return !!x; }));
+      list.innerHTML = "";
+      posts.forEach(function (p) {
+        var row = el("div", "person-row");
+        var av = el("span"); av.innerHTML = avatarHTML(p.author || { name: "User" });
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        var snippet = (p.content || "").trim();
+        if (!snippet) snippet = p.video_url ? "Video post" : (p.image_url ? "Photo post" : (p.is_poll ? "Poll" : "Post"));
+        if (snippet.length > 90) snippet = snippet.slice(0, 90) + "…";
+        info.innerHTML = '<div class="p-name">' + nameHtml(p.author || { name: "User" }) + '</div><div class="p-user">' + esc(snippet) + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions");
+        var ub = el("button", "btn btn-light", "Unhide");
+        ub.setAttribute("data-unhide-post", p.id);
+        acts.appendChild(ub);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      // মুছে যাওয়া পোস্ট — সারি দেখিয়ে তালিকা থেকে সরানোর সুযোগ দিই
+      ids.forEach(function (id) {
+        if (byId[id]) return;
+        var row = el("div", "person-row");
+        var info = el("div", "person-info");
+        info.innerHTML = '<div class="p-name">Post no longer available</div><div class="p-user">This post was deleted.</div>';
+        row.appendChild(info);
+        var acts = el("div", "person-actions");
+        var ub = el("button", "btn btn-light", "Remove");
+        ub.setAttribute("data-unhide-post", id);
+        acts.appendChild(ub);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("hiddenEmpty").classList.toggle("hidden", ids.length > 0);
+      var hc = $("setHiddenCount");
+      if (hc) hc.textContent = bn(ids.length);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+
   async function loadBlocksPage() {
     var list = $("blocksList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -1939,14 +2038,14 @@
     $("feedEmpty").classList.add("hidden");
     try {
       var ids = [state.me.id].concat(Array.from(state.following));
-      var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p); });
+      var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
       if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
       var wrap = $("feedList");
       releaseFeedVideos(wrap);
       wrap.innerHTML = "";
       if (posts.length === 0) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
-        posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p); });
+        posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
         if (seq !== feedSeq) return;
       }
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
@@ -2456,6 +2555,10 @@
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
     menuList.appendChild(shareItem);
     if (!mine) {
+      var hideItem = el("button");
+      hideItem.innerHTML = icon("eyeOff", 18) + " Hide post";
+      hideItem.addEventListener("click", function () { menuList.classList.add("hidden"); hidePost(p.id, card); });
+      menuList.appendChild(hideItem);
       var reportItem = el("button");
       reportItem.innerHTML = icon("flag", 18) + " Report post";
       reportItem.addEventListener("click", function () { menuList.classList.add("hidden"); openReport(p); });
@@ -3860,7 +3963,7 @@
         .order("created_at", { ascending: false }).limit(50);
       if (res.error) throw res.error;
       var posts = await enrichPosts((res.data || []).map(normalizePost));
-      posts = posts.filter(function (p) { return canViewPost(p); });
+      posts = posts.filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
       if (seq !== reelsSeq) return;
       $("reelsLoading").classList.add("hidden");
       if (!posts.length) {
@@ -4049,7 +4152,7 @@
         .order("created_at", { ascending: false }).limit(50);
       if (res.error) throw res.error;
       var posts = await enrichPosts((res.data || []).map(normalizePost));
-      posts = posts.filter(function (p) { return canViewPost(p); });
+      posts = posts.filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
       if (seq !== watchSeq) return;
       releaseFeedVideos(wrap);
       wrap.innerHTML = "";
@@ -6384,6 +6487,8 @@
     var dt = $("darkToggle");
     if (dt) dt.checked = document.documentElement.getAttribute("data-theme") === "dark";
     $("setBlockCount").textContent = bn(state.blockedByMe.size);
+    var hc = $("setHiddenCount");
+    if (hc) hc.textContent = bn(state.hiddenPosts.size);
   }
   // সেটিংস খোঁজা — লেখা মিলিয়ে সারি/গ্রুপ লুকায়
   $("settingsSearch").addEventListener("input", function () {
