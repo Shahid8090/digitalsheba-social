@@ -184,6 +184,7 @@ img { max-width: 100%; }
 .search-box.wide { flex: 1; }
 .search-box.wide input { width: 100%; }
 .search-ico { font-size: 13px; opacity: 0.7; }
+.search-fab { display: none; }
 .topbar-center { display: flex; gap: 4px; }
 .nav-ico {
   border: none; background: transparent; font-size: 21px; color: var(--text-2);
@@ -411,9 +412,20 @@ img { max-width: 100%; }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 10px 8px 30px; }
   .col-left { display: none; }
   .col-center { max-width: 100%; }
-  .topbar-center .nav-ico { width: 52px; }
+  /* মোবাইলে টপবার: সার্চ বাক্স লুকিয়ে আইকন বোতাম, নেভ আইকনগুলো সমান ভাগে */
+  .topbar { padding: 0 8px; gap: 4px; }
+  .topbar-left { gap: 4px; }
+  .logo-btn { width: 36px; height: 36px; font-size: 20px; }
+  .search-box { display: none; }
+  .search-fab { display: inline-flex; width: 36px; height: 36px; font-size: 16px; }
+  .topbar-center { flex: 1 1 auto; justify-content: space-evenly; gap: 0; min-width: 0; }
+  .topbar-center .nav-ico { width: auto; flex: 1 1 0; max-width: 54px; height: 44px; font-size: 20px; }
+  .badge { right: 2px; }
+  .topbar-right { gap: 4px; }
+  .topbar-right .icon-btn { width: 36px; height: 36px; font-size: 16px; }
+  .me-chip { padding: 2px; }
+  .me-chip .avatar-img, .me-chip .avatar-fallback { width: 32px; height: 32px; font-size: 14px; }
   .me-name { display: none; }
-  .search-box input { width: 84px; }
   .auth-wrap { flex-direction: column; gap: 22px; align-items: stretch; }
   .auth-brand { text-align: center; }
   .auth-brand .logo-big { margin: 0 auto 12px; }
