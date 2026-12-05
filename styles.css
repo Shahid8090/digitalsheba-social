@@ -516,6 +516,16 @@ img { max-width: 100%; }
 .settings-card h3 { margin-bottom: 14px; }
 .settings-card hr { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
 .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; gap: 10px; }
+.settings-row.row-link, .settings-row.row-toggle { cursor: pointer; border-radius: 8px; margin: 0 -8px; padding: 10px 8px; }
+.settings-row.row-link:hover, .settings-row.row-toggle:hover { background: var(--hover); }
+.set-chevron { color: var(--text-2); display: inline-flex; flex: none; }
+.settings-row.row-danger .set-label { color: #e41e3f; font-weight: 600; }
+.settings-row.row-danger .set-ico { color: #e41e3f; }
+.empty-note { padding: 28px 16px; text-align: center; color: var(--text-2); font-size: 14.5px; }
+.reels-list .empty-note { color: #fff; }
+#reelsLoading { position: absolute; inset: 0; z-index: 6; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+#reelsEmpty { position: absolute; inset: 0; z-index: 6; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+#reelsEmpty p { color: rgba(255, 255, 255, 0.75); }
 .set-label { display: inline-flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 500; min-width: 0; }
 .set-ico {
   width: 36px; height: 36px; border-radius: 50%; background: var(--chip); color: var(--text);
@@ -1253,6 +1263,8 @@ body.reels-open .topbar { display: none; }
 .composer-post-btn { border-radius: 999px; padding: 7px 20px; }
 .composer-page-body { background: var(--card); flex: 1; padding: 14px 16px 20px; box-shadow: var(--shadow); }
 .nc-author-row { display: flex; align-items: center; gap: 10px; }
+.composer-author-meta { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.tile-a { font-size: 22px; font-weight: 800; line-height: 1; }
 .nc-author-row .avatar-img, .nc-author-row .avatar-fallback { width: 44px; height: 44px; font-size: 19px; }
 .nc-author-name { font-weight: 600; font-size: 16px; }
 .audience-pill {

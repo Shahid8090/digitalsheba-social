@@ -3221,6 +3221,7 @@
   // ডানে অ্যাকশন রেল, নিচে-বাঁয়ে লেখক + Follow বাটন। রিল তৈরি হয় টপবারের
   // "+" মেনু থেকে (পুরনো Reels-হেডার/Upload বাটন সরিয়ে দেওয়া হয়েছে)।
   var reelObserver = null;
+  var reelsSeq = 0;
   var reelPendingFile = null;
   function setupReelObserver() {
     if (reelObserver || !("IntersectionObserver" in window)) return;
@@ -5458,6 +5459,14 @@
     });
   });
   $("settingsEditProfileBtn").addEventListener("click", function () { openEditModal(); });
+  // সেটিংসের টগল সারি: লেখার ওপর ট্যাপ করলেও সুইচ বদলায় (FB-ধাঁচে)
+  document.querySelectorAll(".settings-row.row-toggle").forEach(function (row) {
+    row.addEventListener("click", function (ev) {
+      if (ev.target.closest(".switch")) return;
+      var cb = row.querySelector('input[type="checkbox"]');
+      if (cb) cb.click();
+    });
+  });
   // সক্রিয় অবস্থা টগল — বন্ধ করলে last_seen মুছে যায়
   $("showActiveToggle").addEventListener("change", async function () {
     var on = this.checked;
