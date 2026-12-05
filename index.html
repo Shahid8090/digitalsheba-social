@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=57">
+<link rel="stylesheet" href="styles.css?v=58">
 </head>
 <body>
 
@@ -265,6 +265,7 @@
             <button class="ptab active" data-ptab-view="posts" type="button">Posts</button>
             <button class="ptab" data-ptab-view="photos" type="button">Photos</button>
             <button class="ptab" data-ptab-view="friends" type="button">Friends</button>
+            <button class="ptab" data-ptab-view="about" type="button">About</button>
           </div>
         </div>
 
@@ -312,6 +313,21 @@
             <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></div>
             <h3>No friends to show</h3>
             <p>Friends will appear here.</p>
+          </div>
+        </div>
+
+        <!-- About ভিউ — সব পরিচিতি এক পর্দায় (FB-ধাঁচে) -->
+        <div id="profViewAbout" class="hidden">
+          <div class="card">
+            <div class="about-head">
+              <h3 class="section-title">About</h3>
+              <button class="btn btn-light hidden" id="aboutEditBtn" type="button">Edit</button>
+            </div>
+            <div class="info-rows" id="aboutRows"></div>
+            <div id="aboutEmpty" class="empty-state hidden">
+              <h3>No details added yet</h3>
+              <p>Intro details will appear here.</p>
+            </div>
           </div>
         </div>
       </section>
@@ -1227,6 +1243,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>

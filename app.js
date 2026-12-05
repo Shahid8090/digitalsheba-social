@@ -4293,6 +4293,7 @@
       if (p.status_note) { note.textContent = p.status_note; note.classList.remove("hidden"); }
       else note.classList.add("hidden");
       renderIntro(p);
+      renderAbout(p);
       var mine = p.id === state.me.id;
       $("editProfileBtn").classList.toggle("hidden", !mine);
       $("profCoverCam").classList.toggle("hidden", !mine);
@@ -4317,7 +4318,7 @@
     }
   }
 
-  // প্রোফাইল সাব-ট্যাব (Posts / Photos / Friends)
+  // প্রোফাইল সাব-ট্যাব (Posts / Photos / Friends / About)
   function renderProfileTab() {
     var tab = state.profileTab || "posts";
     document.querySelectorAll("#profTabs .ptab").forEach(function (b) {
@@ -4326,6 +4327,7 @@
     $("profViewPosts").classList.toggle("hidden", tab !== "posts");
     $("profViewPhotos").classList.toggle("hidden", tab !== "photos");
     $("profViewFriends").classList.toggle("hidden", tab !== "friends");
+    $("profViewAbout").classList.toggle("hidden", tab !== "about");
   }
   document.querySelectorAll("#profTabs .ptab").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -4353,6 +4355,46 @@
     });
     $("profilePhotosEmpty").classList.toggle("hidden", photos.length > 0);
   }
+
+  // About ট্যাব — সব পরিচিতি এক পর্দায়; খালি ঘর নিজের প্রোফাইলে
+  // "Add …" হিসেবে দেখায় (ট্যাপে এডিট মোডাল খোলে), অন্যের প্রোফাইলে লুকানো
+  function renderAbout(p) {
+    var rows = $("aboutRows");
+    rows.innerHTML = "";
+    var mine = p.id === state.me.id;
+    function addRow(ico, label, valueHtml, emptyLabel) {
+      if (!valueHtml && !mine) return;
+      var row = el("div", "info-row");
+      var val = valueHtml || ('<button class="linklike" data-about-edit type="button">' + esc(emptyLabel) + "</button>");
+      row.innerHTML = '<span class="info-label">' + icon(ico, 18) + " " + esc(label) + '</span><span class="info-value">' + val + "</span>";
+      rows.appendChild(row);
+    }
+    if (p.status_note) addRow("comment", "Status note", esc(p.status_note), "");
+    else if (mine) addRow("comment", "Status note", "", "Add a status note");
+    if (p.city) addRow("pin", "Lives in", "<b>" + esc(p.city) + "</b>", "");
+    else if (mine) addRow("pin", "Lives in", "", "Add your city");
+    if (p.work) addRow("briefcase", "Works at", "<b>" + esc(p.work) + "</b>", "");
+    else if (mine) addRow("briefcase", "Works at", "", "Add your work");
+    if (p.education) addRow("cap", "Studied at", "<b>" + esc(p.education) + "</b>", "");
+    else if (mine) addRow("cap", "Studied at", "", "Add your education");
+    if (p.website) {
+      var w = String(p.website).trim();
+      var href = /^https?:\/\//i.test(w) ? w : "https://" + w;
+      addRow("link", "Website", '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>", "");
+    } else if (mine) addRow("link", "Website", "", "Add a website");
+    if (p.dob) addRow("calendar", "Birthday", esc(fmtFullDate(p.dob)), "");
+    else if (mine) addRow("calendar", "Birthday", "", "Add your birthday");
+    if (p.gender) addRow("smile", "Gender", esc(p.gender), "");
+    else if (mine) addRow("smile", "Gender", "", "Add your gender");
+    if (p.created_at) addRow("clock", "Joined", esc(fmtFullDate(p.created_at)), "");
+    $("aboutEditBtn").classList.toggle("hidden", !mine);
+    $("aboutEmpty").classList.toggle("hidden", rows.children.length > 0);
+  }
+  $("aboutEditBtn").addEventListener("click", openEditModal);
+  $("aboutRows").addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-about-edit]");
+    if (b) openEditModal();
+  });
 
   // পরিচিতি কার্ড (At a glance) — শুধু ভরা ঘরগুলোই দেখায়, ধূসর SVG আইকনসহ
   function renderIntro(p) {
