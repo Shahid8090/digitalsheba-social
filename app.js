@@ -588,7 +588,7 @@
       wz_next: "Next", wz_back: "Back", wz_create: "Create account", wz_step_of: "Step {n} of 6",
       wz_resend: "Resend email",
       female: "Female", male: "Male", other: "Other",
-      home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", messages: "Messages",
+      home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", watch: "Watch", messages: "Messages",
       notifications: "Notifications", menu: "Menu", create: "Create", search: "Search",
       dark_mode: "Dark mode", view_profile: "View profile",
       my_profile: "My profile", news_feed: "News Feed", saved_posts: "Saved posts",
@@ -628,7 +628,7 @@
       wz_next: "পরবর্তী", wz_back: "পেছনে", wz_create: "অ্যাকাউন্ট তৈরি করুন", wz_step_of: "ধাপ {n} (মোট ৬টি)",
       wz_resend: "আবার ইমেইল পাঠান",
       female: "মহিলা", male: "পুরুষ", other: "অন্যান্য",
-      home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", messages: "বার্তা",
+      home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", watch: "ওয়াচ", messages: "বার্তা",
       notifications: "বিজ্ঞপ্তি", menu: "মেনু", create: "তৈরি করুন", search: "খুঁজুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
       my_profile: "আমার প্রোফাইল", news_feed: "নিউজ ফিড", saved_posts: "সংরক্ষিত পোস্ট",
@@ -1241,7 +1241,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
-    "account", "security", "gallery", "reels", "composer"];
+    "account", "security", "gallery", "reels", "watch", "composer"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -1296,6 +1296,7 @@
     else if (page === "account") loadAccountPage();
     else if (page === "gallery") loadGallery();
     else if (page === "reels") loadReels();
+    else if (page === "watch") loadWatch();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
     if (page === "messages" && state.chatPeer) {
@@ -3660,6 +3661,36 @@
       list.innerHTML = '<div class="empty-note">Could not load reels. ' + esc(errMsg(e)) + "</div>";
     }
   }
+  // ওয়াচ ট্যাব — সব ভিডিও পোস্ট ফিড-ধাঁচের কার্ডে (রিলসের মতো নয়, পুরো পোস্ট:
+  // রিঅ্যাকশন/মন্তব্য/শেয়ারসহ)। visibility ফিল্টার canViewPost দিয়ে।
+  var watchSeq = 0;
+  async function loadWatch() {
+    var seq = ++watchSeq;
+    $("watchLoading").classList.remove("hidden");
+    $("watchEmpty").classList.add("hidden");
+    var wrap = $("watchList");
+    try {
+      var res = await sb.from("posts").select(POST_SELECT)
+        .not("video_url", "is", null)
+        .order("created_at", { ascending: false }).limit(50);
+      if (res.error) throw res.error;
+      var posts = await enrichPosts((res.data || []).map(normalizePost));
+      posts = posts.filter(function (p) { return canViewPost(p); });
+      if (seq !== watchSeq) return;
+      releaseFeedVideos(wrap);
+      wrap.innerHTML = "";
+      $("watchLoading").classList.add("hidden");
+      if (!posts.length) {
+        $("watchEmpty").classList.remove("hidden");
+        return;
+      }
+      posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
+    } catch (e) {
+      if (seq !== watchSeq) return;
+      $("watchLoading").classList.add("hidden");
+      wrap.innerHTML = '<div class="empty-note">Could not load videos. ' + esc(errMsg(e)) + "</div>";
+    }
+  }
   function paintReelCounts(slide, p) {
     var likeC = slide.querySelector("[data-reel-like-count]");
     if (likeC) likeC.textContent = bn(p.likeCount);
@@ -4494,6 +4525,10 @@
     }
     return NOTIF_TEXT[n.type] || "activity";
   }
+  // নোটিফিকেশন ফিল্টার (All / Unread) — লোড-সময়ের স্ন্যাপশট থেকে ফিল্টার করি,
+  // কারণ পেজ খুললেই সব পড়া হিসেবে চিহ্নিত হয়ে যায়
+  var notifFilter = "all";
+  var notifCache = [];
   async function loadNotifications() {
     var list = $("notifList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -4502,44 +4537,8 @@
         .select("*, profiles!notifications_actor_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(60);
       if (r.error) throw r.error;
-      list.innerHTML = "";
-      var allNotifs = r.data || [];
-      function appendNotif(n) {
-        var actor = n.profiles || { name: "Someone" };
-        var row = el("div", "notif-row" + (n.is_read ? "" : " unread"));
-        row.innerHTML = avatarHTML(actor) +
-          '<span class="notif-text"><b>' + nameHtml(actor) + "</b> " + esc(notifText(n)) +
-          '<br><span class="notif-time">' + esc(timeAgo(n.created_at)) + "</span></span>";
-        row.addEventListener("click", function (ev) {
-          if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
-          if (n.post_id) navTo("post", n.post_id);
-          else if (n.type === "call") navTo("messages");
-          else navTo("profile", n.actor_id);
-        });
-        // বন্ধুত্বের অনুরোধ হলে ইনলাইন গ্রহণ/মুছুন বাটন (অনুরোধ এখনো pending থাকলে)
-        if (n.type === "friend_request" && state.friendReqIn[n.actor_id]) {
-          var acts = el("div", "req-actions");
-          var acc = el("button", "btn btn-primary", "Accept");
-          acc.setAttribute("data-notif-accept", n.actor_id);
-          var dec = el("button", "btn btn-light", "Delete");
-          dec.setAttribute("data-notif-decline", n.actor_id);
-          acts.appendChild(acc); acts.appendChild(dec);
-          row.querySelector(".notif-text").appendChild(acts);
-        }
-        list.appendChild(row);
-      }
-      // FB-ধাঁচে ভাগ: আগে "New" (অপঠিত), তারপর "Earlier"
-      var freshN = allNotifs.filter(function (n) { return !n.is_read; });
-      var earlierN = allNotifs.filter(function (n) { return n.is_read; });
-      if (freshN.length) {
-        list.appendChild(el("h4", "notif-section", "New"));
-        freshN.forEach(appendNotif);
-      }
-      if (earlierN.length) {
-        list.appendChild(el("h4", "notif-section", "Earlier"));
-        earlierN.forEach(appendNotif);
-      }
-      $("notifEmpty").classList.toggle("hidden", allNotifs.length > 0);
+      notifCache = r.data || [];
+      renderNotifications();
       // পেজ খুললেই সব পড়া হিসেবে চিহ্নিত (ব্যর্থ হলেও তালিকা থেকে যায়)
       try {
         await sb.from("notifications").update({ is_read: true })
@@ -4551,6 +4550,71 @@
       toast("Couldn't load notifications: " + errMsg(e), "error");
     }
   }
+  // ফিল্টার অনুযায়ী নোটিফিকেশন তালিকা আঁকি
+  function renderNotifications() {
+    var list = $("notifList");
+    list.innerHTML = "";
+    var shown = notifFilter === "unread"
+      ? notifCache.filter(function (n) { return !n.is_read; })
+      : notifCache;
+    function appendNotif(n) {
+      var actor = n.profiles || { name: "Someone" };
+      var row = el("div", "notif-row" + (n.is_read ? "" : " unread"));
+      row.innerHTML = avatarHTML(actor) +
+        '<span class="notif-text"><b>' + nameHtml(actor) + "</b> " + esc(notifText(n)) +
+        '<br><span class="notif-time">' + esc(timeAgo(n.created_at)) + "</span></span>";
+      row.addEventListener("click", function (ev) {
+        if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
+        if (n.post_id) navTo("post", n.post_id);
+        else if (n.type === "call") navTo("messages");
+        else navTo("profile", n.actor_id);
+      });
+      // বন্ধুত্বের অনুরোধ হলে ইনলাইন গ্রহণ/মুছুন বাটন (অনুরোধ এখনো pending থাকলে)
+      if (n.type === "friend_request" && state.friendReqIn[n.actor_id]) {
+        var acts = el("div", "req-actions");
+        var acc = el("button", "btn btn-primary", "Accept");
+        acc.setAttribute("data-notif-accept", n.actor_id);
+        var dec = el("button", "btn btn-light", "Delete");
+        dec.setAttribute("data-notif-decline", n.actor_id);
+        acts.appendChild(acc); acts.appendChild(dec);
+        row.querySelector(".notif-text").appendChild(acts);
+      }
+      list.appendChild(row);
+    }
+    // FB-ধাঁচে ভাগ: আগে "New" (অপঠিত), তারপর "Earlier"
+    var freshN = shown.filter(function (n) { return !n.is_read; });
+    var earlierN = shown.filter(function (n) { return n.is_read; });
+    if (freshN.length) {
+      list.appendChild(el("h4", "notif-section", "New"));
+      freshN.forEach(appendNotif);
+    }
+    if (earlierN.length) {
+      list.appendChild(el("h4", "notif-section", "Earlier"));
+      earlierN.forEach(appendNotif);
+    }
+    var empty = $("notifEmpty");
+    empty.classList.toggle("hidden", shown.length > 0);
+    if (!shown.length) {
+      var h = empty.querySelector("h3"), p = empty.querySelector("p");
+      if (notifFilter === "unread") {
+        if (h) h.textContent = "No unread notifications";
+        if (p) p.textContent = "You're all caught up — new likes, comments and follows will appear here.";
+      } else {
+        if (h) h.textContent = "No notifications";
+        if (p) p.textContent = "Likes, comments and follows on your posts will appear here.";
+      }
+    }
+  }
+  // ফিল্টার ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে তালিকা আবার আঁকি
+  document.querySelectorAll("#notifTabs [data-ntab]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      notifFilter = b.getAttribute("data-ntab");
+      document.querySelectorAll("#notifTabs .tab-btn").forEach(function (x) {
+        x.classList.toggle("active", x === b);
+      });
+      renderNotifications();
+    });
+  });
   $("markAllReadBtn").addEventListener("click", async function () {
     var btn = this;
     btn.disabled = true;
@@ -4558,7 +4622,8 @@
       var r = await sb.from("notifications").update({ is_read: true })
         .eq("user_id", state.me.id).eq("is_read", false);
       if (r.error) throw r.error;
-      document.querySelectorAll(".notif-row.unread").forEach(function (x) { x.classList.remove("unread"); });
+      notifCache.forEach(function (n) { n.is_read = true; });
+      renderNotifications();
       refreshBadges();
       toast("All notifications marked as read");
     } catch (e) {
