@@ -635,6 +635,8 @@
       photo_post: "Photo post", video_post: "Video post", reel_post: "Reel post",
       poll: "Poll", add_option: "Add option",
       like: "Like", comment: "Comment", share: "Share",
+      send_in_chat: "Send in chat", search_people: "Search people…", send: "Send",
+      open_chat: "Open chat", no_people: "No people found", sent_to: "Sent to {name}",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -676,6 +678,8 @@
       photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", reel_post: "রিল পোস্ট",
       poll: "পোল", add_option: "অপশন যোগ করুন",
       like: "পছন্দ", comment: "মন্তব্য", share: "শেয়ার",
+      send_in_chat: "চ্যাটে পাঠান", search_people: "মানুষ খুঁজুন…", send: "পাঠান",
+      open_chat: "চ্যাট খুলুন", no_people: "কাউকে পাওয়া যায়নি", sent_to: "{name}-কে পাঠানো হয়েছে",
     },
   };
   var lang = "en";
@@ -3012,6 +3016,87 @@
     closeShareSheet();
     if (p) openShare(p);
   });
+
+  // ---------------- চ্যাটে পোস্ট পাঠান ----------------
+  var sendChatPost = null;
+  var sendChatPeople = [];
+  function openSendChatPicker() {
+    var p = shareSheetPost;
+    if (!p) return;
+    sendChatPost = p;
+    $("shareSheetModal").classList.add("hidden");
+    $("sendChatModal").classList.remove("hidden");
+    $("sendChatSearch").value = "";
+    loadSendChatPeople();
+  }
+  function closeSendChatPicker() {
+    $("sendChatModal").classList.add("hidden");
+    sendChatPost = null;
+  }
+  $("shareChatBtn").addEventListener("click", openSendChatPicker);
+  $("sendChatCloseBtn").addEventListener("click", closeSendChatPicker);
+  $("sendChatModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeSendChatPicker();
+  });
+  $("sendChatSearch").addEventListener("input", function () {
+    renderSendChatList(this.value.trim());
+  });
+  async function loadSendChatPeople() {
+    var list = $("sendChatList");
+    list.innerHTML = "";
+    try {
+      var r = await sb.from("profiles").select("*").neq("id", state.me.id)
+        .order("created_at", { ascending: false }).limit(30);
+      sendChatPeople = (r.data || []).filter(function (p) { return !isBlockedEither(p.id); });
+    } catch (e) { sendChatPeople = []; }
+    renderSendChatList($("sendChatSearch").value.trim());
+  }
+  function renderSendChatList(q) {
+    var list = $("sendChatList");
+    list.innerHTML = "";
+    var needle = (q || "").toLowerCase();
+    var rows = sendChatPeople.filter(function (p) {
+      if (!needle) return true;
+      return (p.name || "").toLowerCase().indexOf(needle) !== -1 ||
+        (p.username || "").toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.forEach(function (p) {
+      var row = el("div", "person-row");
+      var av = el("span"); av.innerHTML = avatarHTML(p);
+      row.appendChild(av);
+      var info = el("div", "person-info");
+      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username || "") + "</div>";
+      row.appendChild(info);
+      var acts = el("div", "person-actions");
+      var sendBtn = el("button", "btn btn-light", t("send"));
+      sendBtn.type = "button";
+      sendBtn.addEventListener("click", function () { sendPostInChat(p, sendBtn); });
+      acts.appendChild(sendBtn);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+    $("sendChatEmpty").classList.toggle("hidden", rows.length > 0);
+  }
+  async function sendPostInChat(person, btn) {
+    var p = sendChatPost;
+    if (!p || !person) return;
+    btn.disabled = true;
+    try {
+      var ins = await sb.from("messages").insert({
+        sender_id: state.me.id, receiver_id: person.id, content: postLink(p.id),
+      });
+      if (ins.error) throw ins.error;
+      closeSendChatPicker();
+      shareSheetPost = null;
+      toast(t("sent_to").replace("{name}", person.name || "User"), "success", {
+        label: t("open_chat"),
+        fn: function () { openChatWith(person); },
+      });
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't send: " + errMsg(e), "error");
+    }
+  }
   function fallbackCopy(text) {
     var ta = document.createElement("textarea");
     ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
