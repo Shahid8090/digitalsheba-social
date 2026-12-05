@@ -646,6 +646,7 @@
       add_members: "Add members", search_friends: "Search friends…",
       no_friends_to_add: "No friends to add", add: "Add", added: "Added",
       added_to_group: "Added {name} to the group",
+      remove_member: "Remove", removed_from_group: "Removed {name} from the group",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -697,6 +698,7 @@
       add_members: "সদস্য যোগ করুন", search_friends: "বন্ধু খুঁজুন…",
       no_friends_to_add: "যোগ করার মতো কোনো বন্ধু নেই", add: "যোগ করুন", added: "যোগ হয়েছে",
       added_to_group: "{name}-কে গ্রুপে যোগ করা হয়েছে",
+      remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
     },
   };
   var lang = "en";
@@ -4336,12 +4338,41 @@
 
   function appendMemberRow(mm) {
     var p = mm.profiles || { name: "User" };
+    var wrap = el("div", "member-row-wrap");
     var row = el("button", "member-row");
     row.type = "button";
     row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
       '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") + "</span></span>";
     row.addEventListener("click", function () { navTo("profile", p.id); });
-    $("grpMemberList").appendChild(row);
+    wrap.appendChild(row);
+    // অ্যাডমিন অন্য সদস্যকে সরাতে পারে — নিজেকে বা নির্মাতাকে নয়
+    var iAmAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+    if (iAmAdmin && p.id && p.id !== state.me.id && currentGroup && p.id !== currentGroup.created_by) {
+      var rmBtn = el("button", "btn btn-light", t("remove_member"));
+      rmBtn.addEventListener("click", function () { removeMemberFromGroup(mm, wrap, rmBtn); });
+      wrap.appendChild(rmBtn);
+    }
+    $("grpMemberList").appendChild(wrap);
+  }
+
+  async function removeMemberFromGroup(mm, wrap, btn) {
+    if (!currentGroup || !mm || !mm.profiles || !mm.profiles.id) return;
+    var name = mm.profiles.name || "User";
+    btn.disabled = true;
+    try {
+      var res = await sb.from("group_members").delete()
+        .eq("group_id", currentGroup.id).eq("user_id", mm.profiles.id);
+      if (res.error) throw res.error;
+      currentGroupMembers = currentGroupMembers.filter(function (x) { return x.user_id !== mm.profiles.id; });
+      wrap.remove();
+      $("grpMeta").textContent = bn(currentGroupMembers.length) +
+        (currentGroupMembers.length === 1 ? " member" : " members") +
+        (currentGroup.created_by === state.me.id ? " · Created by you" : "");
+      toast(t("removed_from_group").replace("{name}", name), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't remove: " + errMsg(e), "error");
+    }
   }
 
   // ---------------- গ্রুপে সদস্য যোগ করা (শুধু অ্যাডমিন; migration v9-এর পলিসি) ----------------
