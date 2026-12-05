@@ -57,6 +57,18 @@
     h = h % 12; if (h === 0) h = 12;
     return bn(h) + ":" + bn(String(m).padStart(2, "0")) + " " + ap;
   }
+  var MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  // 'YYYY-MM-DD' তারিখকে টাইমজোন-নিরাপদে লোকাল Date বানাই
+  function parseDateOnly(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  function fmtFullDate(s) {
+    var d = parseDateOnly(s) || new Date(s);
+    if (isNaN(d.getTime())) return "";
+    return d.getDate() + " " + MONTH_NAMES[d.getMonth()] + " " + d.getFullYear();
+  }
 
   function toast(msg, type) {
     var t = el("div", "toast" + (type ? " " + type : ""), msg);
@@ -150,6 +162,7 @@
     check: '<path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>',
     lock: '<path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/>',
     clock: '<path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/>',
+    calendar: '<path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/>',
     block: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/>',
     flag: '<path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/>',
     link: '<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/>',
@@ -173,23 +186,179 @@
     return '<svg class="ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
       (ICONS[name] || "") + "</svg>";
   }
-  // FB-ধাঁচের লাইক ব্যাজ: নীল বৃত্তে সাদা থাম্ব
-  function likeBadgeHtml() {
-    return '<span class="like-badge">' + icon("like", 11) + "</span>";
+  // ---------------- রিঅ্যাকশন সিস্টেম (FB-ধাঁচের) ----------------
+  var REACTIONS = [
+    { type: "like", label: "Like", color: "#1877F2" },
+    { type: "love", label: "Love", color: "#F33E58" },
+    { type: "haha", label: "Haha", color: "#F7B125" },
+    { type: "wow", label: "Wow", color: "#F7B125" },
+    { type: "sad", label: "Sad", color: "#F7B125" },
+    { type: "angry", label: "Angry", color: "#E9710F" },
+  ];
+  function reactionMeta(type) {
+    for (var i = 0; i < REACTIONS.length; i++) if (REACTIONS[i].type === type) return REACTIONS[i];
+    return REACTIONS[0];
   }
-  function paintLikeStat(p, span) {
+  // পূর্ণরঙা রিঅ্যাকশন মুখ — FB স্টাইলে আঁকা SVG (currentColor নয়, নির্দিষ্ট রং)
+  var FACE_DARK = "#4e3400";
+  function reactionSvg(type, size) {
+    var s = size || 20;
+    var face = "";
+    if (type === "love") {
+      face = '<circle cx="12" cy="12" r="12" fill="#F33E58"/>' +
+        '<g transform="translate(4.4 4.8) scale(0.65)"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#fff"/></g>';
+    } else if (type === "haha") {
+      face = '<circle cx="12" cy="12" r="12" fill="#F7B125"/>' +
+        '<path d="M6 8.8 9.6 11 6 13.2M18 8.8 14.4 11 18 13.2" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="M5.8 14.2c1 3.6 3.3 5.3 6.2 5.3s5.2-1.7 6.2-5.3c-2 .9-4 1.3-6.2 1.3s-4.2-.4-6.2-1.3z" fill="' + FACE_DARK + '"/>' +
+        '<path d="M5.8 14.2c2 .9 4 1.3 6.2 1.3s4.2-.4 6.2-1.3c-.25.95-.62 1.8-1.1 2.55-1.6.42-3.3.62-5.1.62s-3.5-.2-5.1-.62c-.48-.75-.85-1.6-1.1-2.55z" fill="#fff"/>';
+    } else if (type === "wow") {
+      face = '<circle cx="12" cy="12" r="12" fill="#F7B125"/>' +
+        '<path d="M5.6 7.6c.8-1 2.2-1.3 3.4-.8M15 6.8c1.2-.5 2.6-.2 3.4.8" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.5" stroke-linecap="round"/>' +
+        '<ellipse cx="8.2" cy="11.4" rx="1.45" ry="1.9" fill="' + FACE_DARK + '"/>' +
+        '<ellipse cx="15.8" cy="11.4" rx="1.45" ry="1.9" fill="' + FACE_DARK + '"/>' +
+        '<ellipse cx="12" cy="17" rx="1.7" ry="2.15" fill="' + FACE_DARK + '"/>';
+    } else if (type === "sad") {
+      face = '<circle cx="12" cy="12" r="12" fill="#F7B125"/>' +
+        '<path d="M5.8 9.2 10 10.4M18.2 9.2 14 10.4" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<ellipse cx="8.2" cy="12.7" rx="1.3" ry="1.6" fill="' + FACE_DARK + '"/>' +
+        '<ellipse cx="15.8" cy="12.7" rx="1.3" ry="1.6" fill="' + FACE_DARK + '"/>' +
+        '<path d="M7.6 19.4Q12 16.4 16.4 19.4" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.7" stroke-linecap="round"/>' +
+        '<path d="M4.7 13.4c.85 1.25 1.3 2.1 1.3 2.85a1.3 1.3 0 1 1-2.6 0c0-.75.45-1.6 1.3-2.85z" fill="#5eb1ef"/>';
+    } else if (type === "angry") {
+      face = '<defs><linearGradient id="angryGrad" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#F7B125"/><stop offset="1" stop-color="#E9710F"/></linearGradient></defs>' +
+        '<circle cx="12" cy="12" r="12" fill="url(#angryGrad)"/>' +
+        '<path d="M5.4 8.4 10.6 10.6M18.6 8.4 13.4 10.6" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<ellipse cx="8.4" cy="13.2" rx="1.25" ry="1.55" fill="' + FACE_DARK + '"/>' +
+        '<ellipse cx="15.6" cy="13.2" rx="1.25" ry="1.55" fill="' + FACE_DARK + '"/>' +
+        '<path d="M8 19.2Q12 16.8 16 19.2" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.7" stroke-linecap="round"/>';
+    } else {
+      // like — নীল বৃত্তে সাদা থাম্ব
+      face = '<circle cx="12" cy="12" r="12" fill="#1877F2"/>' +
+        '<g transform="translate(4.6 4.4) scale(0.62)"><path d="M1 21h4V9H1v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z" fill="#fff"/></g>';
+    }
+    return '<svg class="reaction-ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true">' + face + "</svg>";
+  }
+  // ধরন অনুযায়ী গোনা রিঅ্যাকশনের সারসংক্ষেপ (সর্বোচ্চ ৩টি আইকন + মোট সংখ্যা)
+  function reactionSummaryHtml(counts, total) {
+    if (!total) return "";
+    var types = Object.keys(counts || {}).filter(function (t) { return counts[t] > 0; });
+    types.sort(function (a, b) { return counts[b] - counts[a]; });
+    types = types.slice(0, 3);
+    var icons = types.map(function (t) { return reactionSvg(t, 18); }).join("");
+    return '<span class="react-icons">' + icons + '</span><span class="react-total">' + esc(bn(total)) + "</span>";
+  }
+  function paintReactStat(p, span) {
     if (!span) return;
-    span.innerHTML = likeBadgeHtml() + esc(bn(p.likeCount));
+    span.innerHTML = reactionSummaryHtml(p.reactionCounts, p.likeCount);
     span.classList.toggle("hidden", p.likeCount === 0);
+  }
+  function countsText(p) {
+    var parts = [];
+    if (p.commentCount) parts.push(bn(p.commentCount) + (p.commentCount === 1 ? " comment" : " comments"));
+    if (p.shareCount) parts.push(bn(p.shareCount) + (p.shareCount === 1 ? " share" : " shares"));
+    return parts.join(" · ");
+  }
+  function paintCounts(p, span) {
+    if (!span) return;
+    var t = countsText(p);
+    span.textContent = t;
+    span.classList.toggle("hidden", !t);
   }
   function refreshStatsVisibility(card) {
     if (!card) return;
-    var ls = card.querySelector("[data-like-count]");
-    var cs = card.querySelector("[data-comment-count]");
+    var rs = card.querySelector("[data-react-stat]");
+    var cs = card.querySelector("[data-counts]");
     var stats = card.querySelector("[data-stats]");
     if (!stats) return;
-    var any = (ls && !ls.classList.contains("hidden")) || (cs && !cs.classList.contains("hidden"));
+    var any = (rs && !rs.classList.contains("hidden")) || (cs && !cs.classList.contains("hidden"));
     stats.classList.toggle("hidden", !any);
+  }
+
+  // রিঅ্যাকশন বাছাই পপআপ — একটাই গ্লোবাল এলিমেন্ট, সব বাটন ভাগ করে নেয়
+  var pickerEl = null, pickerCb = null, pickerAnchor = null, pickerCloseTimer = null;
+  function ensurePicker() {
+    if (pickerEl) return pickerEl;
+    pickerEl = el("div", "reaction-picker hidden");
+    REACTIONS.forEach(function (r) {
+      var b = el("button", "reaction-pick");
+      b.type = "button";
+      b.innerHTML = reactionSvg(r.type, 34);
+      b.title = r.label;
+      b.setAttribute("aria-label", r.label);
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        var cb = pickerCb;
+        closePicker();
+        if (cb) cb(r.type);
+      });
+      pickerEl.appendChild(b);
+    });
+    pickerEl.addEventListener("pointerenter", function () { clearTimeout(pickerCloseTimer); });
+    pickerEl.addEventListener("pointerleave", function () { scheduleClosePicker(); });
+    document.body.appendChild(pickerEl);
+    return pickerEl;
+  }
+  function openPicker(anchor, cb) {
+    ensurePicker();
+    pickerCb = cb; pickerAnchor = anchor;
+    clearTimeout(pickerCloseTimer);
+    pickerEl.classList.remove("hidden");
+    var r = anchor.getBoundingClientRect();
+    var pw = pickerEl.offsetWidth || 260, ph = pickerEl.offsetHeight || 52;
+    var left = Math.min(Math.max(6, r.left), Math.max(6, window.innerWidth - pw - 6));
+    var top = r.top - ph - 8;
+    if (top < 6) top = r.bottom + 8;
+    pickerEl.style.left = left + "px";
+    pickerEl.style.top = top + "px";
+  }
+  function scheduleClosePicker() {
+    clearTimeout(pickerCloseTimer);
+    pickerCloseTimer = setTimeout(closePicker, 350);
+  }
+  function closePicker() {
+    if (pickerEl) pickerEl.classList.add("hidden");
+    pickerCb = null; pickerAnchor = null;
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (!pickerEl || pickerEl.classList.contains("hidden")) return;
+    if (pickerEl.contains(ev.target)) return;
+    if (pickerAnchor && (ev.target === pickerAnchor || pickerAnchor.contains(ev.target))) return;
+    closePicker();
+  });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closePicker(); });
+  window.addEventListener("scroll", function () { closePicker(); }, true);
+
+  // রিঅ্যাকশন বাটনের আচরণ: ক্লিক = টগল, হোভার (ডেস্কটপ) / লং-প্রেস (মোবাইল) = পিকার
+  function attachReactionPress(btn, handlers) {
+    var hoverTimer = null, pressTimer = null, suppressUntil = 0;
+    btn.addEventListener("pointerenter", function (ev) {
+      if (ev.pointerType !== "mouse") return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(function () { openPicker(btn, handlers.onPick); }, 600);
+    });
+    btn.addEventListener("pointerleave", function () {
+      clearTimeout(hoverTimer);
+      clearTimeout(pressTimer);
+      if (pickerAnchor === btn) scheduleClosePicker();
+    });
+    btn.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse") return;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function () {
+        suppressUntil = Date.now() + 800;
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) { /* noop */ } }
+        openPicker(btn, handlers.onPick);
+      }, 400);
+    });
+    btn.addEventListener("pointerup", function () { clearTimeout(pressTimer); });
+    btn.addEventListener("pointercancel", function () { clearTimeout(pressTimer); });
+    btn.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    btn.addEventListener("click", function (ev) {
+      if (Date.now() < suppressUntil) { ev.preventDefault(); ev.stopPropagation(); return; }
+      handlers.onToggle();
+    });
   }
 
   // ---------------- গ্লোবাল স্টেট ----------------
@@ -244,9 +413,96 @@
     tabSignup.classList.toggle("active", !login);
     $("loginForm").classList.toggle("hidden", !login);
     $("signupForm").classList.toggle("hidden", login);
+    $("verifyForm").classList.add("hidden");
+    $("loginResendBtn").classList.add("hidden");
     $("authMsg").textContent = "";
     $("authMsg").className = "auth-msg";
   }
+
+  // ---------------- ইমেইল কোড যাচাই (সাইনআপ নিশ্চিতকরণ) ----------------
+  var pendingVerifyEmail = "";
+  var resendCooldownUntil = 0, resendTickTimer = null;
+  function showVerifyScreen(email) {
+    pendingVerifyEmail = email;
+    $("loginForm").classList.add("hidden");
+    $("signupForm").classList.add("hidden");
+    $("verifyForm").classList.remove("hidden");
+    $("verifyEmailText").textContent = email;
+    $("verifyCode").value = "";
+    setTimeout(function () { $("verifyCode").focus(); }, 60);
+  }
+  function startResendCooldown() {
+    resendCooldownUntil = Date.now() + 30000;
+    var btn = $("resendCodeBtn");
+    function tick() {
+      var left = Math.ceil((resendCooldownUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        btn.disabled = false;
+        btn.textContent = "Resend code";
+        if (resendTickTimer) { clearInterval(resendTickTimer); resendTickTimer = null; }
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Resend code (" + left + "s)";
+    }
+    tick();
+    if (resendTickTimer) clearInterval(resendTickTimer);
+    resendTickTimer = setInterval(tick, 500);
+  }
+  async function resendSignupCode(email) {
+    var r = await sb.auth.resend({ type: "signup", email: email });
+    if (r.error) throw r.error;
+    startResendCooldown();
+    setAuthMsg("A new code has been sent to " + email + ".", true);
+  }
+  $("resendCodeBtn").addEventListener("click", async function () {
+    if (!pendingVerifyEmail || Date.now() < resendCooldownUntil) return;
+    try {
+      await resendSignupCode(pendingVerifyEmail);
+    } catch (e) {
+      setAuthMsg(errMsg(e), false);
+    }
+  });
+  $("verifyBackBtn").addEventListener("click", function () { showAuthTab("login"); });
+  $("verifyForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = $("verifyCode").value.trim();
+    if (!/^\d{6}$/.test(code)) {
+      setAuthMsg("Enter the 6-digit code from your email.", false);
+      return;
+    }
+    var btn = $("verifyBtn");
+    btn.disabled = true; btn.textContent = "Verifying…";
+    (async function () {
+      try {
+        var res = await sb.auth.verifyOtp({
+          email: pendingVerifyEmail, token: code, type: "signup",
+        });
+        if (res.error) throw res.error;
+        if (!res.data.user) throw new Error("Verification failed");
+        toast("Email verified! Welcome", "success");
+        await enterApp(res.data.user);
+      } catch (e) {
+        setAuthMsg("That code doesn't look right — it may be wrong or expired. Check the code and try again, or resend a new code.", false);
+      } finally {
+        btn.disabled = false; btn.textContent = "Verify";
+      }
+    })();
+  });
+  // লগইনে "email not confirmed" এলে কোড পাঠিয়ে যাচাই স্ক্রিনে নিয়ে যায়
+  $("loginResendBtn").addEventListener("click", async function () {
+    var email = pendingVerifyEmail || $("loginEmail").value.trim();
+    if (!email) return;
+    this.disabled = true;
+    try {
+      await resendSignupCode(email);
+      showVerifyScreen(email);
+    } catch (e) {
+      setAuthMsg(errMsg(e), false);
+    } finally {
+      this.disabled = false;
+    }
+  });
   tabLogin.addEventListener("click", function () { showAuthTab("login"); });
   tabSignup.addEventListener("click", function () { showAuthTab("signup"); });
   // FB-ধাঁচের অথ কার্ডের বাটন (ট্যাব লজিকই পুনঃব্যবহার করে)
@@ -289,8 +545,18 @@
     var username = $("suUsername").value.trim().toLowerCase();
     var email = $("suEmail").value.trim();
     var password = $("suPassword").value;
+    var dob = $("suDob").value;
+    var gender = $("suGender").value;
     if (!validUsername(username)) {
       setAuthMsg("Invalid username: use 3-24 characters — lowercase a-z, 0-9, _ or . only.", false);
+      return;
+    }
+    if (!dob) {
+      setAuthMsg("Please select your date of birth.", false);
+      return;
+    }
+    if (!gender) {
+      setAuthMsg("Please select your gender.", false);
       return;
     }
     var btn = $("signupBtn");
@@ -301,20 +567,22 @@
         if (taken.data) throw new Error("This username is already taken");
         var res = await sb.auth.signUp({
           email: email, password: password,
-          options: { data: { name: name, username: username } },
+          options: { data: { name: name, username: username, dob: dob, gender: gender } },
         });
         if (res.error) throw res.error;
         if (res.data.session) {
           // ট্রিগার প্রোফাইল বানিয়ে দেয়; নিশ্চিত হতে upsert
           await sb.from("profiles").upsert(
-            { id: res.data.user.id, name: name, username: username },
+            { id: res.data.user.id, name: name, username: username, dob: dob, gender: gender },
             { onConflict: "id" }
           );
           toast("Account created! Welcome", "success");
           await enterApp(res.data.user);
         } else {
-          setAuthMsg("Account created! Click the link sent to your email to confirm, then log in.", true);
-          showAuthTab("login");
+          // ইমেইল নিশ্চিতকরণ চালু — ৬-সংখ্যার কোড যাচাই স্ক্রিন দেখাই
+          showVerifyScreen(email);
+          startResendCooldown();
+          setAuthMsg("Account created! Enter the 6-digit code sent to your email to finish signing up.", true);
         }
       } catch (e) {
         setAuthMsg(errMsg(e), false);
@@ -337,7 +605,13 @@
         if (res.error) throw res.error;
         await enterApp(res.data.user);
       } catch (e) {
-        setAuthMsg(errMsg(e), false);
+        if (/email not confirmed/i.test((e && e.message) || "")) {
+          pendingVerifyEmail = $("loginEmail").value.trim();
+          setAuthMsg("Your email isn't confirmed yet. Enter the 6-digit code we sent you — or tap below to resend a new code.", false);
+          $("loginResendBtn").classList.remove("hidden");
+        } else {
+          setAuthMsg(errMsg(e), false);
+        }
       } finally {
         btn.disabled = false; btn.textContent = "Log in";
       }
@@ -382,7 +656,16 @@
     await loadBlockSets();
     await refreshSaved();
     startPresence();
-    navTo("feed");
+    // বুট/লগইনের সময় ঠিকানা বারের রাউট থাকলে সেই ভিউই খুলি (রিফ্রেশে হোমে যায় না)
+    var initial = pendingRoute || parseHashRoute();
+    pendingRoute = null;
+    if (initial && initial.page !== "feed") {
+      routeToPage(initial);
+      lastRoute = currentHashRoute() || routeFor(initial.page, initial.param) || "";
+      if (!location.hash) pushRoute(routeFor(initial.page, initial.param));
+    } else {
+      navTo("feed");
+    }
     refreshBadges();
     loadContacts();
   }
@@ -432,12 +715,16 @@
     state.presenceTimer = setInterval(touchPresence, 60000);
   }
 
-  // ---------------- নেভিগেশন ----------------
+  // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
     "account", "security", "gallery"];
   var PEOPLE_TABS = ["all", "requests", "friends", "suggest"];
-  function navTo(page, param) {
+  var LEGAL_SECTIONS = ["terms", "privacy", "standards"];
+  var pendingRoute = null;  // লগইনের আগে আসা রাউট — লগইনের পর প্রয়োগ হয়
+  var lastRoute = "";       // বর্তমানে সক্রিয় রাউট (location.hash-এর সাথে মিলিয়ে রাখা)
+
+  function navTo(page, param, skipRoute) {
     state.page = page;
     PAGES.forEach(function (p) {
       $("page-" + p).classList.toggle("hidden", p !== page);
@@ -465,7 +752,89 @@
     else if (page === "legal") renderLegal(param || "terms");
     else if (page === "account") loadAccountPage();
     else if (page === "gallery") loadGallery();
+    // ঠিকানা বারে রাউট মেলাই — রিফ্রেশ/ব্যাক করলে এই ভিউই ফিরে আসে
+    if (!skipRoute) {
+      var r = routeFor(page, param);
+      if (r) pushRoute(r);
+    }
   }
+
+  // পেজ+প্যারাম থেকে হ্যাশ রাউট বানাই
+  function routeFor(page, param) {
+    if (page === "profile") {
+      var pid = param || state.profileId || (state.me && state.me.id);
+      return pid ? "profile/" + pid : "profile";
+    }
+    if (page === "post") return param ? "post/" + param : null;
+    if (page === "people") {
+      var t = (param && PEOPLE_TABS.indexOf(param) !== -1) ? param : state.peopleTab;
+      return "people" + (t && t !== "all" ? "/" + t : "");
+    }
+    if (page === "legal") return "legal/" + (param || "terms");
+    if (page === "messages") return "messages";
+    return page;
+  }
+  function pushRoute(r) {
+    if (!r || r === lastRoute) return;
+    lastRoute = r;
+    try { history.pushState(null, "", "#" + r); }
+    catch (e) { try { location.hash = r; } catch (e2) { /* noop */ } }
+  }
+  function currentHashRoute() {
+    return (location.hash || "").replace(/^#/, "");
+  }
+  function parseHashRoute() {
+    var s = currentHashRoute().replace(/^\//, "");
+    if (!s) return null;
+    var parts = s.split("/");
+    var page = parts[0];
+    if (PAGES.indexOf(page) === -1) return null;
+    var param = parts.length > 1 ? parts.slice(1).join("/") : undefined;
+    if (page === "people" && param && PEOPLE_TABS.indexOf(param) === -1) param = undefined;
+    if (page === "legal" && param && LEGAL_SECTIONS.indexOf(param) === -1) param = "terms";
+    return { page: page, param: param };
+  }
+  // হ্যাশ থেকে পাওয়া রাউট প্রয়োগ করি (ব্যাক/ফরোয়ার্ড, পেস্ট করা লিংক, বুট)
+  function routeToPage(r) {
+    if (r.page === "messages" && r.param) {
+      navTo("messages", undefined, true);
+      fetchProfilesByIds([r.param]).then(function (map) {
+        var p = map[r.param];
+        if (p && !isBlockedEither(p.id)) openChatWith(p, true);
+      });
+      return;
+    }
+    if (r.page === "messages") {
+      if (state.chatPeer) closeChatView();
+      navTo("messages", undefined, true);
+      return;
+    }
+    navTo(r.page, r.param, true);
+  }
+  function applyHashRoute() {
+    var routeStr = currentHashRoute();
+    if (routeStr === lastRoute) return; // আমাদের নিজের pushState — কিছু করার নেই
+    var r = parseHashRoute();
+    if (!r) return;
+    lastRoute = routeStr;
+    if (!state.me) {
+      if (r.page === "legal") showGuestLegal(r.param);
+      else pendingRoute = r;
+      return;
+    }
+    routeToPage(r);
+  }
+  window.addEventListener("hashchange", applyHashRoute);
+  window.addEventListener("popstate", applyHashRoute);
+
+  // লগইন ছাড়া আইনি পেজ (অথ স্ক্রিনের ফুটার লিংক থেকে)
+  function showGuestLegal(param) {
+    $("authView").classList.add("hidden");
+    $("bootLoader").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+    navTo("legal", param || "terms", true);
+  }
+
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-nav]");
     if (!t) return;
@@ -474,10 +843,8 @@
     if (!state.me) {
       // লগইন ছাড়া শুধু আইনি পেজ দেখা যায় (অথ স্ক্রিনের ফুটার লিংক)
       if (page === "legal") {
-        $("authView").classList.add("hidden");
-        $("bootLoader").classList.add("hidden");
-        $("appView").classList.remove("hidden");
-        navTo("legal", param);
+        showGuestLegal(param);
+        pushRoute("legal/" + (param || "terms"));
       }
       return;
     }
@@ -496,6 +863,8 @@
     else {
       $("appView").classList.add("hidden");
       $("authView").classList.remove("hidden");
+      lastRoute = "";
+      try { history.pushState(null, "", location.pathname + location.search); } catch (e) { /* noop */ }
     }
   });
 
@@ -513,6 +882,7 @@
     clearTimeout(searchTimer);
     var v = this.value.trim();
     state.peopleTab = "all"; // খুঁজলে সবাই ট্যাবেই ফলাফল
+    pushRoute("people");
     searchTimer = setTimeout(function () { loadPeople(v); }, 300);
   });
 
@@ -523,10 +893,11 @@
   }
   function isFollowing(id) { return state.following.has(id); }
 
-  async function notify(recipientId, type, postId) {
+  async function notify(recipientId, type, postId, detail) {
     if (!recipientId || recipientId === state.me.id) return;
     await sb.from("notifications").insert({
       user_id: recipientId, actor_id: state.me.id, type: type, post_id: postId || null,
+      detail: detail || null,
     });
   }
 
@@ -819,20 +1190,86 @@
     return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
   }
 
+  // সাবফোল্ডারে আপলোড (স্টোরি/চ্যাট) — পাথ: <uid>/<folder>/<file>
+  async function uploadImageTo(file, folder) {
+    if (!file) return null;
+    if (!/^image\//.test(file.type)) throw new Error("Only image files are allowed");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Image is larger than 5 MB");
+    var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    var path = state.me.id + "/" + folder + "/" + Date.now() + "-" +
+      Math.random().toString(36).slice(2, 8) + "." + (ext || "jpg");
+    var up = await sb.storage.from("media").upload(path, file, { upsert: true, contentType: file.type });
+    if (up.error) throw up.error;
+    return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+  }
+
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
-    "id, user_id, content, image_url, created_at, " +
+    "id, user_id, content, image_url, created_at, visibility, shared_post_id, is_edited, " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
-    "likes ( user_id ), comments ( id )";
+    "likes ( user_id, type ), comments ( id )";
 
   function normalizePost(p) {
+    var counts = {}, mine = null, total = 0;
+    (p.likes || []).forEach(function (l) {
+      counts[l.type || "like"] = (counts[l.type || "like"] || 0) + 1;
+      total++;
+      if (l.user_id === state.me.id) mine = l.type || "like";
+    });
     return {
       id: p.id, user_id: p.user_id, content: p.content, image_url: p.image_url,
       created_at: p.created_at, author: p.profiles,
-      likeCount: (p.likes || []).length,
-      likedByMe: (p.likes || []).some(function (l) { return l.user_id === state.me.id; }),
+      visibility: p.visibility || "public",
+      shared_post_id: p.shared_post_id || null,
+      is_edited: !!p.is_edited,
+      likeCount: total,
+      reactionCounts: counts,
+      myReaction: mine,
+      likedByMe: !!mine,
       commentCount: (p.comments || []).length,
+      shareCount: 0,
+      shared: null,
     };
+  }
+
+  // পোস্টটি আমি দেখতে পারি কি না — visibility + ব্লক মিলিয়ে
+  function canViewPost(p) {
+    if (!p) return false;
+    if (p.user_id === state.me.id) return true;
+    if (isBlockedEither(p.user_id)) return false;
+    var v = p.visibility || "public";
+    if (v === "public") return true;
+    if (v === "friends") return state.friends.has(p.user_id);
+    return false; // only_me
+  }
+
+  // শেয়ার-সংখ্যা ও শেয়ার করা আসল পোস্ট জুড়ে দিই
+  async function enrichPosts(posts) {
+    if (!posts.length) return posts;
+    var ids = posts.map(function (p) { return p.id; });
+    try {
+      var sc = await sb.from("posts").select("shared_post_id").in("shared_post_id", ids);
+      var counts = {};
+      (sc.data || []).forEach(function (r) {
+        counts[r.shared_post_id] = (counts[r.shared_post_id] || 0) + 1;
+      });
+      posts.forEach(function (p) { p.shareCount = counts[p.id] || 0; });
+    } catch (e) { /* শেয়ার-সংখ্যা ঐচ্ছিক */ }
+    var sharedIds = [];
+    posts.forEach(function (p) {
+      if (p.shared_post_id && sharedIds.indexOf(p.shared_post_id) === -1) sharedIds.push(p.shared_post_id);
+    });
+    if (sharedIds.length) {
+      try {
+        var sr = await sb.from("posts").select(POST_SELECT).in("id", sharedIds);
+        var map = {};
+        (sr.data || []).forEach(function (x) { map[x.id] = normalizePost(x); });
+        posts.forEach(function (p) {
+          if (p.shared_post_id) p.shared = map[p.shared_post_id] || null;
+        });
+      } catch (e) { /* আসল পোস্ট না পেলে "unavailable" দেখাবে */ }
+    }
+    return posts;
   }
 
   async function fetchPosts(userIds, limit) {
@@ -841,20 +1278,21 @@
     if (userIds) q = q.in("user_id", userIds);
     var r = await q;
     if (r.error) throw r.error;
-    return (r.data || []).map(normalizePost);
+    return enrichPosts((r.data || []).map(normalizePost));
   }
 
   async function loadFeed() {
+    loadStories();
     $("feedLoading").classList.remove("hidden");
     $("feedEmpty").classList.add("hidden");
     try {
       var ids = [state.me.id].concat(Array.from(state.following));
-      var posts = (await fetchPosts(ids, 50)).filter(function (p) { return !isBlockedEither(p.user_id); });
+      var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p); });
       var wrap = $("feedList");
       wrap.innerHTML = "";
       if (posts.length === 0) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
-        posts = (await fetchPosts(null, 20)).filter(function (p) { return !isBlockedEither(p.user_id); });
+        posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p); });
         if (posts.length > 0) {
           var note = el("div", "card");
           note.innerHTML = icon("globe", 18) + " <b>Recent posts from everyone</b> — follow people to see their posts first in your feed.";
@@ -870,6 +1308,208 @@
     }
   }
 
+  // ---------------- স্টোরি ----------------
+  var storyGroups = []; // [{ user, stories: [..], viewedAll }]
+  var storyViewState = null; // { gi, si, timer }
+
+  async function loadStories() {
+    var row = $("storiesRow");
+    if (!row || !state.me) return;
+    try {
+      var since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      var r = await sb.from("stories")
+        .select("id, user_id, image_url, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .gt("created_at", since)
+        .order("created_at", { ascending: true });
+      if (r.error) throw r.error;
+      var rows = (r.data || []).filter(function (s) { return !isBlockedEither(s.user_id); });
+      var ids = rows.map(function (s) { return s.id; });
+      var viewed = {};
+      if (ids.length) {
+        var vr = await sb.from("story_views").select("story_id").eq("viewer_id", state.me.id).in("story_id", ids);
+        (vr.data || []).forEach(function (v) { viewed[v.story_id] = true; });
+      }
+      var byUser = {};
+      rows.forEach(function (s) {
+        var g = byUser[s.user_id];
+        if (!g) {
+          g = byUser[s.user_id] = { user: s.profiles || { name: "User" }, stories: [], viewedAll: true, latest: 0 };
+        }
+        g.stories.push(s);
+        if (s.user_id !== state.me.id && !viewed[s.id]) g.viewedAll = false;
+        var t = new Date(s.created_at).getTime();
+        if (t > g.latest) g.latest = t;
+      });
+      var groups = Object.keys(byUser).map(function (k) { return byUser[k]; });
+      groups.sort(function (a, b) {
+        var am = a.user.id === state.me.id, bm = b.user.id === state.me.id;
+        if (am !== bm) return am ? -1 : 1;
+        if (a.viewedAll !== b.viewedAll) return a.viewedAll ? 1 : -1;
+        return b.latest - a.latest;
+      });
+      storyGroups = groups;
+      renderStoriesRow();
+    } catch (e) {
+      // স্টোরি লোড না হলেও ফিড চলবে
+      row.innerHTML = "";
+      renderStoriesRow();
+    }
+  }
+
+  function renderStoriesRow() {
+    var row = $("storiesRow");
+    if (!row) return;
+    row.innerHTML = "";
+    var myGroup = null;
+    storyGroups.forEach(function (g) { if (g.user.id === state.me.id) myGroup = g; });
+    // নিজের টাইল — সবসময় প্রথমে
+    var mine = el("button", "story-tile");
+    if (myGroup) {
+      mine.innerHTML = '<span class="story-ring">' + avatarHTML(state.me) +
+        '<span class="story-add-badge">' + icon("plus", 13) + "</span></span>" +
+        '<span class="story-label">Your story</span>';
+      mine.addEventListener("click", function (ev) {
+        if (ev.target.closest(".story-add-badge")) { $("storyFile").click(); return; }
+        var gi = storyGroups.indexOf(myGroup);
+        if (gi !== -1) openStoryViewer(gi);
+      });
+    } else {
+      mine.innerHTML = '<span class="story-ring viewed">' + avatarHTML(state.me) +
+        '<span class="story-add-badge">' + icon("plus", 13) + "</span></span>" +
+        '<span class="story-label">Create story</span>';
+      mine.addEventListener("click", function () { $("storyFile").click(); });
+    }
+    row.appendChild(mine);
+    storyGroups.forEach(function (g, gi) {
+      if (g.user.id === state.me.id) return;
+      var tile = el("button", "story-tile");
+      tile.innerHTML = '<span class="story-ring' + (g.viewedAll ? " viewed" : "") + '">' + avatarHTML(g.user) + "</span>" +
+        '<span class="story-label">' + esc((g.user.name || "User").split(" ")[0]) + "</span>";
+      tile.addEventListener("click", function () { openStoryViewer(gi); });
+      row.appendChild(tile);
+    });
+  }
+
+  $("storyFile").addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    try {
+      var url = await uploadImageTo(f, "stories");
+      var ins = await sb.from("stories").insert({ user_id: state.me.id, image_url: url });
+      if (ins.error) throw ins.error;
+      toast("Story added", "success");
+      loadStories();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  });
+
+  function openStoryViewer(gi) {
+    if (!storyGroups[gi]) return;
+    storyViewState = { gi: gi, si: 0, timer: null };
+    $("storyViewer").classList.remove("hidden");
+    showStory();
+  }
+  function closeStoryViewer() {
+    if (storyViewState && storyViewState.timer) clearTimeout(storyViewState.timer);
+    storyViewState = null;
+    var v = $("storyViewer");
+    if (v) v.classList.add("hidden");
+  }
+  function storyAdvance() {
+    if (!storyViewState) return;
+    var g = storyGroups[storyViewState.gi];
+    if (!g) { closeStoryViewer(); return; }
+    if (storyViewState.si < g.stories.length - 1) {
+      storyViewState.si++;
+      showStory();
+    } else if (storyViewState.gi < storyGroups.length - 1) {
+      storyViewState.gi++;
+      storyViewState.si = 0;
+      showStory();
+    } else {
+      closeStoryViewer();
+      loadStories();
+    }
+  }
+  function storyBack() {
+    if (!storyViewState) return;
+    if (storyViewState.si > 0) {
+      storyViewState.si--;
+      showStory();
+    } else if (storyViewState.gi > 0) {
+      storyViewState.gi--;
+      var g = storyGroups[storyViewState.gi];
+      storyViewState.si = g ? g.stories.length - 1 : 0;
+      showStory();
+    } else {
+      showStory();
+    }
+  }
+  async function showStory() {
+    if (!storyViewState) return;
+    var g = storyGroups[storyViewState.gi];
+    if (!g) { closeStoryViewer(); return; }
+    var s = g.stories[storyViewState.si];
+    if (!s) { storyAdvance(); return; }
+    $("storyImg").src = s.image_url;
+    $("storyAuthor").innerHTML = avatarHTML(g.user) +
+      "<span>" + nameHtml(g.user) + "</span>" +
+      '<span class="story-time">' + esc(timeAgo(s.created_at)) + "</span>";
+    var seg = $("storySegments");
+    seg.innerHTML = "";
+    g.stories.forEach(function (st, i) {
+      var d = el("span", "story-segment" + (i < storyViewState.si ? " done" : (i === storyViewState.si ? " active" : "")));
+      d.appendChild(el("span", "fill"));
+      seg.appendChild(d);
+    });
+    var foot = $("storyFoot");
+    foot.innerHTML = "";
+    var mineStory = g.user.id === state.me.id;
+    if (mineStory) {
+      try {
+        var vr = await sb.from("story_views").select("viewer_id").eq("story_id", s.id);
+        var n = (vr.data || []).length;
+        foot.appendChild(el("span", null, "Seen by " + bn(n)));
+      } catch (e) { /* ঐচ্ছিক */ }
+      var del = el("button", "btn btn-light", "Delete story");
+      del.addEventListener("click", async function (ev) {
+        ev.stopPropagation();
+        var d = await sb.from("stories").delete().eq("id", s.id).eq("user_id", state.me.id);
+        if (d.error) { toast(errMsg(d.error), "error"); return; }
+        g.stories.splice(storyViewState.si, 1);
+        if (!g.stories.length) {
+          storyGroups.splice(storyViewState.gi, 1);
+          closeStoryViewer();
+        } else {
+          if (storyViewState.si >= g.stories.length) storyViewState.si = g.stories.length - 1;
+          showStory();
+        }
+        loadStories();
+      });
+      foot.appendChild(del);
+    } else {
+      // দেখা হয়েছে বলে চিহ্নিত করি
+      try {
+        await sb.from("story_views").upsert(
+          { story_id: s.id, viewer_id: state.me.id },
+          { onConflict: "story_id,viewer_id", ignoreDuplicates: true }
+        );
+        var allViewed = g.stories.every(function (st, i) {
+          return i <= storyViewState.si || st._seen;
+        });
+        s._seen = true;
+        if (allViewed) g.viewedAll = true;
+      } catch (e) { /* ঐচ্ছিক */ }
+    }
+    if (storyViewState.timer) clearTimeout(storyViewState.timer);
+    storyViewState.timer = setTimeout(storyAdvance, 5000);
+  }
+  $("storyCloseBtn").addEventListener("click", function () { closeStoryViewer(); loadStories(); });
+  $("storyNext").addEventListener("click", function () { storyAdvance(); });
+  $("storyPrev").addEventListener("click", function () { storyBack(); });
+
   async function loadSinglePost(postId) {
     var wrap = $("singlePostWrap");
     wrap.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -880,8 +1520,13 @@
         wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("search", 48) + '</div><h3>Post not found</h3><p>It may have been deleted.</p></div>';
         return;
       }
+      var p = (await enrichPosts([normalizePost(r.data)]))[0];
+      if (!canViewPost(p)) {
+        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("lock", 48) + '</div><h3>This post isn\'t available</h3><p>The author may have limited who can see it.</p></div>';
+        return;
+      }
       wrap.innerHTML = "";
-      var card = postCard(normalizePost(r.data));
+      var card = postCard(p);
       wrap.appendChild(card);
       toggleComments(card, true);
     } catch (e) {
@@ -889,9 +1534,37 @@
     }
   }
 
+  // অডিয়েন্স আইকন: public = গ্লোব, friends = বন্ধু, only_me = তালা
+  function audienceIconName(v) {
+    return v === "friends" ? "friends" : (v === "only_me" ? "lock" : "globe");
+  }
+  function postSubHtml(p) {
+    var html = esc(timeAgo(p.created_at)) + " · " + icon(audienceIconName(p.visibility), 12);
+    if (p.is_edited) html += ' · <span class="edited-mark">Edited</span>';
+    return html;
+  }
+  // শেয়ার করা আসল পোস্টের ভেতরের কার্ড (অথবা unavailable বার্তা)
+  function sharedEmbedHtml(p) {
+    var orig = p.shared;
+    if (!orig || !canViewPost(orig)) {
+      return '<div class="shared-embed unavailable">This post is no longer available.</div>';
+    }
+    var oa = orig.author || { name: "User", username: "", avatar_url: null };
+    var inner = '<div class="shared-embed" data-shared-embed="' + orig.id + '">' +
+      '<button type="button" class="shared-embed-head">' + avatarHTML(oa) +
+      '<span><span class="post-author-name">' + nameHtml(oa) + "</span><br>" +
+      '<span class="post-sub">' + esc(timeAgo(orig.created_at)) + " · " + icon(audienceIconName(orig.visibility), 12) + "</span></span></button>";
+    if (orig.content) inner += '<div class="post-content">' + esc(orig.content) + "</div>";
+    if (orig.image_url) inner += '<img class="post-image" src="' + esc(orig.image_url) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(orig.image_url) + '">';
+    inner += '<div class="shared-embed-stats">' + reactionSummaryHtml(orig.reactionCounts, orig.likeCount) +
+      '<span>' + esc(countsText(orig)) + "</span></div></div>";
+    return inner;
+  }
+
   function postCard(p) {
     var card = el("div", "card post-card");
     card.setAttribute("data-post-id", p.id);
+    card._post = p;
     var mine = p.user_id === state.me.id;
     var author = p.author || { name: "User", username: "", avatar_url: null };
 
@@ -899,7 +1572,7 @@
     var authorBtn = el("button", "post-author");
     authorBtn.innerHTML = avatarHTML(author) +
       '<span><span class="post-author-name">' + nameHtml(author) + "</span><br>" +
-      '<span class="post-sub">' + esc(timeAgo(p.created_at)) + " · " + icon("globe", 12) + "</span></span>";
+      '<span class="post-sub" data-post-sub>' + postSubHtml(p) + "</span></span>";
     authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
     head.appendChild(authorBtn);
 
@@ -907,10 +1580,35 @@
     var menuBtn = el("button", "post-menu-btn");
     menuBtn.innerHTML = icon("dots", 20);
     var menuList = el("div", "post-menu-list hidden");
+    if (mine) {
+      var editItem = el("button");
+      editItem.innerHTML = icon("edit", 18) + " Edit post";
+      editItem.addEventListener("click", function () { menuList.classList.add("hidden"); openEditPost(p, card); });
+      menuList.appendChild(editItem);
+    }
+    var saveItem = el("button");
+    saveItem.innerHTML = icon(state.savedPosts.has(p.id) ? "bookmarkFill" : "bookmark", 18) +
+      (state.savedPosts.has(p.id) ? " Unsave post" : " Save post");
+    saveItem.addEventListener("click", function () {
+      menuList.classList.add("hidden");
+      var b = card.querySelector("[data-save-btn]");
+      if (!b) return;
+      toggleSave(p, b).then(function () {
+        var on = state.savedPosts.has(p.id);
+        saveItem.innerHTML = icon(on ? "bookmarkFill" : "bookmark", 18) + (on ? " Unsave post" : " Save post");
+      });
+    });
+    menuList.appendChild(saveItem);
     var shareItem = el("button");
     shareItem.innerHTML = icon("link", 18) + " Copy link";
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
     menuList.appendChild(shareItem);
+    if (!mine) {
+      var reportItem = el("button");
+      reportItem.innerHTML = icon("flag", 18) + " Report post";
+      reportItem.addEventListener("click", function () { menuList.classList.add("hidden"); openReport(p); });
+      menuList.appendChild(reportItem);
+    }
     if (mine) {
       var delItem = el("button", "danger");
       delItem.innerHTML = icon("trash", 18) + " Delete post";
@@ -929,37 +1627,57 @@
 
     if (p.content) {
       var body = el("div", "post-content", p.content);
+      body.setAttribute("data-post-content", "");
       card.appendChild(body);
     }
     if (p.image_url) {
       var img = el("img", "post-image");
       img.src = p.image_url; img.alt = "Post photo"; img.loading = "lazy";
+      img.addEventListener("click", function () { openLightbox(p.image_url); });
       card.appendChild(img);
+    }
+    if (p.shared_post_id) {
+      var embedWrap = el("div");
+      embedWrap.innerHTML = sharedEmbedHtml(p);
+      var embedNode = embedWrap.firstChild;
+      var embedHead = embedNode.querySelector(".shared-embed-head");
+      if (embedHead && p.shared) {
+        embedHead.addEventListener("click", function () { navTo("profile", p.shared.user_id); });
+      }
+      var embedImg = embedNode.querySelector("[data-lightbox]");
+      if (embedImg) embedImg.addEventListener("click", function () { openLightbox(embedImg.getAttribute("data-lightbox")); });
+      card.appendChild(embedNode);
     }
 
     var stats = el("div", "post-stats");
     stats.setAttribute("data-stats", "");
-    var likeStat = el("span", "like-stat");
-    likeStat.setAttribute("data-like-count", "");
-    paintLikeStat(p, likeStat);
-    var cmtStat = el("span", null, p.commentCount + (p.commentCount === 1 ? " comment" : " comments"));
-    cmtStat.setAttribute("data-comment-count", "");
-    cmtStat.classList.toggle("hidden", p.commentCount === 0);
-    stats.appendChild(likeStat); stats.appendChild(cmtStat);
-    stats.classList.toggle("hidden", p.likeCount === 0 && p.commentCount === 0);
+    var reactStat = el("button", "react-stat");
+    reactStat.setAttribute("data-react-stat", "");
+    paintReactStat(p, reactStat);
+    reactStat.addEventListener("click", function () {
+      if (p.likeCount > 0) openReactors("post", p.id);
+    });
+    var counts = el("span", "post-counts");
+    counts.setAttribute("data-counts", "");
+    paintCounts(p, counts);
+    stats.appendChild(reactStat); stats.appendChild(counts);
+    stats.classList.toggle("hidden", p.likeCount === 0 && !countsText(p));
     card.appendChild(stats);
 
     var actions = el("div", "post-actions");
-    var likeBtn = el("button", "post-action" + (p.likedByMe ? " liked" : ""));
-    likeBtn.innerHTML = icon("like", 20) + "<span>Like</span>";
+    var likeBtn = el("button", "post-action");
     likeBtn.setAttribute("data-like-btn", "");
-    likeBtn.addEventListener("click", function () { toggleLike(p, likeBtn, likeStat); });
+    paintReactionButton(likeBtn, p.myReaction, 20);
+    attachReactionPress(likeBtn, {
+      onToggle: function () { setPostReaction(p, p.myReaction ? null : "like", card); },
+      onPick: function (type) { setPostReaction(p, type, card); },
+    });
     var cmtBtn = el("button", "post-action");
     cmtBtn.innerHTML = icon("comment", 20) + "<span>Comment</span>";
     cmtBtn.addEventListener("click", function () { toggleComments(card); });
     var shareBtn = el("button", "post-action");
     shareBtn.innerHTML = icon("share", 20) + "<span>Share</span>";
-    shareBtn.addEventListener("click", function () { sharePost(p.id); });
+    shareBtn.addEventListener("click", function () { openShare(p); });
     var savedNow = state.savedPosts.has(p.id);
     var saveBtn = el("button", "post-action" + (savedNow ? " saved" : ""));
     saveBtn.innerHTML = saveLabel(savedNow);
@@ -974,6 +1692,267 @@
     return card;
   }
 
+  // রিঅ্যাকশন বাটনের চেহারা: আমার রিঅ্যাকশন থাকলে তার আইকন + রঙিন নাম
+  function paintReactionButton(btn, myType, size) {
+    if (myType) {
+      var m = reactionMeta(myType);
+      btn.innerHTML = reactionSvg(myType, size || 20) + "<span>" + m.label + "</span>";
+      btn.style.color = m.color;
+      btn.classList.add("reacted");
+    } else {
+      btn.innerHTML = icon("like", size || 20) + "<span>Like</span>";
+      btn.style.color = "";
+      btn.classList.remove("reacted");
+    }
+  }
+
+  // পোস্টে আমার রিঅ্যাকশন সেট/বদল/তুলে নিই (newType null = সরিয়ে ফেলি)
+  async function setPostReaction(p, newType, card) {
+    var prevType = p.myReaction;
+    if (prevType === newType) return;
+    // আশাবাদী হালনাগাদ
+    if (prevType) { p.reactionCounts[prevType]--; p.likeCount--; }
+    if (newType) { p.reactionCounts[newType] = (p.reactionCounts[newType] || 0) + 1; p.likeCount++; }
+    p.myReaction = newType;
+    p.likedByMe = !!newType;
+    paintPostReaction(card, p);
+    try {
+      if (newType) {
+        var up = await sb.from("likes").upsert(
+          { post_id: p.id, user_id: state.me.id, type: newType },
+          { onConflict: "post_id,user_id" }
+        );
+        if (up.error) throw up.error;
+        if (!prevType) await notify(p.user_id, "like", p.id, newType);
+      } else {
+        var d = await sb.from("likes").delete().eq("post_id", p.id).eq("user_id", state.me.id);
+        if (d.error) throw d.error;
+      }
+    } catch (e) {
+      // ব্যর্থ হলে আগের অবস্থায় ফেরত
+      if (newType) { p.reactionCounts[newType]--; p.likeCount--; }
+      if (prevType) { p.reactionCounts[prevType] = (p.reactionCounts[prevType] || 0) + 1; p.likeCount++; }
+      p.myReaction = prevType;
+      p.likedByMe = !!prevType;
+      paintPostReaction(card, p);
+      toast(errMsg(e), "error");
+    }
+  }
+  function paintPostReaction(card, p) {
+    if (!card) return;
+    var btn = card.querySelector("[data-like-btn]");
+    if (btn) paintReactionButton(btn, p.myReaction, 20);
+    var stat = card.querySelector("[data-react-stat]");
+    if (stat) paintReactStat(p, stat);
+    refreshStatsVisibility(card);
+  }
+
+  // কে কে রিঅ্যাকশন দিল — তালিকার মোডাল
+  async function openReactors(kind, id) {
+    var list = $("reactorsList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    $("reactorsModal").classList.remove("hidden");
+    try {
+      var rows;
+      if (kind === "post") {
+        var r1 = await sb.from("likes")
+          .select("type, created_at, profiles!likes_user_id_fkey ( id, name, username, avatar_url, verified )")
+          .eq("post_id", id).order("created_at", { ascending: false }).limit(200);
+        if (r1.error) throw r1.error;
+        rows = r1.data || [];
+      } else {
+        var r2 = await sb.from("comment_likes")
+          .select("type, created_at, profiles!comment_likes_user_id_fkey ( id, name, username, avatar_url, verified )")
+          .eq("comment_id", id).order("created_at", { ascending: false }).limit(200);
+        if (r2.error) throw r2.error;
+        rows = r2.data || [];
+      }
+      list.innerHTML = "";
+      if (!rows.length) {
+        list.innerHTML = '<div class="empty-note">No reactions yet.</div>';
+        return;
+      }
+      rows.forEach(function (x) {
+        var prof = x.profiles || { name: "User", username: "", avatar_url: null };
+        var row = el("button", "menu-user-row reactor-row");
+        row.innerHTML = avatarHTML(prof) +
+          '<span class="menu-user-meta"><b>' + nameHtml(prof) + "</b><small>@" + esc(prof.username || "") + "</small></span>" +
+          reactionSvg(x.type || "like", 24);
+        row.addEventListener("click", function () {
+          $("reactorsModal").classList.add("hidden");
+          navTo("profile", prof.id);
+        });
+        list.appendChild(row);
+      });
+    } catch (e) {
+      list.innerHTML = '<div class="empty-note">Could not load reactions.</div>';
+    }
+  }
+  $("reactorsCloseBtn").addEventListener("click", function () { $("reactorsModal").classList.add("hidden"); });
+  $("reactorsModal").addEventListener("click", function (ev) {
+    if (ev.target === this) this.classList.add("hidden");
+  });
+
+  // ---------------- ফটো লাইটবক্স ----------------
+  function openLightbox(url) {
+    if (!url) return;
+    $("lightboxImg").src = url;
+    $("lightbox").classList.remove("hidden");
+  }
+  function closeLightbox() {
+    $("lightbox").classList.add("hidden");
+    $("lightboxImg").src = "";
+  }
+  $("lightboxClose").addEventListener("click", function (ev) { ev.stopPropagation(); closeLightbox(); });
+  $("lightbox").addEventListener("click", function () { closeLightbox(); });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") {
+      closeLightbox();
+      closeStoryViewer();
+    }
+  });
+
+  // ---------------- পোস্ট এডিট ----------------
+  var editingPost = null; // { p, card }
+  function openEditPost(p, card) {
+    editingPost = { p: p, card: card };
+    $("editPostText").value = p.content || "";
+    $("editPostAudience").value = p.visibility || "public";
+    $("editPostModal").classList.remove("hidden");
+  }
+  function closeEditPost() {
+    editingPost = null;
+    $("editPostModal").classList.add("hidden");
+  }
+  $("editPostCloseBtn").addEventListener("click", closeEditPost);
+  $("editPostCancelBtn").addEventListener("click", closeEditPost);
+  $("editPostModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeEditPost();
+  });
+  $("editPostForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!editingPost) return;
+    var p = editingPost.p, card = editingPost.card;
+    var text = $("editPostText").value.trim();
+    var vis = $("editPostAudience").value;
+    var btn = $("editPostSaveBtn");
+    btn.disabled = true; btn.textContent = "Saving…";
+    (async function () {
+      try {
+        var r = await sb.from("posts")
+          .update({ content: text, visibility: vis, is_edited: true })
+          .eq("id", p.id).eq("user_id", state.me.id);
+        if (r.error) throw r.error;
+        p.content = text; p.visibility = vis; p.is_edited = true;
+        if (card) {
+          var body = card.querySelector("[data-post-content]");
+          if (body) body.textContent = text;
+          else if (text) {
+            // আগে টেক্সট ছিল না — হেডারের পর নতুন করে বসাই
+            var nb = el("div", "post-content", text);
+            nb.setAttribute("data-post-content", "");
+            var headEl = card.querySelector(".post-head");
+            if (headEl && headEl.nextSibling) card.insertBefore(nb, headEl.nextSibling);
+            else card.appendChild(nb);
+          }
+          var sub = card.querySelector("[data-post-sub]");
+          if (sub) sub.innerHTML = postSubHtml(p);
+        }
+        closeEditPost();
+        toast("Post updated", "success");
+      } catch (e) {
+        toast(errMsg(e), "error");
+      } finally {
+        btn.disabled = false; btn.textContent = "Save";
+      }
+    })();
+  });
+
+  // ---------------- শেয়ার (রিপোস্ট) ----------------
+  var sharingPost = null;
+  function openShare(p) {
+    sharingPost = p;
+    $("shareText").value = "";
+    $("shareAudience").value = "public";
+    $("sharePreview").innerHTML = sharedEmbedHtml(p);
+    $("shareModal").classList.remove("hidden");
+  }
+  function closeShare() {
+    sharingPost = null;
+    $("shareModal").classList.add("hidden");
+  }
+  $("shareCloseBtn").addEventListener("click", closeShare);
+  $("shareCancelBtn").addEventListener("click", closeShare);
+  $("shareModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeShare();
+  });
+  $("shareForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!sharingPost) return;
+    var orig = sharingPost;
+    var text = $("shareText").value.trim();
+    var vis = $("shareAudience").value;
+    var btn = $("shareSubmitBtn");
+    btn.disabled = true; btn.textContent = "Sharing…";
+    (async function () {
+      try {
+        var ins = await sb.from("posts").insert({
+          user_id: state.me.id, content: text, image_url: null,
+          shared_post_id: orig.id, visibility: vis,
+        });
+        if (ins.error) throw ins.error;
+        await notify(orig.user_id, "share", orig.id);
+        closeShare();
+        toast("Post shared to your timeline", "success");
+        if (state.page === "feed") loadFeed();
+        else if (state.page === "profile" && state.profileId === state.me.id) loadProfile(state.me.id);
+      } catch (e) {
+        toast(errMsg(e), "error");
+      } finally {
+        btn.disabled = false; btn.textContent = "Share now";
+      }
+    })();
+  });
+
+  // ---------------- রিপোর্ট ----------------
+  var reportingPost = null;
+  function openReport(p) {
+    reportingPost = p;
+    $("reportModal").classList.remove("hidden");
+  }
+  function closeReport() {
+    reportingPost = null;
+    $("reportModal").classList.add("hidden");
+  }
+  $("reportCloseBtn").addEventListener("click", closeReport);
+  $("reportCancelBtn").addEventListener("click", closeReport);
+  $("reportModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeReport();
+  });
+  $("reportForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (!reportingPost) return;
+    var sel = document.querySelector('input[name="reportReason"]:checked');
+    var reason = sel ? sel.value : "Other";
+    var postId = reportingPost.id;
+    var btn = $("reportSubmitBtn");
+    btn.disabled = true; btn.textContent = "Sending…";
+    (async function () {
+      try {
+        var r = await sb.from("reports").insert({
+          reporter_id: state.me.id, post_id: postId, reason: reason,
+        });
+        if (r.error) throw r.error;
+        closeReport();
+        toast("Thanks — your report has been received.", "success");
+      } catch (e) {
+        toast(errMsg(e), "error");
+      } finally {
+        btn.disabled = false; btn.textContent = "Submit report";
+      }
+    })();
+  });
+
   function sharePost(postId) {
     var link = location.origin + location.pathname + "#post/" + postId;
     function done() { toast("Post link copied", "success"); }
@@ -987,29 +1966,6 @@
     document.body.appendChild(ta); ta.select();
     try { document.execCommand("copy"); } catch (e) { /* উপেক্ষা */ }
     ta.remove();
-  }
-
-  async function toggleLike(p, btn, likeStat) {
-    btn.disabled = true;
-    try {
-      if (p.likedByMe) {
-        var d = await sb.from("likes").delete().eq("post_id", p.id).eq("user_id", state.me.id);
-        if (d.error) throw d.error;
-        p.likedByMe = false; p.likeCount--;
-      } else {
-        var i = await sb.from("likes").insert({ post_id: p.id, user_id: state.me.id });
-        if (i.error) throw i.error;
-        p.likedByMe = true; p.likeCount++;
-        await notify(p.user_id, "like", p.id);
-      }
-      btn.classList.toggle("liked", p.likedByMe);
-      paintLikeStat(p, likeStat);
-      refreshStatsVisibility(btn.closest(".post-card"));
-    } catch (e) {
-      toast(errMsg(e), "error");
-    } finally {
-      btn.disabled = false;
-    }
   }
 
   async function deletePost(postId, card) {
@@ -1079,8 +2035,8 @@
         if (pr.error) throw pr.error;
         var byId = {};
         (pr.data || []).forEach(function (x) { byId[x.id] = normalizePost(x); });
-        posts = order.map(function (id) { return byId[id]; })
-          .filter(function (p) { return p && !isBlockedEither(p.user_id); });
+        posts = await enrichPosts(order.map(function (id) { return byId[id]; })
+          .filter(function (p) { return p && canViewPost(p); }));
       }
       wrap.innerHTML = "";
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
@@ -1136,17 +2092,50 @@
     area.innerHTML = '<div class="loading-row">Loading comments…</div>';
     try {
       var r = await sb.from("comments")
-        .select("id, content, created_at, user_id, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .select("id, content, created_at, user_id, parent_id, is_edited, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("post_id", postId).order("created_at", { ascending: true });
       if (r.error) throw r.error;
+      var rows = r.data || [];
+      // কমেন্ট রিঅ্যাকশন জুড়ে দিই
+      var ids = rows.map(function (c) { return c.id; });
+      var likeMap = {};
+      if (ids.length) {
+        try {
+          var lr = await sb.from("comment_likes").select("comment_id, user_id, type").in("comment_id", ids);
+          (lr.data || []).forEach(function (x) {
+            var m = likeMap[x.comment_id] || (likeMap[x.comment_id] = { counts: {}, total: 0, mine: null });
+            m.counts[x.type || "like"] = (m.counts[x.type || "like"] || 0) + 1;
+            m.total++;
+            if (x.user_id === state.me.id) m.mine = x.type || "like";
+          });
+        } catch (e) { /* রিঅ্যাকশন ঐচ্ছিক */ }
+      }
+      rows.forEach(function (c) {
+        var m = likeMap[c.id];
+        c.reactionCounts = m ? m.counts : {};
+        c.reactionTotal = m ? m.total : 0;
+        c.myReaction = m ? m.mine : null;
+      });
+      var postAuthorId = card && card._post ? card._post.user_id : null;
       area.innerHTML = "";
-      (r.data || []).forEach(function (c) { area.appendChild(commentRow(c, postId, area, card)); });
-      area.appendChild(commentForm(postId, area, card));
-      var cnt = card.querySelector("[data-comment-count]");
-      if (cnt) {
-        var nC = (r.data || []).length;
-        cnt.textContent = nC + (nC === 1 ? " comment" : " comments");
-        cnt.classList.toggle("hidden", nC === 0);
+      var byId = {};
+      rows.forEach(function (c) { byId[c.id] = c; });
+      var form = commentForm(postId, area, card, postAuthorId);
+      rows.forEach(function (c) {
+        if (c.parent_id && byId[c.parent_id]) return; // রিপ্লাই বাবার নিচে যাবে
+        area.appendChild(commentRow(c, postId, area, card, postAuthorId, form, false));
+        var reps = rows.filter(function (x) { return x.parent_id === c.id; });
+        if (reps.length) {
+          var nest = el("div", "comment-replies");
+          reps.forEach(function (rc) { nest.appendChild(commentRow(rc, postId, area, card, postAuthorId, form, true)); });
+          area.appendChild(nest);
+        }
+      });
+      area.appendChild(form);
+      if (card && card._post) {
+        card._post.commentCount = rows.length;
+        var cnt = card.querySelector("[data-counts]");
+        if (cnt) paintCounts(card._post, cnt);
         refreshStatsVisibility(card);
       }
     } catch (e) {
@@ -1154,48 +2143,234 @@
     }
   }
 
-  function commentRow(c, postId, area, card) {
-    var row = el("div", "comment-row");
+  // কমেন্টে আমার রিঅ্যাকশন সেট/বদল/তুলে নিই
+  async function setCommentReaction(c, newType, postId, badgeBtn, reactBtn) {
+    var prevType = c.myReaction;
+    if (prevType === newType) return;
+    if (prevType) { c.reactionCounts[prevType]--; c.reactionTotal--; }
+    if (newType) { c.reactionCounts[newType] = (c.reactionCounts[newType] || 0) + 1; c.reactionTotal++; }
+    c.myReaction = newType;
+    paintCommentReaction(c, badgeBtn, reactBtn);
+    try {
+      if (newType) {
+        var up = await sb.from("comment_likes").upsert(
+          { user_id: state.me.id, comment_id: c.id, type: newType },
+          { onConflict: "user_id,comment_id" }
+        );
+        if (up.error) throw up.error;
+        if (!prevType) await notify(c.user_id, "like", postId, "comment:" + newType);
+      } else {
+        var d = await sb.from("comment_likes").delete().eq("comment_id", c.id).eq("user_id", state.me.id);
+        if (d.error) throw d.error;
+      }
+    } catch (e) {
+      if (newType) { c.reactionCounts[newType]--; c.reactionTotal--; }
+      if (prevType) { c.reactionCounts[prevType] = (c.reactionCounts[prevType] || 0) + 1; c.reactionTotal++; }
+      c.myReaction = prevType;
+      paintCommentReaction(c, badgeBtn, reactBtn);
+      toast(errMsg(e), "error");
+    }
+  }
+  function paintCommentReaction(c, badgeBtn, reactBtn) {
+    if (badgeBtn) {
+      badgeBtn.innerHTML = reactionSummaryHtml(c.reactionCounts, c.reactionTotal);
+      badgeBtn.classList.toggle("hidden", c.reactionTotal === 0);
+    }
+    if (reactBtn) {
+      if (c.myReaction) {
+        var m = reactionMeta(c.myReaction);
+        reactBtn.innerHTML = reactionSvg(c.myReaction, 14) + "<span>" + m.label + "</span>";
+        reactBtn.style.color = m.color;
+      } else {
+        reactBtn.innerHTML = "<span>Like</span>";
+        reactBtn.style.color = "";
+      }
+    }
+  }
+
+  function commentRow(c, postId, area, card, postAuthorId, form, isReply) {
+    var row = el("div", "comment-row" + (isReply ? " reply" : ""));
     var author = c.profiles || { name: "User" };
     var av = el("span");
     av.innerHTML = avatarHTML(author);
     av.style.cursor = "pointer";
     av.addEventListener("click", function () { navTo("profile", c.user_id); });
     row.appendChild(av);
+
+    var main = el("div", "comment-main");
+    var wrap = el("div", "comment-bubble-wrap");
     var bubble = el("div", "comment-bubble");
-    var html = '<div class="c-name">' + nameHtml(author) + '</div><div class="c-text">' + esc(c.content) + "</div>" +
-      '<div class="comment-meta">' + esc(timeAgo(c.created_at));
-    if (c.user_id === state.me.id) html += ' · <button class="comment-del" type="button">Delete</button>';
-    html += "</div>";
-    bubble.innerHTML = html;
-    var del = bubble.querySelector(".comment-del");
-    if (del) del.addEventListener("click", async function () {
-      var d = await sb.from("comments").delete().eq("id", c.id).eq("user_id", state.me.id);
-      if (d.error) { toast(errMsg(d.error), "error"); return; }
-      loadComments(postId, area, card);
+    bubble.innerHTML = '<div class="c-name">' + nameHtml(author) + '</div>' +
+      '<div class="c-text" data-c-text>' + esc(c.content) + "</div>";
+    wrap.appendChild(bubble);
+    var badge = el("button", "c-react-badge");
+    badge.type = "button";
+    badge.innerHTML = reactionSummaryHtml(c.reactionCounts, c.reactionTotal);
+    badge.classList.toggle("hidden", c.reactionTotal === 0);
+    badge.addEventListener("click", function () { openReactors("comment", c.id); });
+    wrap.appendChild(badge);
+    main.appendChild(wrap);
+
+    var actions = el("div", "comment-actions");
+    var reactBtn = el("button", "c-act-btn");
+    reactBtn.type = "button";
+    paintCommentReaction(c, null, reactBtn);
+    attachReactionPress(reactBtn, {
+      onToggle: function () { setCommentReaction(c, c.myReaction ? null : "like", postId, badge, reactBtn); },
+      onPick: function (type) { setCommentReaction(c, type, postId, badge, reactBtn); },
     });
-    row.appendChild(bubble);
+    actions.appendChild(reactBtn);
+    var replyBtn = el("button", "c-act-btn", "Reply");
+    replyBtn.type = "button";
+    replyBtn.addEventListener("click", function () { setReplyTarget(form, c); });
+    actions.appendChild(replyBtn);
+    var meta = el("span", null, timeAgo(c.created_at));
+    actions.appendChild(meta);
+    if (c.is_edited) actions.appendChild(el("span", "edited-mark", "· Edited"));
+
+    var mine = c.user_id === state.me.id;
+    var canDelete = mine || (postAuthorId && postAuthorId === state.me.id);
+    if (mine || canDelete) {
+      var menu = el("span", "comment-menu");
+      var menuBtn = el("button", "comment-menu-btn");
+      menuBtn.type = "button";
+      menuBtn.innerHTML = icon("dots", 16);
+      var menuList = el("div", "post-menu-list hidden");
+      if (mine) {
+        var editItem = el("button");
+        editItem.innerHTML = icon("edit", 16) + " Edit";
+        editItem.addEventListener("click", function () {
+          menuList.classList.add("hidden");
+          startCommentEdit(c, bubble, postId, area, card);
+        });
+        menuList.appendChild(editItem);
+      }
+      if (canDelete) {
+        var delItem = el("button", "danger");
+        delItem.innerHTML = icon("trash", 16) + " Delete";
+        delItem.addEventListener("click", async function () {
+          menuList.classList.add("hidden");
+          if (!confirm("Delete this comment? Replies to it will also be removed.")) return;
+          var d = await sb.from("comments").delete().eq("id", c.id);
+          if (d.error) { toast(errMsg(d.error), "error"); return; }
+          loadComments(postId, area, card);
+        });
+        menuList.appendChild(delItem);
+      }
+      menuBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        document.querySelectorAll(".post-menu-list").forEach(function (m) { if (m !== menuList) m.classList.add("hidden"); });
+        menuList.classList.toggle("hidden");
+      });
+      menu.appendChild(menuBtn); menu.appendChild(menuList);
+      actions.appendChild(menu);
+    }
+    main.appendChild(actions);
+    row.appendChild(main);
     return row;
   }
 
-  function commentForm(postId, area, card) {
+  // কমেন্ট ইনলাইন এডিট: বাবল বদলে টেক্সট এরিয়া
+  function startCommentEdit(c, bubble, postId, area, card) {
+    if (bubble.querySelector("textarea")) return;
+    var textEl = bubble.querySelector("[data-c-text]");
+    var old = c.content;
+    bubble.innerHTML = "";
+    var ta = el("textarea", "comment-edit-input");
+    ta.value = old; ta.maxLength = 500;
+    bubble.appendChild(ta);
+    var acts = el("div", "comment-edit-actions");
+    var cancel = el("button", "btn btn-light", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", function () { loadComments(postId, area, card); });
+    var save = el("button", "btn btn-primary", "Save");
+    save.type = "button";
+    save.addEventListener("click", async function () {
+      var text = ta.value.trim();
+      if (!text) { toast("Comment can't be empty", "error"); return; }
+      save.disabled = true;
+      try {
+        var r = await sb.from("comments").update({ content: text, is_edited: true })
+          .eq("id", c.id).eq("user_id", state.me.id);
+        if (r.error) throw r.error;
+        c.content = text; c.is_edited = true;
+        loadComments(postId, area, card);
+      } catch (e) {
+        toast(errMsg(e), "error");
+        save.disabled = false;
+      }
+    });
+    acts.appendChild(cancel); acts.appendChild(save);
+    bubble.appendChild(acts);
+    ta.focus();
+  }
+
+  // রিপ্লাই টার্গেট সেট করি — ফর্মে চিপ দেখায়
+  function setReplyTarget(form, c) {
+    if (!form) return;
+    form.dataset.parentId = c.id;
+    form.dataset.parentUserId = c.user_id;
+    var chip = form.querySelector("[data-reply-chip]");
+    var input = form.querySelector("input");
+    if (chip) {
+      var txt = chip.querySelector("[data-reply-text]");
+      if (txt) txt.innerHTML = "Replying to <b>" + esc((c.profiles || {}).name || "User") + "</b>";
+      chip.classList.remove("hidden");
+    }
+    if (input) {
+      input.placeholder = "Write a reply…";
+      input.focus();
+    }
+  }
+  function clearReplyTarget(form) {
+    if (!form) return;
+    delete form.dataset.parentId;
+    delete form.dataset.parentUserId;
+    var chip = form.querySelector("[data-reply-chip]");
+    var input = form.querySelector("input");
+    if (chip) chip.classList.add("hidden");
+    if (input) input.placeholder = "Write a comment…";
+  }
+
+  function commentForm(postId, area, card, postAuthorId) {
+    var wrap = el("div");
+    var chip = el("div", "reply-chip hidden");
+    chip.setAttribute("data-reply-chip", "");
+    var chipText = el("span");
+    chipText.setAttribute("data-reply-text", "");
+    chip.appendChild(chipText);
+    var chipCancel = el("button");
+    chipCancel.type = "button";
+    chipCancel.innerHTML = icon("close", 12);
+    chipCancel.title = "Cancel reply";
     var form = el("form", "comment-form");
+    chipCancel.addEventListener("click", function () { clearReplyTarget(wrap); });
+    chip.appendChild(chipCancel);
+    wrap.appendChild(chip);
     var av = el("span"); av.innerHTML = avatarHTML(state.me);
     var input = el("input");
     input.type = "text"; input.placeholder = "Write a comment…"; input.maxLength = 500;
     var btn = el("button", "btn btn-primary", "Send");
     btn.type = "submit";
     form.appendChild(av); form.appendChild(input); form.appendChild(btn);
+    wrap.appendChild(form);
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       var text = input.value.trim();
       if (!text) return;
       btn.disabled = true;
       try {
-        var ins = await sb.from("comments").insert({ post_id: postId, user_id: state.me.id, content: text });
+        var parentId = wrap.dataset.parentId || null;
+        var parentUserId = wrap.dataset.parentUserId || null;
+        var row = { post_id: postId, user_id: state.me.id, content: text };
+        if (parentId) row.parent_id = parentId;
+        var ins = await sb.from("comments").insert(row);
         if (ins.error) throw ins.error;
-        var postOwner = await sb.from("posts").select("user_id").eq("id", postId).maybeSingle();
-        if (postOwner.data) await notify(postOwner.data.user_id, "comment", postId);
+        if (postAuthorId) await notify(postAuthorId, "comment", postId);
+        if (parentUserId && parentUserId !== postAuthorId) {
+          await notify(parentUserId, "comment", postId);
+        }
+        clearReplyTarget(wrap);
         loadComments(postId, area, card);
       } catch (e) {
         toast(errMsg(e), "error");
@@ -1203,7 +2378,7 @@
         btn.disabled = false;
       }
     });
-    return form;
+    return wrap;
   }
 
   // ---------------- কম্পোজার ----------------
@@ -1232,7 +2407,10 @@
     try {
       var imageUrl = null;
       if (file) imageUrl = await uploadImage(file, "post");
-      var ins = await sb.from("posts").insert({ user_id: state.me.id, content: text, image_url: imageUrl });
+      var ins = await sb.from("posts").insert({
+        user_id: state.me.id, content: text, image_url: imageUrl,
+        visibility: $("composerAudience").value || "public",
+      });
       if (ins.error) throw ins.error;
       $("composerText").value = "";
       state.composerImageFile = null;
@@ -1269,13 +2447,15 @@
       renderIntro(p);
       var mine = p.id === state.me.id;
       $("editProfileBtn").classList.toggle("hidden", !mine);
+      $("profCoverCam").classList.toggle("hidden", !mine);
+      $("profAvatarCam").classList.toggle("hidden", !mine);
       renderProfileActions(p);
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       state.profileTab = "posts";
       renderProfileTab();
       await loadProfileCounts(userId);
       loadProfileFriends(userId);
-      var posts = await fetchPosts([userId], 50);
+      var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
       var wrap = $("profilePosts");
       wrap.innerHTML = "";
       posts.forEach(function (post) { wrap.appendChild(postCard(post)); });
@@ -1317,7 +2497,7 @@
       var img = el("img");
       img.src = p.image_url; img.alt = "Photo"; img.loading = "lazy";
       item.appendChild(img);
-      item.addEventListener("click", function () { navTo("post", p.id); });
+      item.addEventListener("click", function () { openLightbox(p.image_url); });
       grid.appendChild(item);
     });
     $("profilePhotosEmpty").classList.toggle("hidden", photos.length > 0);
@@ -1337,6 +2517,7 @@
       var href = /^https?:\/\//i.test(w) ? w : "https://" + w;
       row("link", '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>");
     }
+    if (p.dob) row("calendar", "Born <b>" + esc(fmtFullDate(p.dob)) + "</b>");
     $("introCard").classList.toggle("hidden", rows.length === 0);
     $("introList").innerHTML = rows.map(function (x) {
       return '<div class="intro-row">' + x + "</div>";
@@ -1472,6 +2653,8 @@
     $("editEducation").value = state.me.education || "";
     $("editWebsite").value = state.me.website || "";
     $("editNote").value = state.me.status_note || "";
+    $("editDob").value = state.me.dob ? String(state.me.dob).slice(0, 10) : "";
+    $("editGender").value = state.me.gender || "";
     $("editAvatarFile").value = "";
     $("editCoverFile").value = "";
     $("editModal").classList.remove("hidden");
@@ -1495,6 +2678,8 @@
         education: $("editEducation").value.trim() || null,
         website: $("editWebsite").value.trim() || null,
         status_note: $("editNote").value.trim() || null,
+        dob: $("editDob").value || null,
+        gender: $("editGender").value || null,
       };
       var avFile = $("editAvatarFile").files[0];
       var cvFile = $("editCoverFile").files[0];
@@ -1514,6 +2699,42 @@
     }
   });
 
+  // প্রোফাইলে ক্যামেরা বাটন — দ্রুত অ্যাভাটার/কভার বদল (নিজের প্রোফাইলে)
+  $("profAvatarCam").addEventListener("click", function () { $("avatarQuickFile").click(); });
+  $("profCoverCam").addEventListener("click", function () { $("coverQuickFile").click(); });
+  $("avatarQuickFile").addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    try {
+      var url = await uploadImage(f, "avatar");
+      var up = await sb.from("profiles").update({ avatar_url: url }).eq("id", state.me.id).select().single();
+      if (up.error) throw up.error;
+      state.me = up.data;
+      paintMe();
+      toast("Profile photo updated", "success");
+      loadProfile(state.me.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  });
+  $("coverQuickFile").addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    try {
+      var url = await uploadImage(f, "cover");
+      var up = await sb.from("profiles").update({ cover_url: url }).eq("id", state.me.id).select().single();
+      if (up.error) throw up.error;
+      state.me = up.data;
+      paintMe();
+      toast("Cover photo updated", "success");
+      loadProfile(state.me.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  });
+
   // ---------------- মানুষ (ট্যাব: সবাই / অনুরোধ / বন্ধুরা / পরামর্শ) ----------------
   function paintPeopleTabs() {
     document.querySelectorAll("#peopleTabs .tab-btn").forEach(function (b) {
@@ -1525,8 +2746,7 @@
   }
   document.querySelectorAll("#peopleTabs .tab-btn").forEach(function (b) {
     b.addEventListener("click", function () {
-      state.peopleTab = b.getAttribute("data-ptab");
-      loadPeople($("peopleSearch").value.trim());
+      navTo("people", b.getAttribute("data-ptab"));
     });
   });
   async function countOnlineFriends() {
@@ -1563,7 +2783,26 @@
       var rows = (r.data || []).filter(function (p) { return !isBlockedEither(p.id); });
       list.innerHTML = "";
       rows.forEach(function (p) { list.appendChild(personRow(p)); });
-      $("peopleEmpty").classList.toggle("hidden", rows.length > 0);
+      var postCount = 0;
+      if (query) {
+        // খোঁজা শব্দে মিলে এমন পোস্টও দেখাই (visibility মেনে)
+        try {
+          var pr = await sb.from("posts").select(POST_SELECT)
+            .ilike("content", "%" + query + "%")
+            .order("created_at", { ascending: false }).limit(20);
+          if (!pr.error) {
+            var found = (await enrichPosts((pr.data || []).map(normalizePost)))
+              .filter(function (p) { return canViewPost(p); });
+            postCount = found.length;
+            if (found.length) {
+              var title = el("h3", "search-section-title", "Posts");
+              list.appendChild(title);
+              found.forEach(function (p) { list.appendChild(postCard(p)); });
+            }
+          }
+        } catch (e) { /* পোস্ট খোঁজা ঐচ্ছিক */ }
+      }
+      $("peopleEmpty").classList.toggle("hidden", rows.length > 0 || postCount > 0);
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load: " + errMsg(e), "error");
@@ -1751,7 +2990,24 @@
     follow: "started following you",
     friend_request: "sent you a friend request",
     friend_accept: "accepted your friend request",
+    share: "shared your post",
   };
+  // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
+  function notifText(n) {
+    if (n.type === "like") {
+      var d = n.detail || "";
+      if (d.indexOf("comment:") === 0) {
+        var ct = d.slice("comment:".length);
+        if (ct === "like" || !ct) return "liked your comment";
+        if (ct === "love") return "loved your comment";
+        return "gave a " + reactionMeta(ct).label + " reaction to your comment";
+      }
+      if (!d || d === "like") return "liked your post";
+      if (d === "love") return "loved your post";
+      return "gave a " + reactionMeta(d).label + " reaction to your post";
+    }
+    return NOTIF_TEXT[n.type] || "activity";
+  }
   async function loadNotifications() {
     var list = $("notifList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -1765,7 +3021,7 @@
         var actor = n.profiles || { name: "Someone" };
         var row = el("div", "notif-row" + (n.is_read ? "" : " unread"));
         row.innerHTML = avatarHTML(actor) +
-          '<span class="notif-text"><b>' + nameHtml(actor) + "</b> " + esc(NOTIF_TEXT[n.type] || "activity") +
+          '<span class="notif-text"><b>' + nameHtml(actor) + "</b> " + esc(notifText(n)) +
           '<br><span class="notif-time">' + esc(timeAgo(n.created_at)) + "</span></span>";
         row.addEventListener("click", function (ev) {
           if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
@@ -1853,7 +3109,7 @@
         row.innerHTML = avatarWithDot(p) +
           '<span class="conv-info"><span class="conv-name">' + nameHtml(p) + "</span><br>" +
           '<span class="conv-last' + (c.unread ? " unread" : "") + '">' +
-          (c.last.sender_id === state.me.id ? "You: " : "") + esc(c.last.content) + "</span></span>" +
+          (c.last.sender_id === state.me.id ? "You: " : "") + lastPreviewHtml(c.last) + "</span></span>" +
           (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
         row.addEventListener("click", function () { openChatWith(p); });
         list.appendChild(row);
@@ -1865,13 +3121,21 @@
     }
   }
 
-  function openChatWith(profile) {
+  // কথোপকথন তালিকায় শেষ মেসেজের প্রিভিউ — শুধু ছবি হলে ছবি-আইকন + "Photo"
+  function lastPreviewHtml(m) {
+    if (m.image_url && !(m.content || "").trim()) {
+      return icon("photo", 13) + " Photo";
+    }
+    return esc(m.content || "");
+  }
+
+  function openChatWith(profile, skipRoute) {
     if (isBlockedEither(profile.id)) {
       toast("You can't message this person", "error");
       return;
     }
     state.chatPeer = profile;
-    navTo("messages");
+    navTo("messages", undefined, true);
     $("chatPlaceholder").classList.add("hidden");
     $("chatWindowCol").classList.remove("hidden");
     $("chatListCol").classList.add("mobile-hidden");
@@ -1883,14 +3147,19 @@
     loadChatMessages(true);
     startChatLive();
     loadConversations();
+    if (!skipRoute) pushRoute("messages/" + profile.id);
   }
-  $("chatBackBtn").addEventListener("click", function () {
+  function closeChatView() {
     $("chatWindowCol").classList.add("hidden");
     $("chatPlaceholder").classList.remove("hidden");
     $("chatListCol").classList.remove("mobile-hidden");
     stopChat();
     state.chatPeer = null;
     loadConversations();
+  }
+  $("chatBackBtn").addEventListener("click", function () {
+    closeChatView();
+    pushRoute("messages");
   });
 
   var lastChatIds = "";
@@ -1923,9 +3192,43 @@
           row.appendChild(av);
         }
         var bubble = el("div", "msg-bubble");
-        bubble.innerHTML = esc(m.content) + '<div class="msg-time">' + esc(clockTime(m.created_at)) +
+        var inner = "";
+        if (m.image_url) {
+          inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
+        }
+        if ((m.content || "").trim()) inner += "<div>" + esc(m.content) + "</div>";
+        inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
           (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
+        bubble.innerHTML = inner;
+        var msgImg = bubble.querySelector(".msg-image");
+        if (msgImg) msgImg.addEventListener("click", function () { openLightbox(m.image_url); });
         row.appendChild(bubble);
+        if (mineMsg) {
+          var menu = el("span", "msg-menu");
+          var menuBtn = el("button", "msg-menu-btn");
+          menuBtn.type = "button";
+          menuBtn.title = "Message options";
+          menuBtn.innerHTML = icon("dots", 16);
+          var menuList = el("div", "post-menu-list hidden");
+          var delItem = el("button", "danger");
+          delItem.innerHTML = icon("trash", 16) + " Delete";
+          delItem.addEventListener("click", async function () {
+            menuList.classList.add("hidden");
+            var d = await sb.from("messages").delete().eq("id", m.id).eq("sender_id", state.me.id);
+            if (d.error) { toast(errMsg(d.error), "error"); return; }
+            lastChatIds = "";
+            loadChatMessages(true);
+            loadConversations();
+          });
+          menuList.appendChild(delItem);
+          menuBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            document.querySelectorAll(".post-menu-list").forEach(function (x) { if (x !== menuList) x.classList.add("hidden"); });
+            menuList.classList.toggle("hidden");
+          });
+          menu.appendChild(menuBtn); menu.appendChild(menuList);
+          row.appendChild(menu);
+        }
         wrap.appendChild(row);
       });
       if (scrollAlways || nearBottom) wrap.scrollTop = wrap.scrollHeight;
@@ -1993,6 +3296,28 @@
     } catch (e) {
       input.value = text;
       toast("Couldn't send message: " + errMsg(e), "error");
+    }
+  });
+
+  // চ্যাটে ছবি পাঠানো (লেখাসহ বা লেখা ছাড়া)
+  $("chatFile").addEventListener("change", async function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f || !state.chatPeer) return;
+    var text = $("chatInput").value.trim();
+    try {
+      var url = await uploadImageTo(f, "chat");
+      var ins = await sb.from("messages").insert({
+        sender_id: state.me.id, receiver_id: state.chatPeer.id,
+        content: text, image_url: url,
+      });
+      if (ins.error) throw ins.error;
+      $("chatInput").value = "";
+      lastChatIds = "";
+      loadChatMessages(true);
+      loadConversations();
+    } catch (e) {
+      toast("Couldn't send photo: " + errMsg(e), "error");
     }
   });
 
@@ -2168,6 +3493,8 @@
       var href = /^https?:\/\//i.test(w) ? w : "https://" + w;
       wEl.innerHTML = '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>";
     } else wEl.textContent = "—";
+    $("accDob").textContent = p.dob ? fmtFullDate(p.dob) : "—";
+    $("accGender").textContent = p.gender || "—";
     $("accJoined").textContent = bnDate(p.created_at);
   }
   $("accEditBtn").addEventListener("click", function () { openEditModal(); });
@@ -2254,7 +3581,7 @@
         var img = el("img");
         img.src = p.image_url; img.alt = "My photo"; img.loading = "lazy";
         item.appendChild(img);
-        item.addEventListener("click", function () { navTo("post", p.id); });
+        item.addEventListener("click", function () { openLightbox(p.image_url); });
         grid.appendChild(item);
       });
       $("galleryEmpty").classList.toggle("hidden", rows.length > 0);
@@ -2265,21 +3592,22 @@
   }
 
   // ---------------- শুরু ----------------
-  function checkHash() {
-    var m = location.hash.match(/^#post\/(.+)$/);
-    return m ? m[1] : null;
-  }
   (async function init() {
     try {
       var res = await sb.auth.getSession();
       var session = res.data && res.data.session;
       if (session && session.user) {
-        await enterApp(session.user);
-        var postId = checkHash();
-        if (postId) navTo("post", postId);
+        await enterApp(session.user); // enterApp ঠিকানা বারের রাউট নিজেই প্রয়োগ করে
       } else {
         $("bootLoader").classList.add("hidden");
-        $("authView").classList.remove("hidden");
+        var r = parseHashRoute();
+        if (r && r.page === "legal") {
+          lastRoute = currentHashRoute();
+          showGuestLegal(r.param);
+        } else {
+          if (r) pendingRoute = r; // লগইনের পর এই ভিউতেই যাবে
+          $("authView").classList.remove("hidden");
+        }
       }
     } catch (e) {
       $("bootLoader").classList.add("hidden");
@@ -2287,9 +3615,4 @@
       if (configured) toast("Connection problem: " + errMsg(e), "error");
     }
   })();
-
-  window.addEventListener("hashchange", function () {
-    var postId = checkHash();
-    if (postId && state.me) navTo("post", postId);
-  });
 })();

@@ -26,33 +26,56 @@ create table if not exists public.profiles (
   last_seen   timestamptz,
   show_active boolean not null default true,
   verified    boolean not null default false,
+  dob         date,
+  gender      text,
   created_at  timestamptz not null default now()
 );
 
 -- পোস্ট
 create table if not exists public.posts (
-  id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references public.profiles (id) on delete cascade,
-  content     text not null default '',
-  image_url   text,
-  created_at  timestamptz not null default now()
+  id             uuid primary key default gen_random_uuid(),
+  user_id        uuid not null references public.profiles (id) on delete cascade,
+  content        text not null default '',
+  image_url      text,
+  visibility     text not null default 'public'
+                 constraint posts_visibility_check
+                 check (visibility in ('public', 'friends', 'only_me')),
+  shared_post_id uuid references public.posts (id) on delete set null,
+  is_edited      boolean not null default false,
+  created_at     timestamptz not null default now()
 );
 
--- লাইক (একজন এক পোস্টে একবারই)
+-- লাইক / রিঅ্যাকশন (একজন এক পোস্টে একবারই; type = রিঅ্যাকশনের ধরন)
 create table if not exists public.likes (
   post_id     uuid not null references public.posts (id) on delete cascade,
   user_id     uuid not null references public.profiles (id) on delete cascade,
+  type        text not null default 'like'
+              constraint likes_type_check
+              check (type in ('like', 'love', 'haha', 'wow', 'sad', 'angry')),
   created_at  timestamptz not null default now(),
   primary key (post_id, user_id)
 );
 
--- মন্তব্য
+-- মন্তব্য (parent_id থাকলে রিপ্লাই)
 create table if not exists public.comments (
   id          uuid primary key default gen_random_uuid(),
   post_id     uuid not null references public.posts (id) on delete cascade,
   user_id     uuid not null references public.profiles (id) on delete cascade,
   content     text not null,
+  parent_id   uuid references public.comments (id) on delete cascade,
+  is_edited   boolean not null default false,
   created_at  timestamptz not null default now()
+);
+
+-- কমেন্টের রিঅ্যাকশন
+create table if not exists public.comment_likes (
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  comment_id  uuid not null references public.comments (id) on delete cascade,
+  type        text not null default 'like'
+              constraint comment_likes_type_check
+              check (type in ('like', 'love', 'haha', 'wow', 'sad', 'angry')),
+  created_at  timestamptz not null default now(),
+  primary key (user_id, comment_id)
 );
 
 -- ফলো (follower → following)
@@ -64,23 +87,25 @@ create table if not exists public.follows (
   constraint follows_no_self check (follower_id <> following_id)
 );
 
--- নোটিফিকেশন (like / comment / follow ইভেন্ট)
+-- নোটিফিকেশন (like / comment / follow / friend / share ইভেন্ট)
 create table if not exists public.notifications (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles (id) on delete cascade, -- যার কাছে যাবে
   actor_id    uuid not null references public.profiles (id) on delete cascade, -- যে কাজটি করেছে
-  type        text not null check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept')),
+  type        text not null check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share')),
   post_id     uuid references public.posts (id) on delete cascade,
+  detail      text,
   is_read     boolean not null default false,
   created_at  timestamptz not null default now()
 );
 
--- ১-১ মেসেজ
+-- ১-১ মেসেজ (ছবিসহ পাঠানো যায় — image_url)
 create table if not exists public.messages (
   id          uuid primary key default gen_random_uuid(),
   sender_id   uuid not null references public.profiles (id) on delete cascade,
   receiver_id uuid not null references public.profiles (id) on delete cascade,
   content     text not null,
+  image_url   text,
   is_read     boolean not null default false,
   created_at  timestamptz not null default now(),
   constraint messages_no_self check (sender_id <> receiver_id)
@@ -114,6 +139,31 @@ create table if not exists public.blocks (
   constraint blocks_no_self check (blocker_id <> blocked_id)
 );
 
+-- স্টোরি (২৪ ঘণ্টা থাকে)
+create table if not exists public.stories (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  image_url   text not null,
+  created_at  timestamptz not null default now()
+);
+
+-- স্টোরি কে দেখেছে
+create table if not exists public.story_views (
+  story_id    uuid not null references public.stories (id) on delete cascade,
+  viewer_id   uuid not null references public.profiles (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (story_id, viewer_id)
+);
+
+-- পোস্ট রিপোর্ট
+create table if not exists public.reports (
+  id          uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles (id) on delete cascade,
+  post_id     uuid not null references public.posts (id) on delete cascade,
+  reason      text not null,
+  created_at  timestamptz not null default now()
+);
+
 -- v2: পুরনো ডাটাবেসে schema.sql আবার চালালে নতুন কলামগুলো যোগ হবে
 alter table public.profiles add column if not exists city        text;
 alter table public.profiles add column if not exists work        text;
@@ -123,6 +173,64 @@ alter table public.profiles add column if not exists status_note text;
 alter table public.profiles add column if not exists last_seen   timestamptz;
 alter table public.profiles add column if not exists show_active boolean not null default true;
 alter table public.profiles add column if not exists verified    boolean not null default false;
+
+-- v3: পুরনো ডাটাবেসে schema.sql আবার চালালে v3 কলাম/কনস্ট্রেইন্ট যোগ হবে
+alter table public.profiles add column if not exists dob    date;
+alter table public.profiles add column if not exists gender text;
+alter table public.likes    add column if not exists type   text not null default 'like';
+alter table public.comments add column if not exists parent_id uuid references public.comments (id) on delete cascade;
+alter table public.comments add column if not exists is_edited boolean not null default false;
+alter table public.posts    add column if not exists visibility text not null default 'public';
+alter table public.posts    add column if not exists shared_post_id uuid references public.posts (id) on delete set null;
+alter table public.posts    add column if not exists is_edited boolean not null default false;
+alter table public.messages add column if not exists image_url text;
+alter table public.notifications add column if not exists detail text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'likes_type_check'
+      and conrelid = 'public.likes'::regclass
+  ) then
+    alter table public.likes
+      add constraint likes_type_check
+      check (type in ('like', 'love', 'haha', 'wow', 'sad', 'angry'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'posts_visibility_check'
+      and conrelid = 'public.posts'::regclass
+  ) then
+    alter table public.posts
+      add constraint posts_visibility_check
+      check (visibility in ('public', 'friends', 'only_me'));
+  end if;
+end $$;
+
+-- নোটিফিকেশনের type চেকে 'share' না থাকলে পুরনো চেক ফেলে নতুনটি বসাই
+do $$
+declare c text;
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.notifications'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%type%'
+      and pg_get_constraintdef(oid) not ilike '%share%'
+  ) then
+    for c in select conname
+             from pg_constraint
+             where conrelid = 'public.notifications'::regclass
+               and contype = 'c'
+               and pg_get_constraintdef(oid) ilike '%type%' loop
+      execute format('alter table public.notifications drop constraint %I', c);
+    end loop;
+    alter table public.notifications
+      add constraint notifications_type_check
+      check (type in ('like', 'comment', 'follow', 'friend_request', 'friend_accept', 'share'));
+  end if;
+end $$;
 
 -- ----------------------------------------------------------------------------
 -- ২) ইনডেক্স
@@ -144,6 +252,15 @@ create index if not exists idx_friend_req_sender   on public.friend_requests (se
 create index if not exists idx_saves_user          on public.saves (user_id, created_at desc);
 create index if not exists idx_blocks_blocker      on public.blocks (blocker_id);
 create index if not exists idx_blocks_blocked      on public.blocks (blocked_id);
+create index if not exists idx_comments_parent     on public.comments (parent_id);
+create index if not exists idx_comment_likes_comment on public.comment_likes (comment_id);
+create index if not exists idx_comment_likes_user    on public.comment_likes (user_id);
+create index if not exists idx_posts_shared        on public.posts (shared_post_id);
+create index if not exists idx_stories_created     on public.stories (created_at desc);
+create index if not exists idx_stories_user        on public.stories (user_id, created_at desc);
+create index if not exists idx_story_views_viewer  on public.story_views (viewer_id);
+create index if not exists idx_reports_reporter    on public.reports (reporter_id, created_at desc);
+create index if not exists idx_reports_post        on public.reports (post_id);
 
 -- ----------------------------------------------------------------------------
 -- ৩) সাইনআপের সময় স্বয়ংক্রিয় প্রোফাইল তৈরি (auth.users ট্রিগার)
@@ -158,6 +275,8 @@ as $$
 declare
   v_name     text;
   v_username text;
+  v_dob      date;
+  v_gender   text;
 begin
   v_name := coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1));
   v_username := lower(coalesce(nullif(new.raw_user_meta_data ->> 'username', ''),
@@ -166,8 +285,14 @@ begin
   if exists (select 1 from public.profiles where username = v_username) then
     v_username := v_username || '_' || substr(replace(new.id::text, '-', ''), 1, 4);
   end if;
-  insert into public.profiles (id, name, username)
-  values (new.id, v_name, v_username)
+  v_gender := nullif(new.raw_user_meta_data ->> 'gender', '');
+  begin
+    v_dob := nullif(new.raw_user_meta_data ->> 'dob', '')::date;
+  exception when others then
+    v_dob := null;
+  end;
+  insert into public.profiles (id, name, username, dob, gender)
+  values (new.id, v_name, v_username, v_dob, v_gender)
   on conflict (id) do nothing;
   return new;
 end;
@@ -185,12 +310,16 @@ alter table public.profiles     enable row level security;
 alter table public.posts        enable row level security;
 alter table public.likes        enable row level security;
 alter table public.comments     enable row level security;
+alter table public.comment_likes enable row level security;
 alter table public.follows      enable row level security;
 alter table public.notifications enable row level security;
 alter table public.messages     enable row level security;
 alter table public.friend_requests enable row level security;
 alter table public.saves        enable row level security;
 alter table public.blocks       enable row level security;
+alter table public.stories      enable row level security;
+alter table public.story_views  enable row level security;
+alter table public.reports      enable row level security;
 
 -- এই অ্যাপের টেবিলগুলোতে পুরনো পলিসি থাকলে ফেলে দিয়ে নতুন করে বানাই (idempotent)
 do $$
@@ -199,9 +328,10 @@ begin
   for t in select policyname || '|' || tablename
            from pg_policies
            where schemaname = 'public'
-             and tablename in ('profiles','posts','likes','comments',
+             and tablename in ('profiles','posts','likes','comments','comment_likes',
                                'follows','notifications','messages',
-                               'friend_requests','saves','blocks') loop
+                               'friend_requests','saves','blocks',
+                               'stories','story_views','reports') loop
     execute format('drop policy if exists %I on public.%I',
                    split_part(t, '|', 1), split_part(t, '|', 2));
   end loop;
@@ -219,15 +349,31 @@ create policy "posts_insert_own"   on public.posts for insert with check (auth.u
 create policy "posts_update_own"   on public.posts for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "posts_delete_own"   on public.posts for delete using (auth.uid() = user_id);
 
--- লাইক: সবাই দেখতে পারে; দেওয়া/তোলা শুধু নিজের নামে
+-- লাইক: সবাই দেখতে পারে; দেওয়া/বদলানো/তোলা শুধু নিজের নামে
 create policy "likes_select_all"   on public.likes for select using (true);
 create policy "likes_insert_own"   on public.likes for insert with check (auth.uid() = user_id);
+create policy "likes_update_own"   on public.likes for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "likes_delete_own"   on public.likes for delete using (auth.uid() = user_id);
 
--- মন্তব্য: সবাই পড়তে পারে; লেখা নিজের নামে, মোছা শুধু নিজের
+-- মন্তব্য: সবাই পড়তে পারে; লেখা নিজের নামে; এডিট শুধু নিজের;
+-- মোছা নিজের কমেন্ট অথবা নিজের পোস্টের কমেন্ট (পোস্টের মালিক)
 create policy "comments_select_all"   on public.comments for select using (true);
 create policy "comments_insert_own"   on public.comments for insert with check (auth.uid() = user_id);
-create policy "comments_delete_own"   on public.comments for delete using (auth.uid() = user_id);
+create policy "comments_update_own"   on public.comments for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "comments_delete_own_or_post_author" on public.comments for delete
+  using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.posts p
+      where p.id = public.comments.post_id and p.user_id = auth.uid()
+    )
+  );
+
+-- কমেন্ট-লাইক: সবাই দেখতে পারে; দেওয়া/বদলানো/তোলা শুধু নিজের নামে
+create policy "comment_likes_select_all"   on public.comment_likes for select using (true);
+create policy "comment_likes_insert_own"   on public.comment_likes for insert with check (auth.uid() = user_id);
+create policy "comment_likes_update_own"   on public.comment_likes for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "comment_likes_delete_own"   on public.comment_likes for delete using (auth.uid() = user_id);
 
 -- ফলো: সবাই দেখতে পারে; ফলো/আনফলো শুধু নিজের পক্ষ থেকে
 create policy "follows_select_all"   on public.follows for select using (true);
@@ -274,6 +420,28 @@ create policy "saves_delete_own" on public.saves for delete using (auth.uid() = 
 create policy "blocks_select_own" on public.blocks for select using (auth.uid() = blocker_id);
 create policy "blocks_insert_own" on public.blocks for insert with check (auth.uid() = blocker_id);
 create policy "blocks_delete_own" on public.blocks for delete using (auth.uid() = blocker_id);
+
+-- স্টোরি: শুধু শেষ ২৪ ঘণ্টার স্টোরি পড়া যায়; দেওয়া/মোছা শুধু নিজের
+create policy "stories_select_recent" on public.stories for select
+  using (created_at > now() - interval '24 hours');
+create policy "stories_insert_own"    on public.stories for insert with check (auth.uid() = user_id);
+create policy "stories_delete_own"    on public.stories for delete using (auth.uid() = user_id);
+
+-- স্টোরি-ভিউ: নিজের দেখা সারি, অথবা নিজের স্টোরির দর্শক তালিকা; লেখা শুধু নিজের নামে
+create policy "story_views_select_own_or_owner" on public.story_views for select
+  using (
+    auth.uid() = viewer_id
+    or exists (
+      select 1 from public.stories s
+      where s.id = public.story_views.story_id and s.user_id = auth.uid()
+    )
+  );
+create policy "story_views_insert_own" on public.story_views for insert
+  with check (auth.uid() = viewer_id);
+
+-- রিপোর্ট: শুধু নিজের নামে পাঠানো যায়, নিজের পাঠানোই দেখা যায়
+create policy "reports_insert_own" on public.reports for insert with check (auth.uid() = reporter_id);
+create policy "reports_select_own" on public.reports for select using (auth.uid() = reporter_id);
 
 -- ----------------------------------------------------------------------------
 -- ৫) Storage: "media" বাকেট (ছবি আপলোডের জন্য, public read)

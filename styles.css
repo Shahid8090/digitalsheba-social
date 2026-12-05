@@ -627,7 +627,239 @@ img { max-width: 100%; }
 .gallery-item:hover img { opacity: 0.88; }
 #page-settings .search-box.wide { margin-top: 2px; }
 
+/* ---------- v3: রিঅ্যাকশন ---------- */
+.reaction-ic { display: inline-block; vertical-align: middle; flex: none; }
+.reaction-picker {
+  position: fixed; z-index: 190; background: var(--card); border-radius: 999px;
+  box-shadow: var(--shadow-lg); padding: 6px 8px; display: flex; gap: 2px;
+  animation: toastIn 0.15s ease-out;
+}
+.reaction-pick {
+  border: none; background: none; padding: 2px; border-radius: 50%; line-height: 0;
+  transition: transform 0.12s ease;
+}
+.reaction-pick:hover { transform: scale(1.32) translateY(-3px); }
+.react-stat {
+  border: none; background: none; padding: 0; color: var(--text-2); font-size: 14px;
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+}
+.react-stat:hover .react-total { text-decoration: underline; }
+.react-icons { display: inline-flex; align-items: center; }
+.react-icons .reaction-ic { border: 2px solid var(--card); border-radius: 50%; margin-left: -5px; background: var(--card); }
+.react-icons .reaction-ic:first-child { margin-left: 0; }
+.post-counts { color: var(--text-2); font-size: 14px; }
+.post-action.reacted { font-weight: 700; }
+.reactor-row { width: 100%; border: none; font: inherit; cursor: pointer; box-shadow: none; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 0; }
+.reactor-row .reaction-ic { margin-left: auto; }
+
+/* ---------- v3: কমেন্ট রিঅ্যাকশন / রিপ্লাই / এডিট ---------- */
+.comment-main { flex: 1; min-width: 0; }
+.comment-bubble-wrap { position: relative; }
+.comment-bubble { flex: none; }
+.c-react-badge {
+  position: absolute; right: 4px; bottom: -10px; z-index: 2;
+  background: var(--card); border: none; box-shadow: var(--shadow); border-radius: 999px;
+  padding: 1px 7px 1px 2px; display: inline-flex; align-items: center; gap: 1px;
+  font-size: 12px; color: var(--text-2); cursor: pointer; line-height: 1.5;
+}
+.c-react-badge .reaction-ic { border-radius: 50%; margin-left: -4px; }
+.c-react-badge .reaction-ic:first-child { margin-left: 0; }
+.comment-actions {
+  display: flex; gap: 13px; align-items: center; margin: 4px 0 0 12px;
+  font-size: 12px; color: var(--text-2); flex-wrap: wrap;
+}
+.c-act-btn {
+  border: none; background: none; font-weight: 700; font-size: 12px; color: var(--text-2);
+  padding: 0; display: inline-flex; gap: 4px; align-items: center; cursor: pointer;
+}
+.c-act-btn:hover { text-decoration: underline; }
+.comment-menu { position: relative; margin-left: auto; flex: none; }
+.comment-menu-btn {
+  border: none; background: none; color: var(--text-2); width: 28px; height: 28px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+}
+.comment-menu-btn:hover { background: var(--hover); }
+.comment-replies { margin-top: 2px; }
+.comment-row.reply { margin-top: 8px; }
+.comment-row.reply .avatar-img, .comment-row.reply .avatar-fallback { width: 28px; height: 28px; font-size: 12px; }
+.reply-chip {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  font-size: 13px; color: var(--text-2); padding: 0 2px 8px;
+}
+.reply-chip b { color: var(--text); }
+.reply-chip button {
+  border: none; background: var(--chip); color: var(--text); border-radius: 999px;
+  width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.comment-edit-input {
+  width: 100%; border: 1px solid var(--divider); border-radius: 8px; background: var(--card);
+  padding: 8px 10px; font-size: 15px; resize: vertical; min-height: 54px; font-family: inherit; color: var(--text);
+}
+.comment-edit-actions { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+.comment-edit-actions .btn { padding: 5px 12px; font-size: 13px; }
+
+/* ---------- v3: পোস্ট অডিয়েন্স / শেয়ার এম্বেড ---------- */
+.composer-left { display: inline-flex; align-items: center; gap: 6px; }
+.audience-select {
+  border: none; background: var(--input-bg); border-radius: 999px;
+  padding: 8px 10px; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer;
+}
+.shared-embed {
+  border: 1px solid var(--line); border-radius: 8px; margin: 0 12px 12px; overflow: hidden;
+}
+.shared-embed-head {
+  display: flex; gap: 10px; padding: 10px 12px 0; align-items: center;
+  background: none; border: none; width: 100%; text-align: left; color: var(--text); cursor: pointer;
+}
+.shared-embed .post-content { padding: 6px 12px 10px; }
+.shared-embed .post-image { max-height: 380px; cursor: pointer; }
+.shared-embed-stats {
+  padding: 0 12px 10px; color: var(--text-2); font-size: 13px;
+  display: flex; gap: 6px; align-items: center;
+}
+.shared-embed.unavailable {
+  padding: 16px 12px; color: var(--text-2); font-style: italic; text-align: center;
+}
+.share-preview .shared-embed { margin: 0; }
+.post-image { cursor: pointer; }
+.edited-mark { font-style: normal; }
+
+/* ---------- v3: মোডাল ফর্ম / রিপোর্ট ---------- */
+.modal-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+.modal-form input[type="text"], .modal-form textarea, .modal-form select {
+  width: 100%; margin-top: 5px; padding: 10px 12px; font-size: 15px; font-weight: 400;
+  border: 1px solid var(--divider); border-radius: 6px; background: var(--card);
+  color: var(--text); font-family: inherit;
+}
+.modal-form textarea { resize: vertical; }
+.report-reasons { margin: 6px 0 4px; }
+.report-reason {
+  display: flex !important; align-items: center; gap: 10px; font-weight: 500 !important;
+  padding: 9px 10px; border-radius: 6px; cursor: pointer; margin-bottom: 2px !important;
+}
+.report-reason:hover { background: var(--hover); }
+.report-reason input { width: 18px; height: 18px; accent-color: var(--blue); flex: none; }
+
+/* ---------- v3: অথ — সিলেক্ট / যাচাই ফর্ম ---------- */
+.auth-form select {
+  width: 100%; padding: 14px 16px; font-size: 17px; font-weight: 400;
+  border: 1px solid var(--divider); border-radius: 6px; background: var(--card);
+  margin-bottom: 12px; display: block; color: var(--text); font-family: inherit;
+}
+.auth-label { display: block; font-size: 14px; font-weight: 600; margin: 2px 0 6px; color: var(--text); text-align: left; }
+.verify-text { font-size: 15px; line-height: 1.5; margin-bottom: 14px; text-align: center; color: var(--text); }
+#verifyCode { text-align: center; letter-spacing: 6px; font-size: 20px; font-weight: 700; }
+#editProfileForm select {
+  width: 100%; margin-top: 5px; padding: 10px 12px; font-size: 15px; font-weight: 400;
+  border: 1px solid var(--divider); border-radius: 6px; background: var(--card); color: var(--text); font-family: inherit;
+}
+
+/* ---------- v3: স্টোরি ---------- */
+.stories-row {
+  display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 12px;
+  scrollbar-width: none;
+}
+.stories-row::-webkit-scrollbar { display: none; }
+.story-tile {
+  flex: none; width: 74px; text-align: center; background: none; border: none;
+  color: var(--text); padding: 0; position: relative; cursor: pointer;
+}
+.story-ring {
+  width: 66px; height: 66px; border-radius: 50%; padding: 3px; margin: 0 auto;
+  background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+  position: relative;
+}
+.story-ring.viewed { background: var(--divider); }
+.story-ring .avatar-img, .story-ring .avatar-fallback {
+  width: 60px; height: 60px; border: 2.5px solid var(--card); font-size: 24px; display: block;
+}
+.story-add-badge {
+  position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--blue); color: #fff; border: 2.5px solid var(--card);
+  display: inline-flex; align-items: center; justify-content: center; z-index: 2;
+}
+.story-label {
+  font-size: 12px; margin-top: 5px; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.story-viewer {
+  position: fixed; inset: 0; z-index: 180; background: rgba(0, 0, 0, 0.96);
+  display: flex; align-items: center; justify-content: center;
+}
+.story-img { max-width: 100%; max-height: 100vh; object-fit: contain; }
+.story-segments {
+  position: absolute; top: 10px; left: 10px; right: 10px; z-index: 3;
+  display: flex; gap: 4px;
+}
+.story-segment { flex: 1; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+.story-segment .fill { display: block; height: 100%; width: 0; background: #fff; border-radius: 99px; }
+.story-segment.done .fill { width: 100%; }
+.story-segment.active .fill { animation: storyFill 5s linear forwards; }
+@keyframes storyFill { from { width: 0; } to { width: 100%; } }
+.story-top {
+  position: absolute; top: 22px; left: 12px; right: 12px; z-index: 3;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.story-author { display: inline-flex; align-items: center; gap: 9px; color: #fff; font-weight: 600; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+.story-author .avatar-img, .story-author .avatar-fallback { width: 36px; height: 36px; font-size: 15px; }
+.story-author .story-time { font-weight: 400; font-size: 13px; opacity: 0.85; }
+.story-close {
+  border: none; background: rgba(255,255,255,0.16); color: #fff; width: 38px; height: 38px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+.story-nav { position: absolute; top: 0; bottom: 0; width: 34%; border: none; background: none; z-index: 2; cursor: pointer; }
+.story-nav.prev { left: 0; }
+.story-nav.next { right: 0; }
+.story-foot {
+  position: absolute; left: 0; right: 0; bottom: 18px; z-index: 3;
+  display: flex; align-items: center; justify-content: center; gap: 14px; color: #fff; font-size: 14px;
+}
+.story-foot .btn { box-shadow: var(--shadow-lg); }
+
+/* ---------- v3: লাইটবক্স ---------- */
+.lightbox {
+  position: fixed; inset: 0; z-index: 175; background: rgba(0, 0, 0, 0.94);
+  display: flex; align-items: center; justify-content: center; cursor: zoom-out;
+}
+.lightbox img { max-width: 96vw; max-height: 94vh; object-fit: contain; }
+.lightbox-close {
+  position: absolute; top: 14px; right: 14px; z-index: 2;
+  border: none; background: rgba(255,255,255,0.16); color: #fff; width: 42px; height: 42px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+
+/* ---------- v3: প্রোফাইল ক্যামেরা বাটন ---------- */
+.cam-btn {
+  position: absolute; width: 38px; height: 38px; border-radius: 50%;
+  background: var(--chip); border: 2px solid var(--card); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; z-index: 4; cursor: pointer;
+}
+.cam-btn:hover { background: var(--chip-hover); }
+.cover-cam { right: 12px; bottom: 12px; }
+.avatar-cam { right: 0; bottom: 8px; }
+
+/* ---------- v3: চ্যাট ছবি / মেসেজ মোছা ---------- */
+.chat-attach { background: transparent; color: var(--blue); cursor: pointer; }
+.chat-attach:hover { background: var(--hover); }
+.msg-image { max-width: 220px; width: 100%; border-radius: 12px; display: block; cursor: pointer; margin-bottom: 2px; }
+.msg-menu { position: relative; align-self: center; flex: none; }
+.msg-menu-btn {
+  border: none; background: none; color: var(--text-2); width: 26px; height: 26px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.15s;
+}
+.msg-row:hover .msg-menu-btn, .msg-menu-btn:focus { opacity: 1; }
+.msg-menu .post-menu-list { top: 30px; right: 0; min-width: 150px; }
+.msg-row.mine .msg-menu .post-menu-list { right: 0; left: auto; }
+
+/* ---------- v3: সার্চে পোস্ট ফলাফল ---------- */
+.search-section-title { margin: 18px 2px 10px; font-size: 17px; font-weight: 700; }
+
 /* ---------- রেসপন্সিভ ---------- */
+@media (max-width: 760px) {
+  .msg-menu-btn { opacity: 0.75; }
+  .story-img { max-height: 88vh; }
+}
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 240px minmax(0, 1fr); }
   .col-right { display: none; }
