@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=60">
+<link rel="stylesheet" href="styles.css?v=61">
 </head>
 <body>
 
@@ -1111,6 +1111,7 @@
     <button type="button" class="share-opt" id="shareCopyBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg><span>Copy link</span></button>
     <button type="button" class="share-opt" id="shareRepostBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="translate(24 0) scale(-1 1)"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></g></svg><span>Repost to your timeline</span></button>
     <button type="button" class="share-opt" id="shareChatBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.36 2 2 6.13 2 11.27c0 2.9 1.24 5.5 3.24 7.24.17.15.27.36.27.59l.06 1.97c.01.44.48.73.88.55l1.9-.86c.21-.1.45-.1.67-.02.85.27 1.76.42 2.98.42 5.64 0 10-4.13 10-9.27S17.64 2 12 2zm6.02 7.46-3.17 5.03a1.6 1.6 0 0 1-2.44.35l-2.53-2.4a.6.6 0 0 0-.83 0l-3.53 3.34a.4.4 0 0 1-.65-.44l3.17-5.03a1.6 1.6 0 0 1 2.44-.35l2.53 2.4c.23.22.6.22.83 0l3.53-3.34a.4.4 0 0 1 .65.44z"/></svg><span data-i18n="send_in_chat">Send in chat</span></button>
+    <button type="button" class="share-opt" id="shareGroupBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/></svg><span data-i18n="share_to_group">Share to a group</span></button>
   </div>
 </div>
 
@@ -1126,6 +1127,21 @@
     </div>
     <div id="sendChatList"></div>
     <div id="sendChatEmpty" class="empty-state small hidden"><p data-i18n="no_people">No people found</p></div>
+  </div>
+</div>
+
+<!-- ===================== গ্রুপে শেয়ার ===================== -->
+<div id="shareGroupModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="share_to_group">Share to a group</h3>
+      <button class="icon-btn" id="shareGroupCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-form">
+      <input type="text" id="shareGroupSearch" data-i18n-ph="search_groups" placeholder="Search groups…" aria-label="Search groups">
+    </div>
+    <div id="shareGroupList"></div>
+    <div id="shareGroupEmpty" class="empty-state small hidden"><p data-i18n="no_groups">You're not a member of any group yet</p><button type="button" class="btn btn-light" id="shareGroupBrowseBtn" data-i18n="browse_groups">Browse groups</button></div>
   </div>
 </div>
 
@@ -1274,6 +1290,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 </body>
 </html>

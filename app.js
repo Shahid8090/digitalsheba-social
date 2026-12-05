@@ -637,6 +637,9 @@
       like: "Like", comment: "Comment", share: "Share",
       send_in_chat: "Send in chat", search_people: "Search people…", send: "Send",
       open_chat: "Open chat", no_people: "No people found", sent_to: "Sent to {name}",
+      share_to_group: "Share to a group", search_groups: "Search groups…",
+      no_groups: "You're not a member of any group yet", browse_groups: "Browse groups",
+      shared_to_group: "Shared to {name}", view_group: "View group",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -680,6 +683,9 @@
       like: "পছন্দ", comment: "মন্তব্য", share: "শেয়ার",
       send_in_chat: "চ্যাটে পাঠান", search_people: "মানুষ খুঁজুন…", send: "পাঠান",
       open_chat: "চ্যাট খুলুন", no_people: "কাউকে পাওয়া যায়নি", sent_to: "{name}-কে পাঠানো হয়েছে",
+      share_to_group: "গ্রুপে শেয়ার করুন", search_groups: "গ্রুপ খুঁজুন…",
+      no_groups: "আপনি এখনো কোনো গ্রুপের সদস্য নন", browse_groups: "গ্রুপ দেখুন",
+      shared_to_group: "{name} গ্রুপে শেয়ার হয়েছে", view_group: "গ্রুপ দেখুন",
     },
   };
   var lang = "en";
@@ -3095,6 +3101,106 @@
     } catch (e) {
       btn.disabled = false;
       toast("Couldn't send: " + errMsg(e), "error");
+    }
+  }
+  // ---------------- গ্রুপে পোস্ট শেয়ার ----------------
+  var shareGroupPost = null;
+  var shareGroupCache = [];
+  function openShareGroupPicker() {
+    var p = shareSheetPost;
+    if (!p) return;
+    shareGroupPost = p;
+    $("shareSheetModal").classList.add("hidden");
+    $("shareGroupModal").classList.remove("hidden");
+    $("shareGroupSearch").value = "";
+    loadShareGroups();
+  }
+  function closeShareGroupPicker() {
+    $("shareGroupModal").classList.add("hidden");
+    shareGroupPost = null;
+  }
+  $("shareGroupBtn").addEventListener("click", openShareGroupPicker);
+  $("shareGroupCloseBtn").addEventListener("click", closeShareGroupPicker);
+  $("shareGroupModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeShareGroupPicker();
+  });
+  $("shareGroupSearch").addEventListener("input", function () {
+    renderShareGroupList(this.value.trim());
+  });
+  $("shareGroupBrowseBtn").addEventListener("click", function () {
+    closeShareGroupPicker();
+    shareSheetPost = null;
+    navTo("groups");
+  });
+  async function loadShareGroups() {
+    var list = $("shareGroupList");
+    list.innerHTML = "";
+    try {
+      var m = await sb.from("group_members").select("group_id").eq("user_id", state.me.id);
+      var ids = (m.data || []).map(function (x) { return x.group_id; });
+      if (ids.length) {
+        var g = await sb.from("groups").select("id, name, description")
+          .in("id", ids).order("created_at", { ascending: false });
+        shareGroupCache = g.data || [];
+        var counts = await groupMemberCounts(ids);
+        shareGroupCache.forEach(function (gr) { gr.memberCount = counts[gr.id] || 0; });
+      } else {
+        shareGroupCache = [];
+      }
+    } catch (e) { shareGroupCache = []; }
+    renderShareGroupList($("shareGroupSearch").value.trim());
+  }
+  function renderShareGroupList(q) {
+    var list = $("shareGroupList");
+    list.innerHTML = "";
+    var needle = (q || "").toLowerCase();
+    var rows = shareGroupCache.filter(function (g) {
+      if (!needle) return true;
+      return (g.name || "").toLowerCase().indexOf(needle) !== -1 ||
+        (g.description || "").toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.forEach(function (g) {
+      var row = el("div", "person-row");
+      var av = el("span", "group-row-ico");
+      av.innerHTML = icon("groups", 22);
+      row.appendChild(av);
+      var info = el("div", "person-info");
+      var n = g.memberCount || 0;
+      info.innerHTML = '<div class="p-name">' + esc(g.name || "") + '</div><div class="p-user">' +
+        bn(n) + (n === 1 ? " member" : " members") + "</div>";
+      row.appendChild(info);
+      var acts = el("div", "person-actions");
+      var shareBtn = el("button", "btn btn-light", t("share"));
+      shareBtn.type = "button";
+      shareBtn.addEventListener("click", function () { sharePostToGroup(g, shareBtn); });
+      acts.appendChild(shareBtn);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+    $("shareGroupEmpty").classList.toggle("hidden", rows.length > 0);
+  }
+  async function sharePostToGroup(g, btn) {
+    var p = shareGroupPost;
+    if (!p || !g) return;
+    btn.disabled = true;
+    try {
+      var ins = await sb.from("posts").insert({
+        user_id: state.me.id, content: "", image_url: null,
+        shared_post_id: p.id, visibility: "public", group_id: g.id,
+      });
+      if (ins.error) throw ins.error;
+      await notify(p.user_id, "share", p.id);
+      p.shareCount = (p.shareCount || 0) + 1;
+      repaintShareCounts(p);
+      closeShareGroupPicker();
+      shareSheetPost = null;
+      toast(t("shared_to_group").replace("{name}", g.name || "Group"), "success", {
+        label: t("view_group"),
+        fn: function () { navTo("group", g.id); },
+      });
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't share: " + errMsg(e), "error");
     }
   }
   function fallbackCopy(text) {
