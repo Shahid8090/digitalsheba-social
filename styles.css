@@ -32,7 +32,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  font-family: "Hind Siliguri", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
@@ -333,7 +333,7 @@ img { max-width: 100%; }
 .notif-row {
   display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left;
   background: var(--card); border: none; border-bottom: 1px solid var(--line);
-  padding: 13px 14px; color: var(--text); font-size: 15px;
+  padding: 13px 14px; color: var(--text); font-size: 15px; cursor: pointer;
 }
 .notif-row:first-of-type { border-radius: var(--radius) var(--radius) 0 0; }
 .notif-row .avatar-img, .notif-row .avatar-fallback { width: 48px; height: 48px; font-size: 20px; }
@@ -403,6 +403,121 @@ img { max-width: 100%; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 
+/* ---------- v2: ভেরিফায়েড ব্যাজ / অনলাইন / ট্যাব / মেনু ইত্যাদি ---------- */
+.verified-badge {
+  width: 0.95em; height: 0.95em; vertical-align: -0.12em; margin-left: 3px; flex: none;
+}
+.avatar-wrap { position: relative; display: inline-flex; flex: none; }
+.online-dot {
+  position: absolute; right: 0; bottom: 0; width: 12px; height: 12px;
+  border-radius: 50%; background: #31a24c; border: 2px solid var(--card);
+}
+.profile-meta h2 .verified-badge { width: 22px; height: 22px; vertical-align: -2px; }
+
+/* নোট বাবল (প্রোফাইল) */
+.note-bubble {
+  position: absolute; bottom: calc(100% + 8px); left: 10px; z-index: 5;
+  background: var(--card); color: var(--text); border: 1px solid var(--line);
+  box-shadow: var(--shadow); padding: 6px 12px; border-radius: 14px;
+  font-size: 13px; max-width: 210px; width: max-content; line-height: 1.35;
+}
+.note-bubble::after {
+  content: ""; position: absolute; top: 100%; left: 26px;
+  border: 6px solid transparent; border-top-color: var(--card);
+}
+
+/* পরিচিতি কার্ড */
+.intro-card .section-title { margin-top: 0; }
+.intro-row { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; font-size: 15px; }
+.intro-row a { color: var(--blue); word-break: break-all; }
+
+/* মানুষ পেজের ট্যাব */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.tab-btn {
+  border: none; background: var(--card); color: var(--text); box-shadow: var(--shadow);
+  padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 14px;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.tab-btn.active { background: var(--blue); color: #fff; }
+.tab-btn .badge { position: static; }
+.online-chip {
+  display: inline-flex; align-items: center; gap: 7px; background: var(--card);
+  box-shadow: var(--shadow); border-radius: 999px; padding: 6px 13px;
+  font-size: 14px; font-weight: 600; margin-bottom: 12px;
+}
+.online-chip .dot { width: 9px; height: 9px; border-radius: 50%; background: #31a24c; }
+.req-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+
+/* মেনু পেজ */
+.menu-head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.menu-head .avatar-img, .menu-head .avatar-fallback { width: 52px; height: 52px; font-size: 22px; }
+.menu-head-info { min-width: 0; }
+.menu-head-name { font-weight: 700; font-size: 19px; }
+.menu-head-user { color: var(--text-2); font-size: 14px; }
+.menu-list { padding: 0; overflow: hidden; }
+.menu-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  border: none; background: none; color: var(--text); font-size: 16px; font-weight: 500;
+  padding: 14px; border-bottom: 1px solid var(--line);
+}
+.menu-item:last-child { border-bottom: none; }
+.menu-item:hover { background: var(--hover); }
+
+/* সাহায্য / আইনি */
+.faq-item { border-bottom: 1px solid var(--line); padding: 12px 0; }
+.faq-item:last-of-type { border-bottom: none; }
+.faq-item summary { font-weight: 600; font-size: 16px; cursor: pointer; }
+.faq-item p { margin-top: 8px; color: var(--text-2); line-height: 1.65; font-size: 15px; }
+.help-actions { margin-top: 16px; }
+.help-actions .btn { text-decoration: none; display: inline-block; }
+.about-text { color: var(--text-2); line-height: 1.7; font-size: 15px; margin-top: 6px; }
+.legal-prose { margin-top: 10px; }
+.legal-prose p { margin-bottom: 12px; line-height: 1.75; font-size: 15px; }
+.legal-prose h4 { margin: 16px 0 6px; font-size: 16px; }
+
+/* সেটিংস সুইচ */
+.switch { position: relative; width: 48px; height: 26px; flex: none; display: inline-block; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch .track {
+  position: absolute; inset: 0; background: var(--line); border-radius: 999px;
+  transition: background 0.2s; pointer-events: none;
+}
+.switch .track::after {
+  content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; top: 3px; left: 3px; transition: transform 0.2s; box-shadow: var(--shadow);
+}
+.switch input:checked + .track { background: var(--blue); }
+.switch input:checked + .track::after { transform: translateX(22px); }
+.settings-email { color: var(--text-2); font-size: 14px; word-break: break-all; text-align: right; }
+
+/* অ্যাকাউন্ট সেন্টার */
+.account-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.account-head .avatar-img, .account-head .avatar-fallback { width: 64px; height: 64px; font-size: 27px; }
+.account-name { font-weight: 700; font-size: 21px; }
+.account-user { color: var(--text-2); font-size: 15px; }
+.info-rows { border-top: 1px solid var(--line); }
+.info-row {
+  display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line);
+  font-size: 15px; align-items: baseline;
+}
+.info-row:last-child { border-bottom: none; }
+.info-label { flex: none; width: 128px; color: var(--text-2); font-weight: 600; }
+.info-value { flex: 1; min-width: 0; word-break: break-word; }
+.info-value a { color: var(--blue); }
+.account-actions { margin-top: 14px; }
+
+/* মিডিয়া গ্যালারি */
+.gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gallery-item {
+  border: none; padding: 0; background: var(--input-bg); border-radius: 8px;
+  overflow: hidden; aspect-ratio: 1 / 1; cursor: pointer;
+}
+.gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-item:hover img { opacity: 0.88; }
+#page-settings .search-box.wide { margin-top: 2px; }
+.auth-foot { margin-top: 14px; text-align: center; color: var(--text-2); font-size: 14px; }
+.post-action.saved { color: var(--blue); }
+
 /* ---------- রেসপন্সিভ ---------- */
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 240px minmax(0, 1fr); }
@@ -438,4 +553,6 @@ img { max-width: 100%; }
   .chat-list-col { width: 100%; border-right: none; max-height: none; }
   .chat-list-col.mobile-hidden, .chat-placeholder { display: none; }
   .chat-messages { max-height: 56vh; }
+  .note-bubble { max-width: 160px; left: 4px; }
+  .person-actions { flex-wrap: wrap; justify-content: flex-end; }
 }

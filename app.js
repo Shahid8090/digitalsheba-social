@@ -36,20 +36,19 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  var BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  function bn(n) { return String(n).replace(/\d/g, function (d) { return BN_DIGITS[+d]; }); }
+  function bn(n) { return String(n); }
 
   function timeAgo(iso) {
     var then = new Date(iso).getTime();
     var diff = Math.floor((Date.now() - then) / 1000);
     if (isNaN(diff) || diff < 0) diff = 0;
-    if (diff < 45) return "এইমাত্র";
-    if (diff < 3600) return bn(Math.max(1, Math.floor(diff / 60))) + " মিনিট আগে";
-    if (diff < 86400) return bn(Math.floor(diff / 3600)) + " ঘণ্টা আগে";
-    if (diff < 86400 * 7) return bn(Math.floor(diff / 86400)) + " দিন আগে";
+    if (diff < 45) return "Just now";
+    if (diff < 3600) return Math.max(1, Math.floor(diff / 60)) + "m";
+    if (diff < 86400) return Math.floor(diff / 3600) + "h";
+    if (diff < 86400 * 7) return Math.floor(diff / 86400) + "d";
     var d = new Date(iso);
-    var months = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
-    return bn(d.getDate()) + " " + months[d.getMonth()] + " " + bn(d.getFullYear());
+    var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    return d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
   }
   function clockTime(iso) {
     var d = new Date(iso);
@@ -65,12 +64,12 @@
     setTimeout(function () { t.remove(); }, 3400);
   }
   function errMsg(e) {
-    if (!e) return "কিছু একটা ভুল হয়েছে";
+    if (!e) return "Something went wrong";
     var m = e.message || String(e);
-    if (/invalid login credentials/i.test(m)) return "ইমেইল বা পাসওয়ার্ড মেলেনি";
-    if (/already registered/i.test(m)) return "এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে";
-    if (/email not confirmed/i.test(m)) return "আগে ইমেইল নিশ্চিত করুন, তারপর লগইন করুন";
-    if (/duplicate key|username/i.test(m)) return "এই ইউজারনেমটি আগেই নেওয়া হয়েছে";
+    if (/invalid login credentials/i.test(m)) return "Incorrect email or password";
+    if (/already registered/i.test(m)) return "An account with this email already exists";
+    if (/email not confirmed/i.test(m)) return "Please confirm your email first, then log in";
+    if (/duplicate key|username/i.test(m)) return "This username is already taken";
     return m;
   }
 
@@ -94,6 +93,33 @@
     }
   }
 
+  // ভেরিফায়েড ব্যাজ (নীল টিক) — শুধু profile.verified হলেই দেখায়।
+  // ব্যাজ দেওয়া/তোলা শুধু অ্যাডমিনের কাজ (ডাটাবেসে); অ্যাপে কোনো বাটন নেই।
+  function badgeHtml(p) {
+    if (!p || !p.verified) return "";
+    return '<svg class="verified-badge" viewBox="0 0 24 24" role="img" aria-label="Verified">' +
+      "<title>Verified</title>" +
+      '<circle cx="12" cy="12" r="10" fill="#1877f2"/>' +
+      '<path d="M10.7 15.8l-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z" fill="#fff"/></svg>';
+  }
+  // নাম + (থাকলে) ব্যাজ — সব জায়গায় নাম দেখাতে এই একটাই হেল্পার
+  function nameHtml(p) {
+    return esc(p && p.name ? p.name : "User") + badgeHtml(p);
+  }
+
+  // অনলাইন অবস্থা: show_active চালু + শেষ ৫ মিনিটে last_seen
+  function isOnline(p) {
+    if (!p || p.show_active === false || !p.last_seen) return false;
+    return Date.now() - new Date(p.last_seen).getTime() < 5 * 60 * 1000;
+  }
+  function onlineDotHtml(p) {
+    return isOnline(p) ? '<span class="online-dot" title="Active now"></span>' : "";
+  }
+  // অবতার + (অনলাইন হলে) সবুজ ডট
+  function avatarWithDot(p) {
+    return '<span class="avatar-wrap">' + avatarHTML(p) + onlineDotHtml(p) + "</span>";
+  }
+
   // ---------------- গ্লোবাল স্টেট ----------------
   var state = {
     user: null,          // auth user
@@ -101,6 +127,15 @@
     page: "feed",
     profileId: null,     // যে প্রোফাইল দেখা হচ্ছে
     following: new Set(),// যাদের ফলো করি
+    friends: new Set(),  // বন্ধুদের id (accepted অনুরোধ অথবা পারস্পরিক ফলো)
+    friendReqIn: {},     // আসা pending অনুরোধ: sender_id -> row
+    friendReqOut: {},    // পাঠানো pending অনুরোধ: receiver_id -> row
+    friendReqById: {},   // সব pending অনুরোধ: id -> row
+    blockedByMe: new Set(), // যাদের আমি ব্লক করেছি
+    blockedMe: new Set(),   // যারা আমাকে ব্লক করেছে
+    savedPosts: new Set(),  // সংরক্ষিত পোস্টের id
+    peopleTab: "all",       // মানুষ পেজের সক্রিয় ট্যাব
+    presenceTimer: null,
     chatPeer: null,      // খোলা চ্যাটের প্রোফাইল
     chatTimer: null,
     chatChannel: null,
@@ -112,6 +147,8 @@
     if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
     else document.documentElement.removeAttribute("data-theme");
     $("themeBtn").textContent = t === "dark" ? "☀️" : "🌙";
+    var dt = $("darkToggle");
+    if (dt) dt.checked = t === "dark";
   }
   applyTheme(localStorage.getItem("ds_theme") || "light");
   function toggleTheme() {
@@ -120,7 +157,11 @@
     applyTheme(next);
   }
   $("themeBtn").addEventListener("click", toggleTheme);
-  $("themeBtnSettings").addEventListener("click", toggleTheme);
+  $("darkToggle").addEventListener("change", function () {
+    var t = this.checked ? "dark" : "light";
+    localStorage.setItem("ds_theme", t);
+    applyTheme(t);
+  });
 
   // ---------------- অথ ----------------
   var tabLogin = $("tabLogin"), tabSignup = $("tabSignup");
@@ -151,15 +192,15 @@
     var email = $("suEmail").value.trim();
     var password = $("suPassword").value;
     if (!validUsername(username)) {
-      setAuthMsg("ইউজারনেম ঠিক করুন: ছোট হাতের a–z, 0–9, _ বা . দিয়ে ৩–২৪ অক্ষর।", false);
+      setAuthMsg("Invalid username: use 3-24 characters — lowercase a-z, 0-9, _ or . only.", false);
       return;
     }
     var btn = $("signupBtn");
-    btn.disabled = true; btn.textContent = "অপেক্ষা করুন…";
+    btn.disabled = true; btn.textContent = "Please wait…";
     (async function () {
       try {
         var taken = await sb.from("profiles").select("id").eq("username", username).maybeSingle();
-        if (taken.data) throw new Error("এই ইউজারনেমটি আগেই নেওয়া হয়েছে");
+        if (taken.data) throw new Error("This username is already taken");
         var res = await sb.auth.signUp({
           email: email, password: password,
           options: { data: { name: name, username: username } },
@@ -171,16 +212,16 @@
             { id: res.data.user.id, name: name, username: username },
             { onConflict: "id" }
           );
-          toast("অ্যাকাউন্ট তৈরি হয়েছে! স্বাগতম 🎉", "success");
+          toast("Account created! Welcome 🎉", "success");
           await enterApp(res.data.user);
         } else {
-          setAuthMsg("অ্যাকাউন্ট তৈরি হয়েছে! ইমেইলে পাঠানো লিংকে ক্লিক করে নিশ্চিত করুন, তারপর লগইন করুন।", true);
+          setAuthMsg("Account created! Click the link sent to your email to confirm, then log in.", true);
           showAuthTab("login");
         }
       } catch (e) {
         setAuthMsg(errMsg(e), false);
       } finally {
-        btn.disabled = false; btn.textContent = "অ্যাকাউন্ট খুলুন";
+        btn.disabled = false; btn.textContent = "Create account";
       }
     })();
   });
@@ -188,7 +229,7 @@
   $("loginForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var btn = $("loginBtn");
-    btn.disabled = true; btn.textContent = "অপেক্ষা করুন…";
+    btn.disabled = true; btn.textContent = "Please wait…";
     (async function () {
       try {
         var res = await sb.auth.signInWithPassword({
@@ -200,7 +241,7 @@
       } catch (e) {
         setAuthMsg(errMsg(e), false);
       } finally {
-        btn.disabled = false; btn.textContent = "লগইন করুন";
+        btn.disabled = false; btn.textContent = "Log in";
       }
     })();
   });
@@ -219,7 +260,7 @@
     }
     var ins = await sb.from("profiles").insert({
       id: user.id,
-      name: meta.name || (user.email || "ব্যবহারকারী").split("@")[0],
+      name: meta.name || (user.email || "User").split("@")[0],
       username: username,
     }).select().single();
     if (ins.error) throw ins.error;
@@ -231,7 +272,7 @@
     try {
       state.me = await ensureProfile(user);
     } catch (e) {
-      toast("প্রোফাইল লোড করা যায়নি: " + errMsg(e), "error");
+      toast("Couldn't load profile: " + errMsg(e), "error");
       return;
     }
     $("authView").classList.add("hidden");
@@ -239,6 +280,10 @@
     $("appView").classList.remove("hidden");
     paintMe();
     await refreshFollowing();
+    await refreshFriends();
+    await loadBlockSets();
+    await refreshSaved();
+    startPresence();
     navTo("feed");
     refreshBadges();
     loadContacts();
@@ -249,22 +294,48 @@
     setAvatar("meAvatarTop", "meAvatarTopFallback", state.me);
     setAvatar("sideAvatar", "sideAvatarFallback", state.me);
     setAvatar("composerAvatar", "composerAvatarFallback", state.me);
+    setAvatar("menuAvatar", "menuAvatarFallback", state.me);
     $("meNameTop").textContent = state.me.name;
     $("sideName").textContent = state.me.name;
+    $("menuName").innerHTML = nameHtml(state.me);
+    $("menuUsername").textContent = "@" + state.me.username;
   }
 
   async function doLogout() {
     stopChat();
+    if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
     await sb.auth.signOut();
     state.user = null; state.me = null; state.following = new Set();
+    state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
+    state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
     $("appView").classList.add("hidden");
     $("authView").classList.remove("hidden");
   }
   $("logoutBtnSide").addEventListener("click", doLogout);
   $("logoutBtnSettings").addEventListener("click", doLogout);
+  $("logoutBtnMenu").addEventListener("click", doLogout);
+  $("menuHead").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
+
+  // ---------------- উপস্থিতি (অনলাইন অবস্থা) ----------------
+  async function touchPresence() {
+    if (!state.me || state.me.show_active === false) return;
+    try {
+      await sb.from("profiles")
+        .update({ last_seen: new Date().toISOString() })
+        .eq("id", state.me.id);
+    } catch (e) { /* উপস্থিতি ব্যর্থ হলে নীরব */ }
+  }
+  function startPresence() {
+    touchPresence();
+    if (state.presenceTimer) clearInterval(state.presenceTimer);
+    state.presenceTimer = setInterval(touchPresence, 60000);
+  }
 
   // ---------------- নেভিগেশন ----------------
-  var PAGES = ["feed", "post", "profile", "people", "notifications", "messages", "settings"];
+  var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
+    "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks",
+    "account", "security", "gallery"];
+  var PEOPLE_TABS = ["all", "requests", "friends", "suggest"];
   function navTo(page, param) {
     state.page = page;
     PAGES.forEach(function (p) {
@@ -274,21 +345,53 @@
       b.classList.toggle("active", b.getAttribute("data-nav") === page);
     });
     window.scrollTo({ top: 0 });
+    if (state.me) touchPresence();
     if (page === "feed") loadFeed();
-    else if (page === "people") loadPeople($("peopleSearch").value.trim());
+    else if (page === "people") {
+      if (param && PEOPLE_TABS.indexOf(param) !== -1) state.peopleTab = param;
+      loadPeople($("peopleSearch").value.trim());
+    }
     else if (page === "notifications") loadNotifications();
     else if (page === "messages") loadConversations();
     else if (page === "settings") fillSettings();
     else if (page === "profile") loadProfile(param || (state.me && state.me.id));
     else if (page === "post") loadSinglePost(param);
+    else if (page === "menu") paintMe();
+    else if (page === "saved") loadSaved();
+    else if (page === "memories") loadMemories();
+    else if (page === "activity") loadActivity();
+    else if (page === "blocks") loadBlocksPage();
+    else if (page === "legal") renderLegal(param || "terms");
+    else if (page === "account") loadAccountPage();
+    else if (page === "gallery") loadGallery();
   }
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-nav]");
-    if (t) navTo(t.getAttribute("data-nav"));
+    if (!t) return;
+    var page = t.getAttribute("data-nav");
+    var param = t.getAttribute("data-nav-param") || undefined;
+    if (!state.me) {
+      // লগইন ছাড়া শুধু আইনি পেজ দেখা যায় (অথ স্ক্রিনের ফুটার লিংক)
+      if (page === "legal") {
+        $("authView").classList.add("hidden");
+        $("bootLoader").classList.add("hidden");
+        $("appView").classList.remove("hidden");
+        navTo("legal", param);
+      }
+      return;
+    }
+    navTo(page, param);
   });
   $("logoBtn").addEventListener("click", function () { navTo("feed"); });
-  $("meChip").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
+  $("meChip").addEventListener("click", function () { if (state.me) navTo("menu"); });
   $("sideProfile").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
+  $("legalBackBtn").addEventListener("click", function () {
+    if (state.me) navTo("settings");
+    else {
+      $("appView").classList.add("hidden");
+      $("authView").classList.remove("hidden");
+    }
+  });
 
   var searchTimer = null;
   function onSearchInput(value) {
@@ -303,6 +406,7 @@
     $("globalSearch").value = this.value;
     clearTimeout(searchTimer);
     var v = this.value.trim();
+    state.peopleTab = "all"; // খুঁজলে সবাই ট্যাবেই ফলাফল
     searchTimer = setTimeout(function () { loadPeople(v); }, 300);
   });
 
@@ -329,13 +433,13 @@
           .eq("follower_id", state.me.id).eq("following_id", targetId);
         if (d.error) throw d.error;
         state.following.delete(targetId);
-        toast("আনফলো করা হয়েছে");
+        toast("Unfollowed");
       } else {
         var i = await sb.from("follows").insert({ follower_id: state.me.id, following_id: targetId });
         if (i.error) throw i.error;
         state.following.add(targetId);
         await notify(targetId, "follow", null);
-        toast("ফলো করা হয়েছে ✅", "success");
+        toast("Followed ✅", "success");
       }
     } catch (e) {
       toast(errMsg(e), "error");
@@ -347,7 +451,7 @@
     if (profile.id === state.me.id) return "";
     var on = isFollowing(profile.id);
     return '<button class="btn ' + (on ? "btn-light" : "btn-primary") + ' follow-toggle" data-follow="' +
-      profile.id + '">' + (on ? "ফলো করছেন ✓" : "ফলো করুন") + "</button>";
+      profile.id + '">' + (on ? "Following ✓" : "Follow") + "</button>";
   }
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest("[data-follow]");
@@ -357,18 +461,248 @@
       // সব ফলো বাটনের লেখা হালনাগাদ
       document.querySelectorAll('[data-follow="' + id + '"]').forEach(function (x) {
         var on = isFollowing(id);
-        x.textContent = on ? "ফলো করছেন ✓" : "ফলো করুন";
+        x.textContent = on ? "Following ✓" : "Follow";
         x.className = "btn " + (on ? "btn-light" : "btn-primary") + " follow-toggle";
       });
       if (state.page === "profile" && state.profileId === id) loadProfileCounts(id);
     });
   });
 
+  // ---------------- বন্ধু-ব্যবস্থা (ফলো-র উপর ভিত্তি করে) ----------------
+  async function refreshFriends() {
+    if (!state.me) return;
+    try {
+      var me = state.me.id;
+      var r = await sb.from("friend_requests").select("*")
+        .or("sender_id.eq." + me + ",receiver_id.eq." + me);
+      state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
+      state.friends = new Set();
+      (r.data || []).forEach(function (fr) {
+        if (fr.status === "accepted") {
+          state.friends.add(fr.sender_id === me ? fr.receiver_id : fr.sender_id);
+        } else if (fr.status === "pending") {
+          state.friendReqById[fr.id] = fr;
+          if (fr.receiver_id === me) state.friendReqIn[fr.sender_id] = fr;
+          else if (fr.sender_id === me) state.friendReqOut[fr.receiver_id] = fr;
+        }
+      });
+      // পারস্পরিক ফলোও বন্ধুত্ব হিসেবে ধরা হয়
+      var f2 = await sb.from("follows").select("follower_id").eq("following_id", me);
+      var followersOfMe = new Set((f2.data || []).map(function (x) { return x.follower_id; }));
+      state.following.forEach(function (id) {
+        if (followersOfMe.has(id)) state.friends.add(id);
+      });
+      paintBadge($("reqBadge"), Object.keys(state.friendReqIn).length);
+    } catch (e) { /* বন্ধু তালিকা ঐচ্ছিকভাবে ব্যর্থ হতে পারে */ }
+  }
+  function isFriend(id) { return state.friends.has(id); }
+  function friendState(otherId) {
+    if (state.blockedByMe.has(otherId)) return "blocked";
+    if (state.friends.has(otherId)) return "friends";
+    if (state.friendReqIn[otherId]) return "incoming";
+    if (state.friendReqOut[otherId]) return "outgoing";
+    return "stranger";
+  }
+
+  async function sendFriendRequest(targetId) {
+    try {
+      var ins = await sb.from("friend_requests")
+        .insert({ sender_id: state.me.id, receiver_id: targetId });
+      if (ins.error) throw ins.error;
+      await notify(targetId, "friend_request", null);
+      toast("Friend request sent ✅", "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    afterFriendChange();
+  }
+  async function acceptFriendRequest(req) {
+    if (!req) return;
+    try {
+      var up = await sb.from("friend_requests")
+        .update({ status: "accepted" }).eq("id", req.id);
+      if (up.error) throw up.error;
+      // দুই দিকেই ফলো (বন্ধুত্ব মানেই পারস্পরিক ফলো)
+      var rows = [
+        { follower_id: req.sender_id, following_id: req.receiver_id },
+        { follower_id: req.receiver_id, following_id: req.sender_id },
+      ];
+      var fu = await sb.from("follows").upsert(rows, { ignoreDuplicates: true });
+      if (fu.error) throw fu.error;
+      await notify(req.sender_id, "friend_accept", null);
+      toast("You are now friends 🎉", "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    afterFriendChange();
+  }
+  async function declineFriendRequest(req) {
+    if (!req) return;
+    try {
+      // সারি মুছে ফেলি — পরে আবার অনুরোধ পাঠানো যাবে
+      var d = await sb.from("friend_requests").delete().eq("id", req.id);
+      if (d.error) throw d.error;
+      toast("Request deleted");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    afterFriendChange();
+  }
+  async function cancelFriendRequest(targetId) {
+    var req = state.friendReqOut[targetId];
+    if (!req) return;
+    try {
+      var d = await sb.from("friend_requests").delete().eq("id", req.id);
+      if (d.error) throw d.error;
+      toast("Request cancelled");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    afterFriendChange();
+  }
+  async function unfriend(targetId) {
+    if (!confirm("Remove this friend? You will also unfollow each other.")) return;
+    try {
+      var me = state.me.id;
+      await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
+      await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
+      await sb.from("friend_requests").delete()
+        .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
+            ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
+      toast("Friend removed");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    afterFriendChange();
+  }
+  // বন্ধু-সংক্রান্ত যেকোনো বদলের পর স্টেট ও বর্তমান পেজ রিফ্রেশ
+  function afterFriendChange() {
+    refreshFollowing().then(function () {
+      return refreshFriends();
+    }).then(function () {
+      refreshBadges();
+      if (state.page === "people") loadPeople($("peopleSearch").value.trim());
+      else if (state.page === "notifications") loadNotifications();
+      else if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
+    });
+  }
+
+  // বন্ধু-অ্যাকশনের ডেলিগেটেড হ্যান্ডলার (মানুষ পেজ, নোটিফিকেশন, প্রোফাইল)
+  document.addEventListener("click", function (ev) {
+    var add = ev.target.closest("[data-friend-add]");
+    if (add) { sendFriendRequest(add.getAttribute("data-friend-add")); return; }
+    var acc = ev.target.closest("[data-req-accept]");
+    if (acc) { acceptFriendRequest(state.friendReqById[acc.getAttribute("data-req-accept")]); return; }
+    var dec = ev.target.closest("[data-req-decline]");
+    if (dec) { declineFriendRequest(state.friendReqById[dec.getAttribute("data-req-decline")]); return; }
+    var nacc = ev.target.closest("[data-notif-accept]");
+    if (nacc) {
+      var req = state.friendReqIn[nacc.getAttribute("data-notif-accept")];
+      if (req) acceptFriendRequest(req);
+      else { toast("This request is no longer available"); loadNotifications(); }
+      return;
+    }
+    var ndec = ev.target.closest("[data-notif-decline]");
+    if (ndec) {
+      var req2 = state.friendReqIn[ndec.getAttribute("data-notif-decline")];
+      if (req2) declineFriendRequest(req2);
+      else { toast("This request is no longer available"); loadNotifications(); }
+      return;
+    }
+    var unf = ev.target.closest("[data-unfriend]");
+    if (unf) { unfriend(unf.getAttribute("data-unfriend")); return; }
+    var unb = ev.target.closest("[data-unblock]");
+    if (unb) { unblockUser(unb.getAttribute("data-unblock")); return; }
+  });
+
+  // ---------------- ব্লক ----------------
+  async function loadBlockSets() {
+    if (!state.me) return;
+    try {
+      var a = await sb.from("blocks").select("blocked_id").eq("blocker_id", state.me.id);
+      state.blockedByMe = new Set((a.data || []).map(function (x) { return x.blocked_id; }));
+      var b = await sb.from("blocks").select("blocker_id").eq("blocked_id", state.me.id);
+      state.blockedMe = new Set((b.data || []).map(function (x) { return x.blocker_id; }));
+    } catch (e) { /* ব্লক তালিকা লোড ব্যর্থ হলে নীরব */ }
+  }
+  function isBlockedEither(id) {
+    return state.blockedByMe.has(id) || state.blockedMe.has(id);
+  }
+  async function blockUser(targetId) {
+    if (!confirm("Block this person? You will no longer see their posts or profile, and they won't see yours.")) return;
+    try {
+      var ins = await sb.from("blocks")
+        .insert({ blocker_id: state.me.id, blocked_id: targetId });
+      if (ins.error) throw ins.error;
+      // ব্লক মানেই বন্ধুত্ব/ফলো/অনুরোধ সব শেষ
+      var me = state.me.id;
+      await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
+      await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
+      await sb.from("friend_requests").delete()
+        .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
+            ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
+      await loadBlockSets();
+      await refreshFollowing();
+      await refreshFriends();
+      toast("Blocked 🚫");
+      navTo("feed");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function unblockUser(targetId) {
+    try {
+      var d = await sb.from("blocks").delete()
+        .eq("blocker_id", state.me.id).eq("blocked_id", targetId);
+      if (d.error) throw d.error;
+      await loadBlockSets();
+      toast("Unblocked ✅", "success");
+      if (state.page === "blocks") loadBlocksPage();
+      else if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
+      loadContacts();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function loadBlocksPage() {
+    var list = $("blocksList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var ids = Array.from(state.blockedByMe);
+      var profiles = {};
+      if (ids.length) {
+        var pr = await sb.from("profiles").select("*").in("id", ids);
+        (pr.data || []).forEach(function (p) { profiles[p.id] = p; });
+      }
+      list.innerHTML = "";
+      ids.forEach(function (id) {
+        var p = profiles[id] || { id: id, name: "User", username: "" };
+        var row = el("div", "person-row");
+        var av = el("span"); av.innerHTML = avatarHTML(p);
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions");
+        var ub = el("button", "btn btn-light", "Unblock");
+        ub.setAttribute("data-unblock", id);
+        acts.appendChild(ub);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("blocksEmpty").classList.toggle("hidden", ids.length > 0);
+      $("setBlockCount").textContent = bn(ids.length);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+
   // ---------------- ছবি আপলোড ----------------
   async function uploadImage(file, kind) {
     if (!file) return null;
-    if (!/^image\//.test(file.type)) throw new Error("শুধু ছবি ফাইল দেওয়া যাবে");
-    if (file.size > 5 * 1024 * 1024) throw new Error("ছবি ৫ MB-এর বেশি বড়");
+    if (!/^image\//.test(file.type)) throw new Error("Only image files are allowed");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Image is larger than 5 MB");
     var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
     var path = state.me.id + "/" + kind + "-" + Date.now() + "." + ext;
     var up = await sb.storage.from("media").upload(path, file, { upsert: true, contentType: file.type });
@@ -379,7 +713,7 @@
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
     "id, user_id, content, image_url, created_at, " +
-    "profiles!posts_user_id_fkey ( id, name, username, avatar_url ), " +
+    "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
     "likes ( user_id ), comments ( id )";
 
   function normalizePost(p) {
@@ -406,22 +740,22 @@
     $("feedEmpty").classList.add("hidden");
     try {
       var ids = [state.me.id].concat(Array.from(state.following));
-      var posts = await fetchPosts(ids, 50);
+      var posts = (await fetchPosts(ids, 50)).filter(function (p) { return !isBlockedEither(p.user_id); });
       var wrap = $("feedList");
       wrap.innerHTML = "";
       if (posts.length === 0) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
-        posts = await fetchPosts(null, 20);
+        posts = (await fetchPosts(null, 20)).filter(function (p) { return !isBlockedEither(p.user_id); });
         if (posts.length > 0) {
           var note = el("div", "card");
-          note.innerHTML = "🌍 <b>সবার সাম্প্রতিক পোস্ট</b> — মানুষকে ফলো করলে তাদের পোস্ট আপনার ফিডে আগে আসবে।";
+          note.innerHTML = "🌍 <b>Recent posts from everyone</b> — follow people to see their posts first in your feed.";
           wrap.appendChild(note);
         }
       }
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
       $("feedEmpty").classList.toggle("hidden", posts.length > 0);
     } catch (e) {
-      toast("ফিড লোড করা যায়নি: " + errMsg(e), "error");
+      toast("Couldn't load feed: " + errMsg(e), "error");
     } finally {
       $("feedLoading").classList.add("hidden");
     }
@@ -429,12 +763,12 @@
 
   async function loadSinglePost(postId) {
     var wrap = $("singlePostWrap");
-    wrap.innerHTML = '<div class="loading-row">লোড হচ্ছে…</div>';
+    wrap.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("posts").select(POST_SELECT).eq("id", postId).maybeSingle();
       if (r.error) throw r.error;
       if (!r.data) {
-        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">🔍</div><h3>পোস্টটি পাওয়া যায়নি</h3><p>হয়তো মুছে ফেলা হয়েছে।</p></div>';
+        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">🔍</div><h3>Post not found</h3><p>It may have been deleted.</p></div>';
         return;
       }
       wrap.innerHTML = "";
@@ -442,7 +776,7 @@
       wrap.appendChild(card);
       toggleComments(card, true);
     } catch (e) {
-      wrap.innerHTML = '<div class="empty-state"><h3>লোড করা যায়নি</h3><p>' + esc(errMsg(e)) + "</p></div>";
+      wrap.innerHTML = '<div class="empty-state"><h3>Could not load</h3><p>' + esc(errMsg(e)) + "</p></div>";
     }
   }
 
@@ -450,12 +784,12 @@
     var card = el("div", "card post-card");
     card.setAttribute("data-post-id", p.id);
     var mine = p.user_id === state.me.id;
-    var author = p.author || { name: "ব্যবহারকারী", username: "", avatar_url: null };
+    var author = p.author || { name: "User", username: "", avatar_url: null };
 
     var head = el("div", "post-head");
     var authorBtn = el("button", "post-author");
     authorBtn.innerHTML = avatarHTML(author) +
-      '<span><span class="post-author-name">' + esc(author.name) + "</span><br>" +
+      '<span><span class="post-author-name">' + nameHtml(author) + "</span><br>" +
       '<span class="post-time">' + esc(timeAgo(p.created_at)) + (author.username ? " · @" + esc(author.username) : "") + "</span></span>";
     authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
     head.appendChild(authorBtn);
@@ -463,11 +797,11 @@
     var menu = el("div", "post-menu");
     var menuBtn = el("button", "post-menu-btn", "•••");
     var menuList = el("div", "post-menu-list hidden");
-    var shareItem = el("button", null, "🔗 লিংক কপি করুন");
+    var shareItem = el("button", null, "🔗 Copy link");
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
     menuList.appendChild(shareItem);
     if (mine) {
-      var delItem = el("button", "danger", "🗑️ পোস্ট মুছুন");
+      var delItem = el("button", "danger", "🗑️ Delete post");
       delItem.addEventListener("click", function () { deletePost(p.id, card); });
       menuList.appendChild(delItem);
     }
@@ -487,27 +821,31 @@
     }
     if (p.image_url) {
       var img = el("img", "post-image");
-      img.src = p.image_url; img.alt = "পোস্টের ছবি"; img.loading = "lazy";
+      img.src = p.image_url; img.alt = "Post photo"; img.loading = "lazy";
       card.appendChild(img);
     }
 
     var stats = el("div", "post-stats");
     var likeStat = el("span", null, "👍 " + bn(p.likeCount));
     likeStat.setAttribute("data-like-count", "");
-    var cmtStat = el("span", null, bn(p.commentCount) + "টি মন্তব্য");
+    var cmtStat = el("span", null, p.commentCount + (p.commentCount === 1 ? " comment" : " comments"));
     cmtStat.setAttribute("data-comment-count", "");
     stats.appendChild(likeStat); stats.appendChild(cmtStat);
     card.appendChild(stats);
 
     var actions = el("div", "post-actions");
-    var likeBtn = el("button", "post-action" + (p.likedByMe ? " liked" : ""), "👍 লাইক");
+    var likeBtn = el("button", "post-action" + (p.likedByMe ? " liked" : ""), "👍 Like");
     likeBtn.setAttribute("data-like-btn", "");
     likeBtn.addEventListener("click", function () { toggleLike(p, likeBtn, likeStat); });
-    var cmtBtn = el("button", "post-action", "💬 মন্তব্য");
+    var cmtBtn = el("button", "post-action", "💬 Comment");
     cmtBtn.addEventListener("click", function () { toggleComments(card); });
-    var shareBtn = el("button", "post-action", "↗️ শেয়ার");
+    var shareBtn = el("button", "post-action", "↗️ Share");
     shareBtn.addEventListener("click", function () { sharePost(p.id); });
-    actions.appendChild(likeBtn); actions.appendChild(cmtBtn); actions.appendChild(shareBtn);
+    var savedNow = state.savedPosts.has(p.id);
+    var saveBtn = el("button", "post-action" + (savedNow ? " saved" : ""), savedNow ? "✓ Saved" : "🔖 Save");
+    saveBtn.setAttribute("data-save-btn", p.id);
+    saveBtn.addEventListener("click", function () { toggleSave(p, saveBtn); });
+    actions.appendChild(likeBtn); actions.appendChild(cmtBtn); actions.appendChild(shareBtn); actions.appendChild(saveBtn);
     card.appendChild(actions);
 
     var area = el("div", "comments-area hidden");
@@ -518,7 +856,7 @@
 
   function sharePost(postId) {
     var link = location.origin + location.pathname + "#post/" + postId;
-    function done() { toast("পোস্টের লিংক কপি হয়েছে 🔗", "success"); }
+    function done() { toast("Post link copied 🔗", "success"); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link).then(done, function () { fallbackCopy(link); done(); });
     } else { fallbackCopy(link); done(); }
@@ -554,15 +892,107 @@
   }
 
   async function deletePost(postId, card) {
-    if (!confirm("এই পোস্টটি মুছে ফেলবেন? এটি আর ফেরত আনা যাবে না।")) return;
+    if (!confirm("Delete this post? This can't be undone.")) return;
     try {
       var d = await sb.from("posts").delete().eq("id", postId).eq("user_id", state.me.id);
       if (d.error) throw d.error;
       card.remove();
-      toast("পোস্ট মুছে ফেলা হয়েছে");
+      toast("Post deleted");
       if (state.page === "profile") loadProfile(state.profileId);
     } catch (e) {
       toast(errMsg(e), "error");
+    }
+  }
+
+  // ---------------- সংরক্ষিত পোস্ট ----------------
+  async function refreshSaved() {
+    if (!state.me) return;
+    try {
+      var r = await sb.from("saves").select("post_id").eq("user_id", state.me.id);
+      state.savedPosts = new Set((r.data || []).map(function (x) { return x.post_id; }));
+    } catch (e) { /* ঐচ্ছিক */ }
+  }
+  async function toggleSave(p, btn) {
+    var was = state.savedPosts.has(p.id);
+    btn.disabled = true;
+    try {
+      if (was) {
+        var d = await sb.from("saves").delete().eq("user_id", state.me.id).eq("post_id", p.id);
+        if (d.error) throw d.error;
+        state.savedPosts.delete(p.id);
+        toast("Removed from Saved");
+      } else {
+        var i = await sb.from("saves").insert({ user_id: state.me.id, post_id: p.id });
+        if (i.error) throw i.error;
+        state.savedPosts.add(p.id);
+        toast("Post saved 🔖", "success");
+      }
+      // একই পোস্টের সব সংরক্ষণ বাটন হালনাগাদ
+      document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) {
+        var on = state.savedPosts.has(p.id);
+        x.textContent = on ? "✓ Saved" : "🔖 Save";
+        x.classList.toggle("saved", on);
+      });
+      if (state.page === "saved" && was) loadSaved();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  async function loadSaved() {
+    var wrap = $("savedList");
+    wrap.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("saves").select("post_id, created_at")
+        .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var order = (r.data || []).map(function (x) { return x.post_id; });
+      state.savedPosts = new Set(order);
+      var posts = [];
+      if (order.length) {
+        var pr = await sb.from("posts").select(POST_SELECT).in("id", order);
+        if (pr.error) throw pr.error;
+        var byId = {};
+        (pr.data || []).forEach(function (x) { byId[x.id] = normalizePost(x); });
+        posts = order.map(function (id) { return byId[id]; })
+          .filter(function (p) { return p && !isBlockedEither(p.user_id); });
+      }
+      wrap.innerHTML = "";
+      posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
+      $("savedEmpty").classList.toggle("hidden", posts.length > 0);
+    } catch (e) {
+      wrap.innerHTML = "";
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+
+  // ---------------- স্মৃতি ----------------
+  async function loadMemories() {
+    var tWrap = $("memoryTodayList"), aWrap = $("memoryAllList");
+    tWrap.innerHTML = '<div class="loading-row">Loading…</div>';
+    aWrap.innerHTML = "";
+    try {
+      var mine = (await fetchPosts([state.me.id], 300));
+      var now = new Date();
+      var startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      var todayPosts = mine.filter(function (p) {
+        var d = new Date(p.created_at);
+        return d.getMonth() === now.getMonth() && d.getDate() === now.getDate() &&
+          d.getFullYear() < now.getFullYear();
+      });
+      var oldPosts = mine.filter(function (p) {
+        return new Date(p.created_at).getTime() < startToday;
+      });
+      tWrap.innerHTML = "";
+      todayPosts.forEach(function (p) { tWrap.appendChild(postCard(p)); });
+      $("memoryTodayEmpty").classList.toggle("hidden", todayPosts.length > 0);
+      aWrap.innerHTML = "";
+      oldPosts.forEach(function (p) { aWrap.appendChild(postCard(p)); });
+      $("memoryAllEmpty").classList.toggle("hidden", oldPosts.length > 0);
+    } catch (e) {
+      tWrap.innerHTML = "";
+      toast("Couldn't load memories: " + errMsg(e), "error");
     }
   }
 
@@ -579,34 +1009,34 @@
   }
 
   async function loadComments(postId, area, card) {
-    area.innerHTML = '<div class="loading-row">মন্তব্য লোড হচ্ছে…</div>';
+    area.innerHTML = '<div class="loading-row">Loading comments…</div>';
     try {
       var r = await sb.from("comments")
-        .select("id, content, created_at, user_id, profiles!comments_user_id_fkey ( id, name, username, avatar_url )")
+        .select("id, content, created_at, user_id, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("post_id", postId).order("created_at", { ascending: true });
       if (r.error) throw r.error;
       area.innerHTML = "";
       (r.data || []).forEach(function (c) { area.appendChild(commentRow(c, postId, area, card)); });
       area.appendChild(commentForm(postId, area, card));
       var cnt = card.querySelector("[data-comment-count]");
-      if (cnt) cnt.textContent = bn((r.data || []).length) + "টি মন্তব্য";
+      if (cnt) cnt.textContent = (r.data || []).length + ((r.data || []).length === 1 ? " comment" : " comments");
     } catch (e) {
-      area.innerHTML = '<div class="loading-row">মন্তব্য লোড করা যায়নি</div>';
+      area.innerHTML = '<div class="loading-row">Could not load comments</div>';
     }
   }
 
   function commentRow(c, postId, area, card) {
     var row = el("div", "comment-row");
-    var author = c.profiles || { name: "ব্যবহারকারী" };
+    var author = c.profiles || { name: "User" };
     var av = el("span");
     av.innerHTML = avatarHTML(author);
     av.style.cursor = "pointer";
     av.addEventListener("click", function () { navTo("profile", c.user_id); });
     row.appendChild(av);
     var bubble = el("div", "comment-bubble");
-    var html = '<div class="c-name">' + esc(author.name) + '</div><div class="c-text">' + esc(c.content) + "</div>" +
+    var html = '<div class="c-name">' + nameHtml(author) + '</div><div class="c-text">' + esc(c.content) + "</div>" +
       '<div class="comment-meta">' + esc(timeAgo(c.created_at));
-    if (c.user_id === state.me.id) html += ' · <button class="comment-del" type="button">মুছুন</button>';
+    if (c.user_id === state.me.id) html += ' · <button class="comment-del" type="button">Delete</button>';
     html += "</div>";
     bubble.innerHTML = html;
     var del = bubble.querySelector(".comment-del");
@@ -623,8 +1053,8 @@
     var form = el("form", "comment-form");
     var av = el("span"); av.innerHTML = avatarHTML(state.me);
     var input = el("input");
-    input.type = "text"; input.placeholder = "মন্তব্য লিখুন…"; input.maxLength = 500;
-    var btn = el("button", "btn btn-primary", "পাঠান");
+    input.type = "text"; input.placeholder = "Write a comment…"; input.maxLength = 500;
+    var btn = el("button", "btn btn-primary", "Send");
     btn.type = "submit";
     form.appendChild(av); form.appendChild(input); form.appendChild(btn);
     form.addEventListener("submit", async function (ev) {
@@ -667,9 +1097,9 @@
   $("postBtn").addEventListener("click", async function () {
     var text = $("composerText").value.trim();
     var file = state.composerImageFile;
-    if (!text && !file) { toast("কিছু লিখুন বা একটি ছবি যোগ করুন", "error"); return; }
+    if (!text && !file) { toast("Write something or add a photo", "error"); return; }
     var btn = this;
-    btn.disabled = true; btn.textContent = "পোস্ট হচ্ছে…";
+    btn.disabled = true; btn.textContent = "Posting…";
     try {
       var imageUrl = null;
       if (file) imageUrl = await uploadImage(file, "post");
@@ -679,12 +1109,12 @@
       state.composerImageFile = null;
       $("composerFile").value = "";
       $("composerPreview").classList.add("hidden");
-      toast("পোস্ট করা হয়েছে ✅", "success");
+      toast("Posted ✅", "success");
       loadFeed();
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
-      btn.disabled = false; btn.textContent = "পোস্ট করুন";
+      btn.disabled = false; btn.textContent = "Post";
     }
   });
 
@@ -694,40 +1124,105 @@
     try {
       var r = await sb.from("profiles").select("*").eq("id", userId).maybeSingle();
       if (r.error) throw r.error;
-      if (!r.data) { toast("প্রোফাইল পাওয়া যায়নি", "error"); navTo("feed"); return; }
+      if (!r.data) { toast("Profile not found", "error"); navTo("feed"); return; }
       var p = r.data;
       var cover = $("profCover"), coverFb = $("profCoverFallback");
       if (p.cover_url) { cover.src = p.cover_url; cover.classList.remove("hidden"); coverFb.classList.add("hidden"); }
       else { cover.classList.add("hidden"); coverFb.classList.remove("hidden"); }
       setAvatar("profAvatar", "profAvatarFallback", p);
-      $("profName").textContent = p.name;
+      $("profName").innerHTML = nameHtml(p);
       $("profUsername").textContent = "@" + p.username;
       $("profBio").textContent = p.bio || "";
+      // নোট বাবল
+      var note = $("profNote");
+      if (p.status_note) { note.textContent = p.status_note; note.classList.remove("hidden"); }
+      else note.classList.add("hidden");
+      renderIntro(p);
       var mine = p.id === state.me.id;
       $("editProfileBtn").classList.toggle("hidden", !mine);
-      $("profileMsgBtn").classList.toggle("hidden", mine);
-      var fb = $("followBtn");
-      fb.classList.toggle("hidden", mine);
-      if (!mine) {
-        var on = isFollowing(p.id);
-        fb.textContent = on ? "ফলো করছেন ✓" : "ফলো করুন";
-        fb.className = "btn " + (on ? "btn-light" : "btn-primary");
-        fb.onclick = function () {
-          toggleFollow(p.id, fb).then(function () { loadProfile(p.id); });
-        };
-        $("profileMsgBtn").onclick = function () { openChatWith(p); };
-      }
-      $("profPostsTitle").textContent = mine ? "আমার পোস্টসমূহ" : p.name + "-এর পোস্টসমূহ";
+      renderProfileActions(p);
+      $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       await loadProfileCounts(userId);
+      loadProfileFriendCount(userId);
       var posts = await fetchPosts([userId], 50);
       var wrap = $("profilePosts");
       wrap.innerHTML = "";
       posts.forEach(function (post) { wrap.appendChild(postCard(post)); });
       $("profilePostsEmpty").classList.toggle("hidden", posts.length > 0);
     } catch (e) {
-      toast("প্রোফাইল লোড করা যায়নি: " + errMsg(e), "error");
+      toast("Couldn't load profile: " + errMsg(e), "error");
     }
   }
+
+  // পরিচিতি কার্ড — শুধু ভরা ঘরগুলোই দেখায়
+  function renderIntro(p) {
+    var rows = [];
+    if (p.city) rows.push("📍 <span>Lives in <b>" + esc(p.city) + "</b></span>");
+    if (p.work) rows.push("💼 <span>Works at <b>" + esc(p.work) + "</b></span>");
+    if (p.education) rows.push("🎓 <span>Studied at <b>" + esc(p.education) + "</b></span>");
+    if (p.website) {
+      var w = String(p.website).trim();
+      var href = /^https?:\/\//i.test(w) ? w : "https://" + w;
+      rows.push('🔗 <a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>");
+    }
+    $("introCard").classList.toggle("hidden", rows.length === 0);
+    $("introList").innerHTML = rows.map(function (x) {
+      return '<div class="intro-row">' + x + "</div>";
+    }).join("");
+  }
+
+  // প্রোফাইলের অ্যাকশন এলাকা — সম্পর্ক অনুযায়ী বাটন
+  function renderProfileActions(p) {
+    var b1 = $("friendBtn"), b2 = $("friendBtn2");
+    var msgBtn = $("profileMsgBtn"), blockBtn = $("blockBtn");
+    b1.classList.add("hidden"); b2.classList.add("hidden");
+    msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden");
+    b1.onclick = null; b2.onclick = null; msgBtn.onclick = null; blockBtn.onclick = null;
+    if (p.id === state.me.id) return;
+    if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
+    var st = friendState(p.id);
+    if (st === "blocked") {
+      b1.textContent = "Unblock";
+      b1.className = "btn btn-light";
+      b1.classList.remove("hidden");
+      b1.onclick = function () { unblockUser(p.id); };
+      return;
+    }
+    blockBtn.classList.remove("hidden");
+    blockBtn.onclick = function () { blockUser(p.id); };
+    msgBtn.classList.remove("hidden");
+    msgBtn.onclick = function () { openChatWith(p); };
+    if (st === "stranger") {
+      b1.textContent = "➕ Add Friend";
+      b1.className = "btn btn-primary";
+      b1.classList.remove("hidden");
+      b1.onclick = function () { sendFriendRequest(p.id); };
+    } else if (st === "outgoing") {
+      b1.textContent = "🕐 Request sent · ✕ Cancel";
+      b1.className = "btn btn-light";
+      b1.classList.remove("hidden");
+      b1.onclick = function () { cancelFriendRequest(p.id); };
+    } else if (st === "incoming") {
+      b1.textContent = "✅ Accept";
+      b1.className = "btn btn-primary";
+      b1.classList.remove("hidden");
+      b1.onclick = function () {
+        acceptFriendRequest(state.friendReqIn[p.id]);
+      };
+      b2.textContent = "Delete";
+      b2.className = "btn btn-light";
+      b2.classList.remove("hidden");
+      b2.onclick = function () {
+        declineFriendRequest(state.friendReqIn[p.id]);
+      };
+    } else if (st === "friends") {
+      b1.textContent = "✓ Friends";
+      b1.className = "btn btn-light";
+      b1.classList.remove("hidden");
+      b1.onclick = function () { unfriend(p.id); };
+    }
+  }
+
   async function loadProfileCounts(userId) {
     try {
       var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId);
@@ -738,11 +1233,36 @@
       $("profFollowingCount").textContent = bn(following.count || 0);
     } catch (e) { /* গণনা ব্যর্থ হলে নীরব */ }
   }
+  async function loadProfileFriendCount(userId) {
+    try {
+      var ids = new Set();
+      // accepted অনুরোধ (RLS অনুযায়ী যা দেখা যায়)
+      var fr = await sb.from("friend_requests").select("sender_id, receiver_id")
+        .eq("status", "accepted")
+        .or("sender_id.eq." + userId + ",receiver_id.eq." + userId);
+      (fr.data || []).forEach(function (x) {
+        ids.add(x.sender_id === userId ? x.receiver_id : x.sender_id);
+      });
+      // পারস্পরিক ফলো
+      var f1 = await sb.from("follows").select("following_id").eq("follower_id", userId);
+      var f2 = await sb.from("follows").select("follower_id").eq("following_id", userId);
+      var followers = new Set((f2.data || []).map(function (x) { return x.follower_id; }));
+      (f1.data || []).forEach(function (x) {
+        if (followers.has(x.following_id)) ids.add(x.following_id);
+      });
+      $("profFriendCount").textContent = bn(ids.size);
+    } catch (e) { /* নীরব */ }
+  }
 
   // প্রোফাইল এডিট মোডাল
   function openEditModal() {
     $("editName").value = state.me.name || "";
     $("editBio").value = state.me.bio || "";
+    $("editCity").value = state.me.city || "";
+    $("editWork").value = state.me.work || "";
+    $("editEducation").value = state.me.education || "";
+    $("editWebsite").value = state.me.website || "";
+    $("editNote").value = state.me.status_note || "";
     $("editAvatarFile").value = "";
     $("editCoverFile").value = "";
     $("editModal").classList.remove("hidden");
@@ -756,9 +1276,17 @@
   $("editProfileForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
     var btn = $("editSaveBtn");
-    btn.disabled = true; btn.textContent = "সংরক্ষণ হচ্ছে…";
+    btn.disabled = true; btn.textContent = "Saving…";
     try {
-      var patch = { name: $("editName").value.trim(), bio: $("editBio").value.trim() };
+      var patch = {
+        name: $("editName").value.trim(),
+        bio: $("editBio").value.trim(),
+        city: $("editCity").value.trim() || null,
+        work: $("editWork").value.trim() || null,
+        education: $("editEducation").value.trim() || null,
+        website: $("editWebsite").value.trim() || null,
+        status_note: $("editNote").value.trim() || null,
+      };
       var avFile = $("editAvatarFile").files[0];
       var cvFile = $("editCoverFile").files[0];
       if (avFile) patch.avatar_url = await uploadImage(avFile, "avatar");
@@ -768,46 +1296,218 @@
       state.me = up.data;
       paintMe();
       closeEditModal();
-      toast("প্রোফাইল হালনাগাদ হয়েছে ✅", "success");
+      toast("Profile updated ✅", "success");
       loadProfile(state.me.id);
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
-      btn.disabled = false; btn.textContent = "সংরক্ষণ করুন";
+      btn.disabled = false; btn.textContent = "Save";
     }
   });
 
-  // ---------------- মানুষ ----------------
+  // ---------------- মানুষ (ট্যাব: সবাই / অনুরোধ / বন্ধুরা / পরামর্শ) ----------------
+  function paintPeopleTabs() {
+    document.querySelectorAll("#peopleTabs .tab-btn").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-ptab") === state.peopleTab);
+    });
+    var chip = $("peopleOnlineChip");
+    var showChip = state.peopleTab === "requests" || state.peopleTab === "friends";
+    chip.classList.toggle("hidden", !showChip);
+  }
+  document.querySelectorAll("#peopleTabs .tab-btn").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.peopleTab = b.getAttribute("data-ptab");
+      loadPeople($("peopleSearch").value.trim());
+    });
+  });
+  async function countOnlineFriends() {
+    var ids = Array.from(state.friends);
+    if (!ids.length) return 0;
+    try {
+      var r = await sb.from("profiles").select("id, last_seen, show_active").in("id", ids);
+      return (r.data || []).filter(isOnline).length;
+    } catch (e) { return 0; }
+  }
+  async function paintOnlineChip() {
+    if (state.peopleTab !== "requests" && state.peopleTab !== "friends") return;
+    var n = await countOnlineFriends();
+    $("peopleOnlineChip").innerHTML = '<span class="dot"></span> ' + bn(n) + " friends online";
+  }
+
   async function loadPeople(query) {
+    paintPeopleTabs();
+    if (state.peopleTab === "requests") return loadFriendRequestsTab();
+    if (state.peopleTab === "friends") return loadFriendsTab();
+    if (state.peopleTab === "suggest") return loadSuggestionsTab();
+    return loadDirectory(query);
+  }
+
+  async function loadDirectory(query) {
     var list = $("peopleList");
-    list.innerHTML = '<div class="loading-row">লোড হচ্ছে…</div>';
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var q = sb.from("profiles").select("*").neq("id", state.me.id)
         .order("created_at", { ascending: false }).limit(60);
       if (query) q = q.or("name.ilike.%" + query + "%,username.ilike.%" + query + "%");
       var r = await q;
       if (r.error) throw r.error;
+      var rows = (r.data || []).filter(function (p) { return !isBlockedEither(p.id); });
       list.innerHTML = "";
-      (r.data || []).forEach(function (p) { list.appendChild(personRow(p)); });
-      $("peopleEmpty").classList.toggle("hidden", (r.data || []).length > 0);
+      rows.forEach(function (p) { list.appendChild(personRow(p)); });
+      $("peopleEmpty").classList.toggle("hidden", rows.length > 0);
     } catch (e) {
       list.innerHTML = "";
-      toast("লোড করা যায়নি: " + errMsg(e), "error");
+      toast("Couldn't load: " + errMsg(e), "error");
     }
   }
-  function personRow(p) {
+
+  async function fetchProfilesByIds(ids) {
+    var map = {};
+    if (!ids.length) return map;
+    var r = await sb.from("profiles").select("*").in("id", ids);
+    (r.data || []).forEach(function (p) { map[p.id] = p; });
+    return map;
+  }
+
+  async function loadFriendRequestsTab() {
+    var list = $("peopleList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    paintOnlineChip();
+    try {
+      var reqs = Object.keys(state.friendReqIn).map(function (k) { return state.friendReqIn[k]; });
+      reqs.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+      var profiles = await fetchProfilesByIds(reqs.map(function (x) { return x.sender_id; }));
+      list.innerHTML = "";
+      reqs.forEach(function (req) {
+        var p = profiles[req.sender_id];
+        if (!p || isBlockedEither(p.id)) return;
+        list.appendChild(requestRow(p, req));
+      });
+      var empty = reqs.length === 0;
+      $("peopleEmpty").classList.toggle("hidden", !empty);
+      if (empty) {
+        $("peopleEmpty").querySelector("h3").textContent = "No requests";
+        $("peopleEmpty").querySelector("p").textContent = "Friend requests you receive will appear here.";
+      }
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+  function requestRow(p, req) {
     var row = el("div", "person-row");
-    var av = el("span"); av.innerHTML = avatarHTML(p);
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + esc(p.name) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      '<div class="p-bio">' + esc(timeAgo(req.created_at)) + "</div>";
+    info.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(info);
+    var acts = el("div", "person-actions");
+    var conf = el("button", "btn btn-primary", "Confirm");
+    conf.setAttribute("data-req-accept", req.id);
+    var del = el("button", "btn btn-light", "Delete");
+    del.setAttribute("data-req-decline", req.id);
+    acts.appendChild(conf); acts.appendChild(del);
+    row.appendChild(acts);
+    return row;
+  }
+
+  async function loadFriendsTab() {
+    var list = $("peopleList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    paintOnlineChip();
+    try {
+      var ids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
+      var profiles = await fetchProfilesByIds(ids);
+      list.innerHTML = "";
+      ids.forEach(function (id) {
+        var p = profiles[id];
+        if (p) list.appendChild(friendRow(p));
+      });
+      var empty = ids.length === 0;
+      $("peopleEmpty").classList.toggle("hidden", !empty);
+      if (empty) {
+        $("peopleEmpty").querySelector("h3").textContent = "No friends yet";
+        $("peopleEmpty").querySelector("p").textContent = "Add friends from the Suggestions tab.";
+      }
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+  function friendRow(p) {
+    var row = el("div", "person-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>";
+    info.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(info);
+    var acts = el("div", "person-actions");
+    var msgBtn = el("button", "btn btn-light", "💬 Message");
+    msgBtn.addEventListener("click", function () { openChatWith(p); });
+    var unfBtn = el("button", "btn btn-light", "Unfriend");
+    unfBtn.setAttribute("data-unfriend", p.id);
+    acts.appendChild(msgBtn); acts.appendChild(unfBtn);
+    row.appendChild(acts);
+    return row;
+  }
+
+  async function loadSuggestionsTab() {
+    var list = $("peopleList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("profiles").select("*").neq("id", state.me.id)
+        .order("created_at", { ascending: false }).limit(60);
+      if (r.error) throw r.error;
+      var rows = (r.data || []).filter(function (p) {
+        return !isBlockedEither(p.id) && !state.friends.has(p.id) &&
+          !state.friendReqIn[p.id] && !state.friendReqOut[p.id];
+      });
+      list.innerHTML = "";
+      rows.forEach(function (p) { list.appendChild(suggestRow(p)); });
+      var empty = rows.length === 0;
+      $("peopleEmpty").classList.toggle("hidden", !empty);
+      if (empty) {
+        $("peopleEmpty").querySelector("h3").textContent = "No suggestions";
+        $("peopleEmpty").querySelector("p").textContent = "New people will appear here.";
+      }
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+  function suggestRow(p) {
+    var row = el("div", "person-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "");
+    info.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(info);
+    var acts = el("div", "person-actions");
+    var addBtn = el("button", "btn btn-primary", "➕ Add Friend");
+    addBtn.setAttribute("data-friend-add", p.id);
+    acts.appendChild(addBtn);
+    row.appendChild(acts);
+    return row;
+  }
+
+  function personRow(p) {
+    var row = el("div", "person-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
       (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "");
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
     var acts = el("div", "person-actions");
     acts.innerHTML = followBtnHTML(p);
     var msgBtn = el("button", "btn btn-light", "💬");
-    msgBtn.title = "মেসেজ পাঠান";
+    msgBtn.title = "Send message";
     msgBtn.addEventListener("click", function () { openChatWith(p); });
     acts.appendChild(msgBtn);
     row.appendChild(acts);
@@ -819,43 +1519,57 @@
     try {
       var r = await sb.from("profiles").select("*").neq("id", state.me.id)
         .order("created_at", { ascending: false }).limit(15);
+      var rows = (r.data || []).filter(function (p) { return !isBlockedEither(p.id); });
       var wrap = $("contactsList");
       wrap.innerHTML = "";
-      (r.data || []).forEach(function (p) {
+      rows.forEach(function (p) {
         var b = el("button", "contact-row");
-        b.innerHTML = avatarHTML(p) + "<span>" + esc(p.name) + "</span>";
+        b.innerHTML = avatarWithDot(p) + "<span>" + nameHtml(p) + "</span>";
         b.addEventListener("click", function () { navTo("profile", p.id); });
         wrap.appendChild(b);
       });
-      $("contactsEmpty").classList.toggle("hidden", (r.data || []).length > 0);
+      $("contactsEmpty").classList.toggle("hidden", rows.length > 0);
     } catch (e) { /* ডান কলাম ঐচ্ছিক */ }
   }
 
   // ---------------- নোটিফিকেশন ----------------
   var NOTIF_TEXT = {
-    like: "আপনার পোস্টে লাইক দিয়েছেন 👍",
-    comment: "আপনার পোস্টে মন্তব্য করেছেন 💬",
-    follow: "আপনাকে ফলো করা শুরু করেছেন 👥",
+    like: "liked your post",
+    comment: "commented on your post",
+    follow: "started following you",
+    friend_request: "sent you a friend request",
+    friend_accept: "accepted your friend request",
   };
   async function loadNotifications() {
     var list = $("notifList");
-    list.innerHTML = '<div class="loading-row">লোড হচ্ছে…</div>';
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("notifications")
-        .select("*, profiles!notifications_actor_id_fkey ( id, name, username, avatar_url )")
+        .select("*, profiles!notifications_actor_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(60);
       if (r.error) throw r.error;
       list.innerHTML = "";
       (r.data || []).forEach(function (n) {
-        var actor = n.profiles || { name: "কেউ" };
-        var row = el("button", "notif-row" + (n.is_read ? "" : " unread"));
+        var actor = n.profiles || { name: "Someone" };
+        var row = el("div", "notif-row" + (n.is_read ? "" : " unread"));
         row.innerHTML = avatarHTML(actor) +
-          '<span class="notif-text"><b>' + esc(actor.name) + "</b> " + esc(NOTIF_TEXT[n.type] || "কার্যকলাপ") +
+          '<span class="notif-text"><b>' + nameHtml(actor) + "</b> " + esc(NOTIF_TEXT[n.type] || "activity") +
           '<br><span class="notif-time">' + esc(timeAgo(n.created_at)) + "</span></span>";
-        row.addEventListener("click", function () {
+        row.addEventListener("click", function (ev) {
+          if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
           if (n.post_id) navTo("post", n.post_id);
           else navTo("profile", n.actor_id);
         });
+        // বন্ধুত্বের অনুরোধ হলে ইনলাইন গ্রহণ/মুছুন বাটন (অনুরোধ এখনো pending থাকলে)
+        if (n.type === "friend_request" && state.friendReqIn[n.actor_id]) {
+          var acts = el("div", "req-actions");
+          var acc = el("button", "btn btn-primary", "Accept");
+          acc.setAttribute("data-notif-accept", n.actor_id);
+          var dec = el("button", "btn btn-light", "Delete");
+          dec.setAttribute("data-notif-decline", n.actor_id);
+          acts.appendChild(acc); acts.appendChild(dec);
+          row.querySelector(".notif-text").appendChild(acts);
+        }
         list.appendChild(row);
       });
       $("notifEmpty").classList.toggle("hidden", (r.data || []).length > 0);
@@ -865,7 +1579,7 @@
       refreshBadges();
     } catch (e) {
       list.innerHTML = "";
-      toast("নোটিফিকেশন লোড করা যায়নি: " + errMsg(e), "error");
+      toast("Couldn't load notifications: " + errMsg(e), "error");
     }
   }
   $("markAllReadBtn").addEventListener("click", async function () {
@@ -873,7 +1587,7 @@
       .eq("user_id", state.me.id).eq("is_read", false);
     document.querySelectorAll(".notif-row.unread").forEach(function (x) { x.classList.remove("unread"); });
     refreshBadges();
-    toast("সব নোটিফিকেশন পড়া হয়েছে");
+    toast("All notifications marked as read");
   });
 
   async function refreshBadges() {
@@ -895,7 +1609,7 @@
   // ---------------- মেসেজ / চ্যাট ----------------
   async function loadConversations() {
     var list = $("convList");
-    list.innerHTML = '<div class="loading-row">লোড হচ্ছে…</div>';
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("messages")
         .select("*")
@@ -916,13 +1630,14 @@
       }
       list.innerHTML = "";
       peerIds.forEach(function (pid) {
+        if (isBlockedEither(pid)) return; // ব্লক করা/ব্লককারী চ্যাট লুকানো
         var c = byPeer[pid];
-        var p = profiles[pid] || { name: "ব্যবহারকারী", username: "" };
+        var p = profiles[pid] || { name: "User", username: "" };
         var row = el("button", "conv-row" + (state.chatPeer && state.chatPeer.id === pid ? " active" : ""));
-        row.innerHTML = avatarHTML(p) +
-          '<span class="conv-info"><span class="conv-name">' + esc(p.name) + "</span><br>" +
+        row.innerHTML = avatarWithDot(p) +
+          '<span class="conv-info"><span class="conv-name">' + nameHtml(p) + "</span><br>" +
           '<span class="conv-last' + (c.unread ? " unread" : "") + '">' +
-          (c.last.sender_id === state.me.id ? "আপনি: " : "") + esc(c.last.content) + "</span></span>" +
+          (c.last.sender_id === state.me.id ? "You: " : "") + esc(c.last.content) + "</span></span>" +
           (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
         row.addEventListener("click", function () { openChatWith(p); });
         list.appendChild(row);
@@ -930,19 +1645,23 @@
       $("convEmpty").classList.toggle("hidden", peerIds.length > 0);
     } catch (e) {
       list.innerHTML = "";
-      toast("চ্যাট লোড করা যায়নি: " + errMsg(e), "error");
+      toast("Couldn't load chats: " + errMsg(e), "error");
     }
   }
 
   function openChatWith(profile) {
+    if (isBlockedEither(profile.id)) {
+      toast("You can't message this person", "error");
+      return;
+    }
     state.chatPeer = profile;
     navTo("messages");
     $("chatPlaceholder").classList.add("hidden");
     $("chatWindowCol").classList.remove("hidden");
     $("chatListCol").classList.add("mobile-hidden");
     setAvatar("chatPeerAvatar", "chatPeerFallback", profile);
-    $("chatPeerName").textContent = profile.name;
-    $("chatPeerUsername").textContent = "@" + profile.username;
+    $("chatPeerName").innerHTML = nameHtml(profile);
+    $("chatPeerUsername").textContent = "@" + profile.username + (isOnline(profile) ? " · Active now" : "");
     $("chatPeerName").style.cursor = "pointer";
     $("chatPeerName").onclick = function () { navTo("profile", profile.id); };
     loadChatMessages(true);
@@ -976,14 +1695,14 @@
       var nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 140;
       wrap.innerHTML = "";
       if (msgs.length === 0) {
-        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">👋</div><h3>নতুন কথোপকথন</h3><p>' +
-          esc(peer.name) + "-কে প্রথম মেসেজটি পাঠান।</p></div>";
+        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">👋</div><h3>New conversation</h3><p>Send the first message to ' +
+          esc(peer.name) + ".</p></div>";
       }
       msgs.forEach(function (m) {
         var row = el("div", "msg-row" + (m.sender_id === state.me.id ? " mine" : ""));
         var bubble = el("div", "msg-bubble");
         bubble.innerHTML = esc(m.content) + '<div class="msg-time">' + esc(clockTime(m.created_at)) +
-          (m.sender_id === state.me.id && m.is_read ? " · দেখা হয়েছে" : "") + "</div>";
+          (m.sender_id === state.me.id && m.is_read ? " · Seen" : "") + "</div>";
         row.appendChild(bubble);
         wrap.appendChild(row);
       });
@@ -1051,7 +1770,7 @@
       loadConversations();
     } catch (e) {
       input.value = text;
-      toast("মেসেজ পাঠানো যায়নি: " + errMsg(e), "error");
+      toast("Couldn't send message: " + errMsg(e), "error");
     }
   });
 
@@ -1060,7 +1779,42 @@
     if (!state.me) return;
     $("setName").value = state.me.name || "";
     $("setBio").value = state.me.bio || "";
+    $("setEmail").textContent = (state.user && state.user.email) || "";
+    $("showActiveToggle").checked = state.me.show_active !== false;
+    var dt = $("darkToggle");
+    if (dt) dt.checked = document.documentElement.getAttribute("data-theme") === "dark";
+    $("setBlockCount").textContent = bn(state.blockedByMe.size);
   }
+  // সেটিংস খোঁজা — লেখা মিলিয়ে সারি/গ্রুপ লুকায়
+  $("settingsSearch").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    document.querySelectorAll("#page-settings .settings-group").forEach(function (g) {
+      var any = false;
+      g.querySelectorAll(".set-item").forEach(function (it) {
+        var show = !q || it.textContent.toLowerCase().indexOf(q) !== -1;
+        it.classList.toggle("hidden", !show);
+        if (show) any = true;
+      });
+      g.classList.toggle("hidden", !any);
+    });
+  });
+  $("settingsEditProfileBtn").addEventListener("click", function () { openEditModal(); });
+  // সক্রিয় অবস্থা টগল — বন্ধ করলে last_seen মুছে যায়
+  $("showActiveToggle").addEventListener("change", async function () {
+    var on = this.checked;
+    try {
+      var patch = { show_active: on };
+      if (!on) patch.last_seen = null;
+      var up = await sb.from("profiles").update(patch).eq("id", state.me.id).select().single();
+      if (up.error) throw up.error;
+      state.me = up.data;
+      if (on) touchPresence();
+      toast(on ? "Active status turned on" : "Active status turned off", "success");
+    } catch (e) {
+      this.checked = !on;
+      toast(errMsg(e), "error");
+    }
+  });
   $("settingsForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
     try {
@@ -1070,7 +1824,7 @@
       if (up.error) throw up.error;
       state.me = up.data;
       paintMe();
-      toast("সেটিংস সংরক্ষিত হয়েছে ✅", "success");
+      toast("Settings saved ✅", "success");
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -1078,16 +1832,215 @@
   $("passwordForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
     var pw = $("setNewPassword").value;
-    if (!pw || pw.length < 6) { toast("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে", "error"); return; }
+    if (!pw || pw.length < 6) { toast("Password must be at least 6 characters", "error"); return; }
     try {
       var r = await sb.auth.updateUser({ password: pw });
       if (r.error) throw r.error;
       $("setNewPassword").value = "";
-      toast("পাসওয়ার্ড বদলানো হয়েছে ✅", "success");
+      toast("Password changed ✅", "success");
     } catch (e) {
       toast(errMsg(e), "error");
     }
   });
+
+  // ---------------- অ্যাক্টিভিটি লগ ----------------
+  async function loadActivity() {
+    var list = $("activityList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var me = state.me.id;
+      var items = [];
+      var pr = await sb.from("posts").select("id, content, created_at")
+        .eq("user_id", me).order("created_at", { ascending: false }).limit(50);
+      (pr.data || []).forEach(function (p) {
+        items.push({ t: p.created_at, icon: "📝", label: "Posted", snippet: p.content, postId: p.id });
+      });
+      var cr = await sb.from("comments").select("id, content, created_at, post_id")
+        .eq("user_id", me).order("created_at", { ascending: false }).limit(50);
+      (cr.data || []).forEach(function (c) {
+        items.push({ t: c.created_at, icon: "💬", label: "Commented", snippet: c.content, postId: c.post_id });
+      });
+      var lr = await sb.from("likes").select("post_id, created_at")
+        .eq("user_id", me).order("created_at", { ascending: false }).limit(50);
+      (lr.data || []).forEach(function (l) {
+        items.push({ t: l.created_at, icon: "👍", label: "Liked a post", snippet: "", postId: l.post_id });
+      });
+      items.sort(function (a, b) { return new Date(b.t) - new Date(a.t); });
+      items = items.slice(0, 50);
+      list.innerHTML = "";
+      items.forEach(function (it) {
+        var row = el("button", "notif-row");
+        var snip = it.snippet ? " — “" + (it.snippet.length > 60 ? it.snippet.slice(0, 60) + "…" : it.snippet) + "”" : "";
+        row.innerHTML = '<span class="notif-text">' + it.icon + " <b>" + esc(it.label) + "</b>" + esc(snip) +
+          '<br><span class="notif-time">' + esc(timeAgo(it.t)) + "</span></span>";
+        row.addEventListener("click", function () { navTo("post", it.postId); });
+        list.appendChild(row);
+      });
+      $("activityEmpty").classList.toggle("hidden", items.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load activity: " + errMsg(e), "error");
+    }
+  }
+
+  // ---------------- আইনি পেজ ----------------
+  var LEGAL = {
+    terms: {
+      title: "Terms of Service",
+      paras: [
+        "By using DigitalSheba Social, you agree to these terms.",
+        "<h4>Your account</h4><p>You are responsible for keeping your account and password secure, and for all activity that happens under your account. You may not create an account with a fake identity or in someone else's name.</p>",
+        "<h4>Your content</h4><p>You own the posts, photos and text you publish. By posting them here, you give us permission to display them on this platform.</p>",
+        "<h4>Content removal</h4><p>We may remove content that breaks our Community Standards without notice, and may limit or close accounts where necessary.</p>",
+        "<h4>Changes to the service</h4><p>We may add, change or discontinue features at any time to improve the service.</p>",
+      ],
+    },
+    privacy: {
+      title: "Privacy Policy",
+      paras: [
+        "Here is a short summary of what information is stored and how it is used.",
+        "<h4>What is stored</h4><p>Your account details (name, username, email), profile details you add (photo, bio, city, work, education and so on), your posts, photos, likes, comments, friend connections and messages are stored securely in a Supabase database.</p>",
+        "<h4>How it is used</h4><p>This information is used only to run the site and improve your experience. Your information is never sold to third parties.</p>",
+        "<h4>Your control</h4><p>You can delete your posts and comments at any time, edit your profile, and download all of your data from the Account Center. To delete your account and all its data, contact us on WhatsApp from the Help page.</p>",
+      ],
+    },
+    standards: {
+      title: "Community Standards",
+      paras: [
+        "To keep this a friendly and safe place for everyone, please follow these rules.",
+        "<h4>Not allowed</h4><p>Spam or scams, harassing or threatening others, hate speech, illegal content and impersonating other people are strictly prohibited.</p>",
+        "<h4>Be respectful</h4><p>People may disagree — share your views politely. Do not publish someone else's private information (such as phone numbers or addresses) without their permission.</p>",
+        "<h4>Enforcement</h4><p>Content that breaks these rules may be removed, and accounts that break them repeatedly may be closed.</p>",
+      ],
+    },
+  };
+  function renderLegal(section) {
+    var data = LEGAL[section] || LEGAL.terms;
+    $("legalTitle").textContent = data.title;
+    $("legalBody").innerHTML = data.paras.map(function (p) {
+      return p.indexOf("<h4>") === 0 ? p : "<p>" + p + "</p>";
+    }).join("");
+  }
+
+  // ---------------- অ্যাকাউন্ট সেন্টার: প্রোফাইল ও ব্যক্তিগত তথ্য ----------------
+  var BN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function bnDate(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    return BN_MONTHS[d.getMonth()] + " " + d.getFullYear();
+  }
+  function loadAccountPage() {
+    if (!state.me) return;
+    var p = state.me;
+    setAvatar("accAvatar", "accAvatarFallback", p);
+    $("accName").innerHTML = nameHtml(p);
+    $("accUsername").textContent = "@" + p.username;
+    $("accEmail").textContent = (state.user && state.user.email) || "—";
+    $("accBio").textContent = p.bio || "—";
+    $("accCity").textContent = p.city || "—";
+    $("accWork").textContent = p.work || "—";
+    $("accEducation").textContent = p.education || "—";
+    var wEl = $("accWebsite");
+    if (p.website) {
+      var w = String(p.website).trim();
+      var href = /^https?:\/\//i.test(w) ? w : "https://" + w;
+      wEl.innerHTML = '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(w) + "</a>";
+    } else wEl.textContent = "—";
+    $("accJoined").textContent = bnDate(p.created_at);
+  }
+  $("accEditBtn").addEventListener("click", function () { openEditModal(); });
+
+  // আমার ডেটা ডাউনলোড (JSON) — সম্পূর্ণ ক্লায়েন্ট-সাইড
+  $("downloadDataBtn").addEventListener("click", async function () {
+    var btn = this;
+    btn.disabled = true; btn.textContent = "Preparing…";
+    try {
+      var me = state.me.id;
+      var results = await Promise.all([
+        sb.from("profiles").select("*").eq("id", me).maybeSingle(),
+        sb.from("posts").select("*").eq("user_id", me).order("created_at", { ascending: true }),
+        sb.from("comments").select("*").eq("user_id", me).order("created_at", { ascending: true }),
+        sb.from("likes").select("*").eq("user_id", me).order("created_at", { ascending: true }),
+        sb.from("follows").select("*").eq("follower_id", me),
+        sb.from("follows").select("*").eq("following_id", me),
+        sb.from("friend_requests").select("*").or("sender_id.eq." + me + ",receiver_id.eq." + me),
+        sb.from("messages").select("*").or("sender_id.eq." + me + ",receiver_id.eq." + me)
+          .order("created_at", { ascending: true }),
+        sb.from("saves").select("*").eq("user_id", me),
+        sb.from("blocks").select("*").eq("blocker_id", me),
+      ]);
+      var data = {
+        exported_at: new Date().toISOString(),
+        account_email: (state.user && state.user.email) || null,
+        profile: results[0].data || null,
+        posts: results[1].data || [],
+        comments: results[2].data || [],
+        likes: results[3].data || [],
+        following: results[4].data || [],
+        followers: results[5].data || [],
+        friend_requests: results[6].data || [],
+        messages: results[7].data || [],
+        saved_posts: results[8].data || [],
+        blocked_users: results[9].data || [],
+      };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "digitalsheba-my-data.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast("Your data has been downloaded ✅", "success");
+    } catch (e) {
+      toast("Couldn't prepare your data: " + errMsg(e), "error");
+    } finally {
+      btn.disabled = false; btn.textContent = "⬇️ Download my data";
+    }
+  });
+
+  // ---------------- নিরাপত্তা: সব ডিভাইস থেকে লগআউট ----------------
+  $("globalLogoutBtn").addEventListener("click", async function () {
+    if (!confirm("Log out of all devices? You'll need to log in again.")) return;
+    try {
+      stopChat();
+      if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
+      await sb.auth.signOut({ scope: "global" });
+    } catch (e) { /* সেশন যেভাবেই হোক শেষ */ }
+    state.user = null; state.me = null; state.following = new Set();
+    state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
+    state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    $("appView").classList.add("hidden");
+    $("authView").classList.remove("hidden");
+    toast("Logged out of all devices");
+  });
+
+  // ---------------- মিডিয়া গ্যালারি ----------------
+  async function loadGallery() {
+    var grid = $("galleryGrid");
+    grid.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("posts").select("id, image_url, created_at")
+        .eq("user_id", state.me.id).not("image_url", "is", null)
+        .order("created_at", { ascending: false }).limit(120);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      grid.innerHTML = "";
+      rows.forEach(function (p) {
+        var item = el("button", "gallery-item");
+        var img = el("img");
+        img.src = p.image_url; img.alt = "My photo"; img.loading = "lazy";
+        item.appendChild(img);
+        item.addEventListener("click", function () { navTo("post", p.id); });
+        grid.appendChild(item);
+      });
+      $("galleryEmpty").classList.toggle("hidden", rows.length > 0);
+    } catch (e) {
+      grid.innerHTML = "";
+      toast("Couldn't load gallery: " + errMsg(e), "error");
+    }
+  }
 
   // ---------------- শুরু ----------------
   function checkHash() {
@@ -1109,7 +2062,7 @@
     } catch (e) {
       $("bootLoader").classList.add("hidden");
       $("authView").classList.remove("hidden");
-      if (configured) toast("সংযোগে সমস্যা: " + errMsg(e), "error");
+      if (configured) toast("Connection problem: " + errMsg(e), "error");
     }
   })();
 
