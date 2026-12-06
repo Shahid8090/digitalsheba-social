@@ -983,6 +983,10 @@
       signups_closed_text: "New account creation is temporarily closed. Please come back later.",
       reported_by: "Reported by {name}",
       stories_tab: "Stories", delete_story: "Delete story", photo_story: "Photo story",
+      story_audience: "Story audience", story_aud_public: "Public", story_aud_friends: "Friends", story_aud_only_me: "Only me",
+      story_post: "Post story", story_composer_title: "Your story",
+      story_reply_ph: "Reply to story…", story_reply_sent: "Reply sent",
+      story_seen_by: "Seen by {n}", story_reacted: "reacted to your story",
       edit_user: "Edit user", edit_btn: "Edit",
       username_l: "Username", city_l: "City", work_l: "Work",
       education_l: "Education", website_l: "Website", cancel_btn: "Cancel",
@@ -1165,6 +1169,10 @@
       signups_closed_text: "নতুন অ্যাকাউন্ট খোলা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে পরে আবার আসুন।",
       reported_by: "{name} রিপোর্ট করেছেন",
       stories_tab: "স্টোরি", delete_story: "স্টোরি মুছুন", photo_story: "ছবির স্টোরি",
+      story_audience: "স্টোরির দর্শক", story_aud_public: "সবাই", story_aud_friends: "বন্ধুরা", story_aud_only_me: "শুধু আমি",
+      story_post: "স্টোরি দিন", story_composer_title: "আপনার স্টোরি",
+      story_reply_ph: "স্টোরিতে উত্তর দিন…", story_reply_sent: "উত্তর পাঠানো হয়েছে",
+      story_seen_by: "{n} জন দেখেছে", story_reacted: "আপনার স্টোরিতে প্রতিক্রিয়া দিয়েছে",
       edit_user: "ব্যবহারকারী সম্পাদনা", edit_btn: "সম্পাদনা",
       username_l: "ব্যবহারকারীর নাম", city_l: "শহর", work_l: "কাজ",
       education_l: "শিক্ষা", website_l: "ওয়েবসাইট", cancel_btn: "বাতিল",
@@ -3964,17 +3972,28 @@
   var storyGroups = []; // [{ user, stories: [..], viewedAll }]
   var storyViewState = null; // { gi, si, timer }
 
+  // এই স্টোরিটি আমি দেখতে পারি কি না — audience + ব্লক মিলিয়ে (v8.4)
+  function canViewStory(s) {
+    if (!s) return false;
+    if (s.user_id === state.me.id) return true;
+    if (isBlockedEither(s.user_id)) return false;
+    var a = s.audience || "friends";
+    if (a === "public") return true;
+    if (a === "friends") return state.friends.has(s.user_id);
+    return false; // only_me
+  }
+
   async function loadStories() {
     var row = $("storiesRow");
     if (!row || !state.me) return;
     try {
       var since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       var r = await sb.from("stories")
-        .select("id, user_id, image_url, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .select("id, user_id, image_url, audience, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified )")
         .gt("created_at", since)
         .order("created_at", { ascending: true });
       if (r.error) throw r.error;
-      var rows = (r.data || []).filter(function (s) { return !isBlockedEither(s.user_id); });
+      var rows = (r.data || []).filter(function (s) { return canViewStory(s); });
       var ids = rows.map(function (s) { return s.id; });
       var viewed = {};
       if (ids.length) {
@@ -4055,19 +4074,70 @@
     });
   }
 
-  $("storyFile").addEventListener("change", async function () {
+  // স্টোরি কম্পোজার (v8.4) — ছবি বাছলেই সাথে সাথে আপলোড নয়; প্রিভিউ +
+  // audience বেছে Post করলে আপলোড হয়। শেষ পছন্দ localStorage-এ থাকে।
+  var storyPendingFile = null;
+  function paintStoryComposer() {
+    var ti = $("storyComposerTitle"); if (ti) ti.textContent = t("story_composer_title");
+    var lab = $("storyAudienceLabel"); if (lab) lab.textContent = t("story_audience");
+    var sel = $("storyComposerAudience");
+    if (sel) {
+      if (sel.options[0]) sel.options[0].textContent = t("story_aud_friends");
+      if (sel.options[1]) sel.options[1].textContent = t("story_aud_public");
+      if (sel.options[2]) sel.options[2].textContent = t("story_aud_only_me");
+    }
+    var post = $("storyComposerPost"); if (post) post.textContent = t("story_post");
+    var cancel = $("storyComposerCancel"); if (cancel) cancel.textContent = t("cancel_btn");
+  }
+  function openStoryComposer(file) {
+    storyPendingFile = file;
+    var img = $("storyComposerImg");
+    if (img) {
+      try { img.src = URL.createObjectURL(file); } catch (e) { img.removeAttribute("src"); }
+    }
+    var lastAud = "friends";
+    try { lastAud = localStorage.getItem("ds_story_audience") || "friends"; } catch (e) {}
+    if (["public", "friends", "only_me"].indexOf(lastAud) === -1) lastAud = "friends";
+    paintStoryComposer();
+    var sel = $("storyComposerAudience");
+    if (sel) sel.value = lastAud;
+    $("storyComposerModal").classList.remove("hidden");
+  }
+  function closeStoryComposer() {
+    storyPendingFile = null;
+    var m = $("storyComposerModal");
+    if (m) m.classList.add("hidden");
+    var img = $("storyComposerImg");
+    if (img) img.removeAttribute("src");
+  }
+  $("storyFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
     this.value = "";
     if (!f) return;
+    openStoryComposer(f);
+  });
+  $("storyComposerClose").addEventListener("click", closeStoryComposer);
+  $("storyComposerCancel").addEventListener("click", closeStoryComposer);
+  $("storyComposerForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var f = storyPendingFile;
+    if (!f) { closeStoryComposer(); return; }
+    var btn = $("storyComposerPost");
+    btn.disabled = true;
     try {
+      var aud = ($("storyComposerAudience") && $("storyComposerAudience").value) || "friends";
+      if (["public", "friends", "only_me"].indexOf(aud) === -1) aud = "friends";
       var url = await uploadImageTo(f, "stories");
-      var ins = await sb.from("stories").insert({ user_id: state.me.id, image_url: url });
+      var ins = await sb.from("stories").insert({ user_id: state.me.id, image_url: url, audience: aud });
       if (ins.error) throw ins.error;
+      try { localStorage.setItem("ds_story_audience", aud); } catch (e) {}
       toast("Story added", "success");
+      closeStoryComposer();
       loadStories();
     } catch (e) {
       toast(errMsg(e), "error");
     }
+    btn.disabled = false;
   });
 
   function openStoryViewer(gi) {
@@ -4112,6 +4182,36 @@
       showStory();
     }
   }
+  // এক স্টোরির রিঅ্যাকশন — ধরনভিত্তিক গোনা সংখ্যা + আমারটা (v8.4)
+  async function loadStoryReactions(storyId) {
+    var out = { counts: {}, mine: null, total: 0 };
+    try {
+      var r = await sb.from("story_reactions").select("user_id, type").eq("story_id", storyId);
+      (r.data || []).forEach(function (x) {
+        out.counts[x.type] = (out.counts[x.type] || 0) + 1;
+        out.total++;
+        if (x.user_id === state.me.id) out.mine = x.type;
+      });
+    } catch (e) { /* ঐচ্ছিক */ }
+    return out;
+  }
+  function storyReactionSummaryText(counts) {
+    return REACTIONS.filter(function (r) { return counts[r.type]; })
+      .map(function (r) { return REACTION_EMOJI[r.type] + " " + bn(counts[r.type]); })
+      .join(" · ");
+  }
+  // ভিউয়ার খোলা থাকতে টাইমার আবার ৫ সেকেন্ড থেকে চালাই (রিপ্লাই লেখার
+  // সময় থামানো টাইমার ফেরত আনার কাজে)
+  function restartStoryTimer() {
+    if (!storyViewState) return;
+    if (storyViewState.timer) clearTimeout(storyViewState.timer);
+    storyViewState.timer = setTimeout(storyAdvance, 5000);
+  }
+  function storyStillShowing(storyId) {
+    if (!storyViewState) return false;
+    var curG = storyGroups[storyViewState.gi];
+    return !!(curG && curG.stories[storyViewState.si] && curG.stories[storyViewState.si].id === storyId);
+  }
   async function showStory() {
     if (!storyViewState) return;
     var g = storyGroups[storyViewState.gi];
@@ -4133,16 +4233,20 @@
     foot.innerHTML = "";
     var mineStory = g.user.id === state.me.id;
     if (mineStory) {
+      var seenN = null, myReactState = null;
       try {
         var vr = await sb.from("story_views").select("viewer_id").eq("story_id", s.id);
-        // অপেক্ষার মধ্যে অন্য স্টোরিতে চলে গেলে এই (পুরনো) ফল বাতিল
-        if (!storyViewState) return;
-        var curG = storyGroups[storyViewState.gi];
-        if (!curG || !curG.stories[storyViewState.si] || curG.stories[storyViewState.si].id !== s.id) return;
-        var n = (vr.data || []).length;
-        foot.appendChild(el("span", null, "Seen by " + bn(n)));
+        seenN = (vr.data || []).length;
       } catch (e) { /* ঐচ্ছিক */ }
-      var del = el("button", "btn btn-light", "Delete story");
+      try { myReactState = await loadStoryReactions(s.id); } catch (e) { /* ঐচ্ছিক */ }
+      // অপেক্ষার মধ্যে অন্য স্টোরিতে চলে গেলে এই (পুরনো) ফল বাতিল
+      if (!storyStillShowing(s.id)) return;
+      var mrow = el("div", "story-foot-row");
+      if (seenN !== null) mrow.appendChild(el("span", null, t("story_seen_by").replace("{n}", bn(seenN))));
+      if (myReactState && myReactState.total > 0) {
+        mrow.appendChild(el("span", "story-react-summary", storyReactionSummaryText(myReactState.counts)));
+      }
+      var del = el("button", "btn btn-light", t("delete_story"));
       del.addEventListener("click", async function (ev) {
         ev.stopPropagation();
         del.disabled = true;
@@ -4158,7 +4262,8 @@
         }
         loadStories();
       });
-      foot.appendChild(del);
+      mrow.appendChild(del);
+      foot.appendChild(mrow);
     } else {
       // দেখা হয়েছে বলে চিহ্নিত করি
       try {
@@ -4172,6 +4277,93 @@
         s._seen = true;
         if (allViewed) g.viewedAll = true;
       } catch (e) { /* ঐচ্ছিক */ }
+      if (!storyStillShowing(s.id)) return;
+      var reactState = await loadStoryReactions(s.id);
+      if (!storyStillShowing(s.id)) return;
+      // রিঅ্যাকশন সারি — ৬ ইমোজি, সংখ্যাসহ; আমারটা হাইলাইট; ট্যাপে টগল
+      var reactRow = el("div", "story-react-row");
+      foot.appendChild(reactRow);
+      var paintReactRow = function () {
+        reactRow.innerHTML = "";
+        REACTIONS.forEach(function (r) {
+          var b = el("button", "story-react-btn" + (reactState.mine === r.type ? " mine" : ""));
+          b.type = "button";
+          b.title = r.label;
+          b.setAttribute("aria-label", r.label);
+          b.innerHTML = REACTION_EMOJI[r.type] +
+            (reactState.counts[r.type] ? '<span class="story-react-count">' + bn(reactState.counts[r.type]) + "</span>" : "");
+          b.addEventListener("click", async function () {
+            b.disabled = true;
+            try {
+              if (reactState.mine === r.type) {
+                var d = await sb.from("story_reactions").delete().eq("story_id", s.id).eq("user_id", state.me.id);
+                if (d.error) throw d.error;
+                reactState.counts[r.type] = Math.max(0, (reactState.counts[r.type] || 0) - 1);
+                reactState.mine = null;
+              } else {
+                var u = await sb.from("story_reactions").upsert(
+                  { story_id: s.id, user_id: state.me.id, type: r.type },
+                  { onConflict: "story_id,user_id" }
+                );
+                if (u.error) throw u.error;
+                var hadMine = reactState.mine;
+                if (hadMine) reactState.counts[hadMine] = Math.max(0, (reactState.counts[hadMine] || 0) - 1);
+                reactState.counts[r.type] = (reactState.counts[r.type] || 0) + 1;
+                reactState.mine = r.type;
+                if (!hadMine) {
+                  try { await notify(g.user.id, "story_reaction", null, r.type); } catch (e2) { /* ঐচ্ছিক */ }
+                }
+              }
+              paintReactRow();
+            } catch (e) {
+              toast(errMsg(e), "error");
+            }
+            b.disabled = false;
+          });
+          reactRow.appendChild(b);
+        });
+      };
+      paintReactRow();
+      // রিপ্লাই — চ্যাটে যায়: লেখা + স্টোরির ছবিসহ ১-১ মেসেজ
+      var replyRow = el("div", "story-reply-row");
+      var replyInput = el("input", "story-reply-input");
+      replyInput.type = "text";
+      replyInput.placeholder = t("story_reply_ph");
+      replyInput.maxLength = 500;
+      replyInput.setAttribute("aria-label", t("story_reply_ph"));
+      var replySend = el("button", "btn btn-light", t("send"));
+      replySend.type = "button";
+      replyRow.appendChild(replyInput);
+      replyRow.appendChild(replySend);
+      foot.appendChild(replyRow);
+      var sendReply = async function () {
+        var text = replyInput.value.trim();
+        if (!text) return;
+        replySend.disabled = true;
+        try {
+          var ins = await sb.from("messages").insert({
+            sender_id: state.me.id, receiver_id: g.user.id,
+            content: text, image_url: s.image_url || null,
+          });
+          if (ins.error) throw ins.error;
+          replyInput.value = "";
+          toast(t("story_reply_sent"), "success");
+          restartStoryTimer();
+        } catch (e) {
+          toast(errMsg(e), "error");
+        }
+        replySend.disabled = false;
+      };
+      replySend.addEventListener("click", sendReply);
+      replyInput.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") { ev.preventDefault(); sendReply(); }
+      });
+      replyInput.addEventListener("focus", function () {
+        if (storyViewState && storyViewState.timer) clearTimeout(storyViewState.timer);
+      });
+      replyInput.addEventListener("blur", function () {
+        if (storyStillShowing(s.id)) restartStoryTimer();
+      });
     }
     // টাইমার বসানোর আগে নিশ্চিত হই এখনো এই স্টোরিতেই আছি (নইলে দ্বিগুণ টাইমার চলত)
     if (!storyViewState) return;
@@ -8342,6 +8534,7 @@
     share: "shared your post",
     tag: "tagged you in a post",
     mention: "mentioned you in a post",
+    story_reaction: "reacted to your story",
   };
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {
@@ -8358,6 +8551,12 @@
       if (!d || d === "like") return "liked your post";
       if (d === "love") return "loved your post";
       return "gave a " + reactionMeta(d).label + " reaction to your post";
+    }
+    if (n.type === "story_reaction") {
+      var sd = n.detail || "";
+      if (!sd || sd === "like") return "liked your story";
+      if (sd === "love") return "loved your story";
+      return "gave a " + reactionMeta(sd).label + " reaction to your story";
     }
     return NOTIF_TEXT[n.type] || "activity";
   }

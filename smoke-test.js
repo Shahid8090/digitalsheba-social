@@ -321,6 +321,34 @@ async function main() {
   } catch (e) { errors.push("feed posts probe: " + e.message); }
   results.push({ tag: "feature probes (feed + posts)", errors: errors.length });
 
+  // ---- Stories probe (batch-2 item 13) — stub returns no stories, so the
+  // row shows only the create card; the composer modal must open on file
+  // pick and close on cancel without uploading anything ----
+  try {
+    window.location.hash = "#feed";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (!window.document.getElementById("storiesRow")) throw new Error("stories row missing");
+    const createCard = window.document.querySelector("#storiesRow .story-card-create");
+    if (!createCard) throw new Error("story create card missing with no stub stories");
+    const modal = window.document.getElementById("storyComposerModal");
+    if (!modal) throw new Error("story composer modal missing");
+    if (!modal.classList.contains("hidden")) throw new Error("story composer modal should start hidden");
+    const audSel = window.document.getElementById("storyComposerAudience");
+    if (!audSel || audSel.options.length !== 3) throw new Error("story audience select must have 3 options");
+    const fileInput = window.document.getElementById("storyFile");
+    const file = new window.File(["x"], "story.jpg", { type: "image/jpeg" });
+    Object.defineProperty(fileInput, "files", { value: [file], configurable: true });
+    fileInput.dispatchEvent(new window.Event("change", { bubbles: true }));
+    await sleep(400);
+    if (modal.classList.contains("hidden")) throw new Error("story composer modal did not open on file pick");
+    if (audSel.value !== "friends") throw new Error("story audience should default to friends, got " + audSel.value);
+    window.document.getElementById("storyComposerCancel").click();
+    await sleep(300);
+    if (!modal.classList.contains("hidden")) throw new Error("story composer modal did not close on cancel");
+  } catch (e) { errors.push("stories probe: " + e.message); }
+  results.push({ tag: "feature probes (stories)", errors: errors.length });
+
   // ---- Push notifications probe (batch-2 item 9) — jsdom has no PushManager,
   // so the row must honestly report "Not supported" with the button hidden ----
   try {

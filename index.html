@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=84">
+<link rel="stylesheet" href="styles.css?v=85">
 </head>
 <body>
 
@@ -1904,8 +1904,32 @@ try {
   <div class="story-foot" id="storyFoot"></div>
 </div>
 
+<!-- ===================== স্টোরি কম্পোজার (v8.4) ===================== -->
+<div id="storyComposerModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="storyComposerTitle">Your story</h3>
+      <button class="icon-btn" id="storyComposerClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="storyComposerForm" class="modal-form">
+      <img id="storyComposerImg" class="story-composer-preview" alt="Story preview">
+      <label><span id="storyAudienceLabel">Story audience</span>
+        <select id="storyComposerAudience">
+          <option value="friends">Friends</option>
+          <option value="public">Public</option>
+          <option value="only_me">Only me</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="storyComposerCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="storyComposerPost">Post story</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=84"></script>
+<script src="app.js?v=85"></script>
 </body>
 </html>

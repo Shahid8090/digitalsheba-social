@@ -936,9 +936,31 @@ img { max-width: 100%; }
 .story-nav.next { right: 0; }
 .story-foot {
   position: absolute; left: 0; right: 0; bottom: 18px; z-index: 3;
-  display: flex; align-items: center; justify-content: center; gap: 14px; color: #fff; font-size: 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; font-size: 14px;
+  width: min(520px, calc(100% - 24px)); margin: 0 auto;
 }
 .story-foot .btn { box-shadow: var(--shadow-lg); }
+.story-foot-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+/* স্টোরি রিঅ্যাকশন + রিপ্লাই (v8.4) */
+.story-react-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.story-react-btn {
+  background: rgba(255,255,255,0.16); border: 2px solid transparent; color: #fff;
+  border-radius: 99px; padding: 6px 10px; font-size: 18px; line-height: 1;
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+}
+.story-react-btn:hover { background: rgba(255,255,255,0.28); }
+.story-react-btn.mine { border-color: #fff; background: rgba(255,255,255,0.32); }
+.story-react-count { font-size: 13px; font-weight: 600; }
+.story-react-summary { font-size: 14px; }
+.story-reply-row { display: flex; gap: 8px; width: 100%; }
+.story-reply-input {
+  flex: 1; min-width: 0; border: none; border-radius: 99px; padding: 10px 14px;
+  background: rgba(255,255,255,0.16); color: #fff; font-size: 14px; outline: none;
+}
+.story-reply-input::placeholder { color: rgba(255,255,255,0.7); }
+.story-reply-input:focus { background: rgba(255,255,255,0.26); }
+/* স্টোরি কম্পোজার প্রিভিউ (v8.4) */
+.story-composer-preview { width: 100%; max-height: 300px; object-fit: contain; border-radius: 8px; background: #000; margin-bottom: 12px; }
 
 /* ---------- v3: লাইটবক্স ---------- */
 .lightbox {
