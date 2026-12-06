@@ -1134,6 +1134,10 @@ body.reels-open .topbar { display: none; }
 /* ---------- চ্যাট: অ্যাটাচ মেনু, ভয়েস, ভিডিও, কলের সারি ---------- */
 .chat-head-actions { margin-left: auto; display: flex; gap: 4px; }
 .chat-head-actions .icon-btn { color: var(--blue); }
+.chat-search-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
+.chat-search-bar input { flex: 1; min-width: 0; border: none; background: transparent; outline: none; font-size: 15px; color: var(--text); }
+.chat-search-count { color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.chat-search-empty { text-align: center; color: var(--text-2); font-size: 14px; padding: 28px 12px; }
 .chat-attach-wrap { position: relative; flex-shrink: 0; }
 .chat-attach { color: var(--blue); }
 .chat-mic { color: var(--blue); flex-shrink: 0; }

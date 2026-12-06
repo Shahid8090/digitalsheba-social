@@ -650,6 +650,9 @@
       friends_of_friends: "Friends of friends", new_people: "New people",
       feed_sort_newest: "Newest", feed_sort_top: "Top posts",
       chat_filter_all: "All", chat_filter_unread: "Unread",
+      search_in_conv: "Search in conversation…", search_results: "{n} results",
+      search_result_one: "1 result",
+      search_no_results: "No messages match \"{q}\"",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -705,6 +708,9 @@
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
       feed_sort_newest: "সর্বশেষ", feed_sort_top: "জনপ্রিয় পোস্ট",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
+      search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
+      search_result_one: "১টি ফলাফল",
+      search_no_results: "\"{q}\" এর সাথে মেলে এমন কোনো বার্তা নেই",
     },
   };
   var lang = "en";
@@ -5755,6 +5761,9 @@
     }
     state.chatPeer = profile;
     clearReplyTo();
+    clearChatSearch();
+    var csb = $("chatSearchBar");
+    if (csb) csb.classList.add("hidden");
     navTo("messages", undefined, true);
     $("chatPlaceholder").classList.add("hidden");
     $("chatWindowCol").classList.remove("hidden");
@@ -5822,6 +5831,68 @@
     if (bar) bar.classList.add("hidden");
   }
   $("chatReplyCancel").addEventListener("click", clearReplyTo);
+
+  // ---------------- চ্যাটে খোঁজা (search in conversation) ----------------
+  // লোড করা মেসেজগুলোর মধ্যে খোঁজে — কোনো নতুন কুয়েরি নয়, শুধু DOM ফিল্টার,
+  // তাই নতুন মেসেজ এলে loadChatMessages রি-রেন্ডারের পর ফিল্টার আবার লাগে
+  var chatSearchQuery = "";
+  function applyChatSearchFilter() {
+    var wrap = $("chatMessages");
+    if (!wrap) return;
+    var q = (chatSearchQuery || "").trim().toLowerCase();
+    var old = $("chatSearchEmpty");
+    if (old) old.remove();
+    var rows = wrap.querySelectorAll(".msg-row, .msg-call-wrap");
+    var shown = 0;
+    rows.forEach(function (row) {
+      // শুধু বাবলের লেখা (বা কল-সারির লেখা) মেলাই — "..." মেনুর Reply/Delete নয়
+      var hay = row.classList.contains("msg-call-wrap")
+        ? row.textContent
+        : ((row.querySelector(".msg-bubble") || {}).textContent || "");
+      var match = !q || hay.toLowerCase().indexOf(q) !== -1;
+      row.classList.toggle("hidden", !match);
+      if (match) shown++;
+    });
+    wrap.querySelectorAll(".msg-day-sep").forEach(function (sep) {
+      sep.classList.toggle("hidden", !!q);
+    });
+    var count = $("chatSearchCount");
+    if (count) {
+      if (q) {
+        count.textContent = shown === 1 ? t("search_result_one") : t("search_results").replace("{n}", String(shown));
+        count.classList.remove("hidden");
+      } else {
+        count.classList.add("hidden");
+      }
+    }
+    if (q && rows.length > 0 && shown === 0) {
+      var empty = el("div", "chat-search-empty", t("search_no_results").replace("{q}", chatSearchQuery.trim()));
+      empty.id = "chatSearchEmpty";
+      wrap.appendChild(empty);
+    }
+    if (q) wrap.scrollTop = 0;
+  }
+  function clearChatSearch() {
+    chatSearchQuery = "";
+    var inp = $("chatSearchInput");
+    if (inp) inp.value = "";
+    applyChatSearchFilter();
+  }
+  $("chatSearchBtn").addEventListener("click", function () {
+    var bar = $("chatSearchBar");
+    var opening = bar.classList.contains("hidden");
+    bar.classList.toggle("hidden");
+    if (opening) { $("chatSearchInput").focus(); }
+    else { clearChatSearch(); }
+  });
+  $("chatSearchInput").addEventListener("input", function () {
+    chatSearchQuery = $("chatSearchInput").value;
+    applyChatSearchFilter();
+  });
+  $("chatSearchClose").addEventListener("click", function () {
+    clearChatSearch();
+    $("chatSearchBar").classList.add("hidden");
+  });
 
   var lastChatIds = "";
   async function loadChatMessages(scrollAlways) {
@@ -5952,6 +6023,7 @@
       });
       renderTypingRow();
       if (scrollAlways || nearBottom) wrap.scrollTop = wrap.scrollHeight;
+      applyChatSearchFilter(); // খোঁজা চালু থাকলে রি-রেন্ডারের পরও ফিল্টার থাকবে
       // পাওয়া মেসেজ পড়া হিসেবে চিহ্নিত
       var unread = msgs.filter(function (m) { return m.receiver_id === state.me.id && !m.is_read; });
       if (unread.length) {
