@@ -292,6 +292,35 @@ async function main() {
   } catch (e) { errors.push("pages probe: " + e.message); }
   results.push({ tag: "feature probes (pages)", errors: errors.length });
 
+  // ---- Feed + posts probe (batch-2 item 12) — stub returns no posts ----
+  try {
+    window.location.hash = "#feed";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-feed").classList.contains("hidden")) throw new Error("feed page did not open");
+    const tabs = window.document.querySelectorAll("#feedTabs [data-ftab]");
+    if (tabs.length !== 5) throw new Error("expected 5 feed tabs, got " + tabs.length);
+    const activeTab = window.document.querySelector('#feedTabs [data-ftab="following"]');
+    if (!activeTab || !activeTab.classList.contains("active")) throw new Error("following tab should be active by default");
+    // every tab switches without error; with no stub posts the empty state shows
+    for (const t of ["home", "friends", "trending", "saved"]) {
+      window.document.querySelector('#feedTabs [data-ftab="' + t + '"]').click();
+      await sleep(400);
+      if (!window.document.querySelector('#feedTabs [data-ftab="' + t + '"]').classList.contains("active")) throw new Error(t + " tab did not become active");
+      if (window.document.getElementById("feedEmpty").classList.contains("hidden")) throw new Error("feed empty state should show with no stub posts (" + t + ")");
+    }
+    if (!window.document.getElementById("feedMoreWrap").classList.contains("hidden")) throw new Error("load-more should be hidden with no posts");
+    window.document.querySelector('#feedTabs [data-ftab="following"]').click();
+    await sleep(400);
+    // composer: photo input accepts multiple files; thumbs container exists
+    const photoInput = window.document.getElementById("ncPhotoFile");
+    if (!photoInput || !photoInput.hasAttribute("multiple")) throw new Error("composer photo input must accept multiple files");
+    if (!window.document.getElementById("ncPhotoThumbs")) throw new Error("composer photo thumbs container missing");
+    // lightbox gallery controls exist (hidden until a multi-photo opens)
+    if (!window.document.getElementById("lightboxPrev") || !window.document.getElementById("lightboxNext") || !window.document.getElementById("lightboxCount")) throw new Error("lightbox gallery controls missing");
+  } catch (e) { errors.push("feed posts probe: " + e.message); }
+  results.push({ tag: "feature probes (feed + posts)", errors: errors.length });
+
   // ---- Push notifications probe (batch-2 item 9) — jsdom has no PushManager,
   // so the row must honestly report "Not supported" with the button hidden ----
   try {

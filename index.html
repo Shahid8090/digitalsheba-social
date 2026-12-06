@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=83">
+<link rel="stylesheet" href="styles.css?v=84">
 </head>
 <body>
 
@@ -284,11 +284,19 @@ try {
         </div>
         <div id="storiesRow" class="stories-row"></div>
         <input type="file" id="storyFile" accept="image/*" hidden>
+        <div class="tabs feed-tabs" id="feedTabs">
+          <button class="tab-btn" data-ftab="home" type="button" data-i18n="feed_tab_home">Home</button>
+          <button class="tab-btn" data-ftab="friends" type="button" data-i18n="feed_tab_friends">Friends</button>
+          <button class="tab-btn active" data-ftab="following" type="button" data-i18n="feed_tab_following">Following</button>
+          <button class="tab-btn" data-ftab="trending" type="button" data-i18n="feed_tab_trending">Trending</button>
+          <button class="tab-btn" data-ftab="saved" type="button" data-i18n="feed_tab_saved">Saved</button>
+        </div>
         <div class="tabs" id="feedSortTabs">
           <button class="tab-btn active" data-fsort="newest" type="button" data-i18n="feed_sort_newest">Newest</button>
           <button class="tab-btn" data-fsort="top" type="button" data-i18n="feed_sort_top">Top posts</button>
         </div>
         <div id="feedList"></div>
+        <div id="feedMoreWrap" class="feed-more-wrap hidden"><button type="button" class="btn btn-light" id="feedMoreBtn" data-i18n="load_more">Load more</button></div>
         <div id="feedEmpty" class="empty-state hidden">
           <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></div>
           <h3>No posts yet</h3>
@@ -1392,6 +1400,7 @@ try {
           <textarea id="ncText" class="nc-text" rows="5" maxlength="2000" data-i18n-ph="pill_short" placeholder="What's on your mind?" aria-label="Post text"></textarea>
           <div id="ncPreview" class="nc-preview hidden">
             <img id="ncPreviewImg" alt="Selected photo">
+            <div id="ncPhotoThumbs" class="nc-photo-thumbs hidden"></div>
             <video id="ncPreviewVideo" class="hidden" controls playsinline preload="metadata"></video>
             <button type="button" id="ncPreviewRemove" class="mini-x" title="Remove media"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
           </div>
@@ -1411,7 +1420,7 @@ try {
             <button type="button" class="tile-btn" id="ncPollTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M12 20V6M19 20v-9"/></svg><span data-i18n="poll">Poll</span></button>
           </div>
           </div>
-          <input type="file" id="ncPhotoFile" accept="image/*" hidden>
+          <input type="file" id="ncPhotoFile" accept="image/*" multiple hidden>
           <input type="file" id="ncVideoFile" accept="video/*" hidden>
         </div>
       </section>
@@ -1787,7 +1796,10 @@ try {
 <div id="lightbox" class="lightbox hidden">
   <button class="lightbox-close" id="lightboxClose" title="Close"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
   <button class="lightbox-download" id="lightboxDownload" title="Download photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/></svg></button>
+  <button class="lightbox-nav lightbox-prev hidden" id="lightboxPrev" title="Previous photo" aria-label="Previous photo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
+  <button class="lightbox-nav lightbox-next hidden" id="lightboxNext" title="Next photo" aria-label="Next photo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
   <img id="lightboxImg" alt="Photo">
+  <span id="lightboxCount" class="lightbox-count hidden"></span>
 </div>
 
 <!-- ===================== রিল আপলোড মোডাল ===================== -->
@@ -1894,6 +1906,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=83"></script>
+<script src="app.js?v=84"></script>
 </body>
 </html>

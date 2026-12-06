@@ -369,6 +369,19 @@ img { max-width: 100%; }
 .post-menu-list button.danger { color: var(--danger); }
 .post-content { padding: 8px 12px 12px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
 .post-image { width: 100%; max-height: 560px; object-fit: cover; display: block; }
+/* মাল্টি-ছবি গ্যালারি (v8.3) — ২/৩/৪+ ছবির গ্রিড, ৪-এর বেশি হলে +N ওভারলে */
+.post-gallery { display: grid; gap: 2px; }
+.post-gallery.pg-2 { grid-template-columns: 1fr 1fr; }
+.post-gallery.pg-3 { grid-template-columns: 1fr 1fr; }
+.post-gallery.pg-3 .pg-cell:first-child { grid-row: span 2; }
+.post-gallery.pg-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.pg-cell { position: relative; overflow: hidden; aspect-ratio: 1; cursor: pointer; }
+.pg-3 .pg-cell:first-child { aspect-ratio: auto; }
+.pg-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pg-more {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 30px; font-weight: 700;
+}
 .post-stats {
   display: flex; justify-content: space-between; align-items: center;
   padding: 10px 12px; color: var(--text-2); font-size: 14px; min-height: 20px;
@@ -601,6 +614,11 @@ img { max-width: 100%; }
 .tab-btn:hover { background: var(--chip-hover); }
 .tab-btn.active { background: var(--tab-active-bg); color: var(--blue); }
 .tab-btn .badge { position: static; }
+/* ফিডের সেকশন-ট্যাব (v8.3) — পাঁচটি ট্যাব সমান ভাগে বসে */
+.feed-tabs { margin-bottom: 8px; }
+.feed-tabs .tab-btn { flex: 1 1 0; justify-content: center; padding: 8px 6px; }
+.feed-more-wrap { text-align: center; margin: 14px 0 4px; }
+.feed-more-wrap .btn { min-width: 180px; }
 .online-chip {
   display: inline-flex; align-items: center; gap: 7px; background: var(--card);
   box-shadow: var(--shadow); border-radius: 999px; padding: 6px 13px;
@@ -939,6 +957,20 @@ img { max-width: 100%; }
   border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 .lightbox-close:hover, .lightbox-download:hover { background: rgba(255,255,255,0.32); }
+/* লাইটবক্স গ্যালারি-নেভ (v8.3) */
+.lightbox-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  border: none; background: rgba(255,255,255,0.16); color: #fff; width: 46px; height: 46px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.lightbox-nav:hover { background: rgba(255,255,255,0.32); }
+.lightbox-prev { left: 14px; }
+.lightbox-next { right: 14px; }
+.lightbox-count {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 2;
+  color: #fff; background: rgba(0, 0, 0, 0.55); padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+}
 
 /* ---------- v3: প্রোফাইল ক্যামেরা বাটন ---------- */
 .cam-btn {
@@ -1498,6 +1530,11 @@ body.reels-open .topbar { display: none; }
 .nc-text-colored::placeholder { color: rgba(255, 255, 255, 0.75); }
 .nc-preview { position: relative; margin-top: 10px; }
 .nc-preview img { width: 100%; border-radius: 10px; max-height: 380px; object-fit: cover; display: block; }
+/* কম্পোজারে বেছে নেওয়া একাধিক ছবির থাম্ব (v8.3) */
+.nc-photo-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.nc-thumb { position: relative; }
+.nc-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; max-height: none; }
+.nc-thumb-x { position: absolute; top: 4px; right: 4px; }
 .nc-preview video { width: 100%; border-radius: 10px; max-height: 380px; background: #000; display: block; }
 .swatch-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .swatch {

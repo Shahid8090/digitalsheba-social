@@ -895,6 +895,14 @@
       remove_member: "Remove", removed_from_group: "Removed {name} from the group",
       friends_of_friends: "Friends of friends", new_people: "New people",
       feed_sort_newest: "Newest", feed_sort_top: "Top posts",
+      feed_tab_home: "Home", feed_tab_friends: "Friends", feed_tab_following: "Following",
+      feed_tab_trending: "Trending", feed_tab_saved: "Saved",
+      load_more: "Load more", loading_more: "Loading…",
+      max_photos: "You can add up to {n} photos",
+      photos_upload_failed: "Post created, but some photos couldn't be saved",
+      feed_empty_friends: "Posts from your friends will show up here.",
+      feed_empty_saved: "Posts you save will show up here — tap Save on any post.",
+      feed_empty_trending: "No trending posts this week yet.",
       hashtag_posts: "{n} posts",
       hashtag_empty_h: "No posts yet",
       hashtag_empty_p: "Be the first to post with this hashtag.",
@@ -1069,6 +1077,14 @@
       friends_of_friends: "বন্ধুদের বন্ধুরা", new_people: "নতুন মানুষ",
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
       feed_sort_newest: "সর্বশেষ", feed_sort_top: "জনপ্রিয় পোস্ট",
+      feed_tab_home: "হোম", feed_tab_friends: "বন্ধুরা", feed_tab_following: "ফলো করা",
+      feed_tab_trending: "জনপ্রিয়", feed_tab_saved: "সংরক্ষিত",
+      load_more: "আরও দেখুন", loading_more: "লোড হচ্ছে…",
+      max_photos: "সর্বোচ্চ {n}টি ছবি যোগ করা যাবে",
+      photos_upload_failed: "পোস্ট হয়েছে, তবে কিছু ছবি সংরক্ষণ করা যায়নি",
+      feed_empty_friends: "আপনার বন্ধুদের পোস্ট এখানে দেখা যাবে।",
+      feed_empty_saved: "সংরক্ষণ করা পোস্ট এখানে দেখা যাবে — যেকোনো পোস্টে Save চাপুন।",
+      feed_empty_trending: "এই সপ্তাহে এখনো কোনো জনপ্রিয় পোস্ট নেই।",
       hashtag_posts: "{n}টি পোস্ট",
       hashtag_empty_h: "এখনো কোনো পোস্ট নেই",
       hashtag_empty_p: "এই হ্যাশট্যাগ দিয়ে প্রথম পোস্ট করুন।",
@@ -3620,6 +3636,7 @@
     });
     return {
       id: p.id, user_id: p.user_id, content: p.content, image_url: p.image_url,
+      images: [], // মাল্টি-ছবি (v8.3) — enrichPosts post_images থেকে ভরে
       video_url: p.video_url || null,
       created_at: p.created_at, author: p.profiles,
       visibility: p.visibility || "public",
@@ -3729,14 +3746,25 @@
         posts.forEach(function (p) { if (p.page_id) p.page = pmap[p.page_id] || null; });
       } catch (e) { /* পেজ না পেলে লেখকের প্রোফাইল দিয়েই চলবে */ }
     }
+    // মাল্টি-ছবি (v8.3): post_images থেকে সব ছবি এক কুয়েরিতে, position-অনুযায়ী
+    try {
+      var im = await sb.from("post_images").select("post_id, image_url, position")
+        .in("post_id", ids).order("position", { ascending: true });
+      var imap = {};
+      (im.data || []).forEach(function (r) { (imap[r.post_id] = imap[r.post_id] || []).push(r.image_url); });
+      posts.forEach(function (p) { p.images = imap[p.id] || (p.image_url ? [p.image_url] : []); });
+    } catch (e) { /* না পেলে প্রথম ছবিটাই (image_url) দেখাবে */
+      posts.forEach(function (p) { p.images = p.image_url ? [p.image_url] : []; });
+    }
     return posts;
   }
 
-  async function fetchPosts(userIds, limit, since) {
+  async function fetchPosts(userIds, limit, since, before) {
     var q = sb.from("posts").select(POST_SELECT)
       .order("created_at", { ascending: false }).limit(limit || 50);
     if (userIds) q = q.in("user_id", userIds);
     if (since) q = q.gte("created_at", since);
+    if (before) q = q.lt("created_at", before); // পেজিনেশন: এর চেয়ে পুরনো পোস্ট
     var r = await q;
     if (r.error) throw r.error;
     return enrichPosts((r.data || []).map(normalizePost));
@@ -3748,6 +3776,20 @@
   try { feedSort = localStorage.getItem("ds_feed_sort") || "newest"; } catch (e) { /* noop */ }
   if (feedSort !== "top") feedSort = "newest";
   var feedCache = []; // শেষ লোড করা (ফিল্টার করা) পোস্ট — সাজানো বদলে আবার লোড নয়
+  // ফিডের সেকশন-ট্যাব (v8.3, master prompt §6): Home / Friends / Following /
+  // Trending / Saved — পছন্দ localStorage-এ থাকে, ডিফল্ট Following (আগের আচরণ)
+  var FEED_TABS = ["home", "friends", "following", "trending", "saved"];
+  var feedTab = "following";
+  try { feedTab = localStorage.getItem("ds_feed_tab") || "following"; } catch (e) { /* noop */ }
+  if (FEED_TABS.indexOf(feedTab) === -1) feedTab = "following";
+  // পেজিনেশন (v8.3): একবারে 10টি করে, created_at কার্সরে পুরনো পোস্ট আনি —
+  // এক লোডে সব পোস্ট ব্রাউজারে আনা হয় না (master prompt §6)
+  var FEED_PAGE_SIZE = 10;
+  var feedCursor = null;      // লোড করা সবচেয়ে পুরনো পোস্টের created_at
+  var feedHasMore = false;
+  var feedLoadingMore = false;
+  var trendingCache = null;   // Trending ট্যাবের র‍্যাঙ্ক করা তালিকা (এই সেশন)
+  var savedOrder = null;      // Saved ট্যাবের পোস্ট-id (নতুন সংরক্ষণ আগে)
   function feedEngagement(p) { return (p.likeCount || 0) + 2 * (p.commentCount || 0); }
   function renderFeedPosts() {
     var wrap = $("feedList");
@@ -3762,7 +3804,27 @@
       });
     }
     posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
-    $("feedEmpty").classList.toggle("hidden", posts.length > 0);
+    var empty = $("feedEmpty");
+    empty.classList.toggle("hidden", posts.length > 0);
+    if (!posts.length) {
+      // ট্যাব অনুযায়ী খালি-বার্তা (Saved/Friends/Trending-এ আলাদা ব্যাখ্যা)
+      var msg = "";
+      if (feedTab === "friends") msg = t("feed_empty_friends");
+      else if (feedTab === "saved") msg = t("feed_empty_saved");
+      else if (feedTab === "trending") msg = t("feed_empty_trending");
+      if (msg) {
+        var pEl = empty.querySelector("p");
+        if (pEl) pEl.textContent = msg;
+      }
+    }
+    paintFeedMore();
+  }
+  function paintFeedMore() {
+    var wrap = $("feedMoreWrap"), btn = $("feedMoreBtn");
+    if (!wrap || !btn) return;
+    wrap.classList.toggle("hidden", !(feedHasMore && feedCache.length > 0));
+    btn.disabled = feedLoadingMore;
+    btn.textContent = feedLoadingMore ? t("loading_more") : t("load_more");
   }
   // ফিড সাজানোর ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে ক্যাশ থেকে আবার আঁকি
   function paintFeedSortTabs() {
@@ -3779,44 +3841,123 @@
     });
   });
   paintFeedSortTabs();
-  async function loadFeed() {
-    loadStories();
+  function paintFeedTabs() {
+    document.querySelectorAll("#feedTabs .tab-btn").forEach(function (x) {
+      x.classList.toggle("active", x.getAttribute("data-ftab") === feedTab);
+    });
+  }
+  document.querySelectorAll("#feedTabs [data-ftab]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var tab = b.getAttribute("data-ftab");
+      if (tab === feedTab) return;
+      feedTab = tab;
+      try { localStorage.setItem("ds_feed_tab", feedTab); } catch (e) { /* noop */ }
+      paintFeedTabs();
+      loadFeed();
+    });
+  });
+  paintFeedTabs();
+  $("feedMoreBtn").addEventListener("click", function () { loadFeedPage(true); });
+  // এক পাতা ফিড আনি (ট্যাব অনুযায়ী) — following ট্যাবে ফলো করা পেজের পোস্টও
+  // মেশাই (v8.2); user-কুয়েরি + page-কুয়েরি দুটোতেই একই কার্সর চলে
+  async function fetchFeedPage(ids, cursor, limit) {
+    var posts = (await fetchPosts(ids, limit, null, cursor))
+      .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+    if (feedTab === "following" && state.myPageIds.size) {
+      try {
+        var pq = sb.from("posts").select(POST_SELECT)
+          .in("page_id", Array.from(state.myPageIds))
+          .order("created_at", { ascending: false }).limit(limit);
+        if (cursor) pq = pq.lt("created_at", cursor);
+        var pr = await pq;
+        if (!pr.error) {
+          var pagePosts = (await enrichPosts((pr.data || []).map(normalizePost)))
+            .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+          var seen = {};
+          posts.forEach(function (p) { seen[p.id] = true; });
+          pagePosts.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; posts.push(p); } });
+          posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+          posts = posts.slice(0, limit);
+        }
+      } catch (e) { /* পেজের পোস্ট না পেলেও ফিড চলবে */ }
+    }
+    return posts;
+  }
+  async function loadFeedPage(append) {
+    if (feedLoadingMore) return;
     var seq = ++feedSeq;
-    $("feedLoading").classList.remove("hidden");
-    $("feedEmpty").classList.add("hidden");
+    if (!append) {
+      feedCursor = null; feedHasMore = false;
+      trendingCache = null; savedOrder = null;
+    } else {
+      feedLoadingMore = true;
+      paintFeedMore();
+    }
+    if (!append) {
+      $("feedLoading").classList.remove("hidden");
+      $("feedEmpty").classList.add("hidden");
+    }
     try {
-      var ids = [state.me.id].concat(Array.from(state.following));
-      var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-      // ফলো করা পেজের পোস্টও ফিডে আসে (পেজের অ্যাডমিন আমার ফলো-তালিকায়
-      // না থাকলেও) — page_id দিয়ে আলাদা কুয়েরি, তারপর মিশিয়ে সাজাই
-      if (state.myPageIds.size) {
-        try {
-          var pr = await sb.from("posts").select(POST_SELECT)
-            .in("page_id", Array.from(state.myPageIds))
-            .order("created_at", { ascending: false }).limit(50);
-          if (!pr.error) {
-            var pagePosts = (await enrichPosts((pr.data || []).map(normalizePost)))
-              .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-            var seen = {};
-            posts.forEach(function (p) { seen[p.id] = true; });
-            pagePosts.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; posts.push(p); } });
-            posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
-          }
-        } catch (e) { /* পেজের পোস্ট না পেলেও ফিড চলবে */ }
+      var page = [];
+      if (feedTab === "trending") {
+        // Trending = Explore-এর র‍্যাঙ্ক করা তালিকা, ক্লায়েন্টে পাতা করে দেখাই
+        if (!trendingCache) trendingCache = await getTrendingPosts();
+        var tStart = append ? feedCache.length : 0;
+        page = trendingCache.slice(tStart, tStart + FEED_PAGE_SIZE);
+        feedHasMore = trendingCache.length > tStart + FEED_PAGE_SIZE;
+      } else if (feedTab === "saved") {
+        if (!savedOrder) {
+          var sr = await sb.from("saves").select("post_id, created_at")
+            .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(100);
+          if (sr.error) throw sr.error;
+          savedOrder = (sr.data || []).map(function (x) { return x.post_id; });
+          state.savedPosts = new Set(savedOrder);
+        }
+        var sStart = append ? feedCache.length : 0;
+        var sIds = savedOrder.slice(sStart, sStart + FEED_PAGE_SIZE);
+        if (sIds.length) {
+          var spr = await sb.from("posts").select(POST_SELECT).in("id", sIds);
+          if (spr.error) throw spr.error;
+          var byId = {};
+          (spr.data || []).forEach(function (x) { byId[x.id] = normalizePost(x); });
+          page = await enrichPosts(sIds.map(function (id) { return byId[id]; })
+            .filter(function (p) { return p && canViewPost(p) && !isHiddenPost(p.id); }));
+        }
+        feedHasMore = savedOrder.length > sStart + FEED_PAGE_SIZE;
+      } else {
+        var ids = null;
+        if (feedTab === "home") ids = null; // সবাই — canViewPost ছাঁকে
+        else if (feedTab === "friends") ids = Array.from(state.friends);
+        else ids = [state.me.id].concat(Array.from(state.following));
+        page = await fetchFeedPage(ids, feedCursor, FEED_PAGE_SIZE);
+        if (feedTab === "following" && !append && !page.length) {
+          // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
+          page = (await fetchPosts(null, FEED_PAGE_SIZE))
+            .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+        }
+        if (page.length) feedCursor = page[page.length - 1].created_at;
+        feedHasMore = page.length >= FEED_PAGE_SIZE;
       }
       if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
-      if (posts.length === 0) {
-        // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
-        posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-        if (seq !== feedSeq) return;
+      if (append) {
+        var have = {};
+        feedCache.forEach(function (p) { have[p.id] = true; });
+        page.forEach(function (p) { if (!have[p.id]) { have[p.id] = true; feedCache.push(p); } });
+      } else {
+        feedCache = page;
       }
-      feedCache = posts;
       renderFeedPosts();
     } catch (e) {
       toast("Couldn't load feed: " + errMsg(e), "error");
     } finally {
-      $("feedLoading").classList.add("hidden");
+      if (!append) $("feedLoading").classList.add("hidden");
+      feedLoadingMore = false;
+      paintFeedMore();
     }
+  }
+  async function loadFeed() {
+    loadStories();
+    loadFeedPage(false);
   }
 
   // ---------------- স্টোরি ----------------
@@ -4081,6 +4222,24 @@
   var EXPLORE_DAYS = 7;
   var EXPLORE_TOP_N = 20;
   var EXPLORE_PHOTOS_N = 9;
+  // Trending তালিকা (v8.3): গত ৭ দিনের পাবলিক পোস্ট, এনগেজমেন্টে সাজানো —
+  // Explore পেজ আর ফিডের Trending ট্যাব দুজনেই এটা ব্যবহার করে
+  async function getTrendingPosts() {
+    var since = new Date(Date.now() - EXPLORE_DAYS * 24 * 3600 * 1000).toISOString();
+    var cutoff = Date.now() - EXPLORE_DAYS * 24 * 3600 * 1000;
+    var posts = (await fetchPosts(null, 100, since)).filter(function (p) {
+      // তারিখ ক্লায়েন্টেও মেলাই — সার্ভারের gte ফিল্টারই মূল ভরসা, কিন্তু
+      // ক্লায়েন্ট-চেক ছাড়া পুরনো পোস্ট ফাঁক গলে ঢুকে যেতে পারে
+      return p.visibility === "public" && !isHiddenPost(p.id) &&
+        new Date(p.created_at).getTime() >= cutoff;
+    });
+    posts.sort(function (a, b) {
+      var d = feedEngagement(b) - feedEngagement(a);
+      if (d) return d;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+    return posts.slice(0, EXPLORE_TOP_N);
+  }
   async function loadExplore() {
     var grid = $("exploreGrid"), list = $("exploreList");
     releaseFeedVideos(grid);
@@ -4092,20 +4251,7 @@
     $("explorePhotosEmpty").classList.add("hidden");
     $("exploreLoading").classList.remove("hidden");
     try {
-      var since = new Date(Date.now() - EXPLORE_DAYS * 24 * 3600 * 1000).toISOString();
-      var cutoff = Date.now() - EXPLORE_DAYS * 24 * 3600 * 1000;
-      var posts = (await fetchPosts(null, 100, since)).filter(function (p) {
-        // তারিখ ক্লায়েন্টেও মেলাই — সার্ভারের gte ফিল্টারই মূল ভরসা, কিন্তু
-        // ক্লায়েন্ট-চেক ছাড়া পুরনো পোস্ট ফাঁক গলে ঢুকে যেতে পারে
-        return p.visibility === "public" && !isHiddenPost(p.id) &&
-          new Date(p.created_at).getTime() >= cutoff;
-      });
-      posts.sort(function (a, b) {
-        var d = feedEngagement(b) - feedEngagement(a);
-        if (d) return d;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-      var top = posts.slice(0, EXPLORE_TOP_N);
+      var top = await getTrendingPosts();
       var photos = top.filter(function (p) { return !!p.image_url; }).slice(0, EXPLORE_PHOTOS_N);
       photos.forEach(function (p) {
         var item = el("button", "gallery-item explore-photo");
@@ -4758,11 +4904,30 @@
       setCollapsibleText(body, p.content, 450);
       card.appendChild(body);
     }
-    if (p.image_url) {
+    // মাল্টি-ছবি (v8.3): ১টি হলে আগের মতো একক ছবি, ২+ হলে গ্যালারি গ্রিড
+    var gallery = (p.images && p.images.length) ? p.images
+      : (p.image_url ? [p.image_url] : []);
+    if (gallery.length === 1) {
       var img = el("img", "post-image");
-      img.src = p.image_url; img.alt = "Post photo"; img.loading = "lazy";
-      img.addEventListener("click", function () { openLightbox(p.image_url); });
+      img.src = gallery[0]; img.alt = "Post photo"; img.loading = "lazy";
+      img.addEventListener("click", function () { openLightbox(gallery[0]); });
       card.appendChild(img);
+    } else if (gallery.length > 1) {
+      var g = el("div", "post-gallery pg-" + Math.min(gallery.length, 4));
+      gallery.slice(0, 4).forEach(function (u, i) {
+        var cell = el("div", "pg-cell");
+        var gim = el("img");
+        gim.src = u; gim.alt = "Post photo " + (i + 1); gim.loading = "lazy";
+        cell.appendChild(gim);
+        if (i === 3 && gallery.length > 4) {
+          var more = el("span", "pg-more");
+          more.textContent = "+" + (gallery.length - 4);
+          cell.appendChild(more);
+        }
+        cell.addEventListener("click", function () { openLightbox(gallery, i); });
+        g.appendChild(cell);
+      });
+      card.appendChild(g);
     }
     if (p.video_url) {
       var vid = el("video", "post-video");
@@ -4946,19 +5111,47 @@
 
   // ---------------- ফটো লাইটবক্স ----------------
   var lightboxUrl = null; // বর্তমানে খোলা ছবির URL (ডাউনলোডের জন্য)
-  function openLightbox(url) {
-    if (!url) return;
-    lightboxUrl = url;
-    $("lightboxImg").src = url;
+  var lightboxUrls = null; // গ্যালারি (v8.3): একাধিক ছবি থাকলে পুরো তালিকা
+  var lightboxIdx = 0;
+  // url স্ট্রিং হলে একক ছবি; অ্যারে + idx হলে গ্যালারির idx-তম ছবি
+  function openLightbox(url, idx) {
+    if (Array.isArray(url)) {
+      lightboxUrls = url;
+      lightboxIdx = Math.max(0, Math.min(idx || 0, url.length - 1));
+      lightboxUrl = lightboxUrls[lightboxIdx];
+    } else {
+      lightboxUrls = null; lightboxIdx = 0;
+      lightboxUrl = url;
+    }
+    if (!lightboxUrl) return;
+    paintLightbox();
     $("lightbox").classList.remove("hidden");
   }
+  function paintLightbox() {
+    var url = lightboxUrls ? lightboxUrls[lightboxIdx] : lightboxUrl;
+    lightboxUrl = url;
+    $("lightboxImg").src = url;
+    var multi = !!lightboxUrls && lightboxUrls.length > 1;
+    $("lightboxPrev").classList.toggle("hidden", !multi);
+    $("lightboxNext").classList.toggle("hidden", !multi);
+    var cnt = $("lightboxCount");
+    cnt.classList.toggle("hidden", !multi);
+    cnt.textContent = multi ? (lightboxIdx + 1) + " / " + lightboxUrls.length : "";
+  }
+  function lightboxStep(d) {
+    if (!lightboxUrls || lightboxUrls.length < 2) return;
+    lightboxIdx = (lightboxIdx + d + lightboxUrls.length) % lightboxUrls.length;
+    paintLightbox();
+  }
   function closeLightbox() {
-    lightboxUrl = null;
+    lightboxUrl = null; lightboxUrls = null; lightboxIdx = 0;
     $("lightbox").classList.add("hidden");
     $("lightboxImg").src = "";
   }
   $("lightboxClose").addEventListener("click", function (ev) { ev.stopPropagation(); closeLightbox(); });
   $("lightboxDownload").addEventListener("click", function (ev) { ev.stopPropagation(); downloadPostPhoto(lightboxUrl); });
+  $("lightboxPrev").addEventListener("click", function (ev) { ev.stopPropagation(); lightboxStep(-1); });
+  $("lightboxNext").addEventListener("click", function (ev) { ev.stopPropagation(); lightboxStep(1); });
 
   // ছবি ডাউনলোড — fetch → blob → anchor; ব্যর্থ হলে নতুন ট্যাবে খোলে
   async function downloadPostPhoto(url) {
@@ -5004,6 +5197,9 @@
     if (ev.key === "Escape") {
       closeLightbox();
       closeStoryViewer();
+    } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
+        !$("lightbox").classList.contains("hidden")) {
+      lightboxStep(ev.key === "ArrowLeft" ? -1 : 1);
     }
   });
 
@@ -5855,7 +6051,7 @@
 
   function ncFreshState() {
     return {
-      imageFile: null, videoFile: null, audience: "public",
+      imageFiles: [], videoFile: null, audience: "public",
       tags: [],            // [{ id, name }]
       location: "", feeling: "", bg: "",
       poll: null,         // null বা { options: ["", ""] } (২–৪টি)
@@ -6094,22 +6290,54 @@
     $("ncFeelingList").classList.toggle("hidden");
   });
 
-  // --- মিডিয়া (ছবি অথবা ভিডিও — একসাথে একটি) ---
+  // --- মিডিয়া (ছবি অথবা ভিডিও — একসাথে একটি ধরন; ছবি সর্বোচ্চ ১০টি, v8.3) ---
+  var NC_MAX_PHOTOS = 10;
   function paintNcPreview() {
     var wrap = $("ncPreview");
-    var img = $("ncPreviewImg"), vid = $("ncPreviewVideo");
-    if (ncState && ncState.imageFile) {
-      img.src = URL.createObjectURL(ncState.imageFile);
+    var img = $("ncPreviewImg"), vid = $("ncPreviewVideo"), thumbs = $("ncPhotoThumbs");
+    var photos = (ncState && ncState.imageFiles) || [];
+    if (photos.length === 1) {
+      img.src = URL.createObjectURL(photos[0]);
       img.classList.remove("hidden");
+      thumbs.classList.add("hidden");
+      thumbs.innerHTML = "";
       vid.classList.add("hidden");
+      wrap.classList.remove("hidden");
+    } else if (photos.length > 1) {
+      img.classList.add("hidden");
+      vid.classList.add("hidden");
+      thumbs.innerHTML = "";
+      photos.forEach(function (f, i) {
+        var th = el("div", "nc-thumb");
+        var tim = el("img");
+        tim.src = URL.createObjectURL(f);
+        tim.alt = "Photo " + (i + 1);
+        th.appendChild(tim);
+        var x = el("button", "mini-x nc-thumb-x");
+        x.type = "button"; x.title = "Remove photo";
+        x.innerHTML = icon("close", 14);
+        x.addEventListener("click", function () {
+          if (!ncState) return;
+          ncState.imageFiles.splice(i, 1);
+          paintNcPreview();
+          syncNcPostBtn();
+        });
+        th.appendChild(x);
+        thumbs.appendChild(th);
+      });
+      thumbs.classList.remove("hidden");
       wrap.classList.remove("hidden");
     } else if (ncState && ncState.videoFile) {
       vid.src = URL.createObjectURL(ncState.videoFile);
       vid.classList.remove("hidden");
       img.classList.add("hidden");
+      thumbs.classList.add("hidden");
+      thumbs.innerHTML = "";
       wrap.classList.remove("hidden");
     } else {
       wrap.classList.add("hidden");
+      thumbs.classList.add("hidden");
+      thumbs.innerHTML = "";
       img.removeAttribute("src");
       try { vid.pause(); } catch (e) { /* noop */ }
       vid.removeAttribute("src");
@@ -6118,8 +6346,17 @@
   }
   function ncSetMedia(kind, file) {
     if (!ncState || !file) return;
-    if (kind === "photo") { ncState.imageFile = file; ncState.videoFile = null; $("ncVideoFile").value = ""; }
-    else { ncState.videoFile = file; ncState.imageFile = null; $("ncPhotoFile").value = ""; }
+    if (kind === "photo") {
+      var arr = Array.isArray(file) ? file : [file];
+      var room = NC_MAX_PHOTOS - ncState.imageFiles.length;
+      if (arr.length > room) {
+        toast(t("max_photos").replace("{n}", String(NC_MAX_PHOTOS)), "error");
+        arr = arr.slice(0, Math.max(room, 0));
+      }
+      ncState.imageFiles = ncState.imageFiles.concat(arr);
+      ncState.videoFile = null; $("ncVideoFile").value = "";
+    }
+    else { ncState.videoFile = file; ncState.imageFiles = []; $("ncPhotoFile").value = ""; }
     if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // মিডিয়া এলে ব্যাকগ্রাউন্ড বাতিল (FB-নিয়ম)
     if (ncState.poll) { ncState.poll = null; paintNcPoll(); } // মিডিয়া এলে পোলও বাতিল
     paintNcPreview();
@@ -6128,8 +6365,9 @@
   $("ncPhotoTile").addEventListener("click", function () { $("ncPhotoFile").click(); });
   $("ncVideoTile").addEventListener("click", function () { $("ncVideoFile").click(); });
   $("ncPhotoFile").addEventListener("change", function () {
-    var f = this.files && this.files[0];
-    if (f) ncSetMedia("photo", f);
+    var files = this.files ? Array.prototype.slice.call(this.files) : [];
+    if (files.length) ncSetMedia("photo", files);
+    this.value = ""; // একই ফাইল আবার বেছে নেওয়া যায় (আরও ছবি যোগ করতে)
   });
   $("ncVideoFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
@@ -6143,7 +6381,7 @@
   });
   $("ncPreviewRemove").addEventListener("click", function () {
     if (!ncState) return;
-    ncState.imageFile = null; ncState.videoFile = null;
+    ncState.imageFiles = []; ncState.videoFile = null;
     $("ncPhotoFile").value = ""; $("ncVideoFile").value = "";
     paintNcPreview();
     syncNcPostBtn();
@@ -6177,7 +6415,7 @@
       s.title = "Background color";
       s.addEventListener("click", function () {
         if (!ncState) return;
-        if (ncState.imageFile || ncState.videoFile) {
+        if ((ncState.imageFiles && ncState.imageFiles.length) || ncState.videoFile) {
           toast("Backgrounds work with text-only posts — remove the photo or video first", "error");
           return;
         }
@@ -6234,7 +6472,7 @@
   }
   $("ncPollTile").addEventListener("click", function () {
     if (!ncState) return;
-    if (ncState.imageFile || ncState.videoFile) {
+    if ((ncState.imageFiles && ncState.imageFiles.length) || ncState.videoFile) {
       toast("Polls work with text posts — remove the photo or video first", "error");
       return;
     }
@@ -6266,7 +6504,7 @@
     if (!btn) return;
     var has = false;
     if (ncState) {
-      has = $("ncText").value.trim().length > 0 || !!ncState.imageFile || !!ncState.videoFile || ncPollValid();
+      has = $("ncText").value.trim().length > 0 || (ncState.imageFiles && ncState.imageFiles.length > 0) || !!ncState.videoFile || ncPollValid();
     }
     btn.disabled = !has;
   }
@@ -6280,22 +6518,24 @@
   $("composerPostBtn").addEventListener("click", async function () {
     if (!ncState) return;
     var text = $("ncText").value.trim();
-    var file = ncState.imageFile, vfile = ncState.videoFile;
+    var files = (ncState.imageFiles || []).slice(), vfile = ncState.videoFile;
     var wantPoll = ncPollValid();
-    if (!text && !file && !vfile && !wantPoll) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
+    if (!text && !files.length && !vfile && !wantPoll) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
     var btn = this;
     btn.disabled = true; btn.textContent = "Posting…";
     try {
-      var imageUrl = null, videoUrl = null;
-      if (file) imageUrl = await uploadImage(file, "post");
+      var imageUrls = [], videoUrl = null;
+      for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
       if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
+      // image_url = প্রথম ছবি (পুরনো ক্লায়েন্ট/Explore/Photos-ট্যাবের জন্য)
+      var imageUrl = imageUrls.length ? imageUrls[0] : null;
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
         visibility: ncState.pageId ? "public" : (ncState.audience || "public"),
         tagged: ncState.tags.map(function (t) { return t.id; }),
         location: ncState.location ? ncState.location.trim() : null,
         feeling: ncState.feeling || null,
-        bg_color: (!file && !vfile && text && ncState.bg) ? ncState.bg : null,
+        bg_color: (!files.length && !vfile && text && ncState.bg) ? ncState.bg : null,
         is_poll: wantPoll,
         group_id: ncState.groupId || null,
         page_id: ncState.pageId || null,
@@ -6303,6 +6543,12 @@
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
       if (newId) {
+        // মাল্টি-ছবি (v8.3): সব ছবি post_images-এ; ১টি ছবি হলে image_url-ই যথেষ্ট
+        if (imageUrls.length > 1) {
+          var imIns = await sb.from("post_images").insert(
+            imageUrls.map(function (u, i) { return { post_id: newId, image_url: u, position: i }; }));
+          if (imIns.error) toast(t("photos_upload_failed"), "error");
+        }
         for (var i = 0; i < ncState.tags.length; i++) {
           await notify(ncState.tags[i].id, "tag", newId);
         }
