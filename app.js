@@ -833,6 +833,13 @@
       dark_mode: "Dark mode", view_profile: "View profile",
       install_app: "Install app", install_app_sub: "Add DigitalSheba to your home screen for quick access",
       app_installed: "Installed", install_hint: "Use your browser menu → Add to Home screen",
+      push_notifications: "Push notifications", push_on: "On — this device gets push notifications",
+      push_off: "Off", push_unsupported: "Not supported in this browser",
+      push_blocked: "Blocked — allow notifications in your browser settings",
+      push_turn_on: "Turn on", push_turn_off: "Turn off",
+      push_subscribed: "Push notifications turned on for this device",
+      push_unsubscribed: "Push notifications turned off for this device",
+      push_denied: "Notification permission denied",
       my_profile: "My profile", news_feed: "News Feed", saved_posts: "Saved posts",
       media_gallery: "Media gallery", memories: "Memories", activity_log: "Activity log",
       settings: "Settings", help_support: "Help and support", log_out: "Log out",
@@ -982,6 +989,13 @@
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
       install_app: "অ্যাপ ইনস্টল করুন", install_app_sub: "দ্রুত ব্যবহারের জন্য DigitalSheba হোম স্ক্রিনে যোগ করুন",
       app_installed: "ইনস্টল করা আছে", install_hint: "ব্রাউজারের মেনু থেকে Add to Home screen বেছে নিন",
+      push_notifications: "পুশ নোটিফিকেশন", push_on: "চালু — এই ডিভাইসে পুশ নোটিফিকেশন আসবে",
+      push_off: "বন্ধ", push_unsupported: "এই ব্রাউজারে সমর্থিত নয়",
+      push_blocked: "ব্লক করা — ব্রাউজার সেটিংসে নোটিফিকেশন অনুমতি দিন",
+      push_turn_on: "চালু করুন", push_turn_off: "বন্ধ করুন",
+      push_subscribed: "এই ডিভাইসে পুশ নোটিফিকেশন চালু হয়েছে",
+      push_unsubscribed: "এই ডিভাইসে পুশ নোটিফিকেশন বন্ধ হয়েছে",
+      push_denied: "নোটিফিকেশনের অনুমতি দেওয়া হয়নি",
       my_profile: "আমার প্রোফাইল", news_feed: "নিউজ ফিড", saved_posts: "সংরক্ষিত পোস্ট",
       media_gallery: "মিডিয়া গ্যালারি", memories: "স্মৃতি", activity_log: "কার্যকলাপের লগ",
       settings: "সেটিংস", help_support: "সাহায্য ও সহায়তা", log_out: "লগ আউট",
@@ -1152,6 +1166,7 @@
     try { localStorage.setItem("ds_lang", lang); } catch (e) { /* noop */ }
     applyLang();
     if (typeof updateInstallUI === "function") updateInstallUI();
+    if (typeof paintPushStateText === "function") paintPushStateText();
   }
   var langSelEl = $("langSelect");
   if (langSelEl) langSelEl.addEventListener("change", function () { setLang(this.value); });
@@ -1230,6 +1245,145 @@
     $("installBanner").classList.add("hidden");
   });
   updateInstallUI();
+
+  // ---------------- পুশ নোটিফিকেশন (v8.1) ----------------
+  // Web Push: Settings → "Push notifications" subscribes THIS device via the
+  // service worker; the subscription (endpoint + p256dh/auth keys) is saved
+  // in push_subscriptions (migration v18). A DB trigger on notifications
+  // INSERT calls the send-push Edge Function, which fans the message out to
+  // every saved device. The toggle is honest: it shows Unsupported / Blocked /
+  // On / Off from the real browser + DB state — never a fake switch.
+  // VAPID public key is public by design (config.js); the private key lives
+  // only in push-secrets.local.txt + the Edge Function secrets.
+  var VAPID_PUBLIC_KEY = (window.APP_CONFIG && window.APP_CONFIG.VAPID_PUBLIC_KEY) || "";
+  var pushSubState = ""; // "on" | "off" | "unsupported" | "denied" | "" (unknown)
+  function pushSupported() {
+    return ("PushManager" in window) && ("serviceWorker" in navigator)
+      && ("Notification" in window) && !!VAPID_PUBLIC_KEY;
+  }
+  function urlBase64ToUint8Array(base64String) {
+    var padding = "=".repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = window.atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function getPushRegistration() {
+    if (!("serviceWorker" in navigator)) return null;
+    try { return await navigator.serviceWorker.ready; } catch (e) { return null; }
+  }
+  async function getPushSubscription() {
+    var reg = await getPushRegistration();
+    if (!reg || !reg.pushManager) return null;
+    try { return await reg.pushManager.getSubscription(); } catch (e) { return null; }
+  }
+  function paintPushStateText() {
+    var stateEl = $("pushState"), btn = $("pushToggleBtn");
+    if (!stateEl || !btn) return;
+    if (pushSubState === "on") {
+      stateEl.textContent = t("push_on");
+      btn.textContent = t("push_turn_off");
+      btn.classList.remove("hidden");
+    } else if (pushSubState === "off") {
+      stateEl.textContent = t("push_off");
+      btn.textContent = t("push_turn_on");
+      btn.classList.remove("hidden");
+    } else if (pushSubState === "unsupported") {
+      stateEl.textContent = t("push_unsupported");
+      btn.classList.add("hidden");
+    } else if (pushSubState === "denied") {
+      stateEl.textContent = t("push_blocked");
+      btn.classList.add("hidden");
+    } else {
+      stateEl.textContent = "…";
+      btn.classList.add("hidden");
+    }
+  }
+  async function paintPushSettings() {
+    if (!state.me) return;
+    if (!pushSupported()) { pushSubState = "unsupported"; paintPushStateText(); return; }
+    if (window.Notification && Notification.permission === "denied") {
+      pushSubState = "denied"; paintPushStateText(); return;
+    }
+    pushSubState = "";
+    paintPushStateText(); // "…" while checking
+    try {
+      var sub = await getPushSubscription();
+      if (!sub) { pushSubState = "off"; }
+      else {
+        // The browser may hold a subscription whose DB row is gone (the Edge
+        // Function prunes dead endpoints): trust only a subscription that
+        // also has a DB row. "Turn on" repairs that case via upsert.
+        var r = await sb.from("push_subscriptions").select("id")
+          .eq("user_id", state.me.id).eq("endpoint", sub.endpoint).maybeSingle();
+        pushSubState = (r && !r.error && r.data) ? "on" : "off";
+      }
+    } catch (e) { pushSubState = "off"; }
+    paintPushStateText();
+  }
+  async function subscribePush() {
+    var btn = $("pushToggleBtn");
+    if (btn) btn.disabled = true;
+    try {
+      if (!pushSupported()) { toast(t("push_unsupported"), "error"); return; }
+      var perm = Notification.permission;
+      if (perm === "denied") {
+        pushSubState = "denied"; paintPushStateText();
+        toast(t("push_blocked"), "error"); return;
+      }
+      if (perm !== "granted") {
+        perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          pushSubState = perm === "denied" ? "denied" : "off";
+          paintPushStateText();
+          toast(t("push_denied"), "error"); return;
+        }
+      }
+      var reg = await getPushRegistration();
+      if (!reg || !reg.pushManager) throw new Error("no push manager");
+      var sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+      var json = sub.toJSON ? sub.toJSON() : {};
+      var keys = json.keys || {};
+      var up = await sb.from("push_subscriptions").upsert({
+        user_id: state.me.id, endpoint: sub.endpoint,
+        p256dh: keys.p256dh || "", auth: keys.auth || "",
+      }, { onConflict: "user_id,endpoint" });
+      if (up.error) throw up.error;
+      pushSubState = "on";
+      paintPushStateText();
+      toast(t("push_subscribed"), "success");
+    } catch (e) {
+      pushSubState = "off"; paintPushStateText();
+      toast(errMsg(e), "error");
+    } finally { if (btn) btn.disabled = false; }
+  }
+  async function unsubscribePush() {
+    var btn = $("pushToggleBtn");
+    if (btn) btn.disabled = true;
+    try {
+      var sub = await getPushSubscription();
+      if (sub) {
+        try {
+          await sb.from("push_subscriptions").delete()
+            .eq("user_id", state.me.id).eq("endpoint", sub.endpoint);
+        } catch (e) { /* DB row may already be gone */ }
+        try { await sub.unsubscribe(); } catch (e) { /* already gone */ }
+      }
+      pushSubState = "off";
+      paintPushStateText();
+      toast(t("push_unsubscribed"), "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { if (btn) btn.disabled = false; }
+  }
+  $("pushToggleBtn").addEventListener("click", function () {
+    if (pushSubState === "on") unsubscribePush();
+    else subscribePush();
+  });
 
   // ---------------- অথ ----------------
   var tabLogin = $("tabLogin"), tabSignup = $("tabSignup");
@@ -9547,6 +9701,7 @@
     $("setBlockCount").textContent = bn(state.blockedByMe.size);
     var hc = $("setHiddenCount");
     if (hc) hc.textContent = bn(state.hiddenPosts.size);
+    paintPushSettings(); // পুশ টগলের আসল অবস্থা (supported/denied/on/off) দেখায়
   }
   // সেটিংস খোঁজা — লেখা মিলিয়ে সারি/গ্রুপ লুকায়
   $("settingsSearch").addEventListener("input", function () {

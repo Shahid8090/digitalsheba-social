@@ -1,19 +1,22 @@
-/* DigitalSheba service worker — v8.0 Group chat.
+/* DigitalSheba service worker — v8.1 Push notifications.
  * Caches the app shell ONLY (same-origin static files). It NEVER touches
  * Supabase or any other cross-origin request: those pass straight through
  * to the network, so live data, auth and uploads are never served stale.
  * - Navigation requests: network-first, fall back to cached "/" offline.
  * - Listed shell assets: cache-first, fall back to network.
  * - Everything else: untouched (no respondWith).
+ * - Push (v8.1): the 'send-push' Edge Function sends a Web Push message
+ *   whenever a notification row is created; the 'push' handler below shows
+ *   it, and 'notificationclick' opens/focuses the app at the payload URL.
  * Bump CACHE_VERSION together with the ?v= cache-buster in index.html.
  */
-var CACHE_VERSION = "v81";
+var CACHE_VERSION = "v82";
 var CACHE_NAME = "digitalsheba-shell-" + CACHE_VERSION;
 var SHELL = [
   "/",
   "index.html",
-  "styles.css?v=81",
-  "app.js?v=81",
+  "styles.css?v=82",
+  "app.js?v=82",
   "config.js",
   "favicon.svg",
   "manifest.json",
@@ -75,4 +78,43 @@ self.addEventListener("fetch", function (event) {
     );
   }
   // Any other same-origin GET (og-image.png, robots.txt, ...) passes through.
+});
+
+// ---------------- Push notifications (v8.1) ----------------
+// Payload from the send-push Edge Function:
+//   { title, body, url, tag, icon } — url is "/#post/<id>" or "/#notifications".
+self.addEventListener("push", function (event) {
+  var data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  var title = data.title || "DigitalSheba";
+  var url = data.url || "/#notifications";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      icon: data.icon || "icon-192.png",
+      badge: "icon-192.png",
+      tag: data.tag || "ds-push",
+      renotify: true,
+      data: { url: url },
+    })
+  );
+});
+
+// Tapping the notification focuses the open app tab (and navigates it to the
+// payload URL) or opens a fresh tab; the notification itself is dismissed.
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || "/#notifications";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if ("focus" in list[i]) {
+          if (list[i].navigate) { try { list[i].navigate(url); } catch (e) { /* older client */ } }
+          return list[i].focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+      return undefined;
+    })
+  );
 });

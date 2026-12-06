@@ -265,6 +265,21 @@ async function main() {
   } catch (e) { errors.push("group chat probe: " + e.message); }
   results.push({ tag: "feature probes (group chat)", errors: errors.length });
 
+  // ---- Push notifications probe (batch-2 item 9) — jsdom has no PushManager,
+  // so the row must honestly report "Not supported" with the button hidden ----
+  try {
+    window.location.hash = "#settings";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-settings").classList.contains("hidden")) throw new Error("settings page did not open");
+    const pushRow = window.document.getElementById("pushRow");
+    if (!pushRow) throw new Error("push row missing");
+    const pushState = window.document.getElementById("pushState").textContent;
+    if (pushState.indexOf("Not supported") === -1) throw new Error("push state should say Not supported in jsdom: " + pushState);
+    if (!window.document.getElementById("pushToggleBtn").classList.contains("hidden")) throw new Error("push button should be hidden when unsupported");
+  } catch (e) { errors.push("push probe: " + e.message); }
+  results.push({ tag: "feature probes (push notifications)", errors: errors.length });
+
   // ---- report ----
   console.log("=== SMOKE TEST ===");
   console.log("boot appView visible:", results[0].appVisible);

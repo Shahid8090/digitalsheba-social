@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=81">
+<link rel="stylesheet" href="styles.css?v=82">
 </head>
 <body>
 
@@ -660,6 +660,11 @@ try {
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/></svg></span><span data-i18n="install_app">Install app</span></span>
             <span class="settings-email" id="installAppState">…</span>
             <button type="button" class="btn btn-primary hidden" id="installAppBtn" data-i18n="install_app">Install app</button>
+          </div>
+          <div class="settings-row set-item" id="pushRow">
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9.2a6 6 0 1 0-12 0c0 6.5-2.4 7.6-2.4 7.6h16.8S18 15.7 18 9.2"/><path d="M10 20.2a2.1 2.1 0 0 0 4 0"/></svg></span><span data-i18n="push_notifications">Push notifications</span></span>
+            <span class="settings-email" id="pushState">…</span>
+            <button type="button" class="btn btn-primary hidden" id="pushToggleBtn" data-i18n="push_turn_on">Turn on</button>
           </div>
           <div class="settings-row set-item">
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2"/><path d="M12 3.4c2.3 2.3 3.5 5.2 3.5 8.6s-1.2 6.3-3.5 8.6c-2.3-2.3-3.5-5.2-3.5-8.6S9.7 5.7 12 3.4z"/></svg></span><span data-i18n="language">Language</span></span>
@@ -1734,6 +1739,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=81"></script>
+<script src="app.js?v=82"></script>
 </body>
 </html>
