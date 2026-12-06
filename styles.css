@@ -919,6 +919,12 @@ img { max-width: 100%; }
   border: none; background: rgba(255,255,255,0.16); color: #fff; width: 42px; height: 42px;
   border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
+.lightbox-download {
+  position: absolute; top: 14px; right: 66px; z-index: 2;
+  border: none; background: rgba(255,255,255,0.16); color: #fff; width: 42px; height: 42px;
+  border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.lightbox-close:hover, .lightbox-download:hover { background: rgba(255,255,255,0.32); }
 
 /* ---------- v3: প্রোফাইল ক্যামেরা বাটন ---------- */
 .cam-btn {

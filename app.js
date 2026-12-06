@@ -625,6 +625,7 @@
       edit_profile: "Edit profile", email_l: "Email", name_l: "Name", bio_l: "Bio",
       bio_ph: "Write something about yourself…", save: "Save", change_password: "Change password",
       privacy_h: "Privacy", blocked_list: "Blocked list", hidden_posts: "Hidden posts", show_active: "Show active status",
+      download_photo: "Download photo", photo_downloaded: "Photo downloaded", photo_opened_in_new_tab: "Photo opened in a new tab — you can save it from there",
       preferences_h: "Preferences", your_activity_h: "Your activity", help_legal_h: "Help and legal",
       terms_service: "Terms of Service", privacy_policy: "Privacy Policy",
       community_standards: "Community Standards", logout_device: "Log out of this device",
@@ -683,6 +684,7 @@
       edit_profile: "প্রোফাইল সম্পাদনা করুন", email_l: "ইমেইল", name_l: "নাম", bio_l: "বায়ো",
       bio_ph: "নিজের সম্পর্কে কিছু লিখুন…", save: "সংরক্ষণ করুন", change_password: "পাসওয়ার্ড পরিবর্তন করুন",
       privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", hidden_posts: "লুকানো পোস্ট", show_active: "সক্রিয় অবস্থা দেখান",
+      download_photo: "ছবি ডাউনলোড করুন", photo_downloaded: "ছবি ডাউনলোড হয়েছে", photo_opened_in_new_tab: "ছবি নতুন ট্যাবে খোলা হয়েছে — সেখান থেকে সংরক্ষণ করুন",
       preferences_h: "পছন্দসমূহ", your_activity_h: "আপনার কার্যকলাপ", help_legal_h: "সাহায্য ও আইনি বিষয়",
       terms_service: "পরিষেবার শর্তাবলী", privacy_policy: "গোপনীয়তা নীতি",
       community_standards: "কমিউনিটি স্ট্যান্ডার্ড", logout_device: "এই ডিভাইস থেকে লগ আউট করুন",
@@ -2622,6 +2624,12 @@
     shareItem.innerHTML = icon("link", 18) + " Copy link";
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
     menuList.appendChild(shareItem);
+    if (p.image_url) {
+      var dlItem = el("button");
+      dlItem.innerHTML = icon("download", 18) + " " + t("download_photo");
+      dlItem.addEventListener("click", function () { menuList.classList.add("hidden"); downloadPostPhoto(p.image_url); });
+      menuList.appendChild(dlItem);
+    }
     if (!mine) {
       var hideItem = el("button");
       hideItem.innerHTML = icon("eyeOff", 18) + " Hide post";
@@ -2852,16 +2860,44 @@
   });
 
   // ---------------- ফটো লাইটবক্স ----------------
+  var lightboxUrl = null; // বর্তমানে খোলা ছবির URL (ডাউনলোডের জন্য)
   function openLightbox(url) {
     if (!url) return;
+    lightboxUrl = url;
     $("lightboxImg").src = url;
     $("lightbox").classList.remove("hidden");
   }
   function closeLightbox() {
+    lightboxUrl = null;
     $("lightbox").classList.add("hidden");
     $("lightboxImg").src = "";
   }
   $("lightboxClose").addEventListener("click", function (ev) { ev.stopPropagation(); closeLightbox(); });
+  $("lightboxDownload").addEventListener("click", function (ev) { ev.stopPropagation(); downloadPostPhoto(lightboxUrl); });
+
+  // ছবি ডাউনলোড — fetch → blob → anchor; ব্যর্থ হলে নতুন ট্যাবে খোলে
+  async function downloadPostPhoto(url) {
+    if (!url) return;
+    try {
+      var res = await fetch(url);
+      if (!res || !res.ok) throw new Error("fetch failed");
+      var blob = await res.blob();
+      var objUrl = URL.createObjectURL(blob);
+      var ext = "jpg";
+      try { var m = url.split("?")[0].match(/\.([a-z0-9]{2,5})$/i); if (m) ext = m[1].toLowerCase(); } catch (e) { /* noop */ }
+      var a = document.createElement("a");
+      a.href = objUrl;
+      a.download = "digitalsheba-photo." + ext;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(objUrl); } catch (e) { /* noop */ } }, 5000);
+      toast(t("photo_downloaded"), "success");
+    } catch (e) {
+      window.open(url, "_blank");
+      toast(t("photo_opened_in_new_tab"), "info");
+    }
+  }
   $("lightbox").addEventListener("click", function () { closeLightbox(); });
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") {
