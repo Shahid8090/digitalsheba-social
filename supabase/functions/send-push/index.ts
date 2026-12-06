@@ -1,0 +1,161 @@
+// DigitalSheba — Edge Function "send-push" (batch-2 item 9, v8.1).
+// Called by the `notifications_push_trigger` DB trigger (migration v18) via
+// pg_net whenever a row is inserted into public.notifications.
+// For every push_subscriptions row of the notification's recipient it sends
+// one Web Push message (VAPID) and deletes subscriptions the push service
+// reports as dead (410 Gone / 404 Not Found), so stale devices stop piling up.
+//
+// Deploy: Supabase Dashboard -> Edge Functions -> send-push (paste this file
+// as index.ts) OR `supabase functions deploy send-push`.
+// Secrets (Dashboard -> Edge Functions -> send-push -> Secrets):
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (e.g. mailto:...),
+//   PUSH_WEBHOOK_SECRET — must match app.push_webhook_secret in the DB.
+// SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are provided by the platform.
+// Auth: the caller must send header `x-push-secret: <PUSH_WEBHOOK_SECRET>`;
+// anything else gets 401. The function never trusts the caller for the
+// recipient list — it reads subscriptions with the service-role key.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import webpush from "npm:web-push@3.6.7";
+
+// Same wording as NOTIF_TEXT / notifText() in app.js (en) — the push body
+// must read like the in-app notification.
+const NOTIF_TEXT: Record<string, string> = {
+  like: "liked your post",
+  comment: "commented on your post",
+  follow: "started following you",
+  friend_request: "sent you a friend request",
+  friend_accept: "accepted your friend request",
+  share: "shared your post",
+  tag: "tagged you in a post",
+  mention: "mentioned you in a post",
+};
+
+function notifText(n: { type: string; detail?: string | null }): string {
+  if (n.type === "call") return n.detail || "called you";
+  if (n.type === "mention") {
+    return n.detail === "comment"
+      ? "mentioned you in a comment"
+      : "mentioned you in a post";
+  }
+  if (n.type === "like") {
+    const d = n.detail || "";
+    if (d.startsWith("comment:")) {
+      const ct = d.slice("comment:".length);
+      if (ct === "like" || !ct) return "liked your comment";
+      if (ct === "love") return "loved your comment";
+      return `gave a ${ct} reaction to your comment`;
+    }
+    if (!d || d === "like") return "liked your post";
+    if (d === "love") return "loved your post";
+    return `gave a ${d} reaction to your post`;
+  }
+  return NOTIF_TEXT[n.type] || "sent you a notification";
+}
+
+function pushUrl(n: { post_id?: string | null }): string {
+  // Deep-link: a post notification opens that post, everything else opens
+  // the notifications page. The SW notificationclick handler navigates here.
+  return n.post_id ? `/#post/${n.post_id}` : "/#notifications";
+}
+
+Deno.serve(async (req: Request) => {
+  // Health check for the dashboard / curl.
+  if (req.method === "GET") {
+    return new Response(JSON.stringify({ ok: true, fn: "send-push" }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  if (req.method !== "POST") {
+    return new Response("Method not allowed", { status: 405 });
+  }
+
+  const secret = Deno.env.get("PUSH_WEBHOOK_SECRET");
+  const provided = req.headers.get("x-push-secret");
+  if (!secret || provided !== secret) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return new Response("Bad JSON", { status: 400 });
+  }
+  const n = (body as { notification?: Record<string, unknown> })?.notification;
+  if (!n || typeof n.user_id !== "string" || typeof n.type !== "string") {
+    return new Response("Missing notification", { status: 400 });
+  }
+
+  const vapidPublic = Deno.env.get("VAPID_PUBLIC_KEY");
+  const vapidPrivate = Deno.env.get("VAPID_PRIVATE_KEY");
+  const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@digitalsheba.pro.bd";
+  if (!vapidPublic || !vapidPrivate) {
+    return new Response("VAPID keys not configured", { status: 500 });
+  }
+  webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false } },
+  );
+
+  // Actor name for the title ("Sakib Hasan liked your post").
+  let actorName = "DigitalSheba";
+  if (typeof n.actor_id === "string") {
+    const { data } = await supabase
+      .from("profiles")
+      .select("name")
+      .eq("id", n.actor_id)
+      .maybeSingle();
+    if (data?.name) actorName = data.name as string;
+  }
+
+  const { data: subs, error: subsErr } = await supabase
+    .from("push_subscriptions")
+    .select("id, endpoint, p256dh, auth")
+    .eq("user_id", n.user_id as string);
+  if (subsErr) {
+    return new Response("Failed to load subscriptions", { status: 500 });
+  }
+  if (!subs || subs.length === 0) {
+    return new Response(JSON.stringify({ sent: 0, failed: 0, removed: 0, note: "no subscriptions" }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const payload = JSON.stringify({
+    title: actorName,
+    body: notifText({ type: n.type as string, detail: (n.detail as string | null) ?? null }),
+    url: pushUrl({ post_id: (n.post_id as string | null) ?? null }),
+    tag: `ds-notif-${n.id}`,
+    icon: "/icon-192.png",
+  });
+
+  let sent = 0;
+  let failed = 0;
+  const deadIds: string[] = [];
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint as string, keys: { p256dh: s.p256dh as string, auth: s.auth as string } },
+          payload,
+          { TTL: 24 * 3600 },
+        );
+        sent++;
+      } catch (e) {
+        failed++;
+        const status = (e as { statusCode?: number })?.statusCode;
+        if (status === 410 || status === 404) deadIds.push(s.id as string);
+      }
+    }),
+  );
+  if (deadIds.length) {
+    await supabase.from("push_subscriptions").delete().in("id", deadIds);
+  }
+
+  return new Response(JSON.stringify({ sent, failed, removed: deadIds.length }), {
+    headers: { "Content-Type": "application/json" },
+  });
+});
