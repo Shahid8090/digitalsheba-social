@@ -476,6 +476,17 @@ img { max-width: 100%; }
 .chat-shell { padding: 0; overflow: hidden; display: flex; min-height: 480px; }
 .chat-list-col { width: 300px; flex: none; border-right: 1px solid var(--line); padding: 12px; overflow-y: auto; max-height: 72vh; }
 .chat-list-title { padding: 2px 4px 10px; }
+.chat-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chat-list-head .chat-list-title { padding-bottom: 10px; }
+/* গ্রুপ চ্যাটের গোলাকার অক্ষর-অবতার (নীল পটভূমিতে সাদা অক্ষর) */
+.group-avatar { background: var(--blue); color: #fff; }
+.conv-row .group-avatar { width: 48px; height: 48px; font-size: 20px; }
+.chat-head .group-avatar { width: 40px; height: 40px; }
+/* গ্রুপে অন্যের বাবলের উপরে তার নাম */
+.msg-sender-name { font-size: 12px; color: var(--text-2); margin: 0 0 2px 2px; }
+/* নতুন গ্রুপ: বন্ধু বাছাইয়ের চেকবক্স সারি */
+.group-pick-row { cursor: pointer; align-items: center; }
+.group-pick-row .group-pick-check { width: 18px; height: 18px; flex: none; accent-color: var(--blue); }
 .conv-row {
   display: flex; gap: 10px; align-items: center; width: 100%; text-align: left;
   border: none; background: none; color: var(--text); padding: 9px 8px; border-radius: 8px;

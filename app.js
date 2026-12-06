@@ -768,6 +768,7 @@
     profileTab: "posts",    // প্রোফাইল পেজের সক্রিয় সাব-ট্যাব
     presenceTimer: null,
     chatPeer: null,      // খোলা চ্যাটের প্রোফাইল
+    chatGroup: null,     // খোলা গ্রুপ চ্যাট (conversations সারি + members)
     chatTimer: null,
     chatChannel: null,
     // সাইট সেটিংস (site_settings টেবিল; migration v11) — লোড না হলে ডিফল্ট
@@ -910,6 +911,15 @@
       event_created_by: "Created by {name}",
       back_to_events: "Back to Events",
       chat_filter_all: "All", chat_filter_unread: "Unread",
+      new_group: "New group", create_group: "Create group",
+      group_name_ph: "Group name", group_name_required: "Enter a group name",
+      pick_one_friend: "Pick at least one friend",
+      group_members: "Members", members_count: "{n} members",
+      leave_group: "Leave group", delete_group: "Delete group",
+      delete_group_confirm: "Delete this group chat? Messages will be gone for everyone.",
+      group_created: "Group created", group_left: "You left the group",
+      group_deleted: "Group deleted", group_not_found: "Group not found",
+      group_no_messages: "No messages yet", group_chat: "Group chat",
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
       search_no_results: "No messages match \"{q}\"",
@@ -1050,6 +1060,15 @@
       event_created_by: "{name} তৈরি করেছেন",
       back_to_events: "ইভেন্টে ফিরে যান",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
+      new_group: "নতুন গ্রুপ", create_group: "গ্রুপ তৈরি করুন",
+      group_name_ph: "গ্রুপের নাম", group_name_required: "গ্রুপের নাম লিখুন",
+      pick_one_friend: "কমপক্ষে একজন বন্ধু বেছে নিন",
+      group_members: "সদস্য", members_count: "{n} জন সদস্য",
+      leave_group: "গ্রুপ ছাড়ুন", delete_group: "গ্রুপ মুছে ফেলুন",
+      delete_group_confirm: "এই গ্রুপ চ্যাটটি মুছে ফেলবেন? সবার জন্য বার্তাগুলো চলে যাবে।",
+      group_created: "গ্রুপ তৈরি হয়েছে", group_left: "আপনি গ্রুপ ছেড়েছেন",
+      group_deleted: "গ্রুপ মুছে ফেলা হয়েছে", group_not_found: "গ্রুপ পাওয়া যায়নি",
+      group_no_messages: "এখনো কোনো বার্তা নেই", group_chat: "গ্রুপ চ্যাট",
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
       search_no_results: "\"{q}\" এর সাথে মেলে এমন কোনো বার্তা নেই",
@@ -2698,7 +2717,7 @@
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
-    if (page === "messages" && state.chatPeer) {
+    if (page === "messages" && (state.chatPeer || state.chatGroup)) {
       document.body.classList.add("chat-open");
       startChatViewportFit();
     } else if (page !== "messages") {
@@ -2753,6 +2772,11 @@
   // হ্যাশ থেকে পাওয়া রাউট প্রয়োগ করি (ব্যাক/ফরোয়ার্ড, পেস্ট করা লিংক, বুট)
   function routeToPage(r) {
     if (r.page === "messages" && r.param) {
+      if (r.param.indexOf("group/") === 0) {
+        navTo("messages", undefined, true);
+        openGroupChatById(r.param.slice("group/".length));
+        return;
+      }
       navTo("messages", undefined, true);
       fetchProfilesByIds([r.param]).then(function (map) {
         var p = map[r.param];
@@ -2761,7 +2785,7 @@
       return;
     }
     if (r.page === "messages") {
-      if (state.chatPeer) closeChatView();
+      if (state.chatPeer || state.chatGroup) closeChatView();
       navTo("messages", undefined, true);
       return;
     }
@@ -7480,10 +7504,48 @@
         .eq("receiver_id", state.me.id).eq("is_read", false);
       paintBadge($("notifBadge"), n.count || 0);
       paintBadge($("notifBadgeB"), n.count || 0);
-      paintBadge($("msgBadge"), m.count || 0);
-      paintBadge($("msgBadgeM"), m.count || 0);
+      paintBadge($("msgBadge"), (m.count || 0) + groupUnreadTotal);
+      paintBadge($("msgBadgeM"), (m.count || 0) + groupUnreadTotal);
       // মোবাইল নিচের বারে মেসেজ ট্যাব নেই (v4) — মেসেজ ব্যাজ থাকে টপবার/হেডার আইকনে
     } catch (e) { /* ব্যাজ ঐচ্ছিক */ }
+    // গ্রুপের অপঠিত (last_read_at-এর পরের, নিজের পাঠানো নয় এমন মেসেজ) আলাদা
+    // গুনি — ব্যাজে ১-১-এর সাথে যোগ হয়; ব্যর্থ হলে ১-১ ব্যাজই থাকে
+    refreshGroupUnread();
+  }
+  // আমার গ্রুপগুলোর last_read_at — loadConversations ভরে, refreshBadges পড়ে
+  var myGroupIds = new Set();
+  var myGroupReads = {};
+  var groupUnreadTotal = 0;
+  async function refreshGroupUnread() {
+    if (!state.me) return;
+    try {
+      if (myGroupIds.size === 0) {
+        var mem = await sb.from("conversation_members").select("conversation_id, last_read_at").eq("user_id", state.me.id);
+        (mem.data || []).forEach(function (x) {
+          myGroupIds.add(x.conversation_id);
+          myGroupReads[x.conversation_id] = x.last_read_at;
+        });
+      }
+      if (myGroupIds.size === 0) { groupUnreadTotal = 0; return; }
+      var ids = Array.from(myGroupIds);
+      var earliest = null;
+      ids.forEach(function (id) {
+        var lr = myGroupReads[id];
+        if (lr && (!earliest || lr < earliest)) earliest = lr;
+      });
+      var q = sb.from("messages").select("conversation_id, sender_id, created_at")
+        .in("conversation_id", ids).neq("sender_id", state.me.id);
+      if (earliest) q = q.gt("created_at", earliest);
+      var gm = await q;
+      var total = 0;
+      (gm.data || []).forEach(function (x) {
+        var lr = myGroupReads[x.conversation_id];
+        if (!lr || new Date(x.created_at) > new Date(lr)) total++;
+      });
+      // মোট বদলালে পরের refreshBadges কলে ব্যাজে যোগ হবে (এই কলটি তখনো
+      // পুরনো মোট দিয়েই ব্যাজ এঁকেছে — এক চক্র পিছিয়ে থাকা মেনে নেওয়া)
+      groupUnreadTotal = total;
+    } catch (e) { /* গ্রুপ ব্যাজ ঐচ্ছিক */ }
   }
   function paintBadge(elm, count) {
     if (!elm) return;
@@ -7499,10 +7561,12 @@
       var r = await sb.from("messages")
         .select("*")
         .or("sender_id.eq." + state.me.id + ",receiver_id.eq." + state.me.id)
+        .is("conversation_id", null) // গ্রুপ মেসেজ এখানে নয় (নিজের পাঠানো গ্রুপ মেসেজও sender_id মিলত)
         .order("created_at", { ascending: false }).limit(300);
       if (r.error) throw r.error;
       var byPeer = {};
       (r.data || []).forEach(function (m) {
+        if (m.conversation_id) return; // সুরক্ষা: গ্রুপ মেসেজ ১-১ তালিকায় নয়
         var peerId = m.sender_id === state.me.id ? m.receiver_id : m.sender_id;
         if (!byPeer[peerId]) byPeer[peerId] = { peerId: peerId, last: m, unread: 0 };
         if (m.receiver_id === state.me.id && !m.is_read) byPeer[peerId].unread++;
@@ -7514,18 +7578,66 @@
         (pr.data || []).forEach(function (p) { profiles[p.id] = p; });
       }
       // স্ন্যাপশট ক্যাশে রাখি — ফিল্টার ট্যাব বদলালে নতুন ফেচ ছাড়াই আঁকা যায়
-      convCache = peerIds
+      var entries = peerIds
         .filter(function (pid) { return !isBlockedEither(pid); }) // ব্লক করা/ব্লককারী চ্যাট লুকানো
         .map(function (pid) {
           return { peerId: pid, last: byPeer[pid].last, unread: byPeer[pid].unread,
                    profile: profiles[pid] || { id: pid, name: "User", username: "" } };
         });
+      // ---- গ্রুপ চ্যাট: আমার সদস্যপদ + প্রতিটি গ্রুপের শেষ মেসেজ ----
+      var memR = await sb.from("conversation_members").select("conversation_id, role, last_read_at").eq("user_id", state.me.id);
+      var mems = memR.data || [];
+      myGroupIds = new Set();
+      myGroupReads = {};
+      mems.forEach(function (x) {
+        myGroupIds.add(x.conversation_id);
+        myGroupReads[x.conversation_id] = x.last_read_at;
+      });
+      if (mems.length) {
+        var gids = mems.map(function (x) { return x.conversation_id; });
+        var cr = await sb.from("conversations").select("*").in("id", gids);
+        var convs = {};
+        (cr.data || []).forEach(function (c) { convs[c.id] = c; });
+        var gm = await sb.from("messages").select("*").in("conversation_id", gids)
+          .order("created_at", { ascending: false }).limit(300);
+        var byGroup = {};
+        (gm.data || []).forEach(function (m) {
+          var g = byGroup[m.conversation_id] || (byGroup[m.conversation_id] = { last: m, unread: 0 });
+          var lr = myGroupReads[m.conversation_id];
+          if (m.sender_id !== state.me.id && (!lr || new Date(m.created_at) > new Date(lr))) g.unread++;
+        });
+        var senderIds = [];
+        Object.keys(byGroup).forEach(function (gid) {
+          var s = byGroup[gid].last.sender_id;
+          if (s && senderIds.indexOf(s) === -1) senderIds.push(s);
+        });
+        groupLastSenders = senderIds.length ? await fetchProfilesByIds(senderIds) : {};
+        mems.forEach(function (x) {
+          var c = convs[x.conversation_id];
+          if (!c) return;
+          var g = byGroup[x.conversation_id];
+          entries.push({
+            groupId: x.conversation_id, group: c, myRole: x.role,
+            myLastRead: x.last_read_at,
+            last: g ? g.last : null, unread: g ? g.unread : 0,
+            sortAt: g ? g.last.created_at : c.created_at,
+          });
+        });
+      }
+      entries.sort(function (a, b) {
+        var ta = a.sortAt || (a.last && a.last.created_at) || "";
+        var tb = b.sortAt || (b.last && b.last.created_at) || "";
+        return new Date(tb) - new Date(ta);
+      });
+      convCache = entries;
       renderConversations();
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load chats: " + errMsg(e), "error");
     }
   }
+  // গ্রুপের শেষ মেসেজের প্রেরকের প্রোফাইল (তালিকায় "নাম: বার্তা" দেখাতে)
+  var groupLastSenders = {};
   // ফিল্টার অনুযায়ী কথোপকথন তালিকা আঁকি
   function renderConversations() {
     var list = $("convList");
@@ -7534,16 +7646,31 @@
       ? convCache.filter(function (c) { return c.unread > 0; })
       : convCache;
     shown.forEach(function (c) {
+      if (c.groupId) {
+        var g = c.group;
+        var initial = (g.name || "G").trim().charAt(0).toUpperCase();
+        var row = el("button", "conv-row" + (state.chatGroup && state.chatGroup.id === c.groupId ? " active" : ""));
+        var lastTxt = c.last
+          ? esc(groupLastSenderName(c.last)) + ": " + lastPreviewHtml(c.last)
+          : esc(t("group_no_messages"));
+        row.innerHTML = '<span class="avatar-wrap"><span class="avatar-fallback group-avatar">' + esc(initial) + "</span></span>" +
+          '<span class="conv-info"><span class="conv-name">' + esc(g.name || t("group_chat")) + "</span><br>" +
+          '<span class="conv-last' + (c.unread ? " unread" : "") + '">' + lastTxt + "</span></span>" +
+          (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
+        row.addEventListener("click", function () { openGroupChatById(c.groupId); });
+        list.appendChild(row);
+        return;
+      }
       var pid = c.peerId;
       var p = c.profile;
-      var row = el("button", "conv-row" + (state.chatPeer && state.chatPeer.id === pid ? " active" : ""));
-      row.innerHTML = avatarWithDot(p) +
+      var row1 = el("button", "conv-row" + (state.chatPeer && state.chatPeer.id === pid ? " active" : ""));
+      row1.innerHTML = avatarWithDot(p) +
         '<span class="conv-info"><span class="conv-name">' + nameHtml(p) + "</span><br>" +
         '<span class="conv-last' + (c.unread ? " unread" : "") + '">' +
         (c.last.sender_id === state.me.id ? "You: " : "") + lastPreviewHtml(c.last) + "</span></span>" +
         (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
-      row.addEventListener("click", function () { openChatWith(p); });
-      list.appendChild(row);
+      row1.addEventListener("click", function () { openChatWith(p); });
+      list.appendChild(row1);
     });
     var empty = $("convEmpty");
     empty.classList.toggle("hidden", shown.length > 0);
@@ -7557,6 +7684,11 @@
         if (pp) pp.textContent = "Go to someone's profile and tap \"Message\" to start a chat here.";
       }
     }
+  }
+  function groupLastSenderName(m) {
+    if (m.sender_id === state.me.id) return "You";
+    var p = groupLastSenders[m.sender_id];
+    return p ? (p.name || "User") : "User";
   }
   // ফিল্টার ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে তালিকা আবার আঁকি
   document.querySelectorAll("#convTabs [data-ctab]").forEach(function (b) {
@@ -7649,6 +7781,8 @@
       return;
     }
     state.chatPeer = profile;
+    state.chatGroup = null;
+    groupSenders = {};
     clearReplyTo();
     clearChatSearch();
     var csb = $("chatSearchBar");
@@ -7657,6 +7791,9 @@
     $("chatPlaceholder").classList.add("hidden");
     $("chatWindowCol").classList.remove("hidden");
     $("chatListCol").classList.add("mobile-hidden");
+    $("chatGroupAvatar").classList.add("hidden");
+    $("chatCallBtns").classList.remove("hidden");
+    $("chatPeerUsername").classList.remove("hidden");
     setAvatar("chatPeerAvatar", "chatPeerFallback", profile);
     $("chatPeerName").innerHTML = nameHtml(profile);
     $("chatPeerUsername").textContent = "@" + profile.username;
@@ -7683,8 +7820,326 @@
     $("chatListCol").classList.remove("mobile-hidden");
     stopChat();
     state.chatPeer = null;
+    state.chatGroup = null;
+    groupSenders = {};
+    $("chatCallBtns").classList.remove("hidden");
+    $("chatGroupAvatar").classList.add("hidden");
     loadConversations();
   }
+
+  // ---------------- গ্রুপ চ্যাট খোলা ----------------
+  // এই গ্রুপের মেসেজ-প্রেরকদের প্রোফাইল (বাবলে নাম দেখাতে)
+  var groupSenders = {};
+  function paintGroupHeader() {
+    var g = state.chatGroup;
+    if (!g) return;
+    $("chatPeerAvatar").classList.add("hidden");
+    $("chatPeerFallback").classList.add("hidden");
+    var ga = $("chatGroupAvatar");
+    ga.textContent = (g.name || "G").trim().charAt(0).toUpperCase();
+    ga.classList.remove("hidden");
+    $("chatPeerName").textContent = g.name || t("group_chat");
+    $("chatPeerName").style.cursor = "pointer";
+    $("chatPeerName").onclick = function () { openGroupMembersModal(); };
+    $("chatPeerUsername").classList.add("hidden");
+    var pres = $("chatPeerPresence");
+    pres.textContent = t("members_count").replace("{n}", bn((g.members || []).length));
+    pres.classList.remove("hidden");
+    pres.classList.remove("online");
+    pres.classList.remove("typing");
+    $("chatCallBtns").classList.add("hidden"); // গ্রুপে কল নেই — কল শুধু ১-১
+  }
+  async function openGroupChatById(gid) {
+    try {
+      var cr = await sb.from("conversations").select("*").eq("id", gid).maybeSingle();
+      if (cr.error) throw cr.error;
+      if (!cr.data) { toast(t("group_not_found"), "error"); navTo("messages"); return; }
+      var mr = await sb.from("conversation_members").select("user_id, role, last_read_at").eq("conversation_id", gid);
+      var members = mr.data || [];
+      var mine = members.filter(function (x) { return x.user_id === state.me.id; })[0];
+      if (!mine) { toast(t("group_not_found"), "error"); navTo("messages"); return; }
+      var conv = cr.data;
+      conv.members = members;
+      conv.myRole = mine.role || "member";
+      conv.myLastRead = mine.last_read_at;
+      openGroupChat(conv);
+    } catch (e) {
+      toast("Couldn't open group: " + errMsg(e), "error");
+      navTo("messages");
+    }
+  }
+  function openGroupChat(conv, skipRoute) {
+    state.chatGroup = conv;
+    state.chatPeer = null;
+    groupSenders = {};
+    clearReplyTo();
+    clearChatSearch();
+    var csb = $("chatSearchBar");
+    if (csb) csb.classList.add("hidden");
+    navTo("messages", undefined, true);
+    $("chatPlaceholder").classList.add("hidden");
+    $("chatWindowCol").classList.remove("hidden");
+    $("chatListCol").classList.add("mobile-hidden");
+    paintGroupHeader();
+    loadChatMessages(true);
+    startChatLive();
+    loadConversations();
+    if (!skipRoute) pushRoute("messages/group/" + conv.id);
+  }
+
+  // ---------------- নতুন গ্রুপ চ্যাট তৈরি ----------------
+  var newGroupPicked = new Set();
+  var newGroupFriendsCache = [];
+  function openNewGroupModal() {
+    newGroupPicked = new Set();
+    $("newGroupName").value = "";
+    $("newGroupSearch").value = "";
+    $("newGroupModal").classList.remove("hidden");
+    loadNewGroupFriends();
+  }
+  function closeNewGroupModal() { $("newGroupModal").classList.add("hidden"); }
+  $("newGroupBtn").addEventListener("click", openNewGroupModal);
+  $("newGroupCloseBtn").addEventListener("click", closeNewGroupModal);
+  $("newGroupCancelBtn").addEventListener("click", closeNewGroupModal);
+  $("newGroupModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeNewGroupModal();
+  });
+  $("newGroupSearch").addEventListener("input", function () {
+    renderNewGroupList(this.value.trim());
+  });
+  async function loadNewGroupFriends() {
+    var list = $("newGroupList");
+    list.innerHTML = "";
+    try {
+      var ids = Array.from(state.friends).filter(function (id) {
+        return id !== state.me.id && !isBlockedEither(id);
+      });
+      var map = await fetchProfilesByIds(ids);
+      newGroupFriendsCache = ids.map(function (id) { return map[id]; }).filter(Boolean);
+    } catch (e) { newGroupFriendsCache = []; }
+    renderNewGroupList($("newGroupSearch").value.trim());
+  }
+  function renderNewGroupList(q) {
+    var list = $("newGroupList");
+    list.innerHTML = "";
+    var needle = (q || "").toLowerCase();
+    var rows = newGroupFriendsCache.filter(function (p) {
+      if (!needle) return true;
+      return (p.name || "").toLowerCase().indexOf(needle) !== -1 ||
+        (p.username || "").toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.forEach(function (p) {
+      var row = el("label", "person-row group-pick-row");
+      row.innerHTML = '<input type="checkbox" class="group-pick-check"' +
+        (newGroupPicked.has(p.id) ? " checked" : "") + ">" +
+        avatarHTML(p) +
+        '<span class="person-info"><span class="p-name">' + nameHtml(p) + '</span><br><span class="p-user">@' + esc(p.username || "") + "</span></span>";
+      var box = row.querySelector("input");
+      box.addEventListener("change", function () {
+        if (box.checked) newGroupPicked.add(p.id); else newGroupPicked.delete(p.id);
+      });
+      list.appendChild(row);
+    });
+    $("newGroupEmpty").classList.toggle("hidden", rows.length > 0);
+  }
+  $("newGroupCreateBtn").addEventListener("click", async function () {
+    var name = $("newGroupName").value.trim();
+    if (!name) { toast(t("group_name_required"), "error"); return; }
+    if (newGroupPicked.size === 0) { toast(t("pick_one_friend"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var cr = await sb.from("conversations").insert({ created_by: state.me.id, name: name }).select().single();
+      if (cr.error) throw cr.error;
+      var conv = cr.data;
+      var rows = [{ conversation_id: conv.id, user_id: state.me.id, role: "admin" }];
+      newGroupPicked.forEach(function (id) { rows.push({ conversation_id: conv.id, user_id: id, role: "member" }); });
+      var mr = await sb.from("conversation_members").insert(rows);
+      if (mr.error) throw mr.error;
+      closeNewGroupModal();
+      toast(t("group_created"), "success");
+      conv.members = rows.map(function (x) { return { user_id: x.user_id, role: x.role }; });
+      conv.myRole = "admin";
+      conv.myLastRead = new Date().toISOString();
+      myGroupIds.add(conv.id);
+      myGroupReads[conv.id] = conv.myLastRead;
+      openGroupChat(conv);
+    } catch (e) {
+      toast("Couldn't create group: " + errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  // ---------------- গ্রুপ চ্যাটের সদস্য তালিকা ----------------
+  async function openGroupMembersModal() {
+    var g = state.chatGroup;
+    if (!g) return;
+    $("grpChatTitle").textContent = g.name || t("group_chat");
+    $("groupMembersModal").classList.remove("hidden");
+    await loadGroupChatMembers();
+  }
+  function closeGroupMembersModal() { $("groupMembersModal").classList.add("hidden"); }
+  $("groupMembersCloseBtn").addEventListener("click", closeGroupMembersModal);
+  $("groupMembersModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeGroupMembersModal();
+  });
+  async function loadGroupChatMembers() {
+    var g = state.chatGroup;
+    if (!g) return;
+    var list = $("grpChatMemberList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var mr = await sb.from("conversation_members").select("user_id, role").eq("conversation_id", g.id).order("joined_at", { ascending: true });
+      var members = mr.data || [];
+      g.members = members;
+      var mine = members.filter(function (x) { return x.user_id === state.me.id; })[0];
+      g.myRole = mine ? mine.role : "member";
+      var map = await fetchProfilesByIds(members.map(function (x) { return x.user_id; }));
+      list.innerHTML = "";
+      $("grpChatCount").textContent = t("members_count").replace("{n}", bn(members.length));
+      paintGroupHeader(); // সদস্য সংখ্যা হেডারেও হালনাগাদ
+      members.forEach(function (mm) {
+        var p = map[mm.user_id] || { id: mm.user_id, name: "User", username: "" };
+        var wrap = el("div", "member-row-wrap");
+        var row = el("button", "member-row");
+        row.type = "button";
+        row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
+          '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") +
+          (mm.user_id === state.me.id ? " · You" : "") + "</span></span>";
+        row.addEventListener("click", function () { closeGroupMembersModal(); navTo("profile", p.id); });
+        wrap.appendChild(row);
+        // অ্যাডমিন অন্য সদস্যকে সরাতে পারে — নিজেকে বা নির্মাতাকে নয়
+        if (g.myRole === "admin" && p.id && p.id !== state.me.id && p.id !== g.created_by) {
+          var rmBtn = el("button", "btn btn-light", t("remove_member"));
+          rmBtn.addEventListener("click", function () { removeGroupChatMember(mm, p, wrap, rmBtn); });
+          wrap.appendChild(rmBtn);
+        }
+        list.appendChild(wrap);
+      });
+      // নির্মাতা গ্রুপ ছাড়তে পারে না — অ্যাডমিন থাকে; বাকিরা ছাড়তে পারে
+      var isCreator = g.created_by === state.me.id;
+      $("grpChatLeaveBtn").classList.toggle("hidden", isCreator);
+      $("grpChatDeleteBtn").classList.toggle("hidden", !isCreator);
+      $("grpChatAddWrap").classList.toggle("hidden", g.myRole !== "admin");
+      if (g.myRole === "admin") loadGroupChatAddFriends();
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load members: " + errMsg(e), "error");
+    }
+  }
+  async function removeGroupChatMember(mm, p, wrap, btn) {
+    var g = state.chatGroup;
+    if (!g) return;
+    btn.disabled = true;
+    try {
+      var res = await sb.from("conversation_members").delete()
+        .eq("conversation_id", g.id).eq("user_id", p.id);
+      if (res.error) throw res.error;
+      wrap.remove();
+      g.members = (g.members || []).filter(function (x) { return x.user_id !== p.id; });
+      $("grpChatCount").textContent = t("members_count").replace("{n}", bn(g.members.length));
+      paintGroupHeader();
+      if (g.myRole === "admin") loadGroupChatAddFriends(); // সরানো বন্ধু আবার যোগ-তালিকায় আসে
+      toast(t("removed_from_group").replace("{name}", p.name || "User"), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't remove: " + errMsg(e), "error");
+    }
+  }
+  // গ্রুপ চ্যাটে সদস্য যোগ করা (শুধু অ্যাডমিন)
+  var grpChatAddCache = [];
+  $("grpChatAddSearch").addEventListener("input", function () {
+    renderGroupChatAddList(this.value.trim());
+  });
+  async function loadGroupChatAddFriends() {
+    $("grpChatAddSearch").value = "";
+    try {
+      var memberIds = new Set((state.chatGroup.members || []).map(function (m) { return m.user_id; }));
+      var ids = Array.from(state.friends).filter(function (id) {
+        return id !== state.me.id && !memberIds.has(id) && !isBlockedEither(id);
+      });
+      var map = await fetchProfilesByIds(ids);
+      grpChatAddCache = ids.map(function (id) { return map[id]; }).filter(Boolean);
+    } catch (e) { grpChatAddCache = []; }
+    renderGroupChatAddList("");
+  }
+  function renderGroupChatAddList(q) {
+    var list = $("grpChatAddList");
+    list.innerHTML = "";
+    var needle = (q || "").toLowerCase();
+    var rows = grpChatAddCache.filter(function (p) {
+      if (!needle) return true;
+      return (p.name || "").toLowerCase().indexOf(needle) !== -1 ||
+        (p.username || "").toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.forEach(function (p) {
+      var row = el("div", "person-row");
+      var av = el("span"); av.innerHTML = avatarHTML(p);
+      row.appendChild(av);
+      var info = el("div", "person-info");
+      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username || "") + "</div>";
+      row.appendChild(info);
+      var acts = el("div", "person-actions");
+      var addBtn = el("button", "btn btn-light", t("add"));
+      addBtn.type = "button";
+      addBtn.addEventListener("click", function () { addGroupChatMember(p, addBtn); });
+      acts.appendChild(addBtn);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+    $("grpChatAddEmpty").classList.toggle("hidden", rows.length > 0);
+  }
+  async function addGroupChatMember(person, btn) {
+    var g = state.chatGroup;
+    if (!g || !person) return;
+    btn.disabled = true;
+    try {
+      var ins = await sb.from("conversation_members").insert({
+        conversation_id: g.id, user_id: person.id, role: "member",
+      });
+      if (ins.error) throw ins.error;
+      g.members.push({ user_id: person.id, role: "member" });
+      $("grpChatCount").textContent = t("members_count").replace("{n}", bn(g.members.length));
+      paintGroupHeader();
+      grpChatAddCache = grpChatAddCache.filter(function (p) { return p.id !== person.id; });
+      renderGroupChatAddList($("grpChatAddSearch").value.trim());
+      loadGroupChatMembers(); // তালিকায় নতুন সদস্য দেখাই
+      toast(t("added_to_group").replace("{name}", person.name || "User"), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't add: " + errMsg(e), "error");
+    }
+  }
+  $("grpChatLeaveBtn").addEventListener("click", async function () {
+    var g = state.chatGroup;
+    if (!g) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var res = await sb.from("conversation_members").delete()
+        .eq("conversation_id", g.id).eq("user_id", state.me.id);
+      if (res.error) throw res.error;
+      closeGroupMembersModal();
+      closeChatView();
+      toast(t("group_left"), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't leave: " + errMsg(e), "error");
+    }
+  });
+  $("grpChatDeleteBtn").addEventListener("click", async function () {
+    var g = state.chatGroup;
+    if (!g) return;
+    if (!window.confirm(t("delete_group_confirm"))) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var res = await sb.from("conversations").delete().eq("id", g.id);
+      if (res.error) throw res.error;
+      closeGroupMembersModal();
+      closeChatView();
+      toast(t("group_deleted"), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't delete: " + errMsg(e), "error");
+    }
+  });
   $("chatBackBtn").addEventListener("click", function () {
     closeChatView();
     pushRoute("messages");
@@ -7708,7 +8163,7 @@
   function setReplyTo(m) {
     replyToMsg = m;
     var peer = state.chatPeer;
-    var name = m.sender_id === state.me.id ? "You" : (peer ? peer.name : "…");
+    var name = m.sender_id === state.me.id ? "You" : (peer ? peer.name : ((groupSenders[m.sender_id] && groupSenders[m.sender_id].name) || "…"));
     $("chatReplyAuthor").textContent = "Replying to " + name;
     $("chatReplySnippet").textContent = msgSnippet(m);
     $("chatReplyBar").classList.remove("hidden");
@@ -7868,15 +8323,30 @@
   }
 
   async function loadChatMessages(scrollAlways) {
-    if (!state.chatPeer) return;
+    if (!state.chatPeer && !state.chatGroup) return;
     var peer = state.chatPeer;
+    var isGroup = !!state.chatGroup;
+    var groupId = isGroup ? state.chatGroup.id : null;
     try {
-      var r = await sb.from("messages").select("*")
-        .or("and(sender_id.eq." + state.me.id + ",receiver_id.eq." + peer.id + ")" +
-            ",and(sender_id.eq." + peer.id + ",receiver_id.eq." + state.me.id + ")")
-        .order("created_at", { ascending: true }).limit(300);
+      var r;
+      if (isGroup) {
+        r = await sb.from("messages").select("*")
+          .eq("conversation_id", groupId)
+          .order("created_at", { ascending: true }).limit(300);
+      } else {
+        r = await sb.from("messages").select("*")
+          .or("and(sender_id.eq." + state.me.id + ",receiver_id.eq." + peer.id + ")" +
+              ",and(sender_id.eq." + peer.id + ",receiver_id.eq." + state.me.id + ")")
+          .order("created_at", { ascending: true }).limit(300);
+      }
       if (r.error) throw r.error;
       var msgs = r.data || [];
+      // গ্রুপে প্রেরকদের নাম দেখাতে তাদের প্রোফাইল আনি
+      if (isGroup) {
+        var sids = [];
+        msgs.forEach(function (m) { if (sids.indexOf(m.sender_id) === -1) sids.push(m.sender_id); });
+        if (sids.length) groupSenders = await fetchProfilesByIds(sids);
+      }
       // এই চ্যাটের মেসেজগুলোর রিঅ্যাকশন এক কুয়েরিতে আনি
       var reactRows = [];
       if (msgs.length) {
@@ -7890,7 +8360,9 @@
       var idsKey = msgs.map(function (m) { return m.id; }).join(",") + "|" +
         reactRows.map(function (x) { return x.message_id + ":" + x.user_id + ":" + x.type; }).sort().join(",");
       if (idsKey === lastChatIds && !scrollAlways) return; // বদল না হলে রি-রেন্ডার নয়
-      if (state.chatPeer !== peer) return; // এর মধ্যে অন্য চ্যাট খুলে গেছে
+      if (isGroup) {
+        if (!state.chatGroup || state.chatGroup.id !== groupId) return; // এর মধ্যে অন্য চ্যাট খুলে গেছে
+      } else if (state.chatPeer !== peer) return; // এর মধ্যে অন্য চ্যাট খুলে গেছে
       lastChatIds = idsKey;
       // রিপ্লাইয়ের মা-মেসেজগুলো জোগাড় করি (বেশিরভাগই এই ৩০০টার মধ্যেই থাকে;
       // পুরনো হলে এক কুয়েরিতে এনে নিই, যাতে উদ্ধৃতি দেখানো যায়)
@@ -7910,8 +8382,12 @@
       var nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 140;
       wrap.innerHTML = "";
       if (msgs.length === 0) {
-        wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>New conversation</h3><p>Send the first message to ' +
-          esc(peer.name) + ".</p></div>";
+        if (isGroup) {
+          wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>' + esc(t("group_no_messages")) + "</h3><p>Send the first message to the group.</p></div>";
+        } else {
+          wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>New conversation</h3><p>Send the first message to ' +
+            esc(peer.name) + ".</p></div>";
+        }
       }
       var lastDayKey = "";
       msgs.forEach(function (m) {
@@ -7939,10 +8415,16 @@
         var row = el("div", "msg-row" + (mineMsg ? " mine" : ""));
         if (!mineMsg) {
           var av = el("span");
-          av.innerHTML = avatarHTML(peer);
+          av.innerHTML = avatarHTML(isGroup ? (groupSenders[m.sender_id] || { name: "User" }) : peer);
           row.appendChild(av);
         }
         var col = el("div", "msg-bubble-col");
+        // গ্রুপে অন্যের বাবলের উপরে তার নাম দেখাই
+        if (isGroup && !mineMsg) {
+          var sn = el("div", "msg-sender-name");
+          sn.textContent = (groupSenders[m.sender_id] && groupSenders[m.sender_id].name) || "User";
+          col.appendChild(sn);
+        }
         var bubble = el("div", "msg-bubble");
         var inner = "";
         if (m.image_url) {
@@ -7962,7 +8444,7 @@
         if (m.parent_id && msgById[m.parent_id]) {
           var pm = msgById[m.parent_id];
           var q = el("div", "msg-quote");
-          var qName = pm.sender_id === state.me.id ? "You" : (peer.name || "…");
+          var qName = pm.sender_id === state.me.id ? "You" : (isGroup ? ((groupSenders[pm.sender_id] && groupSenders[pm.sender_id].name) || "User") : (peer.name || "…"));
           q.innerHTML = '<span class="msg-quote-author">' + esc(qName) + '</span><span class="msg-quote-text">' + esc(msgSnippet(pm)) + "</span>";
           bubble.insertBefore(q, bubble.firstChild);
         }
@@ -8021,12 +8503,27 @@
       renderTypingRow();
       if (scrollAlways || nearBottom) wrap.scrollTop = wrap.scrollHeight;
       applyChatSearchFilter(); // খোঁজা চালু থাকলে রি-রেন্ডারের পরও ফিল্টার থাকবে
-      // পাওয়া মেসেজ পড়া হিসেবে চিহ্নিত
-      var unread = msgs.filter(function (m) { return m.receiver_id === state.me.id && !m.is_read; });
-      if (unread.length) {
-        await sb.from("messages").update({ is_read: true })
-          .eq("receiver_id", state.me.id).eq("sender_id", peer.id).eq("is_read", false);
-        refreshBadges();
+      if (isGroup) {
+        // গ্রুপে পড়া হিসেবে চিহ্নিত = আমার last_read_at এগিয়ে দেওয়া
+        var lr = state.chatGroup.myLastRead;
+        var gUnread = msgs.filter(function (m) { return m.sender_id !== state.me.id && (!lr || new Date(m.created_at) > new Date(lr)); });
+        if (gUnread.length) {
+          var nowIso = new Date().toISOString();
+          state.chatGroup.myLastRead = nowIso;
+          myGroupReads[state.chatGroup.id] = nowIso;
+          groupUnreadTotal = Math.max(0, groupUnreadTotal - gUnread.length);
+          sb.from("conversation_members").update({ last_read_at: nowIso })
+            .eq("conversation_id", state.chatGroup.id).eq("user_id", state.me.id).then(function () { /* fire-and-forget */ });
+          refreshBadges();
+        }
+      } else {
+        // পাওয়া মেসেজ পড়া হিসেবে চিহ্নিত
+        var unread = msgs.filter(function (m) { return m.receiver_id === state.me.id && !m.is_read; });
+        if (unread.length) {
+          await sb.from("messages").update({ is_read: true })
+            .eq("receiver_id", state.me.id).eq("sender_id", peer.id).eq("is_read", false);
+          refreshBadges();
+        }
       }
     } catch (e) { /* পোলিং চলতে থাকবে */ }
   }
@@ -8041,6 +8538,16 @@
           function (payload) {
             var m = payload.new;
             if (!m) return;
+            // গ্রুপ মেসেজ: আমার গ্রুপের হলে খোলা গ্রুপ থাকলে রিফ্রেশ, তালিকা হালনাগাদ
+            if (m.conversation_id) {
+              if (!myGroupIds.has(m.conversation_id)) return;
+              if (state.chatGroup && state.chatGroup.id === m.conversation_id) {
+                loadChatMessages(false);
+              }
+              refreshBadges();
+              if (state.page === "messages" && !state.chatGroup) loadConversations();
+              return;
+            }
             if (m.sender_id === state.me.id || m.receiver_id === state.me.id) {
               if (state.chatPeer &&
                   (m.sender_id === state.chatPeer.id || m.receiver_id === state.chatPeer.id)) {
@@ -8214,9 +8721,19 @@
     } catch (e) { /* উপস্থিতি ঐচ্ছিক */ }
   }
 
+  // এই চ্যাটের মেসেজ-সারি: গ্রুপে conversation_id, ১-১-এ receiver_id
+  // (migration-v17-এর messages_one_target_check ঠিক একটাই ঠিকানা চায়)
+  function chatInsertRow(extra) {
+    var row = { sender_id: state.me.id, content: "" };
+    if (state.chatGroup) row.conversation_id = state.chatGroup.id;
+    else row.receiver_id = state.chatPeer.id;
+    Object.keys(extra || {}).forEach(function (k) { row[k] = extra[k]; });
+    return row;
+  }
+
   $("chatForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
-    if (!state.chatPeer) return;
+    if (!state.chatPeer && !state.chatGroup) return;
     var input = $("chatInput");
     var text = input.value.trim();
     if (!text) return;
@@ -8225,10 +8742,9 @@
     stopMyTyping();
     $("chatSendBtn").disabled = true;
     try {
-      var ins = await sb.from("messages").insert({
-        sender_id: state.me.id, receiver_id: state.chatPeer.id, content: text,
-        parent_id: replyToMsg ? replyToMsg.id : null,
-      });
+      var ins = await sb.from("messages").insert(chatInsertRow({
+        content: text, parent_id: replyToMsg ? replyToMsg.id : null,
+      }));
       if (ins.error) throw ins.error;
       clearReplyTo();
       lastChatIds = ""; // জোর করে রি-রেন্ডার
@@ -8247,14 +8763,13 @@
     $("chatAttachMenu").classList.add("hidden");
     var f = this.files && this.files[0];
     this.value = "";
-    if (!f || !state.chatPeer) return;
+    if (!f || (!state.chatPeer && !state.chatGroup)) return;
     var text = $("chatInput").value.trim();
     try {
       var url = await uploadImageTo(f, "chat");
-      var ins = await sb.from("messages").insert({
-        sender_id: state.me.id, receiver_id: state.chatPeer.id,
+      var ins = await sb.from("messages").insert(chatInsertRow({
         content: text, image_url: url,
-      });
+      }));
       if (ins.error) throw ins.error;
       clearReplyTo();
       $("chatInput").value = "";
@@ -8293,15 +8808,14 @@
     $("chatAttachMenu").classList.add("hidden");
     var f = this.files && this.files[0];
     this.value = "";
-    if (!f || !state.chatPeer) return;
+    if (!f || (!state.chatPeer && !state.chatGroup)) return;
     if (f.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
     var text = $("chatInput").value.trim();
     try {
       var url = await uploadMediaFile(f, "chat-videos", 50);
-      var ins = await sb.from("messages").insert({
-        sender_id: state.me.id, receiver_id: state.chatPeer.id,
+      var ins = await sb.from("messages").insert(chatInsertRow({
         content: text, video_url: url,
-      });
+      }));
       if (ins.error) throw ins.error;
       clearReplyTo();
       $("chatInput").value = "";
@@ -8339,7 +8853,7 @@
     }
   }
   async function startVoiceRecording() {
-    if (voiceRec || !state.chatPeer) return;
+    if (voiceRec || (!state.chatPeer && !state.chatGroup)) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       toast("Voice recording isn't supported in this browser", "error");
       return;
@@ -8389,10 +8903,9 @@
     showVoiceBar(false);
   }
   async function sendVoiceRecording() {
-    if (!voiceRec || !state.chatPeer) return;
+    if (!voiceRec || (!state.chatPeer && !state.chatGroup)) return;
     $("voiceSendBtn").disabled = true;
     var vr = voiceRec;
-    var peer = state.chatPeer;
     var stopped = new Promise(function (res) { vr.recorder.onstop = res; });
     try { vr.recorder.stop(); } catch (e) { /* noop */ }
     await stopped;
@@ -8404,9 +8917,9 @@
     try {
       var file = new File([blob], "voice-" + Date.now() + "." + voiceExt(vr.mime), { type: vr.mime });
       var url = await uploadMediaFile(file, "voice", 25);
-      var ins = await sb.from("messages").insert({
-        sender_id: state.me.id, receiver_id: peer.id, content: "", audio_url: url,
-      });
+      var ins = await sb.from("messages").insert(chatInsertRow({
+        content: "", audio_url: url,
+      }));
       if (ins.error) throw ins.error;
       clearReplyTo();
       lastChatIds = "";

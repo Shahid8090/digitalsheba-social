@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=80">
+<link rel="stylesheet" href="styles.css?v=81">
 </head>
 <body>
 
@@ -499,7 +499,10 @@ try {
       <section id="page-messages" class="page hidden">
         <div class="card chat-shell">
           <div class="chat-list-col" id="chatListCol">
-            <h3 class="chat-list-title">Chats</h3>
+            <div class="chat-list-head">
+              <h3 class="chat-list-title">Chats</h3>
+              <button type="button" class="btn btn-light btn-sm" id="newGroupBtn" data-i18n="new_group">New group</button>
+            </div>
             <div class="tabs" id="convTabs">
               <button class="tab-btn active" data-ctab="all" type="button" data-i18n="chat_filter_all">All</button>
               <button class="tab-btn" data-ctab="unread" type="button" data-i18n="chat_filter_unread">Unread</button>
@@ -516,12 +519,13 @@ try {
               <button class="icon-btn" id="chatBackBtn" title="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
               <img id="chatPeerAvatar" class="avatar-img hidden" alt="">
               <span id="chatPeerFallback" class="avatar-fallback">?</span>
+              <span id="chatGroupAvatar" class="avatar-fallback group-avatar hidden">?</span>
               <div>
                 <div id="chatPeerName" class="chat-peer-name">…</div>
                 <div id="chatPeerUsername" class="chat-peer-user">@…</div>
                 <div id="chatPeerPresence" class="chat-peer-presence hidden"></div>
               </div>
-              <div class="chat-head-actions">
+              <div class="chat-head-actions" id="chatCallBtns">
                 <button type="button" class="icon-btn" id="chatSearchBtn" title="Search in conversation" aria-label="Search in conversation"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="m20.2 20.2-4.4-4.4"/></svg></button>
                 <button type="button" class="icon-btn" id="callAudioBtn" title="Audio call" aria-label="Audio call"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.4 11.4 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg></button>
                 <button type="button" class="icon-btn" id="callVideoBtn" title="Video call" aria-label="Video call"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg></button>
@@ -1539,6 +1543,51 @@ try {
   </div>
 </div>
 
+<!-- ===================== নতুন গ্রুপ চ্যাট ===================== -->
+<div id="newGroupModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="create_group">Create group</h3>
+      <button class="icon-btn" id="newGroupCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-form">
+      <input type="text" id="newGroupName" data-i18n-ph="group_name_ph" placeholder="Group name" aria-label="Group name">
+      <input type="text" id="newGroupSearch" data-i18n-ph="search_friends" placeholder="Search friends…" aria-label="Search friends">
+    </div>
+    <div id="newGroupList"></div>
+    <div id="newGroupEmpty" class="empty-state small hidden"><p data-i18n="no_friends_to_add">No friends to add</p></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-light" id="newGroupCancelBtn">Cancel</button>
+      <button type="button" class="btn btn-primary" id="newGroupCreateBtn" data-i18n="create_group">Create group</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== গ্রুপ চ্যাটের সদস্য ===================== -->
+<div id="groupMembersModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="grpChatTitle">Group</h3>
+      <button class="icon-btn" id="groupMembersCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-form">
+      <p class="about-text" id="grpChatCount"></p>
+    </div>
+    <div id="grpChatMemberList"></div>
+    <div id="grpChatAddWrap" class="hidden">
+      <div class="modal-form">
+        <input type="text" id="grpChatAddSearch" data-i18n-ph="search_friends" placeholder="Search friends…" aria-label="Search friends">
+      </div>
+      <div id="grpChatAddList"></div>
+      <div id="grpChatAddEmpty" class="empty-state small hidden"><p data-i18n="no_friends_to_add">No friends to add</p></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-light hidden" id="grpChatLeaveBtn" data-i18n="leave_group">Leave group</button>
+      <button type="button" class="btn btn-light hidden" id="grpChatDeleteBtn" data-i18n="delete_group">Delete group</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== রিপোর্ট মোডাল ===================== -->
 <div id="reportModal" class="modal hidden">
   <div class="modal-card">
@@ -1685,6 +1734,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=80"></script>
+<script src="app.js?v=81"></script>
 </body>
 </html>

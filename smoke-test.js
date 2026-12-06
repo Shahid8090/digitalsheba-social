@@ -246,6 +246,25 @@ async function main() {
   } catch (e) { errors.push("events probe: " + e.message); }
   results.push({ tag: "feature probes (events)", errors: errors.length });
 
+  // ---- Group chat probe (batch-2 item 8) — stub returns no chats ----
+  try {
+    window.location.hash = "#messages";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-messages").classList.contains("hidden")) throw new Error("messages page did not open");
+    const convEmpty = window.document.getElementById("convEmpty");
+    if (convEmpty.classList.contains("hidden")) throw new Error("conv empty state should show with no stub chats");
+    const ngBtn = window.document.getElementById("newGroupBtn");
+    if (!ngBtn) throw new Error("new group button missing");
+    ngBtn.click(); await sleep(300);
+    if (window.document.getElementById("newGroupModal").classList.contains("hidden")) throw new Error("new group modal did not open");
+    const ngEmpty = window.document.getElementById("newGroupEmpty");
+    if (ngEmpty.classList.contains("hidden")) throw new Error("new group empty state should show with no stub friends");
+    window.document.getElementById("newGroupCancelBtn").click(); await sleep(150);
+    if (!window.document.getElementById("newGroupModal").classList.contains("hidden")) throw new Error("new group modal did not close on cancel");
+  } catch (e) { errors.push("group chat probe: " + e.message); }
+  results.push({ tag: "feature probes (group chat)", errors: errors.length });
+
   // ---- report ----
   console.log("=== SMOKE TEST ===");
   console.log("boot appView visible:", results[0].appVisible);
