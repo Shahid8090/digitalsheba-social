@@ -1263,6 +1263,17 @@ body.reels-open .topbar { display: none; }
 .hashtag-head { padding: 16px; margin-bottom: 12px; }
 .hashtag-head h2 { font-size: 22px; overflow-wrap: anywhere; }
 .hashtag-head p { color: var(--text-2); margin-top: 4px; font-size: 14px; }
+
+/* ---------- এক্সপ্লোর / ট্রেন্ডিং (v7.8) ---------- */
+.explore-sec { font-size: 17px; margin: 16px 4px 8px; }
+.explore-count { color: var(--text-2); font-size: 14px; margin: 0 4px 12px; }
+.explore-photo { position: relative; }
+.explore-photo-meta {
+  position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 3px;
+  background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 12px; font-weight: 600;
+  padding: 3px 8px; border-radius: 20px; pointer-events: none;
+}
+.explore-photo-meta .ic { vertical-align: -2px; }
 /* @/# অটোকমপ্লিট ড্রপডাউন (body-তে fixed — মডাল/ফর্মের উপরে ভাসে) */
 .mention-suggest { position: fixed; z-index: 200; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-lg); max-height: 240px; overflow-y: auto; min-width: 220px; padding: 4px; }
 .mention-suggest-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; background: none; border: 0; border-radius: 6px; text-align: left; color: var(--text); font-size: 14px; }

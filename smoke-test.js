@@ -119,7 +119,7 @@ async function main() {
   // ---- visit every page via hash routing ----
   const routes = ["feed", "post/p1", "profile/" + FAKE_USER.id, "people", "people/requests", "people/friends", "people/suggest",
     "notifications", "messages", "settings", "menu", "saved", "memories", "help",
-    "legal/terms", "legal/privacy", "legal/standards", "activity", "blocks", "account", "security", "gallery", "reels", "watch", "composer", "hashtag/Dhaka"];
+    "legal/terms", "legal/privacy", "legal/standards", "activity", "blocks", "account", "security", "gallery", "reels", "watch", "composer", "hashtag/Dhaka", "explore"];
   for (const r of routes) {
     const before = errors.length;
     window.location.hash = "#" + r;
@@ -207,6 +207,23 @@ async function main() {
     if (vSum.indexOf("0 views") === -1) throw new Error("viewers summary wrong with no stub rows: " + vSum);
   } catch (e) { errors.push("viewers probe: " + e.message); }
   results.push({ tag: "feature probes (profile viewers)", errors: errors.length });
+
+  // ---- Explore page probe (batch-2 item 6) — stub returns no posts ----
+  try {
+    window.location.hash = "#explore";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-explore").classList.contains("hidden")) throw new Error("explore page did not open");
+    const exEmpty = window.document.getElementById("exploreEmpty");
+    if (exEmpty.classList.contains("hidden")) throw new Error("explore empty state should show with no stub posts");
+    const exCount = window.document.getElementById("exploreCount").textContent;
+    if (exCount.indexOf("0 trending posts") === -1) throw new Error("explore count wrong with no stub posts: " + exCount);
+    const exPhotosEmpty = window.document.getElementById("explorePhotosEmpty");
+    if (exPhotosEmpty.classList.contains("hidden")) throw new Error("explore no-photos state should show with no stub posts");
+    const exBtn = window.document.querySelector('[data-nav="explore"]');
+    if (!exBtn) throw new Error("explore nav button missing");
+  } catch (e) { errors.push("explore probe: " + e.message); }
+  results.push({ tag: "feature probes (explore)", errors: errors.length });
 
   // ---- report ----
   console.log("=== SMOKE TEST ===");

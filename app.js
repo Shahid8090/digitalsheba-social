@@ -872,6 +872,14 @@
       hashtag_empty_p: "Be the first to post with this hashtag.",
       viewers_tab: "Viewers",
       viewers_summary: "{v} views · {p} people",
+      explore: "Explore",
+      explore_sub: "Trending posts from the last 7 days",
+      explore_photos: "Trending photos",
+      explore_top: "Top posts",
+      explore_count: "{n} trending posts this week",
+      explore_empty_h: "No trending posts yet",
+      explore_empty_p: "Posts with the most likes and comments from the last 7 days will show up here.",
+      explore_no_photos: "No photos among this week's trending posts.",
       chat_filter_all: "All", chat_filter_unread: "Unread",
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
@@ -975,6 +983,14 @@
       hashtag_empty_p: "এই হ্যাশট্যাগ দিয়ে প্রথম পোস্ট করুন।",
       viewers_tab: "দর্শক",
       viewers_summary: "{v}টি ভিউ · {p} জন",
+      explore: "এক্সপ্লোর",
+      explore_sub: "গত ৭ দিনের জনপ্রিয় পোস্ট",
+      explore_photos: "জনপ্রিয় ছবি",
+      explore_top: "সেরা পোস্ট",
+      explore_count: "এই সপ্তাহে {n}টি জনপ্রিয় পোস্ট",
+      explore_empty_h: "এখনো কোনো জনপ্রিয় পোস্ট নেই",
+      explore_empty_p: "গত ৭ দিনের সবচেয়ে বেশি লাইক ও কমেন্ট পাওয়া পোস্ট এখানে দেখা যাবে।",
+      explore_no_photos: "এই সপ্তাহের জনপ্রিয় পোস্টে কোনো ছবি নেই।",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
@@ -2552,7 +2568,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -2618,6 +2634,7 @@
     else if (page === "groups") loadGroups();
     else if (page === "group") loadGroup(param);
     else if (page === "hashtag") loadHashtag(param);
+    else if (page === "explore") loadExplore();
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -3337,10 +3354,11 @@
     return posts;
   }
 
-  async function fetchPosts(userIds, limit) {
+  async function fetchPosts(userIds, limit, since) {
     var q = sb.from("posts").select(POST_SELECT)
       .order("created_at", { ascending: false }).limit(limit || 50);
     if (userIds) q = q.in("user_id", userIds);
+    if (since) q = q.gte("created_at", since);
     var r = await q;
     if (r.error) throw r.error;
     return enrichPosts((r.data || []).map(normalizePost));
@@ -3657,6 +3675,63 @@
     } catch (e) {
       $("hashtagLoading").classList.add("hidden");
       toast("Couldn't load hashtag: " + errMsg(e), "error");
+    }
+  }
+
+  // ---------------- এক্সপ্লোর / ট্রেন্ডিং ----------------
+  // গত ৭ দিনের পাবলিক পোস্ট — লাইক+কমেন্ট (feedEngagement: লাইক + ২×কমেন্ট)
+  // অনুযায়ী সাজানো। ছবিওয়ালা সেরা পোস্টগুলো ফটো গ্রিডে, সেরা পোস্টগুলো
+  // কার্ড আকারে; গ্রিডের ছবিতে ক্লিক করলে সেই পোস্টটি খোলে। শুধু public
+  // পোস্টই দেখাই — friends/only_me পোস্ট ডিসকভারি পেজে ওঠে না।
+  var EXPLORE_DAYS = 7;
+  var EXPLORE_TOP_N = 20;
+  var EXPLORE_PHOTOS_N = 9;
+  async function loadExplore() {
+    var grid = $("exploreGrid"), list = $("exploreList");
+    releaseFeedVideos(grid);
+    releaseFeedVideos(list);
+    grid.innerHTML = "";
+    list.innerHTML = "";
+    $("exploreCount").textContent = "";
+    $("exploreEmpty").classList.add("hidden");
+    $("explorePhotosEmpty").classList.add("hidden");
+    $("exploreLoading").classList.remove("hidden");
+    try {
+      var since = new Date(Date.now() - EXPLORE_DAYS * 24 * 3600 * 1000).toISOString();
+      var cutoff = Date.now() - EXPLORE_DAYS * 24 * 3600 * 1000;
+      var posts = (await fetchPosts(null, 100, since)).filter(function (p) {
+        // তারিখ ক্লায়েন্টেও মেলাই — সার্ভারের gte ফিল্টারই মূল ভরসা, কিন্তু
+        // ক্লায়েন্ট-চেক ছাড়া পুরনো পোস্ট ফাঁক গলে ঢুকে যেতে পারে
+        return p.visibility === "public" && !isHiddenPost(p.id) &&
+          new Date(p.created_at).getTime() >= cutoff;
+      });
+      posts.sort(function (a, b) {
+        var d = feedEngagement(b) - feedEngagement(a);
+        if (d) return d;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+      var top = posts.slice(0, EXPLORE_TOP_N);
+      var photos = top.filter(function (p) { return !!p.image_url; }).slice(0, EXPLORE_PHOTOS_N);
+      photos.forEach(function (p) {
+        var item = el("button", "gallery-item explore-photo");
+        var img = el("img");
+        img.src = p.image_url; img.alt = ""; img.loading = "lazy";
+        item.appendChild(img);
+        var meta = el("span", "explore-photo-meta");
+        meta.innerHTML = icon("like", 14) + " " + (p.likeCount || 0) +
+          " · " + icon("comment", 14) + " " + (p.commentCount || 0);
+        item.appendChild(meta);
+        item.addEventListener("click", function () { navTo("post", p.id); });
+        grid.appendChild(item);
+      });
+      top.forEach(function (p) { list.appendChild(postCard(p)); });
+      $("exploreLoading").classList.add("hidden");
+      $("exploreCount").textContent = t("explore_count").replace("{n}", String(top.length));
+      $("exploreEmpty").classList.toggle("hidden", top.length > 0);
+      $("explorePhotosEmpty").classList.toggle("hidden", photos.length > 0);
+    } catch (e) {
+      $("exploreLoading").classList.add("hidden");
+      toast("Couldn't load Explore: " + errMsg(e), "error");
     }
   }
 
