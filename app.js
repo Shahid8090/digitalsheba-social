@@ -647,6 +647,7 @@
       no_friends_to_add: "No friends to add", add: "Add", added: "Added",
       added_to_group: "Added {name} to the group",
       remove_member: "Remove", removed_from_group: "Removed {name} from the group",
+      friends_of_friends: "Friends of friends", new_people: "New people",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -698,6 +699,7 @@
       add_members: "সদস্য যোগ করুন", search_friends: "বন্ধু খুঁজুন…",
       no_friends_to_add: "যোগ করার মতো কোনো বন্ধু নেই", add: "যোগ করুন", added: "যোগ হয়েছে",
       added_to_group: "{name}-কে গ্রুপে যোগ করা হয়েছে",
+      friends_of_friends: "বন্ধুদের বন্ধুরা", new_people: "নতুন মানুষ",
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
     },
   };
@@ -5307,8 +5309,29 @@
         return !isBlockedEither(p.id) && !state.friends.has(p.id) &&
           !state.friendReqIn[p.id] && !state.friendReqOut[p.id];
       });
+      // "People you may know": friends-of-friends first (mutual count desc),
+      // then newest — mutual counts come from the cached mutualFriendCount.
+      var counts = await Promise.all(rows.map(function (p) { return mutualFriendCount(p.id); }));
+      var ranked = rows.map(function (p, i) { return { p: p, n: counts[i] || 0 }; });
+      ranked.sort(function (a, b) {
+        if (b.n !== a.n) return b.n - a.n;
+        return new Date(b.p.created_at) - new Date(a.p.created_at);
+      });
+      var fof = ranked.filter(function (x) { return x.n > 0; });
+      var fresh = ranked.filter(function (x) { return x.n === 0; });
       list.innerHTML = "";
-      rows.forEach(function (p) { list.appendChild(suggestRow(p)); });
+      if (fof.length) {
+        var t1 = el("h3", "section-title");
+        t1.innerHTML = icon("friends", 18) + " " + esc(t("friends_of_friends"));
+        list.appendChild(t1);
+        fof.forEach(function (x) { list.appendChild(suggestRow(x.p)); });
+      }
+      if (fresh.length) {
+        var t2 = el("h3", "section-title");
+        t2.innerHTML = icon("plus", 18) + " " + esc(t("new_people"));
+        list.appendChild(t2);
+        fresh.forEach(function (x) { list.appendChild(suggestRow(x.p)); });
+      }
       var empty = rows.length === 0;
       $("peopleEmpty").classList.toggle("hidden", !empty);
       if (empty) {
