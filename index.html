@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=71">
+<link rel="stylesheet" href="styles.css?v=72">
 </head>
 <body>
 
@@ -638,7 +638,9 @@
           <button type="button" class="tab-btn" data-atab="users" data-i18n="users">Users</button>
           <button type="button" class="tab-btn" data-atab="reports"><span data-i18n="reports">Reports</span> <span class="badge hidden" id="adminReportBadge">0</span></button>
           <button type="button" class="tab-btn" data-atab="posts" data-i18n="posts_tab">Posts</button>
+          <button type="button" class="tab-btn" data-atab="stories" data-i18n="stories_tab">Stories</button>
           <button type="button" class="tab-btn" data-atab="groups" data-i18n="groups">Groups</button>
+          <button type="button" class="tab-btn hidden" id="adminMessagesTabBtn" data-atab="messages" data-i18n="messages">Messages</button>
           <button type="button" class="tab-btn hidden" id="adminSettingsTabBtn" data-atab="settings" data-i18n="site_settings">Site Settings</button>
         </div>
 
@@ -673,11 +675,35 @@
           </div>
         </div>
 
+        <div id="adminViewStories" class="admin-view hidden">
+          <div id="adminStoryList"></div>
+          <div id="adminStoryEmpty" class="empty-state hidden">
+            <h3>No active stories</h3>
+            <p>Stories from the last 24 hours will appear here.</p>
+          </div>
+        </div>
+
         <div id="adminViewGroups" class="admin-view hidden">
           <div id="adminGroupList"></div>
           <div id="adminGroupEmpty" class="empty-state hidden">
             <h3>No groups yet</h3>
             <p>Groups people create will appear here.</p>
+          </div>
+        </div>
+
+        <div id="adminViewMessages" class="admin-view hidden">
+          <div class="admin-readonly-note" data-i18n="admin_view_readonly">Admin view — read only</div>
+          <div id="adminMsgList"></div>
+          <div id="adminMsgEmpty" class="empty-state hidden">
+            <h3>No conversations yet</h3>
+            <p>Conversations between users will appear here.</p>
+          </div>
+          <div id="adminThreadWrap" class="hidden">
+            <div class="admin-thread-head">
+              <button type="button" class="btn btn-light" id="adminThreadBackBtn" data-i18n="back_btn">Back</button>
+              <span class="admin-thread-title" id="adminThreadTitle"></span>
+            </div>
+            <div id="adminThreadList" class="admin-thread-list"></div>
           </div>
         </div>
 
@@ -1146,6 +1172,44 @@
   </div>
 </div>
 
+<!-- ===================== অ্যাডমিন: ব্যবহারকারীর প্রোফাইল এডিট মোডাল (v7.1) ===================== -->
+<div id="adminEditModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="edit_user">Edit user</h3>
+      <button class="icon-btn" id="adminEditCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="adminEditForm" class="modal-form">
+      <label><span data-i18n="name_l">Name</span>
+        <input type="text" id="aeName" maxlength="60" required>
+      </label>
+      <label><span data-i18n="username_l">Username</span>
+        <input type="text" id="aeUsername" maxlength="24" required>
+      </label>
+      <label><span data-i18n="bio_l">Bio</span>
+        <textarea id="aeBio" rows="3" maxlength="200"></textarea>
+      </label>
+      <label><span data-i18n="city_l">City</span>
+        <input type="text" id="aeCity" maxlength="80">
+      </label>
+      <label><span data-i18n="work_l">Work</span>
+        <input type="text" id="aeWork" maxlength="80">
+      </label>
+      <label><span data-i18n="education_l">Education</span>
+        <input type="text" id="aeEducation" maxlength="80">
+      </label>
+      <label><span data-i18n="website_l">Website</span>
+        <input type="text" id="aeWebsite" maxlength="120">
+      </label>
+      <p class="wiz-error hidden" id="adminEditError"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="adminEditCancelBtn" data-i18n="cancel_btn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="adminEditSaveBtn" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ===================== পোস্ট এডিট মোডাল ===================== -->
 <div id="editPostModal" class="modal hidden">
   <div class="modal-card">
@@ -1423,6 +1487,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=71"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>

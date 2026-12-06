@@ -682,6 +682,18 @@
       signups_closed: "Signups are closed",
       signups_closed_text: "New account creation is temporarily closed. Please come back later.",
       reported_by: "Reported by {name}",
+      stories_tab: "Stories", delete_story: "Delete story", photo_story: "Photo story",
+      edit_user: "Edit user", edit_btn: "Edit",
+      username_l: "Username", city_l: "City", work_l: "Work",
+      education_l: "Education", website_l: "Website", cancel_btn: "Cancel",
+      name_required: "Name can't be empty",
+      username_invalid: "Username can only use lowercase letters, numbers, _ and . (3–24 characters)",
+      username_taken: "This username is already taken",
+      delete_account: "Delete account", account_deleted: "Account deleted",
+      account_gone: "Account no longer exists",
+      account_gone_text: "This account was deleted by an admin. If you think this is a mistake, please contact the site owner.",
+      admin_view_readonly: "Admin view — read only",
+      total_messages: "Total messages", back_btn: "Back",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -765,6 +777,18 @@
       signups_closed: "সাইনআপ বন্ধ আছে",
       signups_closed_text: "নতুন অ্যাকাউন্ট খোলা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে পরে আবার আসুন।",
       reported_by: "{name} রিপোর্ট করেছেন",
+      stories_tab: "স্টোরি", delete_story: "স্টোরি মুছুন", photo_story: "ছবির স্টোরি",
+      edit_user: "ব্যবহারকারী সম্পাদনা", edit_btn: "সম্পাদনা",
+      username_l: "ব্যবহারকারীর নাম", city_l: "শহর", work_l: "কাজ",
+      education_l: "শিক্ষা", website_l: "ওয়েবসাইট", cancel_btn: "বাতিল",
+      name_required: "নাম খালি রাখা যাবে না",
+      username_invalid: "ব্যবহারকারীর নামে শুধু ছোট হাতের অক্ষর, সংখ্যা, _ ও . চলবে (৩–২৪ অক্ষর)",
+      username_taken: "এই ব্যবহারকারীর নামটি ইতিমধ্যে ব্যবহৃত হয়েছে",
+      delete_account: "অ্যাকাউন্ট মুছুন", account_deleted: "অ্যাকাউন্ট মোছা হয়েছে",
+      account_gone: "অ্যাকাউন্টটি আর নেই",
+      account_gone_text: "একজন অ্যাডমিন এই অ্যাকাউন্টটি মুছে দিয়েছেন। ভুল মনে হলে অনুগ্রহ করে সাইটের মালিকের সাথে যোগাযোগ করুন।",
+      admin_view_readonly: "অ্যাডমিন ভিউ — শুধু পড়ার জন্য",
+      total_messages: "মোট বার্তা", back_btn: "পেছনে",
     },
   };
   var lang = "en";
@@ -1244,6 +1268,13 @@
   async function ensureProfile(user) {
     var r = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
     if (r.data) return r.data;
+    // প্রোফাইল নেই, অথচ auth অ্যাকাউন্টটি পুরনো (২৪ ঘণ্টার বেশি): সাইনআপের
+    // ট্রিগার অ্যাকাউন্ট তৈরির মুহূর্তেই প্রোফাইল বানিয়ে দেয়, তাই পুরনো
+    // অ্যাকাউন্টের প্রোফাইল না থাকা মানে অ্যাডমিন অ্যাকাউন্টটি মুছে
+    // দিয়েছেন (Delete account, v7.1) → null ফেরত = "account gone" গেট।
+    // created_at না থাকলে (পুরনো সেশন) আগের ফলব্যাক আচরণই চলবে।
+    var createdMs = user.created_at ? new Date(user.created_at).getTime() : NaN;
+    if (!isNaN(createdMs) && Date.now() - createdMs > 24 * 60 * 60 * 1000) return null;
     // ট্রিগার কোনো কারণে প্রোফাইল না বানালে এখানে ফলব্যাক
     var meta = user.user_metadata || {};
     var base = (meta.username || "user_" + user.id.replace(/-/g, "").slice(0, 8)).toLowerCase();
@@ -1274,6 +1305,8 @@
       toast("Couldn't load profile: " + errMsg(e), "error");
       return;
     }
+    // গেট: অ্যাডমিন অ্যাকাউন্ট মুছে দিলে (প্রোফাইল সারি নেই) ভেতরে ঢোকা বন্ধ
+    if (!state.me) { showGate("gone"); return; }
     // গেট: নিষিদ্ধ অ্যাকাউন্ট অ্যাপে ঢুকতে পারে না; রক্ষণাবেক্ষণ মোডে
     // অ্যাডমিন ছাড়া কেউ ঢুকতে পারে না (migration v11-এর সেটিংস)
     if (state.me.is_banned) { showGate("banned"); return; }
@@ -1383,13 +1416,21 @@
     state.siteSettings[key] = value;
   }
 
-  // গেট স্ক্রিন: নিষিদ্ধ অ্যাকাউন্ট / রক্ষণাবেক্ষণ মোড — অ্যাপে ঢোকাই বন্ধ
+  // গেট স্ক্রিন: নিষিদ্ধ অ্যাকাউন্ট / রক্ষণাবেক্ষণ মোড / মোছা অ্যাকাউন্ট — অ্যাপে ঢোকাই বন্ধ
   function showGate(kind) {
     $("bootLoader").classList.add("hidden");
     $("authView").classList.add("hidden");
     $("appView").classList.add("hidden");
-    $("gateTitle").textContent = kind === "banned" ? t("account_suspended") : t("under_maintenance");
-    $("gateText").textContent = kind === "banned" ? t("account_suspended_text") : t("under_maintenance_text");
+    if (kind === "banned") {
+      $("gateTitle").textContent = t("account_suspended");
+      $("gateText").textContent = t("account_suspended_text");
+    } else if (kind === "gone") {
+      $("gateTitle").textContent = t("account_gone");
+      $("gateText").textContent = t("account_gone_text");
+    } else {
+      $("gateTitle").textContent = t("under_maintenance");
+      $("gateText").textContent = t("under_maintenance_text");
+    }
     $("gateView").classList.remove("hidden");
   }
   $("gateLogoutBtn").addEventListener("click", async function () {
@@ -1421,22 +1462,26 @@
   // ---- অ্যাডমিন প্যানেল: ট্যাব ----
   function loadAdmin() {
     $("adminSettingsTabBtn").classList.toggle("hidden", !isSuperAdmin());
+    $("adminMessagesTabBtn").classList.toggle("hidden", !isSuperAdmin());
     setAdminTab(state.adminTab || "dashboard");
   }
   function setAdminTab(tab) {
-    if (tab === "settings" && !isSuperAdmin()) tab = "dashboard";
+    // সেটিংস ও মেসেজ-তদারকি শুধু সুপার অ্যাডমিনের — অন্য ট্যাব চাইলে ড্যাশবোর্ড
+    if ((tab === "settings" || tab === "messages") && !isSuperAdmin()) tab = "dashboard";
     state.adminTab = tab;
     document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-atab") === tab);
     });
-    ["dashboard", "users", "reports", "posts", "groups", "settings"].forEach(function (name) {
+    ["dashboard", "users", "reports", "posts", "stories", "groups", "messages", "settings"].forEach(function (name) {
       $("adminView" + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle("hidden", name !== tab);
     });
     if (tab === "dashboard") loadAdminDashboard();
     else if (tab === "users") loadAdminUsers($("adminUserSearch").value.trim());
     else if (tab === "reports") loadAdminReports();
     else if (tab === "posts") loadAdminPosts();
+    else if (tab === "stories") loadAdminStories();
     else if (tab === "groups") loadAdminGroups();
+    else if (tab === "messages") loadAdminMessages();
     else if (tab === "settings") fillAdminSettings();
   }
   document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
@@ -1464,13 +1509,13 @@
       var counts = await Promise.all([
         adminCount("profiles"), adminCount("posts"), adminCount("comments"),
         adminCount("groups"), adminCount("stories"), adminCount("reports"),
-        adminCount("reports", "open"),
+        adminCount("reports", "open"), adminCount("messages"),
       ]);
       var cards = [
         [t("total_users"), counts[0]], [t("total_posts"), counts[1]],
         [t("total_comments"), counts[2]], [t("total_groups"), counts[3]],
         [t("total_stories"), counts[4]], [t("total_reports"), counts[5]],
-        [t("open_reports"), counts[6]],
+        [t("open_reports"), counts[6]], [t("total_messages"), counts[7]],
       ];
       grid.innerHTML = "";
       cards.forEach(function (c) {
@@ -1493,7 +1538,7 @@
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var query = sb.from("profiles")
-        .select("id, name, username, avatar_url, verified, role, is_banned, created_at")
+        .select("id, name, username, avatar_url, verified, role, is_banned, created_at, bio, city, work, education, website")
         .order("created_at", { ascending: false }).limit(200);
       if (q) {
         var safe = q.replace(/[%_,]/g, "").trim();
@@ -1552,6 +1597,11 @@
       acts.appendChild(b);
       return b;
     }
+    // প্রোফাইল এডিট (নাম/ব্যবহারকারীর নাম/বায়ো/শহর/কাজ/শিক্ষা/ওয়েবসাইট) —
+    // অন্য সুপার অ্যাডমিনের সারি শুধু সুপার অ্যাডমিনই এডিট করতে পারে
+    if (!targetSuper || isMe || isSuperAdmin()) {
+      mkBtn(t("edit_btn"), "btn-light", function () { openAdminEditUser(u, row); });
+    }
     // যাচাই টগল
     mkBtn(u.verified ? t("unverify") : t("verify"), "btn-light", async function (btn) {
       await adminProfileAction(u, { verified: !u.verified }, btn, row);
@@ -1598,7 +1648,139 @@
         }
       });
     }
+    // অ্যাকাউন্ট পুরোপুরি মোছা (শুধু সুপার অ্যাডমিন) — "Delete all content"-এর
+    // থেকে আলাদা: এতে প্রোফাইল সারিসহ ব্যবহারকারীর সব ডেটাই মুছে যায়
+    // (migration v12-এর অ্যাডমিন DELETE পলিসি)। লগইন (auth) রেকর্ডটি শুধু
+    // Supabase Dashboard থেকে মোছা যায় — SETUP.md দ্রষ্টব্য।
+    if (isSuperAdmin() && !isMe && !targetSuper) {
+      mkBtn(t("delete_account"), "btn-danger", async function (btn) {
+        if (!confirm("DELETE ACCOUNT: permanently erase " + (u.name || "this user") + " (@" + (u.username || "") + ") and ALL their data — posts, comments, messages, stories, everything? This can't be undone.")) return;
+        var typed = window.prompt("To confirm, type the username: " + (u.username || ""));
+        if (typed !== u.username) { toast("Username didn't match — deletion cancelled", "error"); return; }
+        btn.disabled = true;
+        try {
+          await adminEraseUser(u.id);
+          toast(t("account_deleted"), "success");
+          row.remove();
+          $("adminUserEmpty").classList.toggle("hidden", $("adminUserList").children.length > 0);
+        } catch (e) {
+          toast(errMsg(e), "error");
+          btn.disabled = false;
+        }
+      });
+    }
   }
+
+  // ব্যবহারকারীর সব ডেটা FK-নিরাপদ ক্রমে মুছি, প্রোফাইল সারি একদম শেষে।
+  // যেসব সারি অন্য টেবিল থেকে এই ব্যবহারকারীর পোস্ট/স্টোরির দিকে ইশারা করে
+  // (লাইক/কমেন্ট/পোল-অপশন/সেভ/রিপোর্ট/নোটিফিকেশন), সেগুলো পোস্ট/স্টোরি মোছার
+  // সময় ডাটাবেসের ON DELETE CASCADE-এ নিজে থেকেই মুছে যায়।
+  async function adminEraseUser(id) {
+    async function del(table, col, val) {
+      var r = await sb.from(table).delete().eq(col, val);
+      if (r.error) throw r.error;
+    }
+    await del("notifications", "user_id", id);      // তার কাছে যাওয়া নোটিফিকেশন
+    await del("notifications", "actor_id", id);     // সে অভিনেতা যেগুলোতে
+    await del("messages", "sender_id", id);
+    await del("messages", "receiver_id", id);
+    await del("likes", "user_id", id);              // রিঅ্যাকশন (পোস্ট)
+    await del("comment_likes", "user_id", id);      // রিঅ্যাকশন (কমেন্ট)
+    await del("comments", "user_id", id);
+    await del("poll_votes", "user_id", id);
+    await del("saves", "user_id", id);
+    await del("blocks", "blocker_id", id);
+    await del("blocks", "blocked_id", id);
+    await del("follows", "follower_id", id);
+    await del("follows", "following_id", id);
+    await del("friend_requests", "sender_id", id);
+    await del("friend_requests", "receiver_id", id);
+    await del("reports", "reporter_id", id);
+    await del("story_views", "viewer_id", id);
+    await del("stories", "user_id", id);
+    await del("group_members", "user_id", id);
+    // সে যেসব গ্রুপ বানিয়েছে: গ্রুপের পোস্ট → সদস্যপদ → গ্রুপ (Groups ট্যাবের ক্রম)
+    var gr = await sb.from("groups").select("id").eq("created_by", id);
+    if (gr.error) throw gr.error;
+    var created = gr.data || [];
+    for (var i = 0; i < created.length; i++) {
+      await del("posts", "group_id", created[i].id);
+      await del("group_members", "group_id", created[i].id);
+      await del("groups", "id", created[i].id);
+    }
+    await del("posts", "user_id", id);
+    await del("profiles", "id", id);                // প্রোফাইল সারি — সবার শেষে
+  }
+
+  // ---- প্রোফাইল এডিট মোডাল (যেকোনো ব্যবহারকারীর) ----
+  var adminEditTarget = null;
+  var adminEditRowEl = null;
+  function adminEditShowError(msg) {
+    var e = $("adminEditError");
+    e.textContent = msg || "";
+    e.classList.toggle("hidden", !msg);
+  }
+  function openAdminEditUser(u, row) {
+    adminEditTarget = u;
+    adminEditRowEl = row || null;
+    $("aeName").value = u.name || "";
+    $("aeUsername").value = u.username || "";
+    $("aeBio").value = u.bio || "";
+    $("aeCity").value = u.city || "";
+    $("aeWork").value = u.work || "";
+    $("aeEducation").value = u.education || "";
+    $("aeWebsite").value = u.website || "";
+    adminEditShowError("");
+    $("adminEditModal").classList.remove("hidden");
+  }
+  function closeAdminEditModal() {
+    $("adminEditModal").classList.add("hidden");
+    adminEditTarget = null;
+    adminEditRowEl = null;
+  }
+  $("adminEditCloseBtn").addEventListener("click", closeAdminEditModal);
+  $("adminEditCancelBtn").addEventListener("click", closeAdminEditModal);
+  $("adminEditModal").addEventListener("click", function (ev) { if (ev.target === this) closeAdminEditModal(); });
+  $("adminEditForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var u = adminEditTarget;
+    if (!u) return;
+    var name = $("aeName").value.trim();
+    var username = $("aeUsername").value.trim().toLowerCase();
+    if (!name) { adminEditShowError(t("name_required")); return; }
+    if (!validUsername(username)) { adminEditShowError(t("username_invalid")); return; }
+    var btn = $("adminEditSaveBtn");
+    btn.disabled = true;
+    try {
+      if (username !== u.username) {
+        // অনন্যতা যাচাই — এই ব্যবহারকারীকে বাদ দিয়ে অন্য কারো আছে কিনা
+        var chk = await sb.from("profiles").select("id").eq("username", username).neq("id", u.id).maybeSingle();
+        if (chk.error) throw chk.error;
+        if (chk.data) { adminEditShowError(t("username_taken")); return; }
+      }
+      var patch = {
+        name: name,
+        username: username,
+        bio: $("aeBio").value.trim(),
+        city: $("aeCity").value.trim(),
+        work: $("aeWork").value.trim(),
+        education: $("aeEducation").value.trim(),
+        website: $("aeWebsite").value.trim(),
+      };
+      var r = await sb.from("profiles").update(patch).eq("id", u.id);
+      if (r.error) throw r.error;
+      Object.assign(u, patch);
+      var row = adminEditRowEl;
+      closeAdminEditModal();
+      if (state.me && u.id === state.me.id) { state.me = Object.assign(state.me, patch); paintMe(); }
+      if (row) row.replaceWith(adminUserRow(u));
+      toast(t("settings_saved"), "success");
+    } catch (e) {
+      adminEditShowError(errMsg(e));
+    } finally {
+      btn.disabled = false;
+    }
+  });
   async function adminProfileAction(u, patch, btn, row) {
     btn.disabled = true;
     try {
@@ -1819,6 +2001,180 @@
       toast("Couldn't load groups: " + errMsg(e), "error");
     }
   }
+
+  // ---- স্টোরি: শেষ ২৪ ঘণ্টার সক্রিয় স্টোরি মডারেশন ----
+  async function loadAdminStories() {
+    var list = $("adminStoryList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      var r = await sb.from("stories")
+        .select("id, user_id, image_url, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .gt("created_at", since)
+        .order("created_at", { ascending: false }).limit(30);
+      if (r.error) throw r.error;
+      var stories = r.data || [];
+      list.innerHTML = "";
+      stories.forEach(function (s) {
+        var author = s.profiles || { name: "User" };
+        var row = el("div", "person-row");
+        var thumb = el("img", "admin-story-thumb");
+        thumb.src = s.image_url || "";
+        thumb.alt = "";
+        thumb.loading = "lazy";
+        row.appendChild(thumb);
+        var info = el("div", "person-info");
+        info.innerHTML = '<div class="p-name">' + nameHtml(author) + '</div><div class="p-user">' +
+          esc(t("photo_story")) + " · " + timeAgo(s.created_at) + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions");
+        var delBtn = el("button", "btn btn-danger", t("delete_story"));
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          if (!confirm("Delete this story? This can't be undone.")) return;
+          delBtn.disabled = true;
+          try {
+            var d = await sb.from("stories").delete().eq("id", s.id);
+            if (d.error) throw d.error;
+            toast("Story deleted", "success");
+            row.remove();
+            $("adminStoryEmpty").classList.toggle("hidden", $("adminStoryList").children.length > 0);
+          } catch (e) {
+            toast(errMsg(e), "error");
+            delBtn.disabled = false;
+          }
+        });
+        acts.appendChild(delBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("adminStoryEmpty").classList.toggle("hidden", stories.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load stories: " + errMsg(e), "error");
+    }
+  }
+
+  // ---- মেসেজ তদারকি (শুধু সুপার অ্যাডমিন, read-only) ----
+  // migration v12-এর messages_select_admin পলিসি দিয়ে সবার মেসেজ পড়া যায়;
+  // এখানে কোনো update/delete পাঠানো হয় না — "পড়া হয়েছে" চিহ্নও পড়ে না।
+  var adminMsgProfiles = {};
+  async function loadAdminMessages() {
+    if (!isSuperAdmin()) return;
+    $("adminThreadWrap").classList.add("hidden");
+    $("adminMsgList").classList.remove("hidden");
+    var list = $("adminMsgList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("messages").select("*")
+        .order("created_at", { ascending: false }).limit(300);
+      if (r.error) throw r.error;
+      var byPair = {};
+      var pairOrder = [];
+      (r.data || []).forEach(function (m) {
+        var a = m.sender_id < m.receiver_id ? m.sender_id : m.receiver_id;
+        var b = m.sender_id < m.receiver_id ? m.receiver_id : m.sender_id;
+        var key = a + "|" + b;
+        if (!byPair[key]) { byPair[key] = { a: a, b: b, last: m, count: 0 }; pairOrder.push(byPair[key]); }
+        byPair[key].count++;
+      });
+      var pairs = pairOrder.slice(0, 30);
+      var ids = [];
+      pairs.forEach(function (p) { ids.push(p.a, p.b); });
+      adminMsgProfiles = await fetchProfilesByIds(ids);
+      list.innerHTML = "";
+      pairs.forEach(function (p) {
+        var pa = adminMsgProfiles[p.a] || { id: p.a, name: "User", username: "" };
+        var pb = adminMsgProfiles[p.b] || { id: p.b, name: "User", username: "" };
+        var row = el("div", "person-row");
+        var av = el("span");
+        av.innerHTML = avatarHTML(pa);
+        row.appendChild(av);
+        var info = el("button", "person-info");
+        info.type = "button";
+        var snippet = msgSnippet(p.last);
+        if (snippet.length > 70) snippet = snippet.slice(0, 70) + "…";
+        info.innerHTML = '<div class="p-name">' + esc(pa.name || "User") + " · " + esc(pb.name || "User") + '</div>' +
+          '<div class="p-user">' + esc(snippet) + "</div>" +
+          '<div class="p-user">' + bn(p.count) + (p.count === 1 ? " message" : " messages") + " · " + timeAgo(p.last.created_at) + "</div>";
+        info.addEventListener("click", function () { openAdminThread(p.a, p.b); });
+        row.appendChild(info);
+        list.appendChild(row);
+      });
+      $("adminMsgEmpty").classList.toggle("hidden", pairs.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load messages: " + errMsg(e), "error");
+    }
+  }
+  async function openAdminThread(aId, bId) {
+    var pa = adminMsgProfiles[aId] || { id: aId, name: "User" };
+    var pb = adminMsgProfiles[bId] || { id: bId, name: "User" };
+    $("adminMsgList").classList.add("hidden");
+    $("adminMsgEmpty").classList.add("hidden");
+    $("adminThreadWrap").classList.remove("hidden");
+    $("adminThreadTitle").textContent = (pa.name || "User") + " · " + (pb.name || "User");
+    var wrap = $("adminThreadList");
+    wrap.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      // দুই দিকের মেসেজ আলাদা কুয়েরিতে এনে সময় অনুযায়ী মার্জ করি
+      var q1 = await sb.from("messages").select("*")
+        .eq("sender_id", aId).eq("receiver_id", bId)
+        .order("created_at", { ascending: true }).limit(200);
+      if (q1.error) throw q1.error;
+      var q2 = await sb.from("messages").select("*")
+        .eq("sender_id", bId).eq("receiver_id", aId)
+        .order("created_at", { ascending: true }).limit(200);
+      if (q2.error) throw q2.error;
+      var msgs = (q1.data || []).concat(q2.data || []);
+      msgs.sort(function (x, y) { return new Date(x.created_at) - new Date(y.created_at); });
+      wrap.innerHTML = "";
+      var lastDayKey = "";
+      msgs.forEach(function (m) {
+        var dk = dayKey(m.created_at);
+        if (dk && dk !== lastDayKey) {
+          lastDayKey = dk;
+          var sep = el("div", "msg-day-sep");
+          sep.appendChild(el("span", null, dayLabel(m.created_at)));
+          wrap.appendChild(sep);
+        }
+        if (m.call_info) {
+          var ci = callInfoLabel(m.call_info);
+          var callWrap = el("div", "msg-call-wrap");
+          var pill = el("div", "msg-call-row" + (ci.missed ? " missed" : ""));
+          pill.innerHTML = icon(ci.kind === "video" ? "videoCam" : "phone", 15) +
+            "<span>" + esc(ci.text) + "</span>" +
+            '<span class="msg-call-time">' + esc(clockTime(m.created_at)) + "</span>";
+          callWrap.appendChild(pill);
+          wrap.appendChild(callWrap);
+          return;
+        }
+        var fromA = m.sender_id === aId;
+        var sender = fromA ? pa : pb;
+        var row = el("div", "msg-row" + (fromA ? " mine" : ""));
+        var bubble = el("div", "msg-bubble");
+        var inner = '<div class="admin-msg-sender">' + esc(sender.name || "User") + "</div>";
+        if (m.image_url) inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
+        if (m.audio_url) inner += '<audio class="msg-audio" controls preload="metadata" src="' + esc(m.audio_url) + '"></audio>';
+        if (m.video_url) inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
+        if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
+        inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) + "</div>";
+        bubble.innerHTML = inner;
+        row.appendChild(bubble);
+        wrap.appendChild(row);
+      });
+      if (!msgs.length) wrap.innerHTML = '<div class="empty-state"><p>No messages in this conversation.</p></div>';
+      wrap.scrollTop = wrap.scrollHeight;
+    } catch (e) {
+      wrap.innerHTML = "";
+      toast("Couldn't load conversation: " + errMsg(e), "error");
+    }
+  }
+  $("adminThreadBackBtn").addEventListener("click", function () {
+    $("adminThreadWrap").classList.add("hidden");
+    $("adminMsgList").classList.remove("hidden");
+    $("adminMsgEmpty").classList.toggle("hidden", $("adminMsgList").children.length > 0);
+  });
 
   // ---- সাইট সেটিংস (শুধু সুপার অ্যাডমিন) ----
   function fillAdminSettings() {
