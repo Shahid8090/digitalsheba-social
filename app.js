@@ -842,6 +842,13 @@
       push_subscribed: "Push notifications turned on for this device",
       push_unsubscribed: "Push notifications turned off for this device",
       push_denied: "Notification permission denied",
+      notif_prefs_h: "Notification preferences",
+      notif_pref_like: "Likes", notif_pref_comment: "Comments",
+      notif_pref_follow: "New followers", notif_pref_friend_request: "Friend requests",
+      notif_pref_friend_accept: "Friend requests accepted", notif_pref_share: "Shares",
+      notif_pref_tag: "Tags", notif_pref_mention: "Mentions",
+      notif_pref_story_reaction: "Story reactions", notif_pref_call: "Missed calls",
+      notif_pref_saved: "Notification preference saved",
       my_profile: "My profile", news_feed: "News Feed", saved_posts: "Saved posts",
       media_gallery: "Media gallery", memories: "Memories", activity_log: "Activity log",
       settings: "Settings", help_support: "Help and support", log_out: "Log out",
@@ -1028,6 +1035,13 @@
       push_subscribed: "এই ডিভাইসে পুশ নোটিফিকেশন চালু হয়েছে",
       push_unsubscribed: "এই ডিভাইসে পুশ নোটিফিকেশন বন্ধ হয়েছে",
       push_denied: "নোটিফিকেশনের অনুমতি দেওয়া হয়নি",
+      notif_prefs_h: "নোটিফিকেশন পছন্দ",
+      notif_pref_like: "লাইক", notif_pref_comment: "কমেন্ট",
+      notif_pref_follow: "নতুন ফলোয়ার", notif_pref_friend_request: "বন্ধুত্বের অনুরোধ",
+      notif_pref_friend_accept: "বন্ধুত্বের অনুরোধ গৃহীত", notif_pref_share: "শেয়ার",
+      notif_pref_tag: "ট্যাগ", notif_pref_mention: "মেনশন",
+      notif_pref_story_reaction: "স্টোরিতে রিঅ্যাকশন", notif_pref_call: "মিসড কল",
+      notif_pref_saved: "নোটিফিকেশন পছন্দ সংরক্ষিত হয়েছে",
       my_profile: "আমার প্রোফাইল", news_feed: "নিউজ ফিড", saved_posts: "সংরক্ষিত পোস্ট",
       media_gallery: "মিডিয়া গ্যালারি", memories: "স্মৃতি", activity_log: "কার্যকলাপের লগ",
       settings: "সেটিংস", help_support: "সাহায্য ও সহায়তা", log_out: "লগ আউট",
@@ -1928,6 +1942,7 @@
     await refreshFriends();
     await loadBlockSets();
     await refreshSaved();
+    await refreshNotifPrefs(); // আমার নোটিফিকেশন পছন্দ (v24) — ব্যাজ/তালিকা ফিল্টারে লাগে
     startPresence();
     // বুট/লগইনের সময় ঠিকানা বারের রাউট থাকলে সেই ভিউই খুলি (রিফ্রেশে হোমে যায় না)।
     // গুরুত্বপূর্ণ: রাউট প্রয়োগের আগে অ্যাপ দেখাই না — নইলে রিফ্রেশে আগে ফিড
@@ -3188,6 +3203,13 @@
 
   async function notify(recipientId, type, postId, detail) {
     if (!recipientId || recipientId === state.me.id) return;
+    // প্রাপক এই ধরন বন্ধ করে থাকলে নোটিফিকেশন তৈরি করি না (migration v24)।
+    // চেক ব্যর্থ হলে (নেটওয়ার্ক/rpc) পছন্দ-অজানা ধরে এগিয়ে যাই — পছন্দের
+    // চেক যেন নোটিফিকেশন হারানোর কারণ না হয় (fail-open)।
+    try {
+      var chk = await sb.rpc("notif_type_enabled", { p_recipient: recipientId, p_type: type });
+      if (chk && !chk.error && chk.data === false) return;
+    } catch (e) { /* fail-open: পছন্দ জানা না গেলে নোটিফিকেশন পাঠাই */ }
     await sb.from("notifications").insert({
       user_id: recipientId, actor_id: state.me.id, type: type, post_id: postId || null,
       detail: detail || null,
@@ -7995,9 +8017,11 @@
         row.appendChild(av);
         var info = el("button", "person-info");
         info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
-          '<div class="p-user">' + icon("eye", 14) + " " + esc(timeAgo(latest[id].viewed_at)) + "</div>";
+          '<div class="p-user">' + icon("eye", 14) + " " + esc(timeAgo(latest[id].viewed_at)) + "</div>" +
+          '<div class="p-mutual hidden"></div>';
         info.addEventListener("click", function () { navTo("profile", p.id); });
         row.appendChild(info);
+        paintMutual(info.querySelector(".p-mutual"), p.id);
         list.appendChild(row);
       });
       empty.classList.toggle("hidden", list.children.length > 0);
@@ -8087,9 +8111,11 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
-      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "");
+      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
+      '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
+    paintMutual(info.querySelector(".p-mutual"), p.id);
     return row;
   }
 
@@ -8407,9 +8433,11 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>";
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
+    paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
     var msgBtn = el("button", "btn btn-light");
     msgBtn.innerHTML = icon("messenger", 18) + " Message";
@@ -8492,9 +8520,11 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
-      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "");
+      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
+      '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
+    paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
     acts.innerHTML = followBtnHTML(p);
     var msgBtn = el("button", "btn btn-light");
@@ -8524,6 +8554,21 @@
     } catch (e) { /* ডান কলাম ঐচ্ছিক */ }
   }
 
+  // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
+  var NOTIF_TYPES = ["like", "comment", "follow", "friend_request", "friend_accept",
+    "share", "tag", "mention", "story_reaction", "call"];
+  // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
+  var notifPrefs = {};
+  async function refreshNotifPrefs() {
+    if (!state.me) return;
+    try {
+      var r = await sb.from("notification_preferences").select("type, enabled").eq("user_id", state.me.id);
+      var map = {};
+      (r.data || []).forEach(function (row) { map[row.type] = row.enabled !== false; });
+      notifPrefs = map;
+    } catch (e) { notifPrefs = {}; }
+  }
+  function notifTypeOn(type) { return notifPrefs[type] !== false; }
   // ---------------- নোটিফিকেশন ----------------
   var NOTIF_TEXT = {
     like: "liked your post",
@@ -8575,7 +8620,8 @@
         .select("*, profiles!notifications_actor_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(60);
       if (r.error) throw r.error;
-      notifCache = r.data || [];
+      // বন্ধ করা ধরনের পুরনো নোটিফিকেশন তালিকায় দেখাই না (v24 পছন্দ)
+      notifCache = (r.data || []).filter(function (n) { return notifTypeOn(n.type); });
       renderNotifications();
       // পেজ খুললেই সব পড়া হিসেবে চিহ্নিত (ব্যর্থ হলেও তালিকা থেকে যায়)
       try {
@@ -8674,8 +8720,12 @@
   async function refreshBadges() {
     if (!state.me) return;
     try {
-      var n = await sb.from("notifications").select("id", { count: "exact", head: true })
+      // বন্ধ করা ধরনের অপঠিত নোটিফিকেশন ব্যাজে গুনি না (v24 পছন্দ)
+      var nq = sb.from("notifications").select("id", { count: "exact", head: true })
         .eq("user_id", state.me.id).eq("is_read", false);
+      var off = NOTIF_TYPES.filter(function (ty) { return !notifTypeOn(ty); });
+      if (off.length) nq = nq.not("type", "in", "(" + off.join(",") + ")");
+      var n = await nq;
       var m = await sb.from("messages").select("id", { count: "exact", head: true })
         .eq("receiver_id", state.me.id).eq("is_read", false);
       paintBadge($("notifBadge"), n.count || 0);
@@ -10724,6 +10774,58 @@
     var hc = $("setHiddenCount");
     if (hc) hc.textContent = bn(state.hiddenPosts.size);
     paintPushSettings(); // পুশ টগলের আসল অবস্থা (supported/denied/on/off) দেখায়
+    paintNotifPrefs(); // নোটিফিকেশন পছন্দের টগল সারিগুলো আঁকে
+  }
+  // নোটিফিকেশন পছন্দ — প্রতি ধরনে একটি টগল সারি (migration v24)।
+  // সারিগুলো JS-এ বানাই (১০ ধরনের একই মার্কআপ HTML-এ লিখলে ডুপ্লিকেশন);
+  // টগল বদলালে notification_preferences-এ upsert হয়, ব্যর্থ হলে টগল ফেরে।
+  function paintNotifPrefs() {
+    var list = $("notifPrefsList");
+    if (!list || !state.me) return;
+    if (!list.children.length) {
+      NOTIF_TYPES.forEach(function (ty) {
+        var row = el("div", "settings-row set-item row-toggle");
+        var label = el("span", "set-label");
+        label.innerHTML = '<span class="set-ico">' + icon("bell", 20) + "</span><span>" + esc(t("notif_pref_" + ty)) + "</span>";
+        row.appendChild(label);
+        var sw = el("label", "switch");
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.setAttribute("data-ntype", ty);
+        cb.checked = notifTypeOn(ty);
+        var track = el("span", "track");
+        sw.appendChild(cb); sw.appendChild(track);
+        row.appendChild(sw);
+        // সারির লেখায় ট্যাপ করলেও সুইচ বদলায় (FB-ধাঁচে) — এই সারিগুলো
+        // fillSettings-এর row-toggle হ্যান্ডলারের পরে তৈরি হয়, তাই নিজের
+        // হ্যান্ডলার লাগে
+        row.addEventListener("click", function (ev) {
+          if (ev.target.closest(".switch")) return;
+          cb.click();
+        });
+        cb.addEventListener("change", async function () {
+          var on = cb.checked;
+          cb.disabled = true;
+          try {
+            var up = await sb.from("notification_preferences").upsert(
+              { user_id: state.me.id, type: ty, enabled: on },
+              { onConflict: "user_id,type" });
+            if (up.error) throw up.error;
+            notifPrefs[ty] = on;
+            refreshBadges();
+            toast(t("notif_pref_saved"), "success");
+          } catch (e) {
+            cb.checked = !on;
+            toast(errMsg(e), "error");
+          }
+          cb.disabled = false;
+        });
+        list.appendChild(row);
+      });
+    }
+    list.querySelectorAll('input[data-ntype]').forEach(function (cb) {
+      cb.checked = notifTypeOn(cb.getAttribute("data-ntype"));
+    });
   }
   // সেটিংস খোঁজা — লেখা মিলিয়ে সারি/গ্রুপ লুকায়
   $("settingsSearch").addEventListener("input", function () {

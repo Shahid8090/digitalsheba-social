@@ -364,6 +364,22 @@ async function main() {
   } catch (e) { errors.push("push probe: " + e.message); }
   results.push({ tag: "feature probes (push notifications)", errors: errors.length });
 
+  // ---- Notification preferences probe (batch-2 item 14) — stub returns no
+  // pref rows, so all 10 toggles must render ON (absence = on) ----
+  try {
+    window.location.hash = "#settings";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    const prefsList = window.document.getElementById("notifPrefsList");
+    if (!prefsList) throw new Error("notifPrefsList missing");
+    const toggles = [...prefsList.querySelectorAll('input[data-ntype]')];
+    if (toggles.length !== 10) throw new Error("expected 10 notif pref toggles, got " + toggles.length);
+    if (toggles.some((cb) => !cb.checked)) throw new Error("all pref toggles should default ON with no rows");
+    const likeCb = prefsList.querySelector('input[data-ntype="like"]');
+    if (!likeCb) throw new Error("like pref toggle missing");
+  } catch (e) { errors.push("notif prefs probe: " + e.message); }
+  results.push({ tag: "feature probes (notif prefs)", errors: errors.length });
+
   // ---- report ----
   console.log("=== SMOKE TEST ===");
   console.log("boot appView visible:", results[0].appVisible);
