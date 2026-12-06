@@ -1,4 +1,4 @@
-// DigitalSheba — Edge Function "send-push" (batch-2 item 9, v8.1; item 14, v8.5).
+// DigitalSheba — Edge Function "send-push" (batch-2 item 9, v8.1; item 14, v8.5; item 15, v8.6).
 // Called by the `notifications_push_trigger` DB trigger (migration v18) via
 // pg_net whenever a row is inserted into public.notifications.
 // For every push_subscriptions row of the notification's recipient it sends
@@ -60,13 +60,26 @@ function notifText(n: { type: string; detail?: string | null }): string {
     if (sd === "love") return "loved your story";
     return `gave a ${sd} reaction to your story`;
   }
+  if (n.type === "group_request") {
+    // detail: "request:<group-id>" (to admins) or "approved:<group-id>" (to requester)
+    const gd = (n.detail || "").split(":");
+    if (gd[0] === "approved") return "approved your request to join the group";
+    return "requested to join your group";
+  }
   return NOTIF_TEXT[n.type] || "sent you a notification";
 }
 
-function pushUrl(n: { post_id?: string | null }): string {
-  // Deep-link: a post notification opens that post, everything else opens
-  // the notifications page. The SW notificationclick handler navigates here.
-  return n.post_id ? `/#post/${n.post_id}` : "/#notifications";
+function pushUrl(n: { post_id?: string | null; type?: string; detail?: string | null }): string {
+  // Deep-link: a post notification opens that post, a group-request
+  // notification opens the group, everything else opens notifications.
+  // The SW notificationclick handler navigates here.
+  if (n.post_id) return `/#post/${n.post_id}`;
+  if (n.type === "group_request") {
+    const gid = (n.detail || "").split(":")[1];
+    if (gid) return `/#group/${gid}`;
+    return "/#groups";
+  }
+  return "/#notifications";
 }
 
 Deno.serve(async (req: Request) => {
@@ -153,7 +166,7 @@ Deno.serve(async (req: Request) => {
   const payload = JSON.stringify({
     title: actorName,
     body: notifText({ type: n.type as string, detail: (n.detail as string | null) ?? null }),
-    url: pushUrl({ post_id: (n.post_id as string | null) ?? null }),
+    url: pushUrl({ post_id: (n.post_id as string | null) ?? null, type: n.type as string, detail: (n.detail as string | null) ?? null }),
     tag: `ds-notif-${n.id}`,
     icon: "/icon-192.png",
   });
