@@ -1,9 +1,13 @@
-// DigitalSheba — Edge Function "send-push" (batch-2 item 9, v8.1).
+// DigitalSheba — Edge Function "send-push" (batch-2 item 9, v8.1; item 14, v8.5).
 // Called by the `notifications_push_trigger` DB trigger (migration v18) via
 // pg_net whenever a row is inserted into public.notifications.
 // For every push_subscriptions row of the notification's recipient it sends
 // one Web Push message (VAPID) and deletes subscriptions the push service
 // reports as dead (410 Gone / 404 Not Found), so stale devices stop piling up.
+// v8.5: before sending, the recipient's notification_preferences row for this
+// type is checked (migration v24) — a type the user switched off is never
+// pushed, even if the row reached the function through a non-app insert path
+// (the app's notify() already blocks creating such rows at all).
 //
 // Deploy: Supabase Dashboard -> Edge Functions -> send-push (paste this file
 // as index.ts) OR `supabase functions deploy send-push`.
@@ -106,6 +110,21 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } },
   );
+
+  // v8.5 (migration v24): a notification type the recipient switched off in
+  // Settings is never pushed. No row = on (default). A read error fails
+  // open — a preferences lookup failure must not silently drop pushes.
+  const { data: pref, error: prefErr } = await supabase
+    .from("notification_preferences")
+    .select("enabled")
+    .eq("user_id", n.user_id as string)
+    .eq("type", n.type as string)
+    .maybeSingle();
+  if (!prefErr && pref && pref.enabled === false) {
+    return new Response(JSON.stringify({ sent: 0, failed: 0, removed: 0, note: "disabled by preference" }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
 
   // Actor name for the title ("Sakib Hasan liked your post").
   let actorName = "DigitalSheba";
