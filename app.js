@@ -880,6 +880,35 @@
       explore_empty_h: "No trending posts yet",
       explore_empty_p: "Posts with the most likes and comments from the last 7 days will show up here.",
       explore_no_photos: "No photos among this week's trending posts.",
+      events: "Events",
+      create_event: "Create event",
+      event_title: "Event title",
+      event_desc: "Description",
+      event_location: "Location",
+      event_start: "Starts",
+      event_end: "Ends (optional)",
+      event_cover: "Cover photo (optional)",
+      events_upcoming: "Upcoming events",
+      events_past: "Past events",
+      events_empty_h: "No upcoming events",
+      events_empty_p: "Be the first to create an event.",
+      events_no_past: "No past events.",
+      event_attendees: "Attendees",
+      event_no_rsvp: "No one has responded yet.",
+      rsvp_going: "Going",
+      rsvp_interested: "Interested",
+      rsvp_not_going: "Not going",
+      event_created: "Event created",
+      event_updated: "Event updated",
+      event_deleted: "Event deleted",
+      event_not_found: "Event not found",
+      event_title_required: "Give your event a title",
+      event_start_required: "Pick a start date and time",
+      event_end_after_start: "The end must be after the start",
+      delete_event: "Delete event",
+      delete_event_confirm: "Delete this event? This can't be undone.",
+      event_created_by: "Created by {name}",
+      back_to_events: "Back to Events",
       chat_filter_all: "All", chat_filter_unread: "Unread",
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
@@ -991,6 +1020,35 @@
       explore_empty_h: "এখনো কোনো জনপ্রিয় পোস্ট নেই",
       explore_empty_p: "গত ৭ দিনের সবচেয়ে বেশি লাইক ও কমেন্ট পাওয়া পোস্ট এখানে দেখা যাবে।",
       explore_no_photos: "এই সপ্তাহের জনপ্রিয় পোস্টে কোনো ছবি নেই।",
+      events: "ইভেন্ট",
+      create_event: "ইভেন্ট তৈরি করুন",
+      event_title: "ইভেন্টের নাম",
+      event_desc: "বিবরণ",
+      event_location: "স্থান",
+      event_start: "শুরু",
+      event_end: "শেষ (ঐচ্ছিক)",
+      event_cover: "কভার ছবি (ঐচ্ছিক)",
+      events_upcoming: "আসন্ন ইভেন্ট",
+      events_past: "আগের ইভেন্ট",
+      events_empty_h: "কোনো আসন্ন ইভেন্ট নেই",
+      events_empty_p: "প্রথম ইভেন্টটি তৈরি করুন।",
+      events_no_past: "আগের কোনো ইভেন্ট নেই।",
+      event_attendees: "অংশগ্রহণকারী",
+      event_no_rsvp: "এখনো কেউ সাড়া দেয়নি।",
+      rsvp_going: "যাবো",
+      rsvp_interested: "আগ্রহী",
+      rsvp_not_going: "যাবো না",
+      event_created: "ইভেন্ট তৈরি হয়েছে",
+      event_updated: "ইভেন্ট আপডেট হয়েছে",
+      event_deleted: "ইভেন্ট মোছা হয়েছে",
+      event_not_found: "ইভেন্ট পাওয়া যায়নি",
+      event_title_required: "ইভেন্টের একটি নাম দিন",
+      event_start_required: "শুরুর তারিখ ও সময় দিন",
+      event_end_after_start: "শেষের সময় শুরুর পরে হতে হবে",
+      delete_event: "ইভেন্ট মুছুন",
+      delete_event_confirm: "এই ইভেন্টটি মুছবেন? এটি আর ফেরানো যাবে না।",
+      event_created_by: "{name} তৈরি করেছেন",
+      back_to_events: "ইভেন্টে ফিরে যান",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
@@ -2568,7 +2626,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -2635,6 +2693,8 @@
     else if (page === "group") loadGroup(param);
     else if (page === "hashtag") loadHashtag(param);
     else if (page === "explore") loadExplore();
+    else if (page === "events") loadEvents();
+    else if (page === "event") loadEvent(param);
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -2659,6 +2719,7 @@
       return pid ? "profile/" + pid : "profile";
     }
     if (page === "group") return param ? "group/" + param : "groups";
+    if (page === "event") return param ? "event/" + param : "events";
     if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
     if (page === "people") {
@@ -3734,6 +3795,297 @@
       toast("Couldn't load Explore: " + errMsg(e), "error");
     }
   }
+
+  // ---------------- ইভেন্ট ----------------
+  // ইভেন্ট তৈরি + আসন্ন/আগের তালিকা + বিস্তারিত (RSVP, অংশগ্রহণকারী)।
+  // RSVP: একজন এক ইভেন্টে একটাই জবাব — একই বাটন আবার ট্যাপ করলে জবাব ওঠে,
+  // অন্য বাটন ট্যাপ করলে জবাব বদলায় (event_rsvps unique, migration v16)।
+  var eventsSeq = 0, eventSeq = 0;
+  var currentEvent = null;       // খোলা ইভেন্ট { id, title, starts_at, ... }
+  var currentEventRsvps = [];    // [{ user_id, status, profiles }]
+  var myEventRsvp = null;        // আমার জবাবের সারি (না থাকলে null)
+
+  // 'YYYY-MM-DDTHH:MM' (datetime-local) — লোকাল সময়ে
+  function toLocalInputValue(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    function pad(n) { return String(n).padStart(2, "0"); }
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  // "5 December 2026, 6:00 PM" বা শেষ একই দিনে হলে "… – 9:00 PM"
+  function fmtEventWhen(ev) {
+    var s = new Date(ev.starts_at);
+    if (isNaN(s.getTime())) return "";
+    var out = fmtFullDate(ev.starts_at) + ", " + clockTime(ev.starts_at);
+    if (ev.ends_at) {
+      var e = new Date(ev.ends_at);
+      if (!isNaN(e.getTime())) {
+        if (e.getFullYear() === s.getFullYear() && e.getMonth() === s.getMonth() && e.getDate() === s.getDate())
+          out += " – " + clockTime(ev.ends_at);
+        else
+          out += " – " + fmtFullDate(ev.ends_at) + ", " + clockTime(ev.ends_at);
+      }
+    }
+    return out;
+  }
+  function eventRsvpCounts(rsvps) {
+    var c = { going: 0, interested: 0, not_going: 0 };
+    (rsvps || []).forEach(function (r) { if (c[r.status] != null) c[r.status]++; });
+    return c;
+  }
+  // তালিকায় শুধু শূন্য-নয় সংখ্যা; বিস্তারিত পেজে তিনটিই (showAll)
+  function eventRsvpCountsText(c, showAll) {
+    var parts = [];
+    if (showAll || c.going) parts.push(bn(c.going) + " " + t("rsvp_going").toLowerCase());
+    if (showAll || c.interested) parts.push(bn(c.interested) + " " + t("rsvp_interested").toLowerCase());
+    if (showAll || c.not_going) parts.push(bn(c.not_going) + " " + t("rsvp_not_going").toLowerCase());
+    return parts.join(" · ");
+  }
+  function renderEventRow(ev, counts, creator) {
+    var row = el("button", "event-row");
+    row.type = "button";
+    var ct = eventRsvpCountsText(counts, false);
+    var inner = "";
+    if (ev.cover_url) inner += '<span class="event-row-thumb"><img src="' + esc(ev.cover_url) + '" alt=""></span>';
+    else inner += '<span class="event-row-ico">' + icon("calendar", 22) + "</span>";
+    inner += '<span class="event-row-meta"><span class="event-row-name">' + esc(ev.title) + "</span><br>" +
+      '<span class="event-row-sub">' + icon("clock", 13) + " " + esc(fmtEventWhen(ev)) + "</span>";
+    if (ev.location) inner += "<br>" + '<span class="event-row-sub">' + icon("pin", 13) + " " + esc(ev.location) + "</span>";
+    if (creator) inner += "<br>" + '<span class="event-row-sub">' + esc(creator.name || "User") + "</span>";
+    if (ct) inner += "<br>" + '<span class="event-row-count">' + esc(ct) + "</span>";
+    inner += "</span>";
+    row.innerHTML = inner;
+    row.addEventListener("click", function () { navTo("event", ev.id); });
+    return row;
+  }
+  async function loadEvents() {
+    var seq = ++eventsSeq;
+    var upList = $("upcomingEventsList"), pastList = $("pastEventsList");
+    upList.innerHTML = ""; pastList.innerHTML = "";
+    $("upcomingEventsEmpty").classList.add("hidden");
+    $("pastEventsEmpty").classList.add("hidden");
+    $("eventsLoading").classList.remove("hidden");
+    try {
+      var r = await sb.from("events").select("id, title, description, location, starts_at, ends_at, cover_url, created_by, created_at")
+        .order("starts_at", { ascending: true }).limit(100);
+      if (r.error) throw r.error;
+      var all = r.data || [];
+      var ids = all.map(function (e) { return e.id; });
+      var rsvps = [];
+      if (ids.length) {
+        var rr = await sb.from("event_rsvps").select("event_id, user_id, status").in("event_id", ids);
+        if (!rr.error) rsvps = rr.data || [];
+      }
+      var creators = await fetchProfilesByIds(all.map(function (e) { return e.created_by; }));
+      if (seq !== eventsSeq) return;
+      var now = Date.now();
+      var upcoming = [], past = [];
+      all.forEach(function (e) {
+        if (new Date(e.starts_at).getTime() >= now) upcoming.push(e);
+        else past.push(e);
+      });
+      past.sort(function (a, b) { return new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime(); });
+      var byEvent = {};
+      rsvps.forEach(function (x) { (byEvent[x.event_id] = byEvent[x.event_id] || []).push(x); });
+      upcoming.forEach(function (e) { upList.appendChild(renderEventRow(e, eventRsvpCounts(byEvent[e.id]), creators[e.created_by])); });
+      past.forEach(function (e) { pastList.appendChild(renderEventRow(e, eventRsvpCounts(byEvent[e.id]), creators[e.created_by])); });
+      $("eventsLoading").classList.add("hidden");
+      $("upcomingEventsEmpty").classList.toggle("hidden", upcoming.length > 0);
+      $("pastEventsEmpty").classList.toggle("hidden", past.length > 0);
+    } catch (e) {
+      $("eventsLoading").classList.add("hidden");
+      toast("Couldn't load events: " + errMsg(e), "error");
+    }
+  }
+  $("createEventBtn").addEventListener("click", function () {
+    $("eventCreateForm").classList.remove("hidden");
+    $("eventTitleInput").focus();
+  });
+  function clearEventCreateForm() {
+    $("eventTitleInput").value = ""; $("eventDescInput").value = ""; $("eventLocationInput").value = "";
+    $("eventStartInput").value = ""; $("eventEndInput").value = ""; $("eventCoverInput").value = "";
+  }
+  $("eventCreateCancel").addEventListener("click", function () {
+    $("eventCreateForm").classList.add("hidden");
+    clearEventCreateForm();
+  });
+  $("eventCreateSubmit").addEventListener("click", async function () {
+    var title = $("eventTitleInput").value.trim();
+    var desc = $("eventDescInput").value.trim();
+    var loc = $("eventLocationInput").value.trim();
+    var startVal = $("eventStartInput").value;
+    var endVal = $("eventEndInput").value;
+    if (!title) { toast(t("event_title_required"), "error"); return; }
+    if (!startVal) { toast(t("event_start_required"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var startsAt = new Date(startVal).toISOString();
+      var endsAt = endVal ? new Date(endVal).toISOString() : null;
+      if (endsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
+        toast(t("event_end_after_start"), "error");
+        return;
+      }
+      var coverUrl = null;
+      var coverFile = $("eventCoverInput").files && $("eventCoverInput").files[0];
+      if (coverFile) coverUrl = await uploadImage(coverFile, "event-cover");
+      var ins = await sb.from("events").insert({
+        title: title, description: desc, location: loc,
+        starts_at: startsAt, ends_at: endsAt, cover_url: coverUrl, created_by: state.me.id,
+      }).select("id").single();
+      if (ins.error) throw ins.error;
+      var eid = ins.data && ins.data.id;
+      if (!eid) throw new Error("Event was not created");
+      $("eventCreateForm").classList.add("hidden");
+      clearEventCreateForm();
+      toast(t("event_created"));
+      navTo("event", eid);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  async function loadEvent(eid) {
+    var seq = ++eventSeq;
+    if (!eid) { navTo("events"); return; }
+    $("eventLoading").classList.remove("hidden");
+    $("eventEditForm").classList.add("hidden");
+    try {
+      var r = await sb.from("events").select("id, title, description, location, starts_at, ends_at, cover_url, created_by, created_at")
+        .eq("id", eid).single();
+      if (r.error) throw r.error;
+      var ev = r.data;
+      if (!ev) { toast(t("event_not_found"), "error"); navTo("events"); return; }
+      currentEvent = ev;
+      var rr = await sb.from("event_rsvps")
+        .select("id, event_id, user_id, status, created_at, profiles!event_rsvps_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .eq("event_id", eid).order("created_at", { ascending: true });
+      if (rr.error) throw rr.error;
+      currentEventRsvps = rr.data || [];
+      myEventRsvp = null;
+      currentEventRsvps.forEach(function (x) { if (x.user_id === state.me.id) myEventRsvp = x; });
+      var creators = await fetchProfilesByIds([ev.created_by]);
+      if (seq !== eventSeq) return;
+      paintEventDetail(ev, creators[ev.created_by]);
+    } catch (e) {
+      $("eventLoading").classList.add("hidden");
+      toast("Couldn't load event: " + errMsg(e), "error");
+      navTo("events");
+    }
+  }
+  function paintEventDetail(ev, creator) {
+    $("eventLoading").classList.add("hidden");
+    var cover = $("evCover");
+    if (ev.cover_url) { cover.src = ev.cover_url; cover.classList.remove("hidden"); }
+    else { cover.classList.add("hidden"); cover.removeAttribute("src"); }
+    $("evTitle").textContent = ev.title;
+    $("evWhen").textContent = fmtEventWhen(ev);
+    $("evLocation").textContent = ev.location || "";
+    $("evLocation").classList.toggle("hidden", !ev.location);
+    $("evDesc").textContent = ev.description || "";
+    $("evDesc").classList.toggle("hidden", !ev.description);
+    $("evCreator").textContent = creator ? t("event_created_by").replace("{name}", creator.name || "User") : "";
+    var counts = eventRsvpCounts(currentEventRsvps);
+    $("evCounts").textContent = eventRsvpCountsText(counts, true);
+    document.querySelectorAll("#evRsvpRow [data-rsvp]").forEach(function (b) {
+      var st = b.getAttribute("data-rsvp");
+      b.textContent = t("rsvp_" + st) + " · " + bn(counts[st] || 0);
+      b.classList.toggle("active", !!(myEventRsvp && myEventRsvp.status === st));
+    });
+    var canManage = ev.created_by === state.me.id || isAdmin();
+    $("evOwnerActions").classList.toggle("hidden", !canManage);
+    var list = $("evAttendeeList");
+    list.innerHTML = "";
+    currentEventRsvps.forEach(function (x) {
+      var p = x.profiles || { name: "User" };
+      var row = el("button", "member-row");
+      row.type = "button";
+      row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
+        '<span class="member-row-sub">' + esc(t("rsvp_" + x.status)) + "</span></span>";
+      row.addEventListener("click", function () { if (p.id) navTo("profile", p.id); });
+      list.appendChild(row);
+    });
+    $("evAttendeeEmpty").classList.toggle("hidden", currentEventRsvps.length > 0);
+  }
+  document.querySelectorAll("#evRsvpRow [data-rsvp]").forEach(function (b) {
+    b.addEventListener("click", async function () {
+      if (!currentEvent) return;
+      var status = b.getAttribute("data-rsvp");
+      var btn = b; btn.disabled = true;
+      try {
+        if (myEventRsvp && myEventRsvp.status === status) {
+          var del = await sb.from("event_rsvps").delete()
+            .eq("event_id", currentEvent.id).eq("user_id", state.me.id);
+          if (del.error) throw del.error;
+        } else {
+          var up = await sb.from("event_rsvps").upsert(
+            { event_id: currentEvent.id, user_id: state.me.id, status: status },
+            { onConflict: "event_id,user_id" });
+          if (up.error) throw up.error;
+        }
+        await loadEvent(currentEvent.id);
+      } catch (e) {
+        toast(errMsg(e), "error");
+      } finally { btn.disabled = false; }
+    });
+  });
+  $("evEditBtn").addEventListener("click", function () {
+    if (!currentEvent) return;
+    var ev = currentEvent;
+    $("evEditTitleInput").value = ev.title || "";
+    $("evEditDescInput").value = ev.description || "";
+    $("evEditLocationInput").value = ev.location || "";
+    $("evEditStartInput").value = toLocalInputValue(ev.starts_at);
+    $("evEditEndInput").value = ev.ends_at ? toLocalInputValue(ev.ends_at) : "";
+    $("evEditCoverInput").value = "";
+    $("eventEditForm").classList.remove("hidden");
+    $("evEditTitleInput").focus();
+  });
+  $("evEditCancel").addEventListener("click", function () {
+    $("eventEditForm").classList.add("hidden");
+  });
+  $("evEditSubmit").addEventListener("click", async function () {
+    if (!currentEvent) return;
+    var title = $("evEditTitleInput").value.trim();
+    var desc = $("evEditDescInput").value.trim();
+    var loc = $("evEditLocationInput").value.trim();
+    var startVal = $("evEditStartInput").value;
+    var endVal = $("evEditEndInput").value;
+    if (!title) { toast(t("event_title_required"), "error"); return; }
+    if (!startVal) { toast(t("event_start_required"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var startsAt = new Date(startVal).toISOString();
+      var endsAt = endVal ? new Date(endVal).toISOString() : null;
+      if (endsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
+        toast(t("event_end_after_start"), "error");
+        return;
+      }
+      var patch = { title: title, description: desc, location: loc, starts_at: startsAt, ends_at: endsAt };
+      var coverFile = $("evEditCoverInput").files && $("evEditCoverInput").files[0];
+      if (coverFile) patch.cover_url = await uploadImage(coverFile, "event-cover");
+      var up = await sb.from("events").update(patch).eq("id", currentEvent.id);
+      if (up.error) throw up.error;
+      $("eventEditForm").classList.add("hidden");
+      toast(t("event_updated"));
+      await loadEvent(currentEvent.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  $("evDeleteBtn").addEventListener("click", async function () {
+    if (!currentEvent) return;
+    if (!confirm(t("delete_event_confirm"))) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var del = await sb.from("events").delete().eq("id", currentEvent.id);
+      if (del.error) throw del.error;
+      toast(t("event_deleted"));
+      navTo("events");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
 
   async function loadSinglePost(postId) {
     var wrap = $("singlePostWrap");

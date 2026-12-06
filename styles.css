@@ -1274,6 +1274,32 @@ body.reels-open .topbar { display: none; }
   padding: 3px 8px; border-radius: 20px; pointer-events: none;
 }
 .explore-photo-meta .ic { vertical-align: -2px; }
+
+/* ---------- ইভেন্ট (v7.9) ---------- */
+.event-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  margin-bottom: 8px; cursor: pointer; color: var(--text); font-family: inherit; }
+.event-row:hover { background: var(--hover); }
+.event-row-ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--input-bg);
+  color: var(--blue); display: inline-flex; align-items: center; justify-content: center; }
+.event-row-thumb { flex: none; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; }
+.event-row-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.event-row-meta { flex: 1; min-width: 0; }
+.event-row-name { font-weight: 700; font-size: 15px; }
+.event-row-sub { font-size: 13.5px; color: var(--text-2); }
+.event-row-sub .ic { vertical-align: -2px; }
+.event-row-count { font-size: 12.5px; color: var(--text-2); }
+.event-detail-card h3 { margin: 0 0 6px; font-size: 20px; overflow-wrap: anywhere; }
+.event-cover { width: 100%; max-height: 320px; object-fit: cover; border-radius: 8px; margin-bottom: 12px; display: block; }
+.event-rsvp-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.event-rsvp-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.event-counts { color: var(--text-2); font-size: 14px; margin: 10px 0 0; }
+#evOwnerActions { margin-top: 12px; }
+#eventCreateForm label, #eventEditForm label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+#eventCreateForm input, #eventCreateForm textarea, #eventEditForm input, #eventEditForm textarea { width: 100%; margin-top: 5px; padding: 10px 12px;
+  font-size: 15px; font-weight: 400; border: 1px solid var(--divider); border-radius: 6px; background: var(--card); color: var(--text); }
+#eventCreateForm input:focus, #eventCreateForm textarea:focus, #eventEditForm input:focus, #eventEditForm textarea:focus { outline: 2px solid var(--blue); border-color: transparent; }
+#eventCreateForm textarea, #eventEditForm textarea { resize: vertical; }
 /* @/# অটোকমপ্লিট ড্রপডাউন (body-তে fixed — মডাল/ফর্মের উপরে ভাসে) */
 .mention-suggest { position: fixed; z-index: 200; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-lg); max-height: 240px; overflow-y: auto; min-width: 220px; padding: 4px; }
 .mention-suggest-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; background: none; border: 0; border-radius: 6px; text-align: left; color: var(--text); font-size: 14px; }

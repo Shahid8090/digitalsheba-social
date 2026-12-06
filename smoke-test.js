@@ -119,7 +119,7 @@ async function main() {
   // ---- visit every page via hash routing ----
   const routes = ["feed", "post/p1", "profile/" + FAKE_USER.id, "people", "people/requests", "people/friends", "people/suggest",
     "notifications", "messages", "settings", "menu", "saved", "memories", "help",
-    "legal/terms", "legal/privacy", "legal/standards", "activity", "blocks", "account", "security", "gallery", "reels", "watch", "composer", "hashtag/Dhaka", "explore"];
+    "legal/terms", "legal/privacy", "legal/standards", "activity", "blocks", "account", "security", "gallery", "reels", "watch", "composer", "hashtag/Dhaka", "explore", "events", "event/e1"];
   for (const r of routes) {
     const before = errors.length;
     window.location.hash = "#" + r;
@@ -224,6 +224,27 @@ async function main() {
     if (!exBtn) throw new Error("explore nav button missing");
   } catch (e) { errors.push("explore probe: " + e.message); }
   results.push({ tag: "feature probes (explore)", errors: errors.length });
+
+  // ---- Events page probe (batch-2 item 7) — stub returns no events ----
+  try {
+    window.location.hash = "#events";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-events").classList.contains("hidden")) throw new Error("events page did not open");
+    const evEmpty = window.document.getElementById("upcomingEventsEmpty");
+    if (evEmpty.classList.contains("hidden")) throw new Error("upcoming empty state should show with no stub events");
+    const pastEmpty = window.document.getElementById("pastEventsEmpty");
+    if (pastEmpty.classList.contains("hidden")) throw new Error("past empty state should show with no stub events");
+    const evBtn = window.document.querySelector('[data-nav="events"]');
+    if (!evBtn) throw new Error("events nav button missing");
+    const createBtn = window.document.getElementById("createEventBtn");
+    if (!createBtn) throw new Error("create event button missing");
+    createBtn.click(); await sleep(150);
+    if (window.document.getElementById("eventCreateForm").classList.contains("hidden")) throw new Error("event create form did not open");
+    window.document.getElementById("eventCreateCancel").click(); await sleep(150);
+    if (!window.document.getElementById("eventCreateForm").classList.contains("hidden")) throw new Error("event create form did not close on cancel");
+  } catch (e) { errors.push("events probe: " + e.message); }
+  results.push({ tag: "feature probes (events)", errors: errors.length });
 
   // ---- report ----
   console.log("=== SMOKE TEST ===");
