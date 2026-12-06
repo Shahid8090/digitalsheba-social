@@ -296,6 +296,7 @@
     eye: '<path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/>',
     eyeOff: '<path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/><path d="m4 4 16 16"/>',
     download: '<path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/>',
+    copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 5.5v-1a2 2 0 0 0-2-2h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/>',
     gear: '<path d="M10.4 3.4h3.2l.5 2.7c.7.3 1.4.7 2 1.1l2.6-.8 1.6 2.8-1.9 1.9c.1.8.1 1.5 0 2.3l1.9 1.9-1.6 2.8-2.6-.8c-.6.5-1.3.9-2 1.1l-.5 2.7h-3.2l-.5-2.7a8.6 8.6 0 0 1-2-1.1l-2.6.8-1.6-2.8 1.9-1.9a8.8 8.8 0 0 1 0-2.3L3.7 9.2l1.6-2.8 2.6.8c.6-.5 1.3-.9 2-1.1l.5-2.7z"/><circle cx="12" cy="12" r="3"/>',
     clock: '<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>',
     photo: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/>',
@@ -626,6 +627,7 @@
       bio_ph: "Write something about yourself…", save: "Save", change_password: "Change password",
       privacy_h: "Privacy", blocked_list: "Blocked list", hidden_posts: "Hidden posts", show_active: "Show active status",
       download_photo: "Download photo", photo_downloaded: "Photo downloaded", photo_opened_in_new_tab: "Photo opened in a new tab — you can save it from there",
+      copy_text: "Copy text", post_text_copied: "Post text copied", copy_failed: "Couldn't copy the text",
       preferences_h: "Preferences", your_activity_h: "Your activity", help_legal_h: "Help and legal",
       terms_service: "Terms of Service", privacy_policy: "Privacy Policy",
       community_standards: "Community Standards", logout_device: "Log out of this device",
@@ -685,6 +687,7 @@
       bio_ph: "নিজের সম্পর্কে কিছু লিখুন…", save: "সংরক্ষণ করুন", change_password: "পাসওয়ার্ড পরিবর্তন করুন",
       privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", hidden_posts: "লুকানো পোস্ট", show_active: "সক্রিয় অবস্থা দেখান",
       download_photo: "ছবি ডাউনলোড করুন", photo_downloaded: "ছবি ডাউনলোড হয়েছে", photo_opened_in_new_tab: "ছবি নতুন ট্যাবে খোলা হয়েছে — সেখান থেকে সংরক্ষণ করুন",
+      copy_text: "লেখা কপি করুন", post_text_copied: "পোস্টের লেখা কপি হয়েছে", copy_failed: "লেখা কপি করা যায়নি",
       preferences_h: "পছন্দসমূহ", your_activity_h: "আপনার কার্যকলাপ", help_legal_h: "সাহায্য ও আইনি বিষয়",
       terms_service: "পরিষেবার শর্তাবলী", privacy_policy: "গোপনীয়তা নীতি",
       community_standards: "কমিউনিটি স্ট্যান্ডার্ড", logout_device: "এই ডিভাইস থেকে লগ আউট করুন",
@@ -2624,6 +2627,12 @@
     shareItem.innerHTML = icon("link", 18) + " Copy link";
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
     menuList.appendChild(shareItem);
+    if (p.content) {
+      var copyItem = el("button");
+      copyItem.innerHTML = icon("copy", 18) + " " + t("copy_text");
+      copyItem.addEventListener("click", function () { menuList.classList.add("hidden"); copyPostText(p); });
+      menuList.appendChild(copyItem);
+    }
     if (p.image_url) {
       var dlItem = el("button");
       dlItem.innerHTML = icon("download", 18) + " " + t("download_photo");
@@ -2898,6 +2907,22 @@
       toast(t("photo_opened_in_new_tab"), "info");
     }
   }
+  // পোস্টের লেখা কপি — Clipboard API, না পারলে পুরনো fallback
+  async function copyPostText(p) {
+    if (!p || !p.content) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(p.content);
+      } else {
+        fallbackCopy(p.content);
+      }
+      toast(t("post_text_copied"), "success");
+    } catch (e) {
+      try { fallbackCopy(p.content); toast(t("post_text_copied"), "success"); }
+      catch (e2) { toast(t("copy_failed"), "error"); }
+    }
+  }
+
   $("lightbox").addEventListener("click", function () { closeLightbox(); });
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") {
