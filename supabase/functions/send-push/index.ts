@@ -28,6 +28,7 @@ const NOTIF_TEXT: Record<string, string> = {
   share: "shared your post",
   tag: "tagged you in a post",
   mention: "mentioned you in a post",
+  story_reaction: "reacted to your story",
 };
 
 function notifText(n: { type: string; detail?: string | null }): string {
@@ -48,6 +49,12 @@ function notifText(n: { type: string; detail?: string | null }): string {
     if (!d || d === "like") return "liked your post";
     if (d === "love") return "loved your post";
     return `gave a ${d} reaction to your post`;
+  }
+  if (n.type === "story_reaction") {
+    const sd = n.detail || "";
+    if (!sd || sd === "like") return "liked your story";
+    if (sd === "love") return "loved your story";
+    return `gave a ${sd} reaction to your story`;
   }
   return NOTIF_TEXT[n.type] || "sent you a notification";
 }
