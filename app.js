@@ -575,14 +575,23 @@
   };
 
   // ---------------- থিম ----------------
+  // সংরক্ষিত পছন্দ না থাকলে OS-এর পছন্দ (prefers-color-scheme) থেকে ডিফল্ট নেয়
+  function defaultTheme() {
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
+    } catch (e) { /* noop */ }
+    return "light";
+  }
   function applyTheme(t) {
     if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
     else document.documentElement.removeAttribute("data-theme");
+    var mc = document.getElementById("themeColorMeta");
+    if (mc) mc.setAttribute("content", t === "dark" ? "#18191a" : "#ffffff");
     $("themeBtn").innerHTML = icon(t === "dark" ? "sun" : "moon", 20);
     var dt = $("darkToggle");
     if (dt) dt.checked = t === "dark";
   }
-  applyTheme(localStorage.getItem("ds_theme") || "light");
+  applyTheme(localStorage.getItem("ds_theme") || defaultTheme());
   function toggleTheme() {
     var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
     localStorage.setItem("ds_theme", next);

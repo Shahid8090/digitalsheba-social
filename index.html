@@ -22,9 +22,21 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"DigitalSheba","alternateName":"Digital Sheba","url":"https://digitalsheba.pro.bd/"}
 </script>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" id="themeColorMeta">
+<script>
+/* Dark mode: saved/OS theme before first paint (no light flash). */
+try {
+  var _dsT = localStorage.getItem("ds_theme");
+  if (!_dsT) _dsT = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  if (_dsT === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+    var _dsM = document.getElementById("themeColorMeta");
+    if (_dsM) _dsM.setAttribute("content", "#18191a");
+  }
+} catch (e) {}
+</script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=73">
+<link rel="stylesheet" href="styles.css?v=74">
 </head>
 <body>
 
@@ -1504,6 +1516,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=73"></script>
+<script src="app.js?v=74"></script>
 </body>
 </html>
