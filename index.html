@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=75">
+<link rel="stylesheet" href="styles.css?v=76">
 </head>
 <body>
 
@@ -297,6 +297,21 @@ try {
       <section id="page-post" class="page hidden">
         <button class="btn btn-ghost back-btn" data-nav="feed"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> Back to Feed</button>
         <div id="singlePostWrap"></div>
+      </section>
+
+      <!-- হ্যাশট্যাগ পেজ (v7.5) — #tag-ওয়ালা পোস্টের তালিকা -->
+      <section id="page-hashtag" class="page hidden">
+        <button class="btn btn-ghost back-btn" data-nav="feed"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> Back to Feed</button>
+        <div class="card hashtag-head">
+          <h2 id="hashtagTitle">#</h2>
+          <p id="hashtagCount"></p>
+        </div>
+        <div id="hashtagList"></div>
+        <div id="hashtagEmpty" class="empty-state hidden">
+          <h3 data-i18n="hashtag_empty_h">No posts yet</h3>
+          <p data-i18n="hashtag_empty_p">Be the first to post with this hashtag.</p>
+        </div>
+        <div id="hashtagLoading" class="loading-row">Loading…</div>
       </section>
 
       <!-- প্রোফাইল -->
@@ -1534,6 +1549,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 </body>
 </html>

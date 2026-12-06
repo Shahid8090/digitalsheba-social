@@ -7,13 +7,13 @@
  * - Everything else: untouched (no respondWith).
  * Bump CACHE_VERSION together with the ?v= cache-buster in index.html.
  */
-var CACHE_VERSION = "v75";
+var CACHE_VERSION = "v76";
 var CACHE_NAME = "digitalsheba-shell-" + CACHE_VERSION;
 var SHELL = [
   "/",
   "index.html",
-  "styles.css?v=75",
-  "app.js?v=75",
+  "styles.css?v=76",
+  "app.js?v=76",
   "config.js",
   "favicon.svg",
   "manifest.json",

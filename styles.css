@@ -1257,6 +1257,21 @@ body.reels-open .topbar { display: none; }
 /* লিংক করা লেখা + See more */
 .text-link { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }
 .text-link:hover { text-decoration: underline; }
+/* হ্যাশট্যাগ/মেনশন লিংক — FB-ধাঁচে নীল ও গাঢ় */
+.hashtag-link, .mention-link { font-weight: 600; }
+/* হ্যাশট্যাগ পেজের শিরোনাম কার্ড */
+.hashtag-head { padding: 16px; margin-bottom: 12px; }
+.hashtag-head h2 { font-size: 22px; overflow-wrap: anywhere; }
+.hashtag-head p { color: var(--text-2); margin-top: 4px; font-size: 14px; }
+/* @/# অটোকমপ্লিট ড্রপডাউন (body-তে fixed — মডাল/ফর্মের উপরে ভাসে) */
+.mention-suggest { position: fixed; z-index: 200; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-lg); max-height: 240px; overflow-y: auto; min-width: 220px; padding: 4px; }
+.mention-suggest-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; background: none; border: 0; border-radius: 6px; text-align: left; color: var(--text); font-size: 14px; }
+.mention-suggest-item.active, .mention-suggest-item:hover { background: var(--hover); }
+.mention-suggest-item .avatar-img { width: 32px; height: 32px; }
+.mention-suggest-item .avatar-fallback { width: 32px; height: 32px; line-height: 32px; font-size: 15px; }
+.mention-suggest-item .ms-name { font-weight: 600; }
+.mention-suggest-item .ms-user { color: var(--text-2); font-size: 13px; }
+.mention-suggest-item .ms-tag { font-weight: 600; color: var(--blue); }
 .see-more-btn {
   background: none; border: none; padding: 0; font: inherit; font-weight: 600;
   color: var(--text-2); cursor: pointer;

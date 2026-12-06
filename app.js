@@ -113,12 +113,54 @@
     return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
   }
 
-  // এস্কেপ করা লেখায় URL লিংক করি (সবসময় esc-এর পরে চালাই — XSS-নিরাপদ)
-  function richTextHtml(text) {
-    return esc(text).replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi, function (m) {
-      var href = /^https?:\/\//i.test(m) ? m : "https://" + m;
-      return '<a class="text-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + m + "</a>";
+  // হ্যাশট্যাগ/মেনশন: পোস্ট-কমেন্ট-বায়ো-চ্যাটের লেখায় #tag ও @username লিংক করি।
+  // ট্যাগে বাংলা/ইউনিকোড অক্ষর চলে (#ঢাকা); মেনশনে শুধু বৈধ username
+  // (ছোট হাতের a-z, 0-9, _, . — validUsername-এর নিয়ম)।
+  var knownHashtags = new Set(); // ফিডে দেখা ট্যাগ — "#" অটোকমপ্লিটের উৎস
+  function extractHashtags(text) {
+    var out = [], seen = {};
+    String(text || "").replace(/#([\p{L}\p{N}_]{1,64})/gu, function (m, tag) {
+      var t = tag.toLowerCase();
+      if (!seen[t]) { seen[t] = true; out.push(t); }
+      return m;
     });
+    return out;
+  }
+  function extractMentions(text) {
+    var out = [], seen = {};
+    String(text || "").replace(/(?:^|[\s(\[{<])@([A-Za-z0-9_.]{3,24})/g, function (m, name) {
+      var u = name.toLowerCase();
+      if (!seen[u]) { seen[u] = true; out.push(u); }
+      return m;
+    });
+    return out;
+  }
+  function collectHashtags(text) {
+    extractHashtags(text).forEach(function (tg) { knownHashtags.add(tg); });
+  }
+  // এস্কেপ করা লেখায় URL + #হ্যাশট্যাগ + @মেনশন লিংক করি — এক পাসে, তাই
+  // লিংকের ভেতরে আরেকটি লিংক বসে না (সবসময় esc-এর পরে চালাই — XSS-নিরাপদ)।
+  // #tag → #hashtag/<tag> পেজ; @user → #profile/@user (username দিয়ে খোলে)।
+  function richTextHtml(text) {
+    var src = esc(text);
+    return src.replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|#[\p{L}\p{N}_]{1,64}|@[A-Za-z0-9_.]{3,24})/gu,
+      function (m, offset, str) {
+        var first = m.charAt(0);
+        if (first === "#" || first === "@") {
+          // শব্দের মাঝখানে #/@ লিংক নয় (যেমন ইমেইল a@b.com বা word#tag)
+          var prev = offset > 0 ? str.charAt(offset - 1) : "";
+          if (/[\p{L}\p{N}_]/u.test(prev)) return m;
+          if (first === "#") {
+            return '<a class="text-link hashtag-link" data-hashtag="' + m.slice(1) +
+              '" href="#hashtag/' + encodeURIComponent(m.slice(1)) + '">' + m + "</a>";
+          }
+          var uname = m.slice(1).toLowerCase();
+          return '<a class="text-link mention-link" data-mention="' + uname +
+            '" href="#profile/@' + uname + '">' + m + "</a>";
+        }
+        var href = /^https?:\/\//i.test(m) ? m : "https://" + m;
+        return '<a class="text-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + m + "</a>";
+      });
   }
   // লম্বা লেখা ভাঁজ করে "See more" দিই (FB-ধাঁচে, জায়গাতেই খোলে)
   function setCollapsibleText(elm, text, limit) {
@@ -136,6 +178,165 @@
     elm.appendChild(head);
     elm.appendChild(btn);
   }
+
+  // ---------------- @মেনশন / #হ্যাশট্যাগ অটোকমপ্লিট ----------------
+  // যেকোনো টেক্সট ইনপুটে (কম্পোজার, কমেন্ট, কমেন্ট-এডিট) @ বা # লিখলেই
+  // নিচে সাজেশন ড্রপডাউন আসে: @ → নাম/username মিলিয়ে মানুষ খুঁজি,
+  // # → ফিডে দেখা হ্যাশট্যাগ থেকে মিলিয়ে দিই। Enter/Tab/ক্লিকে বসে যায়।
+  var mentionSuggestEl = null;
+  var mentionSuggestState = null; // { input, kind, token, start, end, items, active }
+  var mentionSuggestTimer = null;
+  function closeMentionSuggest() {
+    if (mentionSuggestTimer) { clearTimeout(mentionSuggestTimer); mentionSuggestTimer = null; }
+    if (mentionSuggestEl) { mentionSuggestEl.remove(); mentionSuggestEl = null; }
+    mentionSuggestState = null;
+  }
+  // ক্যারেটের ঠিক আগের @token / #token বের করি (না থাকলে null)
+  function mentionTokenAt(input) {
+    var pos = input.selectionStart;
+    if (pos == null) return null;
+    var before = input.value.slice(0, pos);
+    var m = /(^|[\s(\[{<])([@#])([^\s]{0,24})$/.exec(before);
+    if (!m) return null;
+    var kind = m[2], token = m[3];
+    if (kind === "@" && !/^[A-Za-z0-9_.]{0,24}$/.test(token)) return null;
+    if (kind === "#" && token && !/^[\p{L}\p{N}_]+$/u.test(token)) return null;
+    return { kind: kind, token: token, start: pos - token.length - 1, end: pos };
+  }
+  function renderMentionSuggest(items) {
+    var st = mentionSuggestState;
+    if (!st || !items.length) { closeMentionSuggest(); return; }
+    st.items = items;
+    if (st.active == null || st.active >= items.length) st.active = 0;
+    if (!mentionSuggestEl) {
+      mentionSuggestEl = document.createElement("div");
+      mentionSuggestEl.className = "mention-suggest";
+      document.body.appendChild(mentionSuggestEl);
+    }
+    var list = mentionSuggestEl;
+    list.innerHTML = "";
+    items.forEach(function (it, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "mention-suggest-item" + (i === st.active ? " active" : "");
+      if (it.kind === "person") {
+        b.innerHTML = avatarHTML(it.profile, "avatar-img") +
+          '<span><span class="ms-name">' + esc(it.profile.name || "User") + "</span><br>" +
+          '<span class="ms-user">@' + esc(it.profile.username || "") + "</span></span>";
+      } else {
+        b.innerHTML = '<span class="ms-tag">#' + esc(it.tag) + "</span>";
+      }
+      // mousedown-এ বসাই — blur-এর আগেই, নইলে ক্লিক হারিয়ে যায়
+      b.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        acceptMentionSuggest(i);
+      });
+      list.appendChild(b);
+    });
+    // ইনপুটের নিচে বসাই; জায়গা না থাকলে উপরে
+    var r = st.input.getBoundingClientRect();
+    var w = Math.max(r.width, 240);
+    list.style.width = w + "px";
+    list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+    if (r.bottom + 250 <= window.innerHeight) {
+      list.style.top = (r.bottom + 4) + "px";
+      list.style.bottom = "";
+    } else {
+      list.style.top = "";
+      list.style.bottom = (window.innerHeight - r.top + 4) + "px";
+    }
+  }
+  function acceptMentionSuggest(idx) {
+    var st = mentionSuggestState;
+    if (!st) return;
+    var it = st.items[idx == null ? st.active : idx];
+    if (!it) return;
+    var insert = it.kind === "person" ? "@" + it.profile.username + " " : "#" + it.tag + " ";
+    var v = st.input.value;
+    st.input.value = v.slice(0, st.start) + insert + v.slice(st.end);
+    var caret = st.start + insert.length;
+    try { st.input.setSelectionRange(caret, caret); } catch (e) {}
+    closeMentionSuggest();
+    st.input.dispatchEvent(new Event("input", { bubbles: true }));
+    st.input.focus();
+  }
+  async function refreshMentionSuggest(input) {
+    var tok = mentionTokenAt(input);
+    if (!tok) { closeMentionSuggest(); return; }
+    if (mentionSuggestTimer) clearTimeout(mentionSuggestTimer);
+    var run = async function () {
+      if (!document.body.contains(input)) return;
+      var tokNow = mentionTokenAt(input);
+      if (!tokNow || tokNow.start !== tok.start) return; // এর মধ্যে টোকেন বদলে গেছে
+      var items = [];
+      try {
+        if (tokNow.kind === "@") {
+          var q = tokNow.token.toLowerCase().replace(/[%_\\]/g, "");
+          if (!q) {
+            // খালি @ → বন্ধুদের তালিকা
+            var fids = Array.from(state.friends || []).slice(0, 8);
+            var fmap = await fetchProfilesByIds(fids);
+            items = fids.map(function (id) { return fmap[id]; }).filter(Boolean)
+              .map(function (p) { return { kind: "person", profile: p }; });
+          } else {
+            var r = await sb.from("profiles").select("id, name, username, avatar_url")
+              .or("username.ilike.%" + q + "%,name.ilike.%" + q + "%")
+              .neq("id", state.me.id).limit(8);
+            items = (r.data || []).filter(function (p) { return p && p.id !== state.me.id && !isBlockedEither(p.id); })
+              .map(function (p) { return { kind: "person", profile: p }; });
+          }
+        } else {
+          var tq = tokNow.token.toLowerCase();
+          items = Array.from(knownHashtags)
+            .filter(function (tg) { return tg.indexOf(tq) === 0; })
+            .sort().slice(0, 8)
+            .map(function (tg) { return { kind: "tag", tag: tg }; });
+        }
+      } catch (e) { items = []; }
+      if (!mentionSuggestState || mentionSuggestState.input !== input) return;
+      renderMentionSuggest(items);
+    };
+    if (tok.kind === "@" && tok.token) {
+      mentionSuggestState = { input: input, kind: tok.kind, token: tok.token, start: tok.start, end: tok.end, items: [], active: 0 };
+      mentionSuggestTimer = setTimeout(run, 200);
+    } else {
+      mentionSuggestState = { input: input, kind: tok.kind, token: tok.token, start: tok.start, end: tok.end, items: [], active: 0 };
+      run();
+    }
+  }
+  function attachMentionAutocomplete(input) {
+    if (!input || input._mentionAutocomplete) return;
+    input._mentionAutocomplete = true;
+    // keydown — কমেন্ট ফর্মের Enter-হ্যান্ডলারের আগেই বসাই (রেজিস্ট্রেশন ক্রমে
+    // আগে থাকলে ড্রপডাউন খোলা অবস্থায় Enter সাবমিট না হয়ে সাজেশন বসে)
+    input.addEventListener("keydown", function (ev) {
+      if (!mentionSuggestState || mentionSuggestState.input !== input) return;
+      var st = mentionSuggestState;
+      if (ev.key === "Escape") {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        closeMentionSuggest();
+        return;
+      }
+      if (!st.items.length) return; // সাজেশন এখনো আসেনি — স্বাভাবিক আচরণ
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        var n = st.items.length;
+        st.active = ev.key === "ArrowDown" ? (st.active + 1) % n : (st.active - 1 + n) % n;
+        renderMentionSuggest(st.items);
+      } else if (ev.key === "Enter" || ev.key === "Tab") {
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        acceptMentionSuggest(st.active);
+      }
+    });
+    input.addEventListener("input", function () { refreshMentionSuggest(input); });
+    input.addEventListener("blur", function () {
+      setTimeout(function () { if (mentionSuggestState && mentionSuggestState.input === input) closeMentionSuggest(); }, 180);
+    });
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (mentionSuggestEl && !mentionSuggestEl.contains(ev.target) &&
+        !(mentionSuggestState && mentionSuggestState.input === ev.target)) closeMentionSuggest();
+  });
 
   // টোস্ট — action থাকলে (যেমন লুকানো পোস্টের Undo) একটি বোতাম দেখায়
   function toast(msg, type, action) {
@@ -666,6 +867,9 @@
       remove_member: "Remove", removed_from_group: "Removed {name} from the group",
       friends_of_friends: "Friends of friends", new_people: "New people",
       feed_sort_newest: "Newest", feed_sort_top: "Top posts",
+      hashtag_posts: "{n} posts",
+      hashtag_empty_h: "No posts yet",
+      hashtag_empty_p: "Be the first to post with this hashtag.",
       chat_filter_all: "All", chat_filter_unread: "Unread",
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
@@ -763,6 +967,9 @@
       friends_of_friends: "বন্ধুদের বন্ধুরা", new_people: "নতুন মানুষ",
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
       feed_sort_newest: "সর্বশেষ", feed_sort_top: "জনপ্রিয় পোস্ট",
+      hashtag_posts: "{n}টি পোস্ট",
+      hashtag_empty_h: "এখনো কোনো পোস্ট নেই",
+      hashtag_empty_p: "এই হ্যাশট্যাগ দিয়ে প্রথম পোস্ট করুন।",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
@@ -2339,7 +2546,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -2404,6 +2611,7 @@
     else if (page === "watch") loadWatch();
     else if (page === "groups") loadGroups();
     else if (page === "group") loadGroup(param);
+    else if (page === "hashtag") loadHashtag(param);
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -2428,6 +2636,7 @@
       return pid ? "profile/" + pid : "profile";
     }
     if (page === "group") return param ? "group/" + param : "groups";
+    if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
     if (page === "people") {
       var t = (param && PEOPLE_TABS.indexOf(param) !== -1) ? param : state.peopleTab;
@@ -2573,6 +2782,27 @@
       user_id: recipientId, actor_id: state.me.id, type: type, post_id: postId || null,
       detail: detail || null,
     });
+  }
+
+  // লেখায় @username থাকলে তাদের 'mention' নোটিফিকেশন দিই (migration v13-এ
+  // notifications-এর type চেকে 'mention' যোগ হয়েছে)। নিজেকে নয়, একই
+  // জনকে একবারই, skipIds-এ থাকা (যেমন ট্যাগ করা) জনকে নয়। best-effort:
+  // ব্যর্থ হলেও পোস্ট/কমেন্ট বাঁচে।
+  async function notifyMentions(text, postId, kind, skipIds, onlyNames) {
+    var names = onlyNames || extractMentions(text);
+    if (!names.length || !postId) return;
+    try {
+      var r = await sb.from("profiles").select("id, username").in("username", names);
+      if (r.error || !r.data) return;
+      var skip = skipIds || [];
+      var seen = {};
+      for (var i = 0; i < r.data.length; i++) {
+        var u = r.data[i];
+        if (!u || !u.id || u.id === state.me.id || seen[u.id] || skip.indexOf(u.id) !== -1) continue;
+        seen[u.id] = true;
+        await notify(u.id, "mention", postId, kind);
+      }
+    } catch (e) { /* mention নোটিফিকেশন ঐচ্ছিক */ }
   }
 
   async function toggleFollow(targetId, btn) {
@@ -2995,6 +3225,7 @@
     "likes ( user_id, type ), comments ( id )";
 
   function normalizePost(p) {
+    collectHashtags(p.content || "");
     var counts = {}, mine = null, total = 0;
     (p.likes || []).forEach(function (l) {
       counts[l.type || "like"] = (counts[l.type || "like"] || 0) + 1;
@@ -3392,6 +3623,36 @@
   $("storyCloseBtn").addEventListener("click", function () { closeStoryViewer(); loadStories(); });
   $("storyNext").addEventListener("click", function () { storyAdvance(); });
   $("storyPrev").addEventListener("click", function () { storyBack(); });
+
+  // ---------------- হ্যাশট্যাগ পেজ ----------------
+  // #tag-ওয়ালা পোস্ট দেখাই — ট্যাগ মিলাই ক্লায়েন্টে (কন্টেন্ট থেকে ট্যাগ
+  // বের করে), তাই কোনো নতুন টেবিল/কলাম লাগে না। হ্যাশ থেকে আসা ট্যাগ
+  // percent-encoded থাকতে পারে (বাংলা #ঢাকা) — decode করি।
+  async function loadHashtag(tag) {
+    var raw = tag || "";
+    try { raw = decodeURIComponent(raw); } catch (e) {}
+    raw = raw.replace(/^#/, "").trim();
+    var list = $("hashtagList");
+    $("hashtagTitle").textContent = "#" + raw;
+    $("hashtagCount").textContent = "";
+    $("hashtagEmpty").classList.add("hidden");
+    list.innerHTML = "";
+    $("hashtagLoading").classList.remove("hidden");
+    try {
+      var want = raw.toLowerCase();
+      var posts = (await fetchPosts(null, 100)).filter(function (p) {
+        return want && extractHashtags(p.content || "").indexOf(want) !== -1 &&
+          canViewPost(p) && !isHiddenPost(p.id);
+      });
+      $("hashtagLoading").classList.add("hidden");
+      posts.forEach(function (p) { list.appendChild(postCard(p)); });
+      $("hashtagCount").textContent = t("hashtag_posts").replace("{n}", String(posts.length));
+      $("hashtagEmpty").classList.toggle("hidden", posts.length > 0);
+    } catch (e) {
+      $("hashtagLoading").classList.add("hidden");
+      toast("Couldn't load hashtag: " + errMsg(e), "error");
+    }
+  }
 
   async function loadSinglePost(postId) {
     var wrap = $("singlePostWrap");
@@ -4688,6 +4949,7 @@
     bubble.innerHTML = "";
     var ta = el("textarea", "comment-edit-input");
     ta.value = old; ta.maxLength = 500;
+    attachMentionAutocomplete(ta);
     bubble.appendChild(ta);
     var acts = el("div", "comment-edit-actions");
     var cancel = el("button", "btn btn-light", "Cancel");
@@ -4703,6 +4965,11 @@
         var r = await sb.from("comments").update({ content: text, is_edited: true })
           .eq("id", c.id).eq("user_id", state.me.id);
         if (r.error) throw r.error;
+        // এডিটে নতুন করে যোগ হওয়া মেনশন থাকলে শুধু তাদের জানাই
+        var freshMentions = extractMentions(text).filter(function (u) {
+          return extractMentions(old).indexOf(u) === -1;
+        });
+        if (freshMentions.length) await notifyMentions(text, postId, "comment", null, freshMentions);
         c.content = text; c.is_edited = true;
         loadComments(postId, area, card);
       } catch (e) {
@@ -4761,6 +5028,7 @@
     var input = el("textarea");
     input.rows = 1; input.placeholder = "Write a comment…"; input.maxLength = 500;
     input.setAttribute("aria-label", "Write a comment");
+    attachMentionAutocomplete(input); // @/# সাজেশন — Enter-হ্যান্ডলারের আগে বসাই
     // Enter = পাঠাই, Shift+Enter = নতুন লাইন
     input.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" && !ev.shiftKey) {
@@ -4789,6 +5057,7 @@
         if (parentUserId && parentUserId !== postAuthorId) {
           await notify(parentUserId, "comment", postId);
         }
+        await notifyMentions(text, postId, "comment");
         clearReplyTarget(wrap);
         loadComments(postId, area, card);
       } catch (e) {
@@ -5218,6 +5487,7 @@
     this.style.height = Math.min(this.scrollHeight, 320) + "px";
     syncNcPostBtn();
   });
+  attachMentionAutocomplete($("ncText"));
 
   $("composerPostBtn").addEventListener("click", async function () {
     if (!ncState) return;
@@ -5247,6 +5517,8 @@
         for (var i = 0; i < ncState.tags.length; i++) {
           await notify(ncState.tags[i].id, "tag", newId);
         }
+        await notifyMentions(text, newId, "post",
+          ncState.tags.map(function (tg) { return tg.id; }));
         if (wantPoll) {
           var pollTexts = ncState.poll.options
             .map(function (o) { return (o || "").trim(); })
@@ -5828,10 +6100,18 @@
   // ---------------- প্রোফাইল ----------------
   var profileSeq = 0;
   async function loadProfile(userId) {
-    state.profileId = userId;
     var seq = ++profileSeq;
     $("profilePosts").innerHTML = '<div class="loading-row">Loading…</div>';
     try {
+      // @username দিয়ে খোলা (মেনশন লিংক #profile/@user) — username দিয়ে খুঁজি
+      if (userId && userId.charAt(0) === "@") {
+        var uname = userId.slice(1).toLowerCase();
+        var ur = await sb.from("profiles").select("*").eq("username", uname).maybeSingle();
+        if (ur.error) throw ur.error;
+        if (!ur.data) { toast("Profile not found", "error"); navTo("feed"); return; }
+        userId = ur.data.id;
+      }
+      state.profileId = userId;
       var r = await sb.from("profiles").select("*").eq("id", userId).maybeSingle();
       if (r.error) throw r.error;
       if (!r.data) { toast("Profile not found", "error"); navTo("feed"); return; }
@@ -6554,10 +6834,12 @@
     friend_accept: "accepted your friend request",
     share: "shared your post",
     tag: "tagged you in a post",
+    mention: "mentioned you in a post",
   };
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {
     if (n.type === "call") return n.detail || "called you";
+    if (n.type === "mention") return n.detail === "comment" ? "mentioned you in a comment" : "mentioned you in a post";
     if (n.type === "like") {
       var d = n.detail || "";
       if (d.indexOf("comment:") === 0) {
