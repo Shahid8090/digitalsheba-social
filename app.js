@@ -648,6 +648,7 @@
       added_to_group: "Added {name} to the group",
       remove_member: "Remove", removed_from_group: "Removed {name} from the group",
       friends_of_friends: "Friends of friends", new_people: "New people",
+      feed_sort_newest: "Newest", feed_sort_top: "Top posts",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -701,6 +702,7 @@
       added_to_group: "{name}-কে গ্রুপে যোগ করা হয়েছে",
       friends_of_friends: "বন্ধুদের বন্ধুরা", new_people: "নতুন মানুষ",
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
+      feed_sort_newest: "সর্বশেষ", feed_sort_top: "জনপ্রিয় পোস্ট",
     },
   };
   var lang = "en";
@@ -2056,6 +2058,42 @@
   }
 
   var feedSeq = 0;
+  // ফিড সাজানো (Newest / Top posts) — পছন্দ localStorage-এ থাকে
+  var feedSort = "newest";
+  try { feedSort = localStorage.getItem("ds_feed_sort") || "newest"; } catch (e) { /* noop */ }
+  if (feedSort !== "top") feedSort = "newest";
+  var feedCache = []; // শেষ লোড করা (ফিল্টার করা) পোস্ট — সাজানো বদলে আবার লোড নয়
+  function feedEngagement(p) { return (p.likeCount || 0) + 2 * (p.commentCount || 0); }
+  function renderFeedPosts() {
+    var wrap = $("feedList");
+    releaseFeedVideos(wrap);
+    wrap.innerHTML = "";
+    var posts = feedCache.slice();
+    if (feedSort === "top") {
+      posts.sort(function (a, b) {
+        var d = feedEngagement(b) - feedEngagement(a);
+        if (d) return d;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
+    }
+    posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
+    $("feedEmpty").classList.toggle("hidden", posts.length > 0);
+  }
+  // ফিড সাজানোর ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে ক্যাশ থেকে আবার আঁকি
+  function paintFeedSortTabs() {
+    document.querySelectorAll("#feedSortTabs .tab-btn").forEach(function (x) {
+      x.classList.toggle("active", x.getAttribute("data-fsort") === feedSort);
+    });
+  }
+  document.querySelectorAll("#feedSortTabs [data-fsort]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      feedSort = b.getAttribute("data-fsort");
+      try { localStorage.setItem("ds_feed_sort", feedSort); } catch (e) { /* noop */ }
+      paintFeedSortTabs();
+      renderFeedPosts();
+    });
+  });
+  paintFeedSortTabs();
   async function loadFeed() {
     loadStories();
     var seq = ++feedSeq;
@@ -2065,16 +2103,13 @@
       var ids = [state.me.id].concat(Array.from(state.following));
       var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
       if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
-      var wrap = $("feedList");
-      releaseFeedVideos(wrap);
-      wrap.innerHTML = "";
       if (posts.length === 0) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
         posts = (await fetchPosts(null, 20)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
         if (seq !== feedSeq) return;
       }
-      posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
-      $("feedEmpty").classList.toggle("hidden", posts.length > 0);
+      feedCache = posts;
+      renderFeedPosts();
     } catch (e) {
       toast("Couldn't load feed: " + errMsg(e), "error");
     } finally {

@@ -7,7 +7,7 @@
 <meta name="description" content="DigitalSheba — a social network. Post, follow people and send messages.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="styles.css?v=65">
+<link rel="stylesheet" href="styles.css?v=66">
 </head>
 <body>
 
@@ -214,6 +214,10 @@
         </div>
         <div id="storiesRow" class="stories-row"></div>
         <input type="file" id="storyFile" accept="image/*" hidden>
+        <div class="tabs" id="feedSortTabs">
+          <button class="tab-btn active" data-fsort="newest" type="button" data-i18n="feed_sort_newest">Newest</button>
+          <button class="tab-btn" data-fsort="top" type="button" data-i18n="feed_sort_top">Top posts</button>
+        </div>
         <div id="feedList"></div>
         <div id="feedEmpty" class="empty-state hidden">
           <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></div>
@@ -1306,6 +1310,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=66"></script>
 </body>
 </html>
