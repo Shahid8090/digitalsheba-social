@@ -1316,6 +1316,22 @@ body.reels-open .topbar { display: none; }
 .tdot:nth-child(3) { animation-delay: 0.36s; }
 @keyframes typingBlink { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
 
+/* মেসেজ রিঅ্যাকশন — বাবলের নিচে চিপ (নিজের রিঅ্যাকশন নীল ঘেরে) */
+.msg-bubble-col { display: flex; flex-direction: column; align-items: flex-start; max-width: 72%; min-width: 0; }
+.msg-row.mine .msg-bubble-col { align-items: flex-end; }
+.msg-bubble-col .msg-bubble { max-width: 100%; }
+.msg-reactions { display: flex; gap: 3px; margin-top: 3px; flex-wrap: wrap; }
+.msg-row.mine .msg-reactions { justify-content: flex-end; }
+.msg-react-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+  padding: 1px 7px 1px 4px; font-size: 12px; line-height: 1.5;
+  cursor: pointer; color: var(--text);
+}
+.msg-react-chip .reaction-emoji { font-size: 14px; }
+.msg-react-chip.mine { border-color: var(--blue); color: var(--blue); font-weight: 600; }
+.chat-peer-presence.typing { color: var(--blue); font-style: italic; }
+
 /* ওভারফ্লো সুরক্ষা — লম্বা নাম/URL/অভঙ্গুর শব্দে লেআউট ভাঙবে না */
 .post-author > span { min-width: 0; }
 .post-author-name { overflow-wrap: anywhere; }

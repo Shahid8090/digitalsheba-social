@@ -876,6 +876,7 @@
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
       search_no_results: "No messages match \"{q}\"",
+      typing: "typing…",
       admin_panel: "Admin Panel", dashboard: "Dashboard", users: "Users",
       reports: "Reports", posts_tab: "Posts", site_settings: "Site Settings",
       verify: "Verify", unverify: "Unverify", ban: "Ban", unban: "Unban",
@@ -978,6 +979,7 @@
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
       search_no_results: "\"{q}\" এর সাথে মেলে এমন কোনো বার্তা নেই",
+      typing: "টাইপ করছে…",
       admin_panel: "অ্যাডমিন প্যানেল", dashboard: "ড্যাশবোর্ড", users: "ব্যবহারকারীরা",
       reports: "রিপোর্ট", posts_tab: "পোস্টসমূহ", site_settings: "সাইট সেটিংস",
       verify: "যাচাই করুন", unverify: "যাচাই তুলুন", ban: "নিষিদ্ধ করুন", unban: "নিষেধাজ্ঞা তুলুন",
@@ -7355,6 +7357,89 @@
   });
 
   var lastChatIds = "";
+  // ---------------- মেসেজ রিঅ্যাকশন ----------------
+  // msgReactions[messageId] = { counts: {type: n}, total: n, myType: "love"|null }
+  var msgReactions = {};
+  function buildMsgReactions(rows) {
+    var map = {};
+    (rows || []).forEach(function (x) {
+      var e = map[x.message_id] || (map[x.message_id] = { counts: {}, total: 0, myType: null });
+      e.counts[x.type] = (e.counts[x.type] || 0) + 1;
+      e.total++;
+      if (state.me && x.user_id === state.me.id) e.myType = x.type;
+    });
+    return map;
+  }
+  function paintMsgReactions(m, holder) {
+    holder = holder || document.querySelector('[data-msg-reacts="' + m.id + '"]');
+    if (!holder) return;
+    holder.innerHTML = "";
+    var data = msgReactions[m.id];
+    if (!data || !data.total) return;
+    Object.keys(data.counts).forEach(function (type) {
+      var n = data.counts[type];
+      if (!n) return;
+      var chip = el("button", "msg-react-chip" + (data.myType === type ? " mine" : ""));
+      chip.type = "button";
+      chip.title = reactionMeta(type).label;
+      chip.setAttribute("aria-label", reactionMeta(type).label + " × " + n);
+      chip.innerHTML = reactionEmojiHtml(type, 14) + "<span>" + bn(n) + "</span>";
+      chip.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        setMessageReaction(m, data.myType === type ? null : type);
+      });
+      holder.appendChild(chip);
+    });
+  }
+  async function setMessageReaction(m, newType) {
+    var data = msgReactions[m.id] || (msgReactions[m.id] = { counts: {}, total: 0, myType: null });
+    var prevType = data.myType;
+    if (prevType === newType) return;
+    // আশাবাদী হালনাগাদ — চিপগুলো সাথে সাথে বদলায়
+    if (prevType) { data.counts[prevType]--; data.total--; }
+    if (newType) { data.counts[newType] = (data.counts[newType] || 0) + 1; data.total++; }
+    data.myType = newType;
+    paintMsgReactions(m);
+    try {
+      if (newType) {
+        var up = await sb.from("message_reactions").upsert(
+          { message_id: m.id, user_id: state.me.id, type: newType },
+          { onConflict: "message_id,user_id" }
+        );
+        if (up.error) throw up.error;
+      } else {
+        var d = await sb.from("message_reactions").delete()
+          .eq("message_id", m.id).eq("user_id", state.me.id);
+        if (d.error) throw d.error;
+      }
+    } catch (e) {
+      // ব্যর্থ হলে আগের অবস্থায় ফেরত
+      if (newType) { data.counts[newType]--; data.total--; }
+      if (prevType) { data.counts[prevType] = (data.counts[prevType] || 0) + 1; data.total++; }
+      data.myType = prevType;
+      paintMsgReactions(m);
+      toast(errMsg(e), "error");
+    }
+  }
+  // বাবলে লং-প্রেস (মোবাইল) = রিঅ্যাকশন পিকার; ডেস্কটপে ••• মেনুর React
+  function attachMsgLongPress(bubble, m) {
+    var timer = null;
+    function cancel() { if (timer) { clearTimeout(timer); timer = null; } }
+    bubble.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse") return;
+      cancel();
+      timer = setTimeout(function () {
+        timer = null;
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) { /* noop */ } }
+        openPicker(bubble, function (type) { setMessageReaction(m, type); });
+      }, 500);
+    });
+    bubble.addEventListener("pointerup", cancel);
+    bubble.addEventListener("pointercancel", cancel);
+    bubble.addEventListener("pointerleave", cancel);
+    bubble.addEventListener("pointermove", cancel);
+  }
+
   async function loadChatMessages(scrollAlways) {
     if (!state.chatPeer) return;
     var peer = state.chatPeer;
@@ -7365,7 +7450,18 @@
         .order("created_at", { ascending: true }).limit(300);
       if (r.error) throw r.error;
       var msgs = r.data || [];
-      var idsKey = msgs.map(function (m) { return m.id; }).join(",");
+      // এই চ্যাটের মেসেজগুলোর রিঅ্যাকশন এক কুয়েরিতে আনি
+      var reactRows = [];
+      if (msgs.length) {
+        try {
+          var rr = await sb.from("message_reactions").select("message_id,user_id,type")
+            .in("message_id", msgs.map(function (m) { return m.id; }));
+          if (!rr.error) reactRows = rr.data || [];
+        } catch (e) { /* রিঅ্যাকশন না এলে মেসেজ তবু দেখাবে */ }
+      }
+      msgReactions = buildMsgReactions(reactRows);
+      var idsKey = msgs.map(function (m) { return m.id; }).join(",") + "|" +
+        reactRows.map(function (x) { return x.message_id + ":" + x.user_id + ":" + x.type; }).sort().join(",");
       if (idsKey === lastChatIds && !scrollAlways) return; // বদল না হলে রি-রেন্ডার নয়
       if (state.chatPeer !== peer) return; // এর মধ্যে অন্য চ্যাট খুলে গেছে
       lastChatIds = idsKey;
@@ -7419,6 +7515,7 @@
           av.innerHTML = avatarHTML(peer);
           row.appendChild(av);
         }
+        var col = el("div", "msg-bubble-col");
         var bubble = el("div", "msg-bubble");
         var inner = "";
         if (m.image_url) {
@@ -7444,7 +7541,13 @@
         }
         var msgImg = bubble.querySelector(".msg-image");
         if (msgImg) msgImg.addEventListener("click", function () { openLightbox(m.image_url); });
-        row.appendChild(bubble);
+        col.appendChild(bubble);
+        var reacts = el("div", "msg-reactions");
+        reacts.setAttribute("data-msg-reacts", m.id);
+        col.appendChild(reacts);
+        paintMsgReactions(m, reacts);
+        attachMsgLongPress(bubble, m);
+        row.appendChild(col);
         // ... মেনু — Reply সবার মেসেজে, Delete শুধু নিজেরটায়
         var menu = el("span", "msg-menu");
         var menuBtn = el("button", "msg-menu-btn");
@@ -7459,6 +7562,13 @@
           setReplyTo(m);
         });
         menuList.appendChild(replyItem);
+        var reactItem = el("button");
+        reactItem.innerHTML = reactionEmojiHtml("love", 16) + " React";
+        reactItem.addEventListener("click", function () {
+          menuList.classList.add("hidden");
+          openPicker(bubble, function (type) { setMessageReaction(m, type); });
+        });
+        menuList.appendChild(reactItem);
         if (mineMsg) {
           var delItem = el("button", "danger");
           delItem.innerHTML = icon("trash", 16) + " Delete";
@@ -7511,6 +7621,15 @@
               }
               refreshBadges();
               if (state.page === "messages" && !state.chatPeer) loadConversations();
+            }
+          })
+        .on("postgres_changes",
+          { event: "*", schema: "public", table: "message_reactions" },
+          function () {
+            // কারও রিঅ্যাকশন বদলালে চ্যাটের চিপগুলো সাথে সাথে হালনাগাদ করি
+            if (state.chatPeer && state.page === "messages") {
+              lastChatIds = ""; // জোর করে রি-রেন্ডার (মেসেজের id বদলায়নি)
+              loadChatMessages(false);
             }
           })
         .subscribe();
@@ -7575,6 +7694,7 @@
     if (typingState.expireTimer) clearTimeout(typingState.expireTimer);
     typingState.expireTimer = setTimeout(hidePeerTyping, 3500);
     renderTypingRow();
+    paintChatPresence(state.chatPeer); // হেডারে "typing…" দেখাই
   }
   function hidePeerTyping() {
     typingState.peerTyping = false;
@@ -7582,6 +7702,7 @@
     var wrap = $("chatMessages");
     var ex = wrap && wrap.querySelector(".msg-typing-row");
     if (ex) ex.remove();
+    paintChatPresence(state.chatPeer); // হেডারে আগের উপস্থিতি লেখায় ফেরত
   }
   function renderTypingRow() {
     var wrap = $("chatMessages");
@@ -7641,10 +7762,18 @@
   function paintChatPresence(p) {
     var elm = $("chatPeerPresence");
     if (!elm) return;
-    var t = presenceText(p);
-    elm.textContent = t;
-    elm.classList.toggle("hidden", !t);
-    elm.classList.toggle("online", t === "Active now");
+    if (p && typingState.peerTyping && typingState.peerId === p.id) {
+      elm.textContent = t("typing");
+      elm.classList.remove("hidden");
+      elm.classList.remove("online");
+      elm.classList.add("typing");
+      return;
+    }
+    var txt = presenceText(p);
+    elm.textContent = txt;
+    elm.classList.toggle("hidden", !txt);
+    elm.classList.toggle("online", txt === "Active now");
+    elm.classList.remove("typing");
   }
   async function refreshChatPeerPresence() {
     var peer = state.chatPeer;

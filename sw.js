@@ -1,4 +1,4 @@
-/* DigitalSheba service worker — v7.6 Profile views.
+/* DigitalSheba service worker — v7.7 Message reactions + typing header.
  * Caches the app shell ONLY (same-origin static files). It NEVER touches
  * Supabase or any other cross-origin request: those pass straight through
  * to the network, so live data, auth and uploads are never served stale.
@@ -7,13 +7,13 @@
  * - Everything else: untouched (no respondWith).
  * Bump CACHE_VERSION together with the ?v= cache-buster in index.html.
  */
-var CACHE_VERSION = "v77";
+var CACHE_VERSION = "v78";
 var CACHE_NAME = "digitalsheba-shell-" + CACHE_VERSION;
 var SHELL = [
   "/",
   "index.html",
-  "styles.css?v=77",
-  "app.js?v=77",
+  "styles.css?v=78",
+  "app.js?v=78",
   "config.js",
   "favicon.svg",
   "manifest.json",
