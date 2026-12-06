@@ -629,6 +629,8 @@
       home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", watch: "Watch", groups: "Groups", messages: "Messages",
       notifications: "Notifications", menu: "Menu", create: "Create", search: "Search",
       dark_mode: "Dark mode", view_profile: "View profile",
+      install_app: "Install app", install_app_sub: "Add DigitalSheba to your home screen for quick access",
+      app_installed: "Installed", install_hint: "Use your browser menu → Add to Home screen",
       my_profile: "My profile", news_feed: "News Feed", saved_posts: "Saved posts",
       media_gallery: "Media gallery", memories: "Memories", activity_log: "Activity log",
       settings: "Settings", help_support: "Help and support", log_out: "Log out",
@@ -724,6 +726,8 @@
       home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", watch: "ওয়াচ", groups: "গ্রুপ", messages: "বার্তা",
       notifications: "বিজ্ঞপ্তি", menu: "মেনু", create: "তৈরি করুন", search: "খুঁজুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
+      install_app: "অ্যাপ ইনস্টল করুন", install_app_sub: "দ্রুত ব্যবহারের জন্য DigitalSheba হোম স্ক্রিনে যোগ করুন",
+      app_installed: "ইনস্টল করা আছে", install_hint: "ব্রাউজারের মেনু থেকে Add to Home screen বেছে নিন",
       my_profile: "আমার প্রোফাইল", news_feed: "নিউজ ফিড", saved_posts: "সংরক্ষিত পোস্ট",
       media_gallery: "মিডিয়া গ্যালারি", memories: "স্মৃতি", activity_log: "কার্যকলাপের লগ",
       settings: "সেটিংস", help_support: "সাহায্য ও সহায়তা", log_out: "লগ আউট",
@@ -841,10 +845,85 @@
     lang = code === "bn" ? "bn" : "en";
     try { localStorage.setItem("ds_lang", lang); } catch (e) { /* noop */ }
     applyLang();
+    if (typeof updateInstallUI === "function") updateInstallUI();
   }
   var langSelEl = $("langSelect");
   if (langSelEl) langSelEl.addEventListener("change", function () { setLang(this.value); });
   applyLang();
+
+  // ---------------- PWA (v7.4) — install prompt + service worker ----------------
+  // Service worker: registers only on http(s); jsdom / file:// have no
+  // navigator.serviceWorker, so boot is unaffected there.
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    window.addEventListener("load", function () {
+      try {
+        navigator.serviceWorker.register("sw.js").catch(function () { /* offline-first is best-effort */ });
+      } catch (e) { /* noop */ }
+    });
+  }
+  var deferredInstallPrompt = null;
+  var pwaInstalled = false; // set when the browser fires appinstalled (this session only)
+  function isStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    } catch (e) { /* noop */ }
+    return !!window.navigator.standalone;
+  }
+  // Settings row + feed banner always reflect the real state — never a dead button:
+  // installed → "Installed", prompt available → working Install button,
+  // otherwise (iOS Safari, desktop Firefox, …) → honest browser-menu hint.
+  function updateInstallUI() {
+    var btn = $("installAppBtn"), stateEl = $("installAppState"), banner = $("installBanner");
+    if (!btn || !stateEl || !banner) return;
+    if (isStandalone() || pwaInstalled) {
+      btn.classList.add("hidden");
+      stateEl.textContent = t("app_installed");
+      banner.classList.add("hidden");
+      return;
+    }
+    if (deferredInstallPrompt) {
+      btn.classList.remove("hidden");
+      stateEl.textContent = t("install_app_sub");
+      var dismissed = false;
+      try { dismissed = !!localStorage.getItem("ds_install_dismissed"); } catch (e) { /* noop */ }
+      banner.classList.toggle("hidden", dismissed);
+      return;
+    }
+    btn.classList.add("hidden");
+    stateEl.textContent = t("install_hint");
+    banner.classList.add("hidden");
+  }
+  function onBeforeInstallPrompt(ev) {
+    ev.preventDefault();
+    deferredInstallPrompt = ev;
+    updateInstallUI();
+  }
+  window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+  window.addEventListener("appinstalled", function () {
+    deferredInstallPrompt = null;
+    pwaInstalled = true;
+    try { localStorage.removeItem("ds_install_dismissed"); } catch (e) { /* noop */ }
+    updateInstallUI();
+  });
+  async function promptInstall() {
+    if (!deferredInstallPrompt) return;
+    var ev = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    updateInstallUI(); // hide the buttons while the native prompt is up
+    try {
+      ev.prompt();
+      var choice = await ev.userChoice;
+      if (choice && choice.outcome === "accepted") toast(t("app_installed"));
+      else updateInstallUI(); // declined: fall back to the browser-menu hint
+    } catch (e) { updateInstallUI(); }
+  }
+  $("installAppBtn").addEventListener("click", promptInstall);
+  $("installBannerBtn").addEventListener("click", promptInstall);
+  $("installBannerClose").addEventListener("click", function () {
+    try { localStorage.setItem("ds_install_dismissed", "1"); } catch (e) { /* noop */ }
+    $("installBanner").classList.add("hidden");
+  });
+  updateInstallUI();
 
   // ---------------- অথ ----------------
   var tabLogin = $("tabLogin"), tabSignup = $("tabSignup");

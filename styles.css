@@ -1588,3 +1588,18 @@ body.reels-open .topbar { display: none; }
   margin-left: auto; flex: none; display: inline-flex; align-items: center;
   background: none; border: none; color: #fff; padding: 4px;
 }
+
+/* ---------- v7.4: PWA install banner (ফিডের উপরে) ---------- */
+.install-banner {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 10px 12px; margin-bottom: 12px; font-size: 15px;
+}
+.install-banner-ico { flex: none; color: var(--blue); display: inline-flex; }
+.install-banner-text { flex: 1; min-width: 0; }
+.install-banner-btn { flex: none; padding: 6px 14px; font-size: 14px; }
+.install-banner-close {
+  flex: none; display: inline-flex; align-items: center;
+  background: none; border: none; color: var(--text-2); padding: 4px; cursor: pointer;
+}
