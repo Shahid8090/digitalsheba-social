@@ -649,6 +649,7 @@
       remove_member: "Remove", removed_from_group: "Removed {name} from the group",
       friends_of_friends: "Friends of friends", new_people: "New people",
       feed_sort_newest: "Newest", feed_sort_top: "Top posts",
+      chat_filter_all: "All", chat_filter_unread: "Unread",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -703,6 +704,7 @@
       friends_of_friends: "বন্ধুদের বন্ধুরা", new_people: "নতুন মানুষ",
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
       feed_sort_newest: "সর্বশেষ", feed_sort_top: "জনপ্রিয় পোস্ট",
+      chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
     },
   };
   var lang = "en";
@@ -5467,6 +5469,9 @@
   // কারণ পেজ খুললেই সব পড়া হিসেবে চিহ্নিত হয়ে যায়
   var notifFilter = "all";
   var notifCache = [];
+  // চ্যাট ফিল্টার (All / Unread) — লোড-সময়ের স্ন্যাপশট থেকে ফিল্টার করি
+  var convFilter = "all";
+  var convCache = [];
   async function loadNotifications() {
     var list = $("notifList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -5613,28 +5618,61 @@
         var pr = await sb.from("profiles").select("*").in("id", peerIds);
         (pr.data || []).forEach(function (p) { profiles[p.id] = p; });
       }
-      list.innerHTML = "";
-      var shownConvs = 0;
-      peerIds.forEach(function (pid) {
-        if (isBlockedEither(pid)) return; // ব্লক করা/ব্লককারী চ্যাট লুকানো
-        var c = byPeer[pid];
-        var p = profiles[pid] || { name: "User", username: "" };
-        var row = el("button", "conv-row" + (state.chatPeer && state.chatPeer.id === pid ? " active" : ""));
-        row.innerHTML = avatarWithDot(p) +
-          '<span class="conv-info"><span class="conv-name">' + nameHtml(p) + "</span><br>" +
-          '<span class="conv-last' + (c.unread ? " unread" : "") + '">' +
-          (c.last.sender_id === state.me.id ? "You: " : "") + lastPreviewHtml(c.last) + "</span></span>" +
-          (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
-        row.addEventListener("click", function () { openChatWith(p); });
-        list.appendChild(row);
-        shownConvs++;
-      });
-      $("convEmpty").classList.toggle("hidden", shownConvs > 0);
+      // স্ন্যাপশট ক্যাশে রাখি — ফিল্টার ট্যাব বদলালে নতুন ফেচ ছাড়াই আঁকা যায়
+      convCache = peerIds
+        .filter(function (pid) { return !isBlockedEither(pid); }) // ব্লক করা/ব্লককারী চ্যাট লুকানো
+        .map(function (pid) {
+          return { peerId: pid, last: byPeer[pid].last, unread: byPeer[pid].unread,
+                   profile: profiles[pid] || { id: pid, name: "User", username: "" } };
+        });
+      renderConversations();
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load chats: " + errMsg(e), "error");
     }
   }
+  // ফিল্টার অনুযায়ী কথোপকথন তালিকা আঁকি
+  function renderConversations() {
+    var list = $("convList");
+    list.innerHTML = "";
+    var shown = convFilter === "unread"
+      ? convCache.filter(function (c) { return c.unread > 0; })
+      : convCache;
+    shown.forEach(function (c) {
+      var pid = c.peerId;
+      var p = c.profile;
+      var row = el("button", "conv-row" + (state.chatPeer && state.chatPeer.id === pid ? " active" : ""));
+      row.innerHTML = avatarWithDot(p) +
+        '<span class="conv-info"><span class="conv-name">' + nameHtml(p) + "</span><br>" +
+        '<span class="conv-last' + (c.unread ? " unread" : "") + '">' +
+        (c.last.sender_id === state.me.id ? "You: " : "") + lastPreviewHtml(c.last) + "</span></span>" +
+        (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
+      row.addEventListener("click", function () { openChatWith(p); });
+      list.appendChild(row);
+    });
+    var empty = $("convEmpty");
+    empty.classList.toggle("hidden", shown.length > 0);
+    if (!shown.length) {
+      var h = empty.querySelector("h3"), pp = empty.querySelector("p");
+      if (convFilter === "unread") {
+        if (h) h.textContent = "No unread chats";
+        if (pp) pp.textContent = "You're all caught up — new messages will appear here.";
+      } else {
+        if (h) h.textContent = "No chats yet";
+        if (pp) pp.textContent = "Go to someone's profile and tap \"Message\" to start a chat here.";
+      }
+    }
+  }
+  // ফিল্টার ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে তালিকা আবার আঁকি
+  document.querySelectorAll("#convTabs [data-ctab]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      convFilter = b.getAttribute("data-ctab");
+      document.querySelectorAll("#convTabs .tab-btn").forEach(function (x) {
+        x.classList.toggle("active", x === b);
+      });
+      renderConversations();
+    });
+  });
 
   // কলের রেকর্ড (call_info: '<kind>:<outcome>') থেকে পাঠযোগ্য লেবেল
   function callInfoLabel(callInfo) {
