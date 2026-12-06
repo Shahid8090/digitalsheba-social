@@ -191,6 +191,23 @@ async function main() {
   } catch (e) { errors.push("about probe: " + e.message); }
   results.push({ tag: "feature probes (profile about)", errors: errors.length });
 
+  // ---- profile Viewers tab probe (batch-2 item 4) ----
+  try {
+    window.location.hash = "#profile/" + FAKE_USER.id;
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    const vTab = window.document.querySelector('#profTabs [data-ptab-view="viewers"]');
+    if (!vTab) throw new Error("viewers tab button missing");
+    if (vTab.classList.contains("hidden")) throw new Error("viewers tab hidden on own profile");
+    vTab.click(); await sleep(400);
+    if (window.document.getElementById("profViewViewers").classList.contains("hidden")) throw new Error("viewers view did not open");
+    const vEmpty = window.document.getElementById("profileViewersEmpty");
+    if (vEmpty.classList.contains("hidden")) throw new Error("viewers empty state should show with no stub rows");
+    const vSum = window.document.getElementById("viewersSummary").textContent;
+    if (vSum.indexOf("0 views") === -1) throw new Error("viewers summary wrong with no stub rows: " + vSum);
+  } catch (e) { errors.push("viewers probe: " + e.message); }
+  results.push({ tag: "feature probes (profile viewers)", errors: errors.length });
+
   // ---- report ----
   console.log("=== SMOKE TEST ===");
   console.log("boot appView visible:", results[0].appVisible);

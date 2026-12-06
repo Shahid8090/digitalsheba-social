@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=76">
+<link rel="stylesheet" href="styles.css?v=77">
 </head>
 <body>
 
@@ -351,6 +351,7 @@ try {
             <button class="ptab" data-ptab-view="photos" type="button">Photos</button>
             <button class="ptab" data-ptab-view="friends" type="button">Friends</button>
             <button class="ptab" data-ptab-view="about" type="button">About</button>
+            <button class="ptab hidden" data-ptab-view="viewers" type="button" id="profViewersTab">Viewers</button>
           </div>
         </div>
 
@@ -413,6 +414,17 @@ try {
               <h3>No details added yet</h3>
               <p>Intro details will appear here.</p>
             </div>
+          </div>
+        </div>
+        <!-- Viewers ভিউ — শুধু নিজের প্রোফাইলে (দর্শকদের তালিকা) -->
+        <div id="profViewViewers" class="hidden">
+          <h3 class="section-title">Profile viewers</h3>
+          <p class="strip-count" id="viewersSummary"></p>
+          <div id="profileViewers"></div>
+          <div id="profileViewersEmpty" class="empty-state hidden">
+            <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 12S6.2 6 12 6s9.2 6 9.2 6-3.4 6-9.2 6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/></svg></div>
+            <h3>No profile views yet</h3>
+            <p>When someone visits your profile, they'll appear here.</p>
           </div>
         </div>
       </section>
@@ -1549,6 +1561,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=76"></script>
+<script src="app.js?v=77"></script>
 </body>
 </html>

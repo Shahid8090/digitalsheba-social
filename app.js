@@ -870,6 +870,8 @@
       hashtag_posts: "{n} posts",
       hashtag_empty_h: "No posts yet",
       hashtag_empty_p: "Be the first to post with this hashtag.",
+      viewers_tab: "Viewers",
+      viewers_summary: "{v} views · {p} people",
       chat_filter_all: "All", chat_filter_unread: "Unread",
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
@@ -970,6 +972,8 @@
       hashtag_posts: "{n}টি পোস্ট",
       hashtag_empty_h: "এখনো কোনো পোস্ট নেই",
       hashtag_empty_p: "এই হ্যাশট্যাগ দিয়ে প্রথম পোস্ট করুন।",
+      viewers_tab: "দর্শক",
+      viewers_summary: "{v}টি ভিউ · {p} জন",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
@@ -6143,6 +6147,9 @@
       $("editProfileBtn").classList.toggle("hidden", !mine);
       $("profCoverCam").classList.toggle("hidden", !mine);
       $("profAvatarCam").classList.toggle("hidden", !mine);
+      // Viewers ট্যাব শুধু নিজের প্রোফাইলে; অন্যের প্রোফাইল দেখলে ভিউ লিখি
+      $("profViewersTab").classList.toggle("hidden", !mine);
+      if (!mine) logProfileView(p.id);
       renderProfileActions(p);
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       state.profileTab = "posts";
@@ -6173,6 +6180,8 @@
     $("profViewPhotos").classList.toggle("hidden", tab !== "photos");
     $("profViewFriends").classList.toggle("hidden", tab !== "friends");
     $("profViewAbout").classList.toggle("hidden", tab !== "about");
+    $("profViewViewers").classList.toggle("hidden", tab !== "viewers");
+    if (tab === "viewers") loadProfileViewers();
   }
   document.querySelectorAll("#profTabs .ptab").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -6322,7 +6331,75 @@
       $("profPostCount").textContent = bn(posts.count || 0);
       $("profFollowerCount").textContent = bn(followers.count || 0);
       $("profFollowingCount").textContent = bn(following.count || 0);
+      // নিজের প্রোফাইলে Viewers ট্যাবে মোট ভিউয়ের সংখ্যা দেখাই
+      if (state.me && userId === state.me.id) {
+        var views = await sb.from("profile_views").select("viewer_id", { count: "exact", head: true }).eq("profile_id", userId);
+        var n = views.count || 0;
+        $("profViewersTab").textContent = t("viewers_tab") + (n ? " (" + bn(n) + ")" : "");
+      }
     } catch (e) { /* গণনা ব্যর্থ হলে নীরব */ }
+  }
+
+  // অন্যের প্রোফাইল দেখলে ভিউ লিখি — fire-and-forget, দিনে একবারই
+  // (view_day ইউনিক; একই দিনে আবার দেখলে শুধু viewed_at তাজা হয়)
+  async function logProfileView(profileId) {
+    try {
+      if (!state.me || !profileId || profileId === state.me.id) return;
+      if (state.blockedMe.has(profileId) || state.blockedByMe.has(profileId)) return;
+      var now = new Date();
+      await sb.from("profile_views").upsert({
+        viewer_id: state.me.id,
+        profile_id: profileId,
+        view_day: now.toISOString().slice(0, 10),
+        viewed_at: now.toISOString()
+      }, { onConflict: "viewer_id,profile_id,view_day" });
+    } catch (e) { /* ভিউ লেখা ঐচ্ছিক — প্রোফাইল লোড আটকায় না */ }
+  }
+
+  // নিজের প্রোফাইলের দর্শক — শুধু মালিক দেখে (RLS-ও একই নিয়মে বাঁধা)
+  async function loadProfileViewers() {
+    var list = $("profileViewers");
+    var empty = $("profileViewersEmpty");
+    var summary = $("viewersSummary");
+    if (!state.me || state.profileId !== state.me.id) {
+      list.innerHTML = "";
+      summary.textContent = "";
+      empty.classList.remove("hidden");
+      return;
+    }
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    empty.classList.add("hidden");
+    try {
+      var r = await sb.from("profile_views").select("viewer_id, viewed_at")
+        .eq("profile_id", state.me.id).order("viewed_at", { ascending: false }).limit(200);
+      var rows = r.data || [];
+      // একই দর্শকের একাধিক দিনের ভিউ থাকলে সর্বশেষটাই রাখি
+      var latest = {}, order = [];
+      rows.forEach(function (v) {
+        if (!latest[v.viewer_id]) { latest[v.viewer_id] = v; order.push(v.viewer_id); }
+      });
+      var visible = order.filter(function (id) { return !isBlockedEither(id); });
+      var profiles = await fetchProfilesByIds(visible);
+      summary.textContent = t("viewers_summary").replace("{v}", bn(rows.length)).replace("{p}", bn(visible.length));
+      list.innerHTML = "";
+      visible.forEach(function (id) {
+        var p = profiles[id];
+        if (!p) return;
+        var row = el("div", "person-row");
+        var av = el("span"); av.innerHTML = avatarWithDot(p);
+        row.appendChild(av);
+        var info = el("button", "person-info");
+        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+          '<div class="p-user">' + icon("eye", 14) + " " + esc(timeAgo(latest[id].viewed_at)) + "</div>";
+        info.addEventListener("click", function () { navTo("profile", p.id); });
+        row.appendChild(info);
+        list.appendChild(row);
+      });
+      empty.classList.toggle("hidden", list.children.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      empty.classList.remove("hidden");
+    }
   }
   // কোনো প্রোফাইলের বন্ধুদের id — accepted অনুরোধ + পারস্পরিক ফলো
   // (অন্যের প্রোফাইলে RLS-এর কারণে দর্শকের কাছে দৃশ্যমান অংশটুকুই পাওয়া যায়)
