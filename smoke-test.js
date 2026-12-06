@@ -119,7 +119,7 @@ async function main() {
   // ---- visit every page via hash routing ----
   const routes = ["feed", "post/p1", "profile/" + FAKE_USER.id, "people", "people/requests", "people/friends", "people/suggest",
     "notifications", "messages", "settings", "menu", "saved", "memories", "help",
-    "legal/terms", "legal/privacy", "legal/standards", "activity", "blocks", "account", "security", "gallery", "reels", "watch", "composer", "hashtag/Dhaka", "explore", "events", "event/e1"];
+    "legal/terms", "legal/privacy", "legal/standards", "activity", "blocks", "account", "security", "gallery", "reels", "watch", "composer", "hashtag/Dhaka", "explore", "events", "event/e1", "pages", "page/p1"];
   for (const r of routes) {
     const before = errors.length;
     window.location.hash = "#" + r;
@@ -264,6 +264,33 @@ async function main() {
     if (!window.document.getElementById("newGroupModal").classList.contains("hidden")) throw new Error("new group modal did not close on cancel");
   } catch (e) { errors.push("group chat probe: " + e.message); }
   results.push({ tag: "feature probes (group chat)", errors: errors.length });
+
+  // ---- Pages probe (batch-2 item 11) — stub returns no pages ----
+  try {
+    window.location.hash = "#pages";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-pages").classList.contains("hidden")) throw new Error("pages page did not open");
+    const myEmpty = window.document.getElementById("myPagesEmpty");
+    if (myEmpty.classList.contains("hidden")) throw new Error("my pages empty state should show with no stub pages");
+    const allEmpty = window.document.getElementById("allPagesEmpty");
+    if (allEmpty.classList.contains("hidden")) throw new Error("discover empty state should show with no stub pages");
+    const pgBtn = window.document.querySelector('[data-nav="pages"]');
+    if (!pgBtn) throw new Error("pages nav button missing");
+    const createBtn = window.document.getElementById("createPageBtn");
+    if (!createBtn) throw new Error("create page button missing");
+    createBtn.click(); await sleep(150);
+    if (window.document.getElementById("pageCreateForm").classList.contains("hidden")) throw new Error("page create form did not open");
+    window.document.getElementById("pageCreateCancel").click(); await sleep(150);
+    if (!window.document.getElementById("pageCreateForm").classList.contains("hidden")) throw new Error("page create form did not close on cancel");
+    // single page route with no stub page: the not-found path must toast and
+    // send the user back to the pages list (no crash, no stuck page)
+    window.location.hash = "#page/p1";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (window.document.getElementById("page-pages").classList.contains("hidden")) throw new Error("missing page should fall back to the pages list");
+  } catch (e) { errors.push("pages probe: " + e.message); }
+  results.push({ tag: "feature probes (pages)", errors: errors.length });
 
   // ---- Push notifications probe (batch-2 item 9) — jsdom has no PushManager,
   // so the row must honestly report "Not supported" with the button hidden ----

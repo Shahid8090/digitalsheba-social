@@ -756,6 +756,8 @@
     page: "feed",
     profileId: null,     // যে প্রোফাইল দেখা হচ্ছে
     following: new Set(),// যাদের ফলো করি
+    myPageIds: new Set(),   // ফলো করা পেজের id (ফিডে তাদের পোস্ট আসে)
+    myPageAdminIds: new Set(), // আমি অ্যাডমিন এমন পেজের id (পেজে পোস্ট/মডারেশন)
     friends: new Set(),  // বন্ধুদের id (accepted অনুরোধ অথবা পারস্পরিক ফলো)
     friendReqIn: {},     // আসা pending অনুরোধ: sender_id -> row
     friendReqOut: {},    // পাঠানো pending অনুরোধ: receiver_id -> row
@@ -867,6 +869,24 @@
       share_to_group: "Share to a group", search_groups: "Search groups…",
       no_groups: "You're not a member of any group yet", browse_groups: "Browse groups",
       shared_to_group: "Shared to {name}", view_group: "View group",
+      pages: "Pages", create_page: "Create page", page_name: "Page name",
+      page_category: "Category", page_about: "About this page",
+      page_avatar: "Profile photo (optional)", page_cover: "Cover photo (optional)",
+      your_pages: "Your pages", pages_you_follow: "Pages you follow",
+      discover_pages: "Discover pages", no_pages_yet: "No pages yet",
+      no_pages_followed: "You're not following any page yet",
+      page_name_required: "Give your page a name",
+      page_created: "Page created", page_updated: "Page updated",
+      page_deleted: "Page deleted", page_not_found: "Page not found",
+      page_followed: "Followed", page_unfollowed: "Unfollowed",
+      page_admins: "Page admins", add_admin: "Make admin", remove_admin: "Remove admin",
+      admin_added: "Admin added", admin_removed: "Admin removed",
+      no_followers_to_add: "No followers to make admin yet",
+      edit_page: "Edit page", delete_page: "Delete page", open_page: "Open page",
+      delete_page_confirm: "Delete the page \"{name}\"? Its posts, followers and admins will also be removed. This can't be undone.",
+      page_no_posts: "No posts on this page yet",
+      page_no_photos: "No photos on this page yet",
+      total_pages: "Total pages",
       birthdays: "Birthdays", today: "Today", tomorrow: "Tomorrow",
       turns: "Turns {n}", in_days: "in {n} days", wish: "Wish",
       add_members: "Add members", search_friends: "Search friends…",
@@ -1023,6 +1043,24 @@
       share_to_group: "গ্রুপে শেয়ার করুন", search_groups: "গ্রুপ খুঁজুন…",
       no_groups: "আপনি এখনো কোনো গ্রুপের সদস্য নন", browse_groups: "গ্রুপ দেখুন",
       shared_to_group: "{name} গ্রুপে শেয়ার হয়েছে", view_group: "গ্রুপ দেখুন",
+      pages: "পেজ", create_page: "পেজ তৈরি করুন", page_name: "পেজের নাম",
+      page_category: "বিভাগ", page_about: "এই পেজ সম্পর্কে",
+      page_avatar: "প্রোফাইল ছবি (ঐচ্ছিক)", page_cover: "কভার ছবি (ঐচ্ছিক)",
+      your_pages: "আপনার পেজ", pages_you_follow: "আপনি ফলো করেন এমন পেজ",
+      discover_pages: "পেজ খুঁজুন", no_pages_yet: "এখনো কোনো পেজ নেই",
+      no_pages_followed: "আপনি এখনো কোনো পেজ ফলো করেন না",
+      page_name_required: "পেজের একটি নাম দিন",
+      page_created: "পেজ তৈরি হয়েছে", page_updated: "পেজ হালনাগাদ হয়েছে",
+      page_deleted: "পেজ মোছা হয়েছে", page_not_found: "পেজ পাওয়া যায়নি",
+      page_followed: "ফলো করা হয়েছে", page_unfollowed: "আনফলো করা হয়েছে",
+      page_admins: "পেজ অ্যাডমিন", add_admin: "অ্যাডমিন করুন", remove_admin: "অ্যাডমিন সরান",
+      admin_added: "অ্যাডমিন যোগ হয়েছে", admin_removed: "অ্যাডমিন সরানো হয়েছে",
+      no_followers_to_add: "অ্যাডমিন করার মতো কোনো ফলোয়ার এখনো নেই",
+      edit_page: "পেজ সম্পাদনা", delete_page: "পেজ মুছুন", open_page: "পেজ খুলুন",
+      delete_page_confirm: "\"{name}\" পেজটি মুছে ফেলবেন? এর পোস্ট, ফলোয়ার ও অ্যাডমিনরাও মুছে যাবে। এটি আর ফেরানো যাবে না।",
+      page_no_posts: "এই পেজে এখনো কোনো পোস্ট নেই",
+      page_no_photos: "এই পেজে এখনো কোনো ছবি নেই",
+      total_pages: "মোট পেজ",
       birthdays: "জন্মদিন", today: "আজ", tomorrow: "আগামীকাল",
       turns: "{n} বছর পূর্ণ হবে", in_days: "{n} দিন পর", wish: "শুভেচ্ছা",
       add_members: "সদস্য যোগ করুন", search_friends: "বন্ধু খুঁজুন…",
@@ -1862,6 +1900,7 @@
     paintMe();
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
+    await refreshMyPages();
     await refreshFriends();
     await loadBlockSets();
     await refreshSaved();
@@ -2020,7 +2059,7 @@
     document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-atab") === tab);
     });
-    ["dashboard", "users", "reports", "posts", "stories", "groups", "messages", "settings"].forEach(function (name) {
+    ["dashboard", "users", "reports", "posts", "stories", "groups", "pages", "messages", "settings"].forEach(function (name) {
       $("adminView" + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle("hidden", name !== tab);
     });
     if (tab === "dashboard") loadAdminDashboard();
@@ -2029,6 +2068,7 @@
     else if (tab === "posts") loadAdminPosts();
     else if (tab === "stories") loadAdminStories();
     else if (tab === "groups") loadAdminGroups();
+    else if (tab === "pages") loadAdminPages();
     else if (tab === "messages") loadAdminMessages();
     else if (tab === "settings") fillAdminSettings();
   }
@@ -2057,13 +2097,14 @@
       var counts = await Promise.all([
         adminCount("profiles"), adminCount("posts"), adminCount("comments"),
         adminCount("groups"), adminCount("stories"), adminCount("reports"),
-        adminCount("reports", "open"), adminCount("messages"),
+        adminCount("reports", "open"), adminCount("messages"), adminCount("pages"),
       ]);
       var cards = [
         [t("total_users"), counts[0]], [t("total_posts"), counts[1]],
         [t("total_comments"), counts[2]], [t("total_groups"), counts[3]],
         [t("total_stories"), counts[4]], [t("total_reports"), counts[5]],
         [t("open_reports"), counts[6]], [t("total_messages"), counts[7]],
+        [t("total_pages"), counts[8]],
       ];
       grid.innerHTML = "";
       cards.forEach(function (c) {
@@ -2550,6 +2591,71 @@
     }
   }
 
+  // ---- পেজ: তালিকা + যেকোনো পেজ মোছা (FK-নিরাপদ) ----
+  async function loadAdminPages() {
+    var list = $("adminPageList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("pages").select("id, name, category, about, avatar_url, created_by, created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var pages = r.data || [];
+      var counts = await pageFollowerCounts(pages.map(function (pg) { return pg.id; }));
+      var creators = await fetchProfilesByIds(pages.map(function (pg) { return pg.created_by; }));
+      list.innerHTML = "";
+      pages.forEach(function (pg) {
+        var row = el("div", "person-row");
+        var av = el("span");
+        av.innerHTML = pg.avatar_url
+          ? '<img class="avatar-img" src="' + esc(pg.avatar_url) + '" alt="">'
+          : '<span class="group-row-ico">' + icon("flag", 22) + "</span>";
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        var n = counts[pg.id] || 0;
+        var creator = creators[pg.created_by];
+        info.innerHTML = '<div class="p-name">' + esc(pg.name) + '</div><div class="p-user">' +
+          esc(pg.category || "Page") + " · " + bn(n) + (n === 1 ? " follower" : " followers") +
+          (creator ? " · by " + esc(creator.name) : "") + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions wrap");
+        var openBtn = el("button", "btn btn-light", t("open_page"));
+        openBtn.type = "button";
+        openBtn.addEventListener("click", function () { navTo("page", pg.id); });
+        acts.appendChild(openBtn);
+        var delBtn = el("button", "btn btn-danger", t("delete_page"));
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          if (!confirm(t("delete_page_confirm").replace("{name}", pg.name || ""))) return;
+          delBtn.disabled = true;
+          try {
+            // FK-নিরাপদ ক্রম: আগে পেজের পোস্ট, তারপর ফলোয়ার/অ্যাডমিন, শেষে পেজ নিজে
+            var dp = await sb.from("posts").delete().eq("page_id", pg.id);
+            if (dp.error) throw dp.error;
+            var df = await sb.from("page_followers").delete().eq("page_id", pg.id);
+            if (df.error) throw df.error;
+            var da = await sb.from("page_admins").delete().eq("page_id", pg.id);
+            if (da.error) throw da.error;
+            var dg = await sb.from("pages").delete().eq("id", pg.id);
+            if (dg.error) throw dg.error;
+            toast(t("page_deleted"), "success");
+            row.remove();
+            $("adminPageEmpty").classList.toggle("hidden", $("adminPageList").children.length > 0);
+          } catch (e) {
+            toast(errMsg(e), "error");
+            delBtn.disabled = false;
+          }
+        });
+        acts.appendChild(delBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("adminPageEmpty").classList.toggle("hidden", pages.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load pages: " + errMsg(e), "error");
+    }
+  }
+
   // ---- স্টোরি: শেষ ২৪ ঘণ্টার সক্রিয় স্টোরি মডারেশন ----
   async function loadAdminStories() {
     var list = $("adminStoryList");
@@ -2799,7 +2905,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -2868,6 +2974,8 @@
     else if (page === "explore") loadExplore();
     else if (page === "events") loadEvents();
     else if (page === "event") loadEvent(param);
+    else if (page === "pages") loadPages();
+    else if (page === "page") loadPage(param);
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -2893,6 +3001,7 @@
     }
     if (page === "group") return param ? "group/" + param : "groups";
     if (page === "event") return param ? "event/" + param : "events";
+    if (page === "page") return param ? "page/" + param : "pages";
     if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
     if (page === "people") {
@@ -3037,6 +3146,21 @@
     state.following = new Set((r.data || []).map(function (x) { return x.following_id; }));
   }
   function isFollowing(id) { return state.following.has(id); }
+
+  // ফলো করা পেজ + আমি অ্যাডমিন এমন পেজ — বুটে একবার, ফলো/অ্যাডমিন
+  // বদলের পর আবার (ফিড ও পোস্ট-কার্ডের অনুমতি এর ওপর নির্ভর করে)
+  async function refreshMyPages() {
+    try {
+      var f = await sb.from("page_followers").select("page_id").eq("user_id", state.me.id);
+      state.myPageIds = new Set((f.data || []).map(function (x) { return x.page_id; }));
+    } catch (e) { state.myPageIds = new Set(); }
+    try {
+      var a = await sb.from("page_admins").select("page_id").eq("user_id", state.me.id);
+      state.myPageAdminIds = new Set((a.data || []).map(function (x) { return x.page_id; }));
+    } catch (e) { state.myPageAdminIds = new Set(); }
+  }
+  function isPageAdmin(pageId) { return !!pageId && state.myPageAdminIds.has(pageId); }
+  function isPageFollower(pageId) { return !!pageId && state.myPageIds.has(pageId); }
 
   async function notify(recipientId, type, postId, detail) {
     if (!recipientId || recipientId === state.me.id) return;
@@ -3481,7 +3605,7 @@
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
     "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
-    "tagged, location, feeling, bg_color, is_poll, group_id, " +
+    "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
     "likes ( user_id, type ), comments ( id )";
@@ -3511,6 +3635,8 @@
       is_poll: !!p.is_poll,
       group_id: p.group_id || null,
       group: null,
+      page_id: p.page_id || null,
+      page: null,
       pollOptions: (p.poll_options || []).slice().sort(function (a, b) { return (a.position || 0) - (b.position || 0); })
         .map(function (o) { return { id: o.id, text: o.option_text || "" }; }),
       pollVotes: (p.poll_votes || []).map(function (v) { return { user_id: v.user_id, option_id: v.option_id }; }),
@@ -3590,6 +3716,19 @@
         posts.forEach(function (p) { if (p.group_id) p.group = gmap[p.group_id] || null; });
       } catch (e) { /* গ্রুপের নাম না পেলে চিপ ছাড়াই চলবে */ }
     }
+    // পেজের পোস্ট হলে পেজ জুড়ে দিই (পোস্ট-কার্ডে পেজই লেখক হিসেবে দেখায়)
+    var pageIds = [];
+    posts.forEach(function (p) {
+      if (p.page_id && pageIds.indexOf(p.page_id) === -1) pageIds.push(p.page_id);
+    });
+    if (pageIds.length) {
+      try {
+        var pr2 = await sb.from("pages").select("id, name, category, avatar_url").in("id", pageIds);
+        var pmap = {};
+        (pr2.data || []).forEach(function (pg) { pmap[pg.id] = pg; });
+        posts.forEach(function (p) { if (p.page_id) p.page = pmap[p.page_id] || null; });
+      } catch (e) { /* পেজ না পেলে লেখকের প্রোফাইল দিয়েই চলবে */ }
+    }
     return posts;
   }
 
@@ -3648,6 +3787,23 @@
     try {
       var ids = [state.me.id].concat(Array.from(state.following));
       var posts = (await fetchPosts(ids, 50)).filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+      // ফলো করা পেজের পোস্টও ফিডে আসে (পেজের অ্যাডমিন আমার ফলো-তালিকায়
+      // না থাকলেও) — page_id দিয়ে আলাদা কুয়েরি, তারপর মিশিয়ে সাজাই
+      if (state.myPageIds.size) {
+        try {
+          var pr = await sb.from("posts").select(POST_SELECT)
+            .in("page_id", Array.from(state.myPageIds))
+            .order("created_at", { ascending: false }).limit(50);
+          if (!pr.error) {
+            var pagePosts = (await enrichPosts((pr.data || []).map(normalizePost)))
+              .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+            var seen = {};
+            posts.forEach(function (p) { seen[p.id] = true; });
+            pagePosts.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; posts.push(p); } });
+            posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+          }
+        } catch (e) { /* পেজের পোস্ট না পেলেও ফিড চলবে */ }
+      }
       if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
       if (posts.length === 0) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
@@ -4297,6 +4453,7 @@
   function postSubHtml(p) {
     var html = esc(timeAgo(p.created_at)) + " · " + icon(audienceIconName(p.visibility), 12);
     if (p.is_edited) html += ' · <span class="edited-mark">Edited</span>';
+    if (p.page) html += " · Page";
     if (p.group) html += ' · <span class="group-link" data-group-link="' + p.group.id + '">' + esc(p.group.name) + "</span>";
     return html;
   }
@@ -4487,14 +4644,22 @@
     card.setAttribute("data-post-id", p.id);
     card._post = p;
     var mine = p.user_id === state.me.id;
-    var author = p.author || { name: "User", username: "", avatar_url: null };
+    // পেজের পোস্ট: লেখক হিসেবে পেজই দেখায় (প্রোফাইল নয়) — FB-ধাঁচে
+    var isPagePost = !!p.page;
+    var canDeletePagePost = !!(p.page_id && state.myPageAdminIds && state.myPageAdminIds.has(p.page_id));
+    var author = isPagePost
+      ? { name: p.page.name, username: p.page.category || "", avatar_url: p.page.avatar_url || null, verified: false }
+      : (p.author || { name: "User", username: "", avatar_url: null });
 
     var head = el("div", "post-head");
     var authorBtn = el("button", "post-author");
     authorBtn.innerHTML = avatarHTML(author) +
       '<span><span class="post-author-name">' + nameHtml(author) + postHeadlineSuffixHtml(p) + "</span><br>" +
       '<span class="post-sub" data-post-sub>' + postSubHtml(p) + "</span></span>";
-    authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    authorBtn.addEventListener("click", function () {
+      if (isPagePost) navTo("page", p.page.id);
+      else navTo("profile", p.user_id);
+    });
     // গ্রুপের নামে আলাদা ক্লিক — গ্রুপের পেজে যায়
     authorBtn.querySelectorAll("[data-group-link]").forEach(function (gl) {
       gl.addEventListener("click", function (ev) {
@@ -4560,7 +4725,7 @@
       reportItem.addEventListener("click", function () { menuList.classList.add("hidden"); openReport(p); });
       menuList.appendChild(reportItem);
     }
-    if (mine) {
+    if (mine || canDeletePagePost) {
       var delItem = el("button", "danger");
       delItem.innerHTML = icon("trash", 18) + " Delete post";
       delItem.addEventListener("click", function () {
@@ -5695,6 +5860,7 @@
       location: "", feeling: "", bg: "",
       poll: null,         // null বা { options: ["", ""] } (২–৪টি)
       groupId: null, groupName: "",  // গ্রুপে পোস্ট করলে গ্রুপের id/নাম
+      pageId: null, pageName: "",    // পেজে পোস্ট করলে পেজের id/নাম
     };
   }
 
@@ -5708,6 +5874,7 @@
     }
     ncState = ncFreshState();
     if (opts.groupId) { ncState.groupId = opts.groupId; ncState.groupName = opts.groupName || ""; }
+    if (opts.pageId) { ncState.pageId = opts.pageId; ncState.pageName = opts.pageName || ""; ncState.audience = "public"; }
     $("ncText").value = "";
     $("ncText").style.height = "";
     $("ncLocationInput").value = "";
@@ -5791,6 +5958,16 @@
         paintNcChips();
       }));
       wrap.appendChild(gchip);
+    }
+    if (ncState.pageId) {
+      any = true;
+      var pchip = el("span", "nc-chip");
+      pchip.innerHTML = icon("flag", 14) + "<span>" + esc(ncState.pageName || "Page") + "</span>";
+      pchip.appendChild(chipX("Post to feed instead", function () {
+        ncState.pageId = null; ncState.pageName = "";
+        paintNcChips();
+      }));
+      wrap.appendChild(pchip);
     }
     if (ncState.feeling) {
       any = true;
@@ -6114,13 +6291,14 @@
       if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
-        visibility: ncState.audience || "public",
+        visibility: ncState.pageId ? "public" : (ncState.audience || "public"),
         tagged: ncState.tags.map(function (t) { return t.id; }),
         location: ncState.location ? ncState.location.trim() : null,
         feeling: ncState.feeling || null,
         bg_color: (!file && !vfile && text && ncState.bg) ? ncState.bg : null,
         is_poll: wantPoll,
         group_id: ncState.groupId || null,
+        page_id: ncState.pageId || null,
       }).select("id").single();
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
@@ -6144,9 +6322,11 @@
         }
       }
       var postGroupId = ncState.groupId || null;
+      var postPageId = ncState.pageId || null;
       ncState = ncFreshState();
       toast("Posted", "success");
-      if (postGroupId) navTo("group", postGroupId);
+      if (postPageId) navTo("page", postPageId);
+      else if (postGroupId) navTo("group", postGroupId);
       else navTo("feed");
     } catch (e) {
       toast(errMsg(e), "error");
@@ -6482,6 +6662,386 @@
       toast("Couldn't add: " + errMsg(e), "error");
     }
   }
+
+  // ---------------- পেজ (batch-2 item 11) ----------------
+  // গ্রুপের ধাঁচ: pages ≈ groups, page_admins ≈ group_members(admin),
+  // page_followers ≈ follows। পেজের পোস্ট posts.page_id-এ থাকে (v20)।
+  var pagesSeq = 0, pageSeq = 0;
+  var currentPage = null;        // খোলা পেজ { id, name, category, about, avatar_url, cover_url, created_by, ... }
+  var currentPageAdmins = [];    // [{ user_id, profiles }]
+  var currentPageFollowers = []; // [{ user_id, profiles }]
+  var currentPagePosts = [];
+  var currentPageTab = "posts";  // posts | photos | about
+
+  async function pageFollowerCounts(ids) {
+    var counts = {};
+    if (!ids.length) return counts;
+    try {
+      var r = await sb.from("page_followers").select("page_id").in("page_id", ids);
+      (r.data || []).forEach(function (x) { counts[x.page_id] = (counts[x.page_id] || 0) + 1; });
+    } catch (e) { /* ফলোয়ার-সংখ্যা ঐচ্ছিক */ }
+    return counts;
+  }
+  function renderPageList(wrap, pages, counts) {
+    wrap.innerHTML = "";
+    pages.forEach(function (pg) {
+      var row = el("button", "group-row");
+      row.type = "button";
+      var n = counts[pg.id] || 0;
+      var av = pg.avatar_url
+        ? '<img class="avatar-img" src="' + esc(pg.avatar_url) + '" alt="">'
+        : '<span class="group-row-ico">' + icon("flag", 22) + "</span>";
+      row.innerHTML = av +
+        '<span class="group-row-meta"><span class="group-row-name">' + esc(pg.name) + "</span><br>" +
+        '<span class="group-row-desc">' + esc(pg.category || "Page") + "</span><br>" +
+        '<span class="group-row-count">' + bn(n) + (n === 1 ? " follower" : " followers") + "</span></span>";
+      row.addEventListener("click", function () { navTo("page", pg.id); });
+      wrap.appendChild(row);
+    });
+  }
+  async function loadPages() {
+    var seq = ++pagesSeq;
+    try {
+      var r = await sb.from("pages").select("id, name, category, about, avatar_url, cover_url, created_by, created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var all = r.data || [];
+      var counts = await pageFollowerCounts(all.map(function (pg) { return pg.id; }));
+      if (seq !== pagesSeq) return;
+      var mine = all.filter(function (pg) { return isPageAdmin(pg.id); });
+      var followed = all.filter(function (pg) { return !isPageAdmin(pg.id) && isPageFollower(pg.id); });
+      var rest = all.filter(function (pg) { return !isPageAdmin(pg.id) && !isPageFollower(pg.id); });
+      renderPageList($("myPagesList"), mine, counts);
+      renderPageList($("followedPagesList"), followed, counts);
+      renderPageList($("allPagesList"), rest, counts);
+      $("myPagesEmpty").classList.toggle("hidden", mine.length > 0);
+      $("followedPagesEmpty").classList.toggle("hidden", followed.length > 0);
+      $("allPagesEmpty").classList.toggle("hidden", all.length > 0);
+    } catch (e) {
+      toast("Couldn't load pages: " + errMsg(e), "error");
+    }
+  }
+  $("createPageBtn").addEventListener("click", function () {
+    $("pageCreateForm").classList.remove("hidden");
+    $("pageNameInput").focus();
+  });
+  $("pageCreateCancel").addEventListener("click", function () {
+    $("pageCreateForm").classList.add("hidden");
+    $("pageNameInput").value = ""; $("pageCategoryInput").value = ""; $("pageAboutInput").value = "";
+    $("pageAvatarInput").value = ""; $("pageCoverInput").value = "";
+  });
+  $("pageCreateSubmit").addEventListener("click", async function () {
+    var name = $("pageNameInput").value.trim();
+    var category = $("pageCategoryInput").value.trim();
+    var about = $("pageAboutInput").value.trim();
+    if (!name) { toast(t("page_name_required"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var avatarUrl = null, coverUrl = null;
+      if ($("pageAvatarInput").files && $("pageAvatarInput").files[0]) {
+        avatarUrl = await uploadImage($("pageAvatarInput").files[0], "page-avatar");
+      }
+      if ($("pageCoverInput").files && $("pageCoverInput").files[0]) {
+        coverUrl = await uploadImage($("pageCoverInput").files[0], "page-cover");
+      }
+      var ins = await sb.from("pages").insert({
+        name: name, category: category, about: about,
+        avatar_url: avatarUrl, cover_url: coverUrl, created_by: state.me.id,
+      }).select("id").single();
+      if (ins.error) throw ins.error;
+      var pid = ins.data && ins.data.id;
+      if (!pid) throw new Error("Page was not created");
+      // নির্মাতা নিজেই প্রথম অ্যাডমিন (RLS: page_admins_insert_admin —
+      // is_page_admin(নির্মাতা) সত্য, তাই এই insert চলে)
+      var ai = await sb.from("page_admins").insert({ page_id: pid, user_id: state.me.id });
+      if (ai.error) throw ai.error;
+      state.myPageAdminIds.add(pid);
+      $("pageCreateForm").classList.add("hidden");
+      $("pageNameInput").value = ""; $("pageCategoryInput").value = ""; $("pageAboutInput").value = "";
+      $("pageAvatarInput").value = ""; $("pageCoverInput").value = "";
+      toast(t("page_created"), "success");
+      navTo("page", pid);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  function setPageTab(tab) {
+    currentPageTab = tab;
+    document.querySelectorAll("#pageTabs [data-ptab-view]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-ptab-view") === tab);
+    });
+    $("pageViewPosts").classList.toggle("hidden", tab !== "posts");
+    $("pageViewPhotos").classList.toggle("hidden", tab !== "photos");
+    $("pageViewAbout").classList.toggle("hidden", tab !== "about");
+  }
+  document.querySelectorAll("#pageTabs [data-ptab-view]").forEach(function (b) {
+    b.addEventListener("click", function () { setPageTab(b.getAttribute("data-ptab-view")); });
+  });
+
+  async function loadPage(pid) {
+    var seq = ++pageSeq;
+    if (!pid) { navTo("pages"); return; }
+    try {
+      var r = await sb.from("pages").select("id, name, category, about, avatar_url, cover_url, created_by, created_at").eq("id", pid).single();
+      if (r.error) throw r.error;
+      var pg = r.data;
+      if (!pg) { toast(t("page_not_found"), "error"); navTo("pages"); return; }
+      currentPage = pg;
+      var ar = await sb.from("page_admins")
+        .select("user_id, profiles!page_admins_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .eq("page_id", pid).order("created_at", { ascending: true });
+      currentPageAdmins = ar.data || [];
+      var fr = await sb.from("page_followers")
+        .select("user_id, profiles!page_followers_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .eq("page_id", pid).order("created_at", { ascending: false }).limit(100);
+      currentPageFollowers = fr.data || [];
+      var pr = await sb.from("posts").select(POST_SELECT).eq("page_id", pid)
+        .order("created_at", { ascending: false }).limit(50);
+      if (pr.error) throw pr.error;
+      var posts = await enrichPosts((pr.data || []).map(normalizePost));
+      posts = posts.filter(function (p) { return canViewPost(p); });
+      currentPagePosts = posts;
+      if (seq !== pageSeq) return;
+      var iAmAdmin = isPageAdmin(pid);
+      var iAmCreator = pg.created_by === state.me.id;
+      // হেডার: কভার + অবতার + নাম + বিভাগ + সংখ্যা
+      var cover = $("pageCover");
+      if (pg.cover_url) {
+        cover.src = pg.cover_url; cover.classList.remove("hidden");
+        $("pageCoverFallback").classList.add("hidden");
+      } else {
+        cover.classList.add("hidden");
+        $("pageCoverFallback").classList.remove("hidden");
+      }
+      setAvatar("pageAvatar", "pageAvatarFallback", { name: pg.name, avatar_url: pg.avatar_url });
+      $("pageName").textContent = pg.name;
+      $("pageCategory").textContent = pg.category || "Page";
+      $("pageCounts").innerHTML = "<b>" + bn(currentPageFollowers.length) + "</b> " +
+        (currentPageFollowers.length === 1 ? "follower" : "followers") +
+        " · <b>" + bn(posts.length) + "</b> " + (posts.length === 1 ? "post" : "posts");
+      $("pageAboutShort").textContent = pg.about || "";
+      // ফলো বাটন (নির্মাতাও ফলো করতে পারে — নিজের পেজের খবর ফিডে পেতে)
+      var followBtn = $("pageFollowBtn");
+      followBtn.classList.remove("hidden");
+      followBtn.innerHTML = followLabel(isPageFollower(pid));
+      followBtn.className = isPageFollower(pid) ? "btn btn-light" : "btn btn-primary";
+      $("pageEditBtn").classList.toggle("hidden", !iAmAdmin);
+      $("pageDeleteBtn").classList.toggle("hidden", !(iAmCreator || isAdmin()));
+      $("pageComposerCard").classList.toggle("hidden", !iAmAdmin);
+      if (iAmAdmin) setAvatar("pageComposerAvatar", "pageComposerAvatarFallback", { name: pg.name, avatar_url: pg.avatar_url });
+      setPageTab("posts");
+      // পোস্ট তালিকা
+      var wrap = $("pagePostList");
+      releaseFeedVideos(wrap);
+      wrap.innerHTML = "";
+      posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
+      $("pagePostEmpty").classList.toggle("hidden", posts.length > 0);
+      // ছবি ট্যাব
+      var photos = posts.filter(function (p) { return !!p.image_url; });
+      var gw = $("pagePhotos");
+      gw.innerHTML = "";
+      photos.forEach(function (p) {
+        var img = document.createElement("img");
+        img.src = p.image_url; img.alt = "Page photo"; img.loading = "lazy";
+        img.addEventListener("click", function () { openLightbox(p.image_url); });
+        gw.appendChild(img);
+      });
+      $("pagePhotosEmpty").classList.toggle("hidden", photos.length > 0);
+      // পরিচিতি ট্যাব: বিবরণ + নির্মাতা + অ্যাডমিন তালিকা
+      $("pageAboutText").textContent = pg.about || "";
+      $("pageAboutCategory").textContent = pg.category || "—";
+      var creator = (currentPageAdmins.filter(function (a) { return a.user_id === pg.created_by; })[0] || {}).profiles;
+      $("pageAboutCreator").textContent = creator ? creator.name : "";
+      $("pageAboutCreated").textContent = timeAgo(pg.created_at);
+      renderPageAdminList();
+      paintPageAddAdmin();
+    } catch (e) {
+      toast("Couldn't load page: " + errMsg(e), "error");
+      navTo("pages");
+    }
+  }
+  function renderPageAdminList() {
+    var list = $("pageAdminList");
+    if (!list || !currentPage) return;
+    list.innerHTML = "";
+    var iAmCreator = currentPage.created_by === state.me.id;
+    currentPageAdmins.forEach(function (a) {
+      var p = a.profiles || { name: "User" };
+      var wrap = el("div", "member-row-wrap");
+      var row = el("button", "member-row");
+      row.type = "button";
+      row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
+        '<span class="member-row-sub">Admin' + (p.id === currentPage.created_by ? " · Creator" : "") + "</span></span>";
+      row.addEventListener("click", function () { navTo("profile", p.id); });
+      wrap.appendChild(row);
+      // নির্মাতা অন্য অ্যাডমিনকে সরাতে পারে; অ্যাডমিন নিজের পদ ছাড়তে পারে
+      // (নির্মাতা নিজেকে সরাতে পারে না — পেজের মালিক থাকে)
+      var canRemove = (iAmCreator && p.id !== currentPage.created_by) ||
+        (p.id === state.me.id && p.id !== currentPage.created_by);
+      if (canRemove) {
+        var rmBtn = el("button", "btn btn-light", t("remove_admin"));
+        rmBtn.addEventListener("click", function () { removePageAdmin(a, wrap, rmBtn); });
+        wrap.appendChild(rmBtn);
+      }
+      list.appendChild(wrap);
+    });
+  }
+  async function removePageAdmin(a, wrap, btn) {
+    if (!currentPage || !a || !a.profiles || !a.profiles.id) return;
+    btn.disabled = true;
+    try {
+      var res = await sb.from("page_admins").delete()
+        .eq("page_id", currentPage.id).eq("user_id", a.profiles.id);
+      if (res.error) throw res.error;
+      currentPageAdmins = currentPageAdmins.filter(function (x) { return x.user_id !== a.profiles.id; });
+      if (a.profiles.id === state.me.id) {
+        state.myPageAdminIds.delete(currentPage.id);
+        loadPage(currentPage.id); // নিজের অ্যাডমিন পদ গেলে ভিউ আবার আঁকি
+      } else {
+        wrap.remove();
+        paintPageAddAdmin();
+      }
+      toast(t("admin_removed"), "success");
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't remove: " + errMsg(e), "error");
+    }
+  }
+  // অ্যাডমিন যোগ: ফলোয়ারদের মধ্যে যারা এখনো অ্যাডমিন নয় (শুধু নির্মাতা)
+  function paintPageAddAdmin() {
+    var wrap = $("pageAddAdminWrap");
+    if (!wrap || !currentPage) return;
+    var iAmCreator = currentPage.created_by === state.me.id;
+    wrap.classList.toggle("hidden", !iAmCreator);
+    if (!iAmCreator) return;
+    var adminIds = {};
+    currentPageAdmins.forEach(function (a) { adminIds[a.user_id] = true; });
+    var sel = $("pageAddAdminSelect");
+    sel.innerHTML = "";
+    var cands = currentPageFollowers.filter(function (f) { return f.user_id && !adminIds[f.user_id]; });
+    cands.forEach(function (f) {
+      var p = f.profiles || {};
+      var opt = document.createElement("option");
+      opt.value = f.user_id;
+      opt.textContent = (p.name || "User") + (p.username ? " (@" + p.username + ")" : "");
+      sel.appendChild(opt);
+    });
+    $("pageAddAdminEmpty").classList.toggle("hidden", cands.length > 0);
+    $("pageAddAdminBtn").disabled = cands.length === 0;
+  }
+  $("pageAddAdminBtn").addEventListener("click", async function () {
+    if (!currentPage) return;
+    var uid = $("pageAddAdminSelect").value;
+    if (!uid) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var ins = await sb.from("page_admins").insert({ page_id: currentPage.id, user_id: uid });
+      if (ins.error) throw ins.error;
+      var map = await fetchProfilesByIds([uid]);
+      if (map[uid]) currentPageAdmins.push({ user_id: uid, profiles: map[uid] });
+      renderPageAdminList();
+      paintPageAddAdmin();
+      toast(t("admin_added"), "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  $("pageFollowBtn").addEventListener("click", async function () {
+    if (!currentPage) return;
+    var btn = this; btn.disabled = true;
+    var following = isPageFollower(currentPage.id);
+    try {
+      if (following) {
+        var d = await sb.from("page_followers").delete()
+          .eq("page_id", currentPage.id).eq("user_id", state.me.id);
+        if (d.error) throw d.error;
+        state.myPageIds.delete(currentPage.id);
+        toast(t("page_unfollowed"));
+      } else {
+        var ins = await sb.from("page_followers").insert({ page_id: currentPage.id, user_id: state.me.id });
+        if (ins.error) throw ins.error;
+        state.myPageIds.add(currentPage.id);
+        // পেজের অ্যাডমিনদের জানাই (নিজেকে নয়) — 'follow' নোটিফিকেশন,
+        // detail 'page' দিয়ে (notifText 'follow' পড়ে: "started following you")
+        var admins = currentPageAdmins.map(function (a) { return a.user_id; });
+        for (var i = 0; i < admins.length; i++) {
+          try { await notify(admins[i], "follow", null, "page"); } catch (e) { /* ঐচ্ছিক */ }
+        }
+        toast(t("page_followed"), "success");
+      }
+      loadPage(currentPage.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  $("pageComposerPill").addEventListener("click", function () {
+    if (!currentPage) return;
+    openComposer({ pageId: currentPage.id, pageName: currentPage.name });
+  });
+  // ---- পেজ সম্পাদনা (অ্যাডমিন) ----
+  $("pageEditBtn").addEventListener("click", function () {
+    if (!currentPage) return;
+    $("pageEditNameInput").value = currentPage.name || "";
+    $("pageEditCategoryInput").value = currentPage.category || "";
+    $("pageEditAboutInput").value = currentPage.about || "";
+    $("pageEditAvatarInput").value = "";
+    $("pageEditCoverInput").value = "";
+    $("pageEditForm").classList.remove("hidden");
+    $("pageEditNameInput").focus();
+  });
+  $("pageEditCancel").addEventListener("click", function () {
+    $("pageEditForm").classList.add("hidden");
+  });
+  $("pageEditSubmit").addEventListener("click", async function () {
+    if (!currentPage) return;
+    var name = $("pageEditNameInput").value.trim();
+    if (!name) { toast(t("page_name_required"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var patch = {
+        name: name,
+        category: $("pageEditCategoryInput").value.trim(),
+        about: $("pageEditAboutInput").value.trim(),
+      };
+      if ($("pageEditAvatarInput").files && $("pageEditAvatarInput").files[0]) {
+        patch.avatar_url = await uploadImage($("pageEditAvatarInput").files[0], "page-avatar");
+      }
+      if ($("pageEditCoverInput").files && $("pageEditCoverInput").files[0]) {
+        patch.cover_url = await uploadImage($("pageEditCoverInput").files[0], "page-cover");
+      }
+      var upd = await sb.from("pages").update(patch).eq("id", currentPage.id);
+      if (upd.error) throw upd.error;
+      $("pageEditForm").classList.add("hidden");
+      toast(t("page_updated"), "success");
+      loadPage(currentPage.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  // ---- পেজ মোছা (নির্মাতা বা সাইট-অ্যাডমিন) — FK-নিরাপদ ক্রম ----
+  $("pageDeleteBtn").addEventListener("click", async function () {
+    if (!currentPage) return;
+    if (!confirm(t("delete_page_confirm").replace("{name}", currentPage.name || ""))) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var dp = await sb.from("posts").delete().eq("page_id", currentPage.id);
+      if (dp.error) throw dp.error;
+      var df = await sb.from("page_followers").delete().eq("page_id", currentPage.id);
+      if (df.error) throw df.error;
+      var da = await sb.from("page_admins").delete().eq("page_id", currentPage.id);
+      if (da.error) throw da.error;
+      var dg = await sb.from("pages").delete().eq("id", currentPage.id);
+      if (dg.error) throw dg.error;
+      state.myPageIds.delete(currentPage.id);
+      state.myPageAdminIds.delete(currentPage.id);
+      toast(t("page_deleted"), "success");
+      navTo("pages");
+    } catch (e) {
+      toast(errMsg(e), "error");
+      btn.disabled = false;
+    }
+  });
 
   // ওয়াচ ট্যাব — সব ভিডিও পোস্ট ফিড-ধাঁচের কার্ডে (রিলসের মতো নয়, পুরো পোস্ট:
   // রিঅ্যাকশন/মন্তব্য/শেয়ারসহ)। visibility ফিল্টার canViewPost দিয়ে।
@@ -7235,7 +7795,24 @@
       list.innerHTML = "";
       rows.forEach(function (p) { list.appendChild(personRow(p)); });
       var postCount = 0;
+      var pageCount = 0;
       if (query) {
+        // খোঁজা শব্দে মিলে এমন পেজও দেখাই (নাম/বিভাগ)
+        try {
+          var pgr = await sb.from("pages").select("id, name, category, about, avatar_url")
+            .or("name.ilike.%" + query + "%,category.ilike.%" + query + "%")
+            .order("created_at", { ascending: false }).limit(10);
+          if (!pgr.error && (pgr.data || []).length) {
+            var foundPages = pgr.data;
+            pageCount = foundPages.length;
+            var pcounts = await pageFollowerCounts(foundPages.map(function (pg) { return pg.id; }));
+            var ptitle = el("h3", "search-section-title", t("pages"));
+            list.appendChild(ptitle);
+            var pwrap = el("div");
+            list.appendChild(pwrap);
+            renderPageList(pwrap, foundPages, pcounts);
+          }
+        } catch (e) { /* পেজ খোঁজা ঐচ্ছিক */ }
         // খোঁজা শব্দে মিলে এমন পোস্টও দেখাই (visibility মেনে)
         try {
           var pr = await sb.from("posts").select(POST_SELECT)
@@ -7253,12 +7830,12 @@
           }
         } catch (e) { /* পোস্ট খোঁজা ঐচ্ছিক */ }
       }
-      if (rows.length === 0 && postCount === 0) {
+      if (rows.length === 0 && postCount === 0 && pageCount === 0) {
         // অন্য ট্যাবের বদলে দেওয়া লেখা থাকলে ডিফল্টে ফেরত আনি
         $("peopleEmpty").querySelector("h3").textContent = "No one found";
         $("peopleEmpty").querySelector("p").textContent = "Try searching with a different name or username.";
       }
-      $("peopleEmpty").classList.toggle("hidden", rows.length > 0 || postCount > 0);
+      $("peopleEmpty").classList.toggle("hidden", rows.length > 0 || postCount > 0 || pageCount > 0);
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load: " + errMsg(e), "error");
