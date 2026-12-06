@@ -2,7 +2,7 @@
 /* DigitalSheba — Notification preferences + mutual friends probe (batch-2 item 14, v8.5).
  * Boots the real app in jsdom with a stubbed Supabase client and drives the
  * feature end-to-end:
- *  - Settings shows 10 per-type toggle rows; toggling one upserts
+ *  - Settings shows 11 per-type toggle rows; toggling one upserts
  *    notification_preferences (onConflict user_id,type) and updates state
  *  - notify() honours the recipient's preference via the notif_type_enabled
  *    rpc: following Sakib (follow disabled) creates NO notification row,
@@ -255,8 +255,8 @@ function mutualTexts(doc, scope) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=86 cache-buster in index.html", html.indexOf("styles.css?v=86") !== -1 && html.indexOf("app.js?v=86") !== -1);
-  check("sw.js CACHE_VERSION v86 + SHELL ?v=86", swSrc.indexOf('CACHE_VERSION = "v86"') !== -1 && swSrc.indexOf("styles.css?v=86") !== -1 && swSrc.indexOf("app.js?v=86") !== -1);
+  check("?v=87 cache-buster in index.html", html.indexOf("styles.css?v=87") !== -1 && html.indexOf("app.js?v=87") !== -1);
+  check("sw.js CACHE_VERSION v87 + SHELL ?v=87", swSrc.indexOf('CACHE_VERSION = "v87"') !== -1 && swSrc.indexOf("styles.css?v=87") !== -1 && swSrc.indexOf("app.js?v=87") !== -1);
   check("settings markup: notifPrefsList", html.indexOf("notifPrefsList") !== -1 && html.indexOf('data-i18n="notif_prefs_h"') !== -1);
   check("app.js has notif prefs code",
     appSrc.indexOf("NOTIF_TYPES") !== -1 && appSrc.indexOf("notif_type_enabled") !== -1 &&
@@ -301,16 +301,18 @@ async function main() {
   check("badge excludes disabled like (2 unread)", badge && !badge.classList.contains("hidden") && badge.textContent.trim() === "2",
     badge ? ("text=" + badge.textContent.trim() + " hidden=" + badge.classList.contains("hidden")) : "no badge");
 
-  // Settings: 10 toggle rows, like off, comment on
+  // Settings: 11 toggle rows (v8.6 adds group_request), like off, comment on
   navTo(window, "settings");
   await sleep(600);
   const prefsList = doc.getElementById("notifPrefsList");
   const rows = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("settings: 10 notif pref toggles", rows.length === 10, "got " + rows.length);
+  check("settings: 11 notif pref toggles", rows.length === 11, "got " + rows.length);
   const likeCb = prefsList ? prefsList.querySelector('input[data-ntype="like"]') : null;
   const commentCb = prefsList ? prefsList.querySelector('input[data-ntype="comment"]') : null;
   check("settings: like toggle OFF (pref row)", !!likeCb && likeCb.checked === false);
   check("settings: comment toggle ON (no row = default on)", !!commentCb && commentCb.checked === true);
+  const groupReqCb = prefsList ? prefsList.querySelector('input[data-ntype="group_request"]') : null;
+  check("settings: group_request toggle present + ON by default", !!groupReqCb && groupReqCb.checked === true);
 
   // Toggle comment OFF -> upsert recorded, state updated
   if (commentCb) { commentCb.click(); await sleep(500); }

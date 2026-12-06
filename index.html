@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=86">
+<link rel="stylesheet" href="styles.css?v=87">
 </head>
 <body>
 
@@ -1076,6 +1076,12 @@ try {
           <label>About this group
             <textarea id="groupDescInput" rows="3" maxlength="300" placeholder="What is this group about?"></textarea>
           </label>
+          <label>Privacy
+            <select id="groupPrivacyInput">
+              <option value="public">Public — anyone can see and join</option>
+              <option value="private">Private — only members can see posts; joining needs admin approval</option>
+            </select>
+          </label>
           <p class="help-actions">
             <button class="btn btn-primary" id="groupCreateSubmit">Create</button>
             <button class="btn btn-light" id="groupCreateCancel">Cancel</button>
@@ -1106,8 +1112,23 @@ try {
               <p id="grpMeta" class="about-text"></p>
             </div>
             <button class="btn btn-light hidden" id="grpAddBtn" data-i18n="add_members">Add members</button>
+            <button class="btn btn-light hidden" id="grpEditBtn" data-i18n="edit_group">Edit group</button>
             <button class="btn btn-primary" id="grpJoinBtn">Join group</button>
+            <button class="btn btn-light hidden" id="grpCancelReqBtn" data-i18n="cancel_request">Cancel request</button>
           </div>
+        </div>
+        <div id="grpPrivateNotice" class="card empty-state hidden">
+          <h3 data-i18n="private_group_h">This is a private group</h3>
+          <p data-i18n="private_group_p">Only members can see posts and the member list. Send a join request and an admin will review it.</p>
+        </div>
+        <div id="grpRulesCard" class="card hidden">
+          <h3 class="section-title" data-i18n="group_rules">Group rules</h3>
+          <p id="grpRulesText" class="about-text grp-rules-text"></p>
+        </div>
+        <div id="grpRequestsCard" class="card hidden">
+          <h3 class="section-title" data-i18n="join_requests">Join requests</h3>
+          <div id="grpRequestsList"></div>
+          <div id="grpRequestsEmpty" class="empty-state small hidden"><p data-i18n="no_join_requests">No pending join requests</p></div>
         </div>
         <div class="card composer-entry" id="grpComposerCard">
           <div class="composer-top">
@@ -1121,7 +1142,7 @@ try {
           <h3>No posts in this group yet</h3>
           <p>Be the first to post here.</p>
         </div>
-        <h3 class="section-title">Members</h3>
+        <h3 class="section-title" id="grpMembersTitle">Members</h3>
         <div id="grpMemberList"></div>
       </section>
 
@@ -1717,6 +1738,37 @@ try {
   </div>
 </div>
 
+<!-- ===================== গ্রুপ সম্পাদনা (v8.6) ===================== -->
+<div id="groupEditModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="edit_group">Edit group</h3>
+      <button class="icon-btn" id="groupEditCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-form">
+      <label><span data-i18n="group_name_l">Group name</span>
+        <input type="text" id="grpEditName" maxlength="60" aria-label="Group name">
+      </label>
+      <label><span data-i18n="group_about_l">About this group</span>
+        <textarea id="grpEditDesc" rows="3" maxlength="300"></textarea>
+      </label>
+      <label><span data-i18n="group_privacy">Privacy</span>
+        <select id="grpEditPrivacy">
+          <option value="public" data-i18n="group_public_opt">Public — anyone can see and join</option>
+          <option value="private" data-i18n="group_private_opt">Private — only members can see posts; joining needs admin approval</option>
+        </select>
+      </label>
+      <label><span data-i18n="group_rules">Group rules</span>
+        <textarea id="grpEditRules" rows="4" maxlength="2000" data-i18n-ph="group_rules_ph" placeholder="e.g. Be kind. No spam. No selling."></textarea>
+      </label>
+      <p class="help-actions">
+        <button class="btn btn-primary" id="grpEditSave" data-i18n="save">Save</button>
+        <button class="btn btn-light" id="grpEditCancelBtn" data-i18n="cancel_btn">Cancel</button>
+      </p>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== নতুন গ্রুপ চ্যাট ===================== -->
 <div id="newGroupModal" class="modal hidden">
   <div class="modal-card">
@@ -1935,6 +1987,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=86"></script>
+<script src="app.js?v=87"></script>
 </body>
 </html>

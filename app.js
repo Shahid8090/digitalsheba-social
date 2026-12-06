@@ -962,6 +962,23 @@
       group_created: "Group created", group_left: "You left the group",
       group_deleted: "Group deleted", group_not_found: "Group not found",
       group_no_messages: "No messages yet", group_chat: "Group chat",
+      group_privacy: "Privacy", group_public: "Public", group_private: "Private",
+      group_public_opt: "Public — anyone can see and join",
+      group_private_opt: "Private — only members can see posts; joining needs admin approval",
+      group_name_l: "Group name", group_about_l: "About this group",
+      group_rules: "Group rules",
+      group_rules_ph: "e.g. Be kind. No spam. No selling.",
+      edit_group: "Edit group", group_updated: "Group updated",
+      request_to_join: "Request to join", request_sent: "Request sent",
+      cancel_request: "Cancel request", request_cancelled: "Request cancelled",
+      group_requested: "Join request sent — an admin will review it",
+      join_requests: "Join requests", no_join_requests: "No pending join requests",
+      approve: "Approve", decline: "Decline",
+      request_approved: "Request approved — {name} is now a member",
+      request_declined: "Request declined",
+      private_group_h: "This is a private group",
+      private_group_p: "Only members can see posts and the member list. Send a join request and an admin will review it.",
+      notif_pref_group_request: "Group join requests",
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
       search_no_results: "No messages match \"{q}\"",
@@ -1155,6 +1172,23 @@
       group_created: "গ্রুপ তৈরি হয়েছে", group_left: "আপনি গ্রুপ ছেড়েছেন",
       group_deleted: "গ্রুপ মুছে ফেলা হয়েছে", group_not_found: "গ্রুপ পাওয়া যায়নি",
       group_no_messages: "এখনো কোনো বার্তা নেই", group_chat: "গ্রুপ চ্যাট",
+      group_privacy: "গোপনীয়তা", group_public: "সর্বজনীন", group_private: "ব্যক্তিগত",
+      group_public_opt: "সর্বজনীন — যে কেউ দেখতে ও যোগ দিতে পারে",
+      group_private_opt: "ব্যক্তিগত — শুধু সদস্যরা পোস্ট দেখতে পারে; যোগ দিতে অ্যাডমিনের অনুমোদন লাগে",
+      group_name_l: "গ্রুপের নাম", group_about_l: "এই গ্রুপ সম্পর্কে",
+      group_rules: "গ্রুপের নিয়ম",
+      group_rules_ph: "যেমন: সদয় হোন। স্প্যাম নয়। বিক্রি নয়।",
+      edit_group: "গ্রুপ সম্পাদনা করুন", group_updated: "গ্রুপ হালনাগাদ হয়েছে",
+      request_to_join: "যোগ দেওয়ার অনুরোধ পাঠান", request_sent: "অনুরোধ পাঠানো হয়েছে",
+      cancel_request: "অনুরোধ বাতিল করুন", request_cancelled: "অনুরোধ বাতিল হয়েছে",
+      group_requested: "যোগদানের অনুরোধ পাঠানো হয়েছে — অ্যাডমিন দেখবেন",
+      join_requests: "যোগদানের অনুরোধ", no_join_requests: "কোনো মুলতুবি যোগদানের অনুরোধ নেই",
+      approve: "অনুমোদন করুন", decline: "প্রত্যাখ্যান করুন",
+      request_approved: "অনুরোধ অনুমোদিত হয়েছে — {name} এখন সদস্য",
+      request_declined: "অনুরোধ প্রত্যাখ্যান করা হয়েছে",
+      private_group_h: "এটি একটি ব্যক্তিগত গ্রুপ",
+      private_group_p: "শুধু সদস্যরাই পোস্ট ও সদস্যদের তালিকা দেখতে পারে। যোগদানের অনুরোধ পাঠান, অ্যাডমিন দেখবেন।",
+      notif_pref_group_request: "গ্রুপে যোগদানের অনুরোধ",
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
       search_no_results: "\"{q}\" এর সাথে মেলে এমন কোনো বার্তা নেই",
@@ -2575,7 +2609,7 @@
     var list = $("adminGroupList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
-      var r = await sb.from("groups").select("id, name, description, created_by, created_at")
+      var r = await sb.from("groups").select("id, name, description, privacy, created_by, created_at")
         .order("created_at", { ascending: false }).limit(100);
       if (r.error) throw r.error;
       var groups = r.data || [];
@@ -2591,7 +2625,9 @@
         var n = counts[g.id] || 0;
         var creator = creators[g.created_by];
         info.innerHTML = '<div class="p-name">' + esc(g.name) + '</div><div class="p-user">' +
-          bn(n) + (n === 1 ? " member" : " members") + (creator ? " · by " + esc(creator.name) : "") + "</div>";
+          bn(n) + (n === 1 ? " member" : " members") +
+          (g.privacy === "private" ? " · " + esc(t("group_private")) : "") +
+          (creator ? " · by " + esc(creator.name) : "") + "</div>";
         row.appendChild(info);
         var acts = el("div", "person-actions wrap");
         var openBtn = el("button", "btn btn-light", t("open_group"));
@@ -3702,6 +3738,10 @@
     if (!p) return false;
     if (p.user_id === state.me.id) return true;
     if (isBlockedEither(p.user_id)) return false;
+    // ব্যক্তিগত গ্রুপের পোস্ট শুধু সদস্যরাই দেখে (v8.6); privacy না জানা
+    // থাকলে আগের আচরণই থাকে — enrichPosts পোস্টের গ্রুপের privacy জুড়ে
+    // দেওয়ার আগের পথগুলো ভাঙে না (fail-open)
+    if (p.group_id && p.groupPrivacy === "private" && !myGroupIds.has(p.group_id)) return false;
     var v = p.visibility || "public";
     if (v === "public") return true;
     if (v === "friends") return state.friends.has(p.user_id);
@@ -3757,11 +3797,23 @@
     });
     if (groupIds.length) {
       try {
-        var gr = await sb.from("groups").select("id, name").in("id", groupIds);
+        var gr = await sb.from("groups").select("id, name, privacy").in("id", groupIds);
         var gmap = {};
         (gr.data || []).forEach(function (g) { gmap[g.id] = g; });
-        posts.forEach(function (p) { if (p.group_id) p.group = gmap[p.group_id] || null; });
+        posts.forEach(function (p) {
+          if (p.group_id) {
+            p.group = gmap[p.group_id] || null;
+            // v8.6: canViewPost ব্যক্তিগত গ্রুপের পোস্ট ছাঁকতে privacy জানে
+            p.groupPrivacy = p.group ? (p.group.privacy || "public") : undefined;
+          }
+        });
       } catch (e) { /* গ্রুপের নাম না পেলে চিপ ছাড়াই চলবে */ }
+      // এই গ্রুপগুলোতে আমার সদস্যপদ — canViewPost-এর ব্যক্তিগত-গ্রুপ চেকের জন্য
+      try {
+        var gm = await sb.from("group_members").select("group_id")
+          .eq("user_id", state.me.id).in("group_id", groupIds);
+        (gm.data || []).forEach(function (x) { myGroupIds.add(x.group_id); });
+      } catch (e) { /* সদস্যপদ না জানলে public ধরে চলি */ }
     }
     // পেজের পোস্ট হলে পেজ জুড়ে দিই (পোস্ট-কার্ডে পেজই লেখক হিসেবে দেখায়)
     var pageIds = [];
@@ -4445,6 +4497,7 @@
       // তারিখ ক্লায়েন্টেও মেলাই — সার্ভারের gte ফিল্টারই মূল ভরসা, কিন্তু
       // ক্লায়েন্ট-চেক ছাড়া পুরনো পোস্ট ফাঁক গলে ঢুকে যেতে পারে
       return p.visibility === "public" && !isHiddenPost(p.id) &&
+        canViewPost(p) && // v8.6: ব্যক্তিগত গ্রুপের পোস্ট Explore-এ ওঠে না
         new Date(p.created_at).getTime() >= cutoff;
     });
     posts.sort(function (a, b) {
@@ -6852,9 +6905,10 @@
   }
   // ---------------- গ্রুপ ----------------
   var groupsSeq = 0, groupSeq = 0;
-  var currentGroup = null;        // খোলা গ্রুপ { id, name, description, created_by, ... }
+  var currentGroup = null;        // খোলা গ্রুপ { id, name, description, privacy, rules, created_by, ... }
   var currentGroupMembers = [];   // [{ user_id, role, profiles }]
   var myGroupIds = new Set();
+  var myJoinRequestId = null;     // খোলা ব্যক্তিগত গ্রুপে আমার মুলতুবি অনুরোধের id (না থাকলে null)
 
   async function groupMemberCounts(ids) {
     var counts = {};
@@ -6874,7 +6928,8 @@
       row.innerHTML = '<span class="group-row-ico">' + icon("groups", 22) + '</span>' +
         '<span class="group-row-meta"><span class="group-row-name">' + esc(g.name) + "</span><br>" +
         '<span class="group-row-desc">' + esc((g.description || "").slice(0, 90)) + ((g.description || "").length > 90 ? "…" : "") + "</span><br>" +
-        '<span class="group-row-count">' + bn(n) + (n === 1 ? " member" : " members") + "</span></span>";
+        '<span class="group-row-count">' + bn(n) + (n === 1 ? " member" : " members") + "</span>" +
+        (g.privacy === "private" ? '<br><span class="group-privacy-badge">' + icon("lock", 12) + " " + esc(t("group_private")) + "</span>" : "") + "</span>";
       row.addEventListener("click", function () { navTo("group", g.id); });
       wrap.appendChild(row);
     });
@@ -6882,7 +6937,7 @@
   async function loadGroups() {
     var seq = ++groupsSeq;
     try {
-      var r = await sb.from("groups").select("id, name, description, created_by, created_at")
+      var r = await sb.from("groups").select("id, name, description, privacy, created_by, created_at")
         .order("created_at", { ascending: false }).limit(100);
       if (r.error) throw r.error;
       var all = r.data || [];
@@ -6907,6 +6962,7 @@
   $("groupCreateCancel").addEventListener("click", function () {
     $("groupCreateForm").classList.add("hidden");
     $("groupNameInput").value = ""; $("groupDescInput").value = "";
+    $("groupPrivacyInput").value = "public";
   });
   $("groupCreateSubmit").addEventListener("click", async function () {
     var name = $("groupNameInput").value.trim();
@@ -6914,7 +6970,10 @@
     if (!name) { toast("Give your group a name", "error"); return; }
     var btn = this; btn.disabled = true;
     try {
-      var ins = await sb.from("groups").insert({ name: name, description: desc, created_by: state.me.id }).select("id").single();
+      // v8.6: গোপনীয়তা বাছাই — ব্যক্তিগত হলে শুধু সদস্যরা পোস্ট দেখে,
+      // যোগ দিতে অ্যাডমিনের অনুমোদন লাগে
+      var privacy = $("groupPrivacyInput").value === "private" ? "private" : "public";
+      var ins = await sb.from("groups").insert({ name: name, description: desc, privacy: privacy, created_by: state.me.id }).select("id").single();
       if (ins.error) throw ins.error;
       var gid = ins.data && ins.data.id;
       if (!gid) throw new Error("Group was not created");
@@ -6922,6 +6981,7 @@
       if (mi.error) throw mi.error;
       $("groupCreateForm").classList.add("hidden");
       $("groupNameInput").value = ""; $("groupDescInput").value = "";
+      $("groupPrivacyInput").value = "public";
       toast("Group created");
       navTo("group", gid);
     } catch (e) {
@@ -6929,11 +6989,20 @@
     } finally { btn.disabled = false; }
   });
 
+  // গ্রুপের মেটা লাইন (সদস্য-সংখ্যা + গোপনীয়তা + নির্মাতা-নোট) এক জায়গায়
+  function paintGrpMeta() {
+    if (!currentGroup) return;
+    $("grpMeta").textContent = bn(currentGroupMembers.length) +
+      (currentGroupMembers.length === 1 ? " member" : " members") +
+      " · " + (currentGroup.privacy === "private" ? t("group_private") : t("group_public")) +
+      (currentGroup.created_by === state.me.id ? " · Created by you" : "");
+  }
+
   async function loadGroup(gid) {
     var seq = ++groupSeq;
     if (!gid) { navTo("groups"); return; }
     try {
-      var r = await sb.from("groups").select("id, name, description, created_by, created_at").eq("id", gid).single();
+      var r = await sb.from("groups").select("id, name, description, privacy, rules, created_by, created_at").eq("id", gid).single();
       if (r.error) throw r.error;
       var g = r.data;
       if (!g) { toast("Group not found", "error"); navTo("groups"); return; }
@@ -6944,40 +7013,98 @@
       currentGroupMembers = mr.data || [];
       var isMember = currentGroupMembers.some(function (x) { return x.user_id === state.me.id; });
       var isCreator = g.created_by === state.me.id;
-      var pr = await sb.from("posts").select(POST_SELECT).eq("group_id", gid)
-        .order("created_at", { ascending: false }).limit(50);
-      if (pr.error) throw pr.error;
-      var posts = await enrichPosts((pr.data || []).map(normalizePost));
-      posts = posts.filter(function (p) { return canViewPost(p); });
+      var isAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+      var isPrivate = g.privacy === "private";
+      // ব্যক্তিগত গ্রুপের ভেতর (পোস্ট/সদস্য-তালিকা) শুধু সদস্যরাই দেখে
+      var canSeeInside = isMember || !isPrivate;
+      // ব্যক্তিগত গ্রুপে সদস্য না হলে আমার মুলতুবি অনুরোধ আছে কি না
+      myJoinRequestId = null;
+      if (isPrivate && !isMember) {
+        try {
+          var qr = await sb.from("group_join_requests").select("id")
+            .eq("group_id", gid).eq("user_id", state.me.id).maybeSingle();
+          if (qr.data && qr.data.id) myJoinRequestId = qr.data.id;
+        } catch (e) { /* অনুরোধ না থাকলে Join-ই দেখাই */ }
+      }
+      var posts = [];
+      if (canSeeInside) {
+        var pr = await sb.from("posts").select(POST_SELECT).eq("group_id", gid)
+          .order("created_at", { ascending: false }).limit(50);
+        if (pr.error) throw pr.error;
+        posts = await enrichPosts((pr.data || []).map(normalizePost));
+        posts = posts.filter(function (p) { return canViewPost(p); });
+      }
       if (seq !== groupSeq) return;
       $("grpName").textContent = g.name;
       $("grpDesc").textContent = g.description || "";
-      $("grpMeta").textContent = bn(currentGroupMembers.length) +
-        (currentGroupMembers.length === 1 ? " member" : " members") +
-        (isCreator ? " · Created by you" : "");
+      paintGrpMeta();
       var joinBtn = $("grpJoinBtn");
-      var isAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+      var cancelBtn = $("grpCancelReqBtn");
       $("grpAddBtn").classList.toggle("hidden", !isAdmin); // শুধু অ্যাডমিন বন্ধু যোগ করতে পারে
+      $("grpEditBtn").classList.toggle("hidden", !isAdmin); // v8.6: অ্যাডমিন গ্রুপ সম্পাদনা করে
+      // নিয়ম — থাকলে সবাই দেখে (ভেতরে ঢুকতে না পারলেও, সিদ্ধান্ত নিতে সাহায্য করে)
+      $("grpRulesCard").classList.toggle("hidden", !(g.rules || "").trim());
+      $("grpRulesText").textContent = g.rules || "";
+      // ব্যক্তিগত গ্রুপে সদস্য নয় — পোস্ট/সদস্য/কম্পোজার লুকিয়ে নোটিশ দেখাই
+      $("grpPrivateNotice").classList.toggle("hidden", canSeeInside);
+      $("grpPostList").classList.toggle("hidden", !canSeeInside);
+      $("grpPostEmpty").classList.toggle("hidden", !canSeeInside || posts.length > 0);
+      $("grpComposerCard").classList.toggle("hidden", !isMember);
+      $("grpMemberList").classList.toggle("hidden", !canSeeInside);
+      $("grpMembersTitle").classList.toggle("hidden", !canSeeInside);
       if (isCreator) {
         joinBtn.classList.add("hidden"); // নির্মাতা গ্রুপ ছাড়তে পারে না — অ্যাডমিন থাকে
+        cancelBtn.classList.add("hidden");
+      } else if (isMember) {
+        joinBtn.classList.remove("hidden");
+        joinBtn.textContent = "Leave group";
+        joinBtn.className = "btn btn-light";
+        joinBtn.disabled = false;
+        cancelBtn.classList.add("hidden");
+      } else if (isPrivate) {
+        // ব্যক্তিগত: সরাসরি যোগ নয় — অনুরোধ পাঠাতে হয়, অ্যাডমিন অনুমোদন করে
+        joinBtn.classList.remove("hidden");
+        joinBtn.textContent = myJoinRequestId ? t("request_sent") : t("request_to_join");
+        joinBtn.className = "btn btn-primary";
+        joinBtn.disabled = !!myJoinRequestId;
+        cancelBtn.classList.toggle("hidden", !myJoinRequestId);
       } else {
         joinBtn.classList.remove("hidden");
-        joinBtn.textContent = isMember ? "Leave group" : "Join group";
-        joinBtn.className = isMember ? "btn btn-light" : "btn btn-primary";
+        joinBtn.textContent = "Join group";
+        joinBtn.className = "btn btn-primary";
+        joinBtn.disabled = false;
+        cancelBtn.classList.add("hidden");
       }
       var mlist = $("grpMemberList");
       mlist.innerHTML = "";
-      currentGroupMembers.forEach(appendMemberRow);
+      if (canSeeInside) currentGroupMembers.forEach(appendMemberRow);
       setAvatar("grpComposerAvatar", "grpComposerAvatarFallback", state.me);
       var wrap = $("grpPostList");
       releaseFeedVideos(wrap);
       wrap.innerHTML = "";
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
-      $("grpPostEmpty").classList.toggle("hidden", posts.length > 0);
-      $("grpComposerCard").classList.toggle("hidden", !isMember);
+      // অ্যাডমিনের কাছে মুলতুবি যোগদানের অনুরোধের তালিকা (v8.6)
+      if (isAdmin) loadGroupJoinRequests();
+      else { $("grpRequestsCard").classList.add("hidden"); }
     } catch (e) {
       toast("Couldn't load group: " + errMsg(e), "error");
       navTo("groups");
+    }
+  }
+  // গ্রুপ-অনুরোধের নোটিফিকেশন: detail "request:<group-id>" / "approved:<group-id>"
+  async function notifyGroupRequest(recipientId, kind, groupId) {
+    await notify(recipientId, "group_request", null, kind + ":" + groupId);
+  }
+  async function notifyGroupAdminsOfRequest(groupId) {
+    // অ্যাডমিন + নির্মাতা সবাইকে (নিজেকে নয়) — একজনের বেশি অ্যাডমিন থাকতে পারে
+    var ids = {};
+    currentGroupMembers.forEach(function (x) {
+      if (x.role === "admin" && x.user_id && x.user_id !== state.me.id) ids[x.user_id] = true;
+    });
+    if (currentGroup && currentGroup.created_by && currentGroup.created_by !== state.me.id) ids[currentGroup.created_by] = true;
+    var list = Object.keys(ids);
+    for (var i = 0; i < list.length; i++) {
+      await notifyGroupRequest(list[i], "request", groupId);
     }
   }
   $("grpJoinBtn").addEventListener("click", async function () {
@@ -6990,11 +7117,139 @@
         res = await sb.from("group_members").delete().eq("group_id", currentGroup.id).eq("user_id", state.me.id);
         if (res.error) throw res.error;
         toast("You left " + currentGroup.name);
+      } else if (currentGroup.privacy === "private") {
+        // ব্যক্তিগত গ্রুপ: অনুরোধ পাঠাই — সরাসরি সদস্য হওয়া যায় না (v25 পলিসি)
+        if (myJoinRequestId) { loadGroup(currentGroup.id); return; }
+        res = await sb.from("group_join_requests").insert({ group_id: currentGroup.id, user_id: state.me.id });
+        if (res.error) throw res.error;
+        await notifyGroupAdminsOfRequest(currentGroup.id);
+        toast(t("group_requested"));
       } else {
         res = await sb.from("group_members").insert({ group_id: currentGroup.id, user_id: state.me.id, role: "member" });
         if (res.error) throw res.error;
         toast("You joined " + currentGroup.name);
       }
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  $("grpCancelReqBtn").addEventListener("click", async function () {
+    if (!currentGroup || !myJoinRequestId) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var res = await sb.from("group_join_requests").delete().eq("id", myJoinRequestId);
+      if (res.error) throw res.error;
+      myJoinRequestId = null;
+      toast(t("request_cancelled"));
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  // ---------------- যোগদানের অনুরোধ (অ্যাডমিন: অনুমোদন/প্রত্যাখ্যান) ----------------
+  async function loadGroupJoinRequests() {
+    var card = $("grpRequestsCard"), list = $("grpRequestsList");
+    card.classList.remove("hidden");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("group_join_requests").select("id, user_id, created_at")
+        .eq("group_id", currentGroup.id).order("created_at", { ascending: true });
+      if (r.error) throw r.error;
+      var reqs = r.data || [];
+      var map = await fetchProfilesByIds(reqs.map(function (x) { return x.user_id; }));
+      list.innerHTML = "";
+      reqs.forEach(function (req) {
+        var p = map[req.user_id] || { name: "User" };
+        var row = el("div", "person-row");
+        var av = el("span"); av.innerHTML = avatarHTML(p);
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' +
+          esc(p.username || "") + " · " + esc(timeAgo(req.created_at)) + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions wrap");
+        var okBtn = el("button", "btn btn-primary", t("approve"));
+        okBtn.type = "button";
+        okBtn.addEventListener("click", function () { approveJoinRequest(req, p, okBtn); });
+        acts.appendChild(okBtn);
+        var noBtn = el("button", "btn btn-light", t("decline"));
+        noBtn.type = "button";
+        noBtn.addEventListener("click", function () { declineJoinRequest(req, noBtn); });
+        acts.appendChild(noBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("grpRequestsEmpty").classList.toggle("hidden", reqs.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load join requests: " + errMsg(e), "error");
+    }
+  }
+  async function approveJoinRequest(req, person, btn) {
+    if (!currentGroup || !req) return;
+    btn.disabled = true;
+    try {
+      // অ্যাডমিন-যোগ (v25 পলিসি অনুমোদন করে), তারপর অনুরোধ মুছে অনুরোধকারীকে জানাই
+      var ins = await sb.from("group_members").insert({ group_id: currentGroup.id, user_id: req.user_id, role: "member" });
+      if (ins.error) throw ins.error;
+      var del = await sb.from("group_join_requests").delete().eq("id", req.id);
+      if (del.error) throw del.error;
+      await notifyGroupRequest(req.user_id, "approved", currentGroup.id);
+      toast(t("request_approved").replace("{name}", (person && person.name) || "User"), "success");
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      btn.disabled = false;
+      toast(errMsg(e), "error");
+    }
+  }
+  async function declineJoinRequest(req, btn) {
+    if (!currentGroup || !req) return;
+    btn.disabled = true;
+    try {
+      var del = await sb.from("group_join_requests").delete().eq("id", req.id);
+      if (del.error) throw del.error;
+      toast(t("request_declined"));
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      btn.disabled = false;
+      toast(errMsg(e), "error");
+    }
+  }
+
+  // ---------------- গ্রুপ সম্পাদনা (অ্যাডমিন: নাম/বিবরণ/গোপনীয়তা/নিয়ম) ----------------
+  function openGroupEditModal() {
+    if (!currentGroup) return;
+    $("grpEditName").value = currentGroup.name || "";
+    $("grpEditDesc").value = currentGroup.description || "";
+    $("grpEditPrivacy").value = currentGroup.privacy === "private" ? "private" : "public";
+    $("grpEditRules").value = currentGroup.rules || "";
+    $("groupEditModal").classList.remove("hidden");
+    $("grpEditName").focus();
+  }
+  function closeGroupEditModal() { $("groupEditModal").classList.add("hidden"); }
+  $("grpEditBtn").addEventListener("click", openGroupEditModal);
+  $("groupEditCloseBtn").addEventListener("click", closeGroupEditModal);
+  $("grpEditCancelBtn").addEventListener("click", closeGroupEditModal);
+  $("groupEditModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeGroupEditModal();
+  });
+  $("grpEditSave").addEventListener("click", async function () {
+    if (!currentGroup) return;
+    var name = $("grpEditName").value.trim();
+    if (!name) { toast(t("group_name_required"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var upd = await sb.from("groups").update({
+        name: name,
+        description: $("grpEditDesc").value.trim(),
+        privacy: $("grpEditPrivacy").value === "private" ? "private" : "public",
+        rules: $("grpEditRules").value.trim(),
+      }).eq("id", currentGroup.id);
+      if (upd.error) throw upd.error;
+      closeGroupEditModal();
+      toast(t("group_updated"), "success");
       loadGroup(currentGroup.id);
     } catch (e) {
       toast(errMsg(e), "error");
@@ -7034,9 +7289,7 @@
       if (res.error) throw res.error;
       currentGroupMembers = currentGroupMembers.filter(function (x) { return x.user_id !== mm.profiles.id; });
       wrap.remove();
-      $("grpMeta").textContent = bn(currentGroupMembers.length) +
-        (currentGroupMembers.length === 1 ? " member" : " members") +
-        (currentGroup.created_by === state.me.id ? " · Created by you" : "");
+      paintGrpMeta();
       toast(t("removed_from_group").replace("{name}", name), "success");
     } catch (e) {
       btn.disabled = false;
@@ -7111,9 +7364,7 @@
       // স্থানীয় অবস্থা সঙ্গে সঙ্গে হালনাগাদ করি — মোডাল খোলা রেখেই
       currentGroupMembers.push({ user_id: person.id, role: "member", profiles: person });
       appendMemberRow({ user_id: person.id, role: "member", profiles: person });
-      $("grpMeta").textContent = bn(currentGroupMembers.length) +
-        (currentGroupMembers.length === 1 ? " member" : " members") +
-        (currentGroup.created_by === state.me.id ? " · Created by you" : "");
+      paintGrpMeta();
       addMembersCache = addMembersCache.filter(function (p) { return p.id !== person.id; });
       renderAddMembersList($("addMembersSearch").value.trim());
       toast(t("added_to_group").replace("{name}", person.name || "User"), "success");
@@ -8556,7 +8807,7 @@
 
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
   var NOTIF_TYPES = ["like", "comment", "follow", "friend_request", "friend_accept",
-    "share", "tag", "mention", "story_reaction", "call"];
+    "share", "tag", "mention", "story_reaction", "call", "group_request"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
   async function refreshNotifPrefs() {
@@ -8602,6 +8853,12 @@
       if (!sd || sd === "like") return "liked your story";
       if (sd === "love") return "loved your story";
       return "gave a " + reactionMeta(sd).label + " reaction to your story";
+    }
+    if (n.type === "group_request") {
+      // detail: "request:<group-id>" (অ্যাডমিনকে) বা "approved:<group-id>" (অনুরোধকারীকে)
+      var gd = (n.detail || "").split(":");
+      if (gd[0] === "approved") return "approved your request to join the group";
+      return "requested to join your group";
     }
     return NOTIF_TEXT[n.type] || "activity";
   }
@@ -8651,6 +8908,12 @@
         if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
         if (n.post_id) navTo("post", n.post_id);
         else if (n.type === "call") navTo("messages");
+        else if (n.type === "group_request") {
+          // detail: "request:<group-id>" / "approved:<group-id>"
+          var gid = (n.detail || "").split(":")[1];
+          if (gid) navTo("group", gid);
+          else navTo("groups");
+        }
         else navTo("profile", n.actor_id);
       });
       // বন্ধুত্বের অনুরোধ হলে ইনলাইন গ্রহণ/মুছুন বাটন (অনুরোধ এখনো pending থাকলে)

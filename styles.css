@@ -1061,6 +1061,10 @@ img { max-width: 100%; }
 .group-row-name { font-weight: 700; font-size: 15px; }
 .group-row-desc { font-size: 13.5px; color: var(--text-2); }
 .group-row-count { font-size: 12.5px; color: var(--text-2); }
+/* v8.6: ব্যক্তিগত গ্রুপের ব্যাজ (তালিকায়) + নিয়মের লেখা (লাইন-ভাঙন রেখে) */
+.group-privacy-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2); }
+.group-privacy-badge svg { flex: none; }
+.grp-rules-text { white-space: pre-wrap; }
 .group-head-card { margin-bottom: 12px; }
 .group-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .group-head-top h3 { margin: 0 0 4px; }
