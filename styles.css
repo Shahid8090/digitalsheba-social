@@ -1516,3 +1516,51 @@ body.reels-open .topbar { display: none; }
   border: 1px solid var(--divider); border-radius: 6px;
   background: var(--card); color: var(--text); cursor: pointer;
 }
+
+/* ---------- v7.0: অ্যাডমিন প্যানেল ---------- */
+.stat-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px; margin-bottom: 14px;
+}
+.stat-card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 16px 14px;
+}
+.stat-num { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.stat-label { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+.role-chip, .banned-chip {
+  display: inline-block; font-size: 11px; font-weight: 600; line-height: 1;
+  padding: 3px 8px; border-radius: 999px; background: var(--chip); color: var(--text-2);
+  vertical-align: middle; margin-left: 6px;
+}
+.role-chip.super { background: var(--tab-active-bg); color: var(--blue); }
+.banned-chip { background: rgba(228, 30, 63, 0.12); color: var(--danger); }
+.person-actions.wrap { flex-wrap: wrap; justify-content: flex-end; }
+.admin-search-card { padding: 10px 12px; margin-bottom: 12px; }
+.admin-search-card input {
+  width: 100%; border: none; background: var(--input-bg); border-radius: 999px;
+  padding: 9px 14px; font-size: 15px; outline: none;
+}
+.admin-field { display: flex; gap: 8px; align-items: center; margin: 2px 0 14px; }
+.admin-field input {
+  flex: 1; min-width: 0; border: 1px solid var(--divider); border-radius: 6px;
+  background: var(--card); padding: 9px 12px; font-size: 15px; outline: none;
+}
+.admin-field input:focus { border-color: var(--blue); }
+.admin-note { color: var(--text-2); font-size: 13px; line-height: 1.45; margin-top: 6px; }
+.report-reason { font-weight: 600; }
+.gate-card { text-align: center; }
+.gate-card .logo-ds { margin: 0 auto 12px; }
+.gate-card .btn { margin-top: 10px; }
+
+/* ---------- v7.0: ঘোষণা ব্যানার (ফিডের উপরে) ---------- */
+.announce-bar {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--blue); color: #fff;
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 10px 14px; margin-bottom: 12px; font-size: 15px;
+}
+.announce-close {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center;
+  background: none; border: none; color: #fff; padding: 4px;
+}

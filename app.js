@@ -569,6 +569,9 @@
     chatPeer: null,      // খোলা চ্যাটের প্রোফাইল
     chatTimer: null,
     chatChannel: null,
+    // সাইট সেটিংস (site_settings টেবিল; migration v11) — লোড না হলে ডিফল্ট
+    siteSettings: { site_name: "DigitalSheba", announcement: "", maintenance: "off", signups: "open" },
+    adminTab: "dashboard", // অ্যাডমিন প্যানেলের সক্রিয় ট্যাব
   };
 
   // ---------------- থিম ----------------
@@ -656,6 +659,29 @@
       search_in_conv: "Search in conversation…", search_results: "{n} results",
       search_result_one: "1 result",
       search_no_results: "No messages match \"{q}\"",
+      admin_panel: "Admin Panel", dashboard: "Dashboard", users: "Users",
+      reports: "Reports", posts_tab: "Posts", site_settings: "Site Settings",
+      verify: "Verify", unverify: "Unverify", ban: "Ban", unban: "Unban",
+      make_admin: "Make admin", remove_admin: "Remove admin", dismiss: "Dismiss",
+      delete_post: "Delete post", view_post: "View post",
+      account_suspended: "Account suspended",
+      account_suspended_text: "Your account has been suspended by an admin. If you think this is a mistake, please contact the site owner.",
+      under_maintenance: "Under maintenance",
+      under_maintenance_text: "The site is temporarily down for maintenance. Please check back soon.",
+      total_users: "Total users", total_posts: "Total posts",
+      total_comments: "Total comments", total_groups: "Total groups",
+      total_stories: "Total stories", total_reports: "Total reports",
+      open_reports: "Open reports",
+      admin_only: "Admins only", role_admin: "Admin", role_super_admin: "Super Admin",
+      banned_label: "Banned", delete_all_content: "Delete all content",
+      delete_group: "Delete group", open_group: "Open",
+      site_name: "Site name", announcement: "Announcement",
+      announcement_ph: "Shown at the top of everyone's feed",
+      maintenance_mode: "Maintenance mode", signups_label: "New signups",
+      settings_saved: "Saved", settings_note: "Maintenance mode blocks everyone except admins. Turning signups off hides the signup form for new visitors; existing users can still log in.",
+      signups_closed: "Signups are closed",
+      signups_closed_text: "New account creation is temporarily closed. Please come back later.",
+      reported_by: "Reported by {name}",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -716,6 +742,29 @@
       search_in_conv: "কথোপকথনে খুঁজুন…", search_results: "{n}টি ফলাফল",
       search_result_one: "১টি ফলাফল",
       search_no_results: "\"{q}\" এর সাথে মেলে এমন কোনো বার্তা নেই",
+      admin_panel: "অ্যাডমিন প্যানেল", dashboard: "ড্যাশবোর্ড", users: "ব্যবহারকারীরা",
+      reports: "রিপোর্ট", posts_tab: "পোস্টসমূহ", site_settings: "সাইট সেটিংস",
+      verify: "যাচাই করুন", unverify: "যাচাই তুলুন", ban: "নিষিদ্ধ করুন", unban: "নিষেধাজ্ঞা তুলুন",
+      make_admin: "অ্যাডমিন করুন", remove_admin: "অ্যাডমিন সরান", dismiss: "খারিজ করুন",
+      delete_post: "পোস্ট মুছুন", view_post: "পোস্ট দেখুন",
+      account_suspended: "অ্যাকাউন্ট স্থগিত",
+      account_suspended_text: "একজন অ্যাডমিন আপনার অ্যাকাউন্ট স্থগিত করেছেন। ভুল মনে হলে অনুগ্রহ করে সাইটের মালিকের সাথে যোগাযোগ করুন।",
+      under_maintenance: "রক্ষণাবেক্ষণ চলছে",
+      under_maintenance_text: "সাইটে সাময়িক রক্ষণাবেক্ষণ চলছে। অনুগ্রহ করে কিছুক্ষণ পরে আবার আসুন।",
+      total_users: "মোট ব্যবহারকারী", total_posts: "মোট পোস্ট",
+      total_comments: "মোট মন্তব্য", total_groups: "মোট গ্রুপ",
+      total_stories: "মোট স্টোরি", total_reports: "মোট রিপোর্ট",
+      open_reports: "খোলা রিপোর্ট",
+      admin_only: "শুধু অ্যাডমিনদের জন্য", role_admin: "অ্যাডমিন", role_super_admin: "সুপার অ্যাডমিন",
+      banned_label: "নিষিদ্ধ", delete_all_content: "সব কন্টেন্ট মুছুন",
+      delete_group: "গ্রুপ মুছুন", open_group: "খুলুন",
+      site_name: "সাইটের নাম", announcement: "ঘোষণা",
+      announcement_ph: "সবার ফিডের উপরে দেখানো হবে",
+      maintenance_mode: "রক্ষণাবেক্ষণ মোড", signups_label: "নতুন সাইনআপ",
+      settings_saved: "সংরক্ষিত হয়েছে", settings_note: "রক্ষণাবেক্ষণ মোড অ্যাডমিন ছাড়া সবাইকে আটকে দেয়। সাইনআপ বন্ধ করলে নতুন দর্শনার্থীদের জন্য সাইনআপ ফর্ম লুকিয়ে যায়; পুরনো ব্যবহারকারীরা লগ ইন করতে পারবেন।",
+      signups_closed: "সাইনআপ বন্ধ আছে",
+      signups_closed_text: "নতুন অ্যাকাউন্ট খোলা সাময়িকভাবে বন্ধ আছে। অনুগ্রহ করে পরে আবার আসুন।",
+      reported_by: "{name} রিপোর্ট করেছেন",
     },
   };
   var lang = "en";
@@ -768,16 +817,20 @@
   var tabLogin = $("tabLogin"), tabSignup = $("tabSignup");
   function showAuthTab(which) {
     var login = which === "login";
+    // অ্যাডমিন সাইনআপ বন্ধ রাখলে উইজার্ডের বদলে "Signups are closed" নোটিশ
+    var closed = !login && state.siteSettings && state.siteSettings.signups === "closed";
     tabLogin.classList.toggle("active", login);
     tabSignup.classList.toggle("active", !login);
     $("loginForm").classList.toggle("hidden", !login);
-    $("signupForm").classList.toggle("hidden", login);
+    $("signupForm").classList.toggle("hidden", login || closed);
+    $("signupClosed").classList.toggle("hidden", !closed);
     $("verifyForm").classList.add("hidden");
     $("loginResendBtn").classList.add("hidden");
     $("authMsg").textContent = "";
     $("authMsg").className = "auth-msg";
-    if (!login && typeof resetWizard === "function") resetWizard();
+    if (!login && !closed && typeof resetWizard === "function") resetWizard();
   }
+  $("signupClosedLoginBtn").addEventListener("click", function () { showAuthTab("login"); });
 
   // ---------------- ইমেইল যাচাই (সাইনআপ নিশ্চিতকরণ) — লিংক-ভিত্তিক ----------------
   // Supabase-এর ডিফল্ট ইমেইল টেমপ্লেটে শুধু কনফার্মেশন লিংক থাকে (কোড থাকে না),
@@ -1221,6 +1274,10 @@
       toast("Couldn't load profile: " + errMsg(e), "error");
       return;
     }
+    // গেট: নিষিদ্ধ অ্যাকাউন্ট অ্যাপে ঢুকতে পারে না; রক্ষণাবেক্ষণ মোডে
+    // অ্যাডমিন ছাড়া কেউ ঢুকতে পারে না (migration v11-এর সেটিংস)
+    if (state.me.is_banned) { showGate("banned"); return; }
+    if (state.siteSettings.maintenance === "on" && !isAdmin()) { showGate("maintenance"); return; }
     paintMe();
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
@@ -1244,6 +1301,7 @@
     $("authView").classList.add("hidden");
     $("bootLoader").classList.add("hidden");
     $("appView").classList.remove("hidden");
+    paintAnnouncement();
     refreshBadges();
     loadContacts();
     maybeStartOnboarding();
@@ -1264,6 +1322,9 @@
     $("sideName").textContent = state.me.name;
     $("menuName").innerHTML = nameHtml(state.me);
     $("menuUsername").textContent = "@" + state.me.username;
+    // অ্যাডমিন প্যানেলের মেনু সারি শুধু অ্যাডমিনদেরই দেখাই
+    var admBtn = $("menuAdminBtn");
+    if (admBtn) admBtn.classList.toggle("hidden", !isAdmin());
   }
 
   async function doLogout() {
@@ -1289,6 +1350,533 @@
   $("logoutBtnMenu").addEventListener("click", doLogout);
   $("menuHead").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
 
+  // ---------------- সুপার অ্যাডমিন (v7.0, migration v11) ----------------
+  function isAdmin() {
+    return !!(state.me && (state.me.role === "admin" || state.me.role === "super_admin"));
+  }
+  function isSuperAdmin() {
+    return !!(state.me && state.me.role === "super_admin");
+  }
+
+  // সাইট সেটিংস লোড + ব্র্যান্ড নাম আঁকা (টপবার/অথ/বুট ওয়ার্ডমার্ক + ট্যাব শিরোনাম)
+  async function loadSiteSettings() {
+    try {
+      var r = await sb.from("site_settings").select("key, value");
+      if (!r.error) {
+        (r.data || []).forEach(function (row) {
+          if (row && Object.prototype.hasOwnProperty.call(state.siteSettings, row.key)) {
+            state.siteSettings[row.key] = row.value == null ? "" : String(row.value);
+          }
+        });
+      }
+    } catch (e) { /* সেটিংস না এলে ডিফল্ট মানেই চলবে */ }
+    paintBrand();
+  }
+  function paintBrand() {
+    var name = (state.siteSettings.site_name || "DigitalSheba").trim() || "DigitalSheba";
+    document.querySelectorAll("[data-brand]").forEach(function (elm) { elm.textContent = name; });
+    document.title = name + " — Social Network";
+  }
+  async function saveSiteSetting(key, value) {
+    var r = await sb.from("site_settings").upsert({ key: key, value: value }, { onConflict: "key" });
+    if (r.error) throw r.error;
+    state.siteSettings[key] = value;
+  }
+
+  // গেট স্ক্রিন: নিষিদ্ধ অ্যাকাউন্ট / রক্ষণাবেক্ষণ মোড — অ্যাপে ঢোকাই বন্ধ
+  function showGate(kind) {
+    $("bootLoader").classList.add("hidden");
+    $("authView").classList.add("hidden");
+    $("appView").classList.add("hidden");
+    $("gateTitle").textContent = kind === "banned" ? t("account_suspended") : t("under_maintenance");
+    $("gateText").textContent = kind === "banned" ? t("account_suspended_text") : t("under_maintenance_text");
+    $("gateView").classList.remove("hidden");
+  }
+  $("gateLogoutBtn").addEventListener("click", async function () {
+    userInitiatedLogout = true;
+    try { await sb.auth.signOut(); } catch (e) { /* noop */ }
+    state.user = null; state.me = null;
+    $("gateView").classList.add("hidden");
+    $("authView").classList.remove("hidden");
+    showAuthTab("login");
+    userInitiatedLogout = false;
+  });
+
+  // ঘোষণা ব্যানার — ফিডের উপরে সবার জন্য; × চাপলে এই লেখাটির জন্য লুকায়
+  function paintAnnouncement() {
+    var bar = $("announceBar");
+    if (!bar) return;
+    var text = (state.siteSettings.announcement || "").trim();
+    var dismissed = "";
+    try { dismissed = sessionStorage.getItem("ds_announce_dismissed") || ""; } catch (e) { /* noop */ }
+    if (!text || dismissed === text) { bar.classList.add("hidden"); return; }
+    $("announceText").textContent = text;
+    bar.classList.remove("hidden");
+  }
+  $("announceCloseBtn").addEventListener("click", function () {
+    try { sessionStorage.setItem("ds_announce_dismissed", (state.siteSettings.announcement || "").trim()); } catch (e) { /* noop */ }
+    $("announceBar").classList.add("hidden");
+  });
+
+  // ---- অ্যাডমিন প্যানেল: ট্যাব ----
+  function loadAdmin() {
+    $("adminSettingsTabBtn").classList.toggle("hidden", !isSuperAdmin());
+    setAdminTab(state.adminTab || "dashboard");
+  }
+  function setAdminTab(tab) {
+    if (tab === "settings" && !isSuperAdmin()) tab = "dashboard";
+    state.adminTab = tab;
+    document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-atab") === tab);
+    });
+    ["dashboard", "users", "reports", "posts", "groups", "settings"].forEach(function (name) {
+      $("adminView" + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle("hidden", name !== tab);
+    });
+    if (tab === "dashboard") loadAdminDashboard();
+    else if (tab === "users") loadAdminUsers($("adminUserSearch").value.trim());
+    else if (tab === "reports") loadAdminReports();
+    else if (tab === "posts") loadAdminPosts();
+    else if (tab === "groups") loadAdminGroups();
+    else if (tab === "settings") fillAdminSettings();
+  }
+  document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
+    b.addEventListener("click", function () { setAdminTab(b.getAttribute("data-atab")); });
+  });
+  function paintAdminReportBadge(n) {
+    var b = $("adminReportBadge");
+    if (!b) return;
+    b.textContent = bn(n);
+    b.classList.toggle("hidden", !n);
+  }
+
+  // ---- ড্যাশবোর্ড: আসল সংখ্যা (head count) ----
+  async function adminCount(table, statusEq) {
+    var q = sb.from(table).select("id", { count: "exact", head: true });
+    if (statusEq) q = q.eq("status", statusEq);
+    var r = await q;
+    if (r.error) throw r.error;
+    return r.count || 0;
+  }
+  async function loadAdminDashboard() {
+    var grid = $("adminStats");
+    grid.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var counts = await Promise.all([
+        adminCount("profiles"), adminCount("posts"), adminCount("comments"),
+        adminCount("groups"), adminCount("stories"), adminCount("reports"),
+        adminCount("reports", "open"),
+      ]);
+      var cards = [
+        [t("total_users"), counts[0]], [t("total_posts"), counts[1]],
+        [t("total_comments"), counts[2]], [t("total_groups"), counts[3]],
+        [t("total_stories"), counts[4]], [t("total_reports"), counts[5]],
+        [t("open_reports"), counts[6]],
+      ];
+      grid.innerHTML = "";
+      cards.forEach(function (c) {
+        var card = el("div", "stat-card");
+        card.innerHTML = '<div class="stat-num">' + bn(c[1]) + '</div><div class="stat-label">' + esc(c[0]) + "</div>";
+        grid.appendChild(card);
+      });
+      paintAdminReportBadge(counts[6]);
+    } catch (e) {
+      grid.innerHTML = "";
+      toast("Couldn't load dashboard: " + errMsg(e), "error");
+    }
+  }
+
+  // ---- ব্যবহারকারী: খোঁজ + যাচাই/নিষিদ্ধ/ভূমিকা/কন্টেন্ট-মোছা ----
+  var adminUserSeq = 0;
+  async function loadAdminUsers(q) {
+    var seq = ++adminUserSeq;
+    var list = $("adminUserList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var query = sb.from("profiles")
+        .select("id, name, username, avatar_url, verified, role, is_banned, created_at")
+        .order("created_at", { ascending: false }).limit(200);
+      if (q) {
+        var safe = q.replace(/[%_,]/g, "").trim();
+        if (safe) query = query.or("name.ilike.%" + safe + "%,username.ilike.%" + safe + "%");
+      }
+      var r = await query;
+      if (r.error) throw r.error;
+      if (seq !== adminUserSeq) return;
+      var users = r.data || [];
+      list.innerHTML = "";
+      users.forEach(function (u) { list.appendChild(adminUserRow(u)); });
+      $("adminUserEmpty").classList.toggle("hidden", users.length > 0);
+    } catch (e) {
+      if (seq !== adminUserSeq) return;
+      list.innerHTML = "";
+      toast("Couldn't load users: " + errMsg(e), "error");
+    }
+  }
+  var adminSearchTimer = null;
+  $("adminUserSearch").addEventListener("input", function () {
+    var q = this.value.trim();
+    if (adminSearchTimer) clearTimeout(adminSearchTimer);
+    adminSearchTimer = setTimeout(function () { loadAdminUsers(q); }, 300);
+  });
+
+  function adminUserRow(u) {
+    var row = el("div", "person-row");
+    var av = el("span");
+    av.innerHTML = avatarHTML(u);
+    av.style.cursor = "pointer";
+    av.addEventListener("click", function () { navTo("profile", u.id); });
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.type = "button";
+    var chips = "";
+    if (u.role === "super_admin") chips += '<span class="role-chip super">' + esc(t("role_super_admin")) + "</span>";
+    else if (u.role === "admin") chips += '<span class="role-chip">' + esc(t("role_admin")) + "</span>";
+    if (u.is_banned) chips += '<span class="banned-chip">' + esc(t("banned_label")) + "</span>";
+    info.innerHTML = '<div class="p-name">' + nameHtml(u) + chips + '</div><div class="p-user">@' + esc(u.username || "") + "</div>";
+    info.addEventListener("click", function () { navTo("profile", u.id); });
+    row.appendChild(info);
+    var acts = el("div", "person-actions wrap");
+    row.appendChild(acts);
+    paintAdminUserActions(u, acts, row);
+    return row;
+  }
+
+  function paintAdminUserActions(u, acts, row) {
+    acts.innerHTML = "";
+    var isMe = !!(state.me && u.id === state.me.id);
+    var targetSuper = u.role === "super_admin";
+    function mkBtn(label, cls, fn) {
+      var b = el("button", "btn " + cls, label);
+      b.type = "button";
+      b.addEventListener("click", function () { fn(b); });
+      acts.appendChild(b);
+      return b;
+    }
+    // যাচাই টগল
+    mkBtn(u.verified ? t("unverify") : t("verify"), "btn-light", async function (btn) {
+      await adminProfileAction(u, { verified: !u.verified }, btn, row);
+    });
+    // নিষিদ্ধ টগল — নিজেকে বা সুপার অ্যাডমিনকে নয়
+    if (!isMe && !targetSuper) {
+      mkBtn(u.is_banned ? t("unban") : t("ban"), "btn-light", async function (btn) {
+        if (!u.is_banned && !confirm("Ban " + (u.name || "this user") + "? They won't be able to use the site.")) return;
+        await adminProfileAction(u, { is_banned: !u.is_banned }, btn, row);
+      });
+    }
+    // ভূমিকা — শুধু সুপার অ্যাডমিন বদলাতে পারে; কারও সুপার-অ্যাডমিন ভূমিকা বদলায় না
+    if (isSuperAdmin() && !isMe && !targetSuper) {
+      if (u.role === "admin") {
+        mkBtn(t("remove_admin"), "btn-light", async function (btn) {
+          if (!confirm("Remove admin rights from " + (u.name || "this user") + "?")) return;
+          await adminProfileAction(u, { role: "user" }, btn, row);
+        });
+      } else {
+        mkBtn(t("make_admin"), "btn-light", async function (btn) {
+          if (!confirm("Make " + (u.name || "this user") + " an admin? They will be able to moderate the whole site.")) return;
+          await adminProfileAction(u, { role: "admin" }, btn, row);
+        });
+      }
+    }
+    // সব কন্টেন্ট মোছা + অ্যাকাউন্ট নিষিদ্ধ (লগইন রেকর্ড মোছা শুধু ড্যাশবোর্ড থেকে হয়)
+    if (!isMe && !targetSuper) {
+      mkBtn(t("delete_all_content"), "btn-danger", async function (btn) {
+        if (!confirm("Delete ALL posts and comments by " + (u.name || "this user") + " and ban the account? This can't be undone.")) return;
+        btn.disabled = true;
+        try {
+          var dp = await sb.from("posts").delete().eq("user_id", u.id);
+          if (dp.error) throw dp.error;
+          var dc = await sb.from("comments").delete().eq("user_id", u.id);
+          if (dc.error) throw dc.error;
+          var ub = await sb.from("profiles").update({ is_banned: true }).eq("id", u.id);
+          if (ub.error) throw ub.error;
+          u.is_banned = true;
+          toast("Content deleted and account banned", "success");
+          row.replaceWith(adminUserRow(u));
+        } catch (e) {
+          toast(errMsg(e), "error");
+          btn.disabled = false;
+        }
+      });
+    }
+  }
+  async function adminProfileAction(u, patch, btn, row) {
+    btn.disabled = true;
+    try {
+      var r = await sb.from("profiles").update(patch).eq("id", u.id);
+      if (r.error) throw r.error;
+      Object.assign(u, patch);
+      toast(t("settings_saved"), "success");
+      row.replaceWith(adminUserRow(u));
+    } catch (e) {
+      toast(errMsg(e), "error");
+      btn.disabled = false;
+    }
+  }
+
+  // ---- রিপোর্ট: খোলা রিপোর্ট নিষ্পত্তি ----
+  async function loadAdminReports() {
+    var list = $("adminReportList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("reports")
+        .select("id, reporter_id, post_id, reason, status, created_at")
+        .eq("status", "open").order("created_at", { ascending: false }).limit(50);
+      if (r.error) throw r.error;
+      var reports = r.data || [];
+      paintAdminReportBadge(reports.length);
+      var reporters = await fetchProfilesByIds(reports.map(function (x) { return x.reporter_id; }));
+      var postMap = {};
+      var postIds = reports.map(function (x) { return x.post_id; });
+      if (postIds.length) {
+        var pr = await sb.from("posts").select("id, content, image_url, video_url, user_id").in("id", postIds);
+        (pr.data || []).forEach(function (p) { postMap[p.id] = p; });
+      }
+      list.innerHTML = "";
+      reports.forEach(function (rep) { list.appendChild(adminReportRow(rep, reporters[rep.reporter_id], postMap[rep.post_id])); });
+      $("adminReportEmpty").classList.toggle("hidden", reports.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load reports: " + errMsg(e), "error");
+    }
+  }
+  function afterAdminReportHandled() {
+    var left = $("adminReportList").children.length;
+    $("adminReportEmpty").classList.toggle("hidden", left > 0);
+    paintAdminReportBadge(left);
+  }
+  function adminReportRow(rep, reporter, post) {
+    var row = el("div", "person-row");
+    var av = el("span");
+    av.innerHTML = avatarHTML(reporter || { name: "User" });
+    row.appendChild(av);
+    var info = el("div", "person-info");
+    var snippet = post
+      ? ((post.content || "").trim() || (post.video_url ? "Video post" : (post.image_url ? "Photo post" : "Post")))
+      : "Post no longer available";
+    if (snippet.length > 90) snippet = snippet.slice(0, 90) + "…";
+    info.innerHTML = '<div class="p-name"><span class="report-reason">' + esc(rep.reason || "Report") + "</span></div>" +
+      '<div class="p-user">' + esc(t("reported_by").replace("{name}", (reporter && reporter.name) || "User")) + " · " + timeAgo(rep.created_at) + "</div>" +
+      '<div class="p-bio">' + esc(snippet) + "</div>";
+    row.appendChild(info);
+    var acts = el("div", "person-actions wrap");
+    if (post) {
+      var viewBtn = el("button", "btn btn-light", t("view_post"));
+      viewBtn.type = "button";
+      viewBtn.addEventListener("click", function () { navTo("post", rep.post_id); });
+      acts.appendChild(viewBtn);
+      var delBtn = el("button", "btn btn-danger", t("delete_post"));
+      delBtn.type = "button";
+      delBtn.addEventListener("click", async function () {
+        if (!confirm("Delete this post? This can't be undone.")) return;
+        delBtn.disabled = true;
+        try {
+          var d = await sb.from("posts").delete().eq("id", rep.post_id);
+          if (d.error) throw d.error;
+          var u = await sb.from("reports").update({ status: "resolved" }).eq("id", rep.id);
+          if (u.error) throw u.error;
+          toast("Post deleted", "success");
+          row.remove();
+          afterAdminReportHandled();
+        } catch (e) {
+          toast(errMsg(e), "error");
+          delBtn.disabled = false;
+        }
+      });
+      acts.appendChild(delBtn);
+    }
+    var disBtn = el("button", "btn btn-light", t("dismiss"));
+    disBtn.type = "button";
+    disBtn.addEventListener("click", async function () {
+      disBtn.disabled = true;
+      try {
+        var u2 = await sb.from("reports").update({ status: "dismissed" }).eq("id", rep.id);
+        if (u2.error) throw u2.error;
+        toast(t("settings_saved"), "success");
+        row.remove();
+        afterAdminReportHandled();
+      } catch (e) {
+        toast(errMsg(e), "error");
+        disBtn.disabled = false;
+      }
+    });
+    acts.appendChild(disBtn);
+    row.appendChild(acts);
+    return row;
+  }
+
+  // ---- পোস্ট: সাইটের সর্বশেষ পোস্ট মডারেশন ----
+  async function loadAdminPosts() {
+    var list = $("adminPostList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("posts")
+        .select("id, user_id, content, image_url, video_url, created_at, profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .order("created_at", { ascending: false }).limit(30);
+      if (r.error) throw r.error;
+      var posts = r.data || [];
+      list.innerHTML = "";
+      posts.forEach(function (p) {
+        var row = el("div", "person-row");
+        var author = p.profiles || { name: "User" };
+        var av = el("span");
+        av.innerHTML = avatarHTML(author);
+        av.style.cursor = "pointer";
+        av.addEventListener("click", function () { navTo("profile", p.user_id); });
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        var snippet = (p.content || "").trim() || (p.video_url ? "Video post" : (p.image_url ? "Photo post" : "Post"));
+        if (snippet.length > 110) snippet = snippet.slice(0, 110) + "…";
+        info.innerHTML = '<div class="p-name">' + nameHtml(author) + '</div><div class="p-user">' + esc(snippet) + '</div><div class="p-user">' + timeAgo(p.created_at) + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions");
+        var viewBtn = el("button", "btn btn-light", t("view_post"));
+        viewBtn.type = "button";
+        viewBtn.addEventListener("click", function () { navTo("post", p.id); });
+        acts.appendChild(viewBtn);
+        var delBtn = el("button", "btn btn-danger", t("delete_post"));
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          if (!confirm("Delete this post? This can't be undone.")) return;
+          delBtn.disabled = true;
+          try {
+            var d = await sb.from("posts").delete().eq("id", p.id);
+            if (d.error) throw d.error;
+            toast("Post deleted", "success");
+            row.remove();
+            $("adminPostEmpty").classList.toggle("hidden", $("adminPostList").children.length > 0);
+          } catch (e) {
+            toast(errMsg(e), "error");
+            delBtn.disabled = false;
+          }
+        });
+        acts.appendChild(delBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("adminPostEmpty").classList.toggle("hidden", posts.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load posts: " + errMsg(e), "error");
+    }
+  }
+
+  // ---- গ্রুপ: সব গ্রুপ মডারেশন ----
+  async function loadAdminGroups() {
+    var list = $("adminGroupList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("groups").select("id, name, description, created_by, created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var groups = r.data || [];
+      var counts = await groupMemberCounts(groups.map(function (g) { return g.id; }));
+      var creators = await fetchProfilesByIds(groups.map(function (g) { return g.created_by; }));
+      list.innerHTML = "";
+      groups.forEach(function (g) {
+        var row = el("div", "person-row");
+        var ico = el("span", "group-row-ico");
+        ico.innerHTML = icon("groups", 22);
+        row.appendChild(ico);
+        var info = el("div", "person-info");
+        var n = counts[g.id] || 0;
+        var creator = creators[g.created_by];
+        info.innerHTML = '<div class="p-name">' + esc(g.name) + '</div><div class="p-user">' +
+          bn(n) + (n === 1 ? " member" : " members") + (creator ? " · by " + esc(creator.name) : "") + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions wrap");
+        var openBtn = el("button", "btn btn-light", t("open_group"));
+        openBtn.type = "button";
+        openBtn.addEventListener("click", function () { navTo("group", g.id); });
+        acts.appendChild(openBtn);
+        var delBtn = el("button", "btn btn-danger", t("delete_group"));
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          if (!confirm("Delete the group \"" + (g.name || "") + "\"? Its posts and memberships will also be removed. This can't be undone.")) return;
+          delBtn.disabled = true;
+          try {
+            // FK-নিরাপদ ক্রম: আগে গ্রুপের পোস্ট, তারপর সদস্যপদ, শেষে গ্রুপ নিজে
+            var dp = await sb.from("posts").delete().eq("group_id", g.id);
+            if (dp.error) throw dp.error;
+            var dm = await sb.from("group_members").delete().eq("group_id", g.id);
+            if (dm.error) throw dm.error;
+            var dg = await sb.from("groups").delete().eq("id", g.id);
+            if (dg.error) throw dg.error;
+            toast("Group deleted", "success");
+            row.remove();
+            $("adminGroupEmpty").classList.toggle("hidden", $("adminGroupList").children.length > 0);
+          } catch (e) {
+            toast(errMsg(e), "error");
+            delBtn.disabled = false;
+          }
+        });
+        acts.appendChild(delBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      $("adminGroupEmpty").classList.toggle("hidden", groups.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load groups: " + errMsg(e), "error");
+    }
+  }
+
+  // ---- সাইট সেটিংস (শুধু সুপার অ্যাডমিন) ----
+  function fillAdminSettings() {
+    if (!isSuperAdmin()) return;
+    $("setSiteName").value = state.siteSettings.site_name || "";
+    $("setAnnouncement").value = state.siteSettings.announcement || "";
+    $("setMaintenanceToggle").checked = state.siteSettings.maintenance === "on";
+    $("setSignupsToggle").checked = state.siteSettings.signups !== "closed";
+  }
+  $("setSiteNameSave").addEventListener("click", async function () {
+    var btn = this;
+    btn.disabled = true;
+    try {
+      var v = $("setSiteName").value.trim();
+      if (!v) { toast("Site name can't be empty", "error"); return; }
+      await saveSiteSetting("site_name", v);
+      paintBrand();
+      toast(t("settings_saved"), "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("setAnnouncementSave").addEventListener("click", async function () {
+    var btn = this;
+    btn.disabled = true;
+    try {
+      await saveSiteSetting("announcement", $("setAnnouncement").value.trim());
+      paintAnnouncement();
+      toast(t("settings_saved"), "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("setMaintenanceToggle").addEventListener("change", async function () {
+    var on = this.checked;
+    try {
+      await saveSiteSetting("maintenance", on ? "on" : "off");
+      toast(t("settings_saved"), "success");
+    } catch (e) {
+      this.checked = !on;
+      toast(errMsg(e), "error");
+    }
+  });
+  $("setSignupsToggle").addEventListener("change", async function () {
+    var open = this.checked;
+    try {
+      await saveSiteSetting("signups", open ? "open" : "closed");
+      toast(t("settings_saved"), "success");
+    } catch (e) {
+      this.checked = !open;
+      toast(errMsg(e), "error");
+    }
+  });
+
   // ---------------- উপস্থিতি (অনলাইন অবস্থা) ----------------
   async function touchPresence() {
     if (!state.me || state.me.show_active === false) return;
@@ -1307,7 +1895,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -1323,6 +1911,12 @@
   var lastRoute = "";       // বর্তমানে সক্রিয় রাউট (location.hash-এর সাথে মিলিয়ে রাখা)
 
   function navTo(page, param, skipRoute) {
+    // অ্যাডমিন প্যানেল শুধু অ্যাডমিনদের — সরাসরি লিংক/রাউট দিয়েও ঢোকা যায় না
+    if (page === "admin" && !isAdmin()) {
+      toast(t("admin_only"), "error");
+      page = "feed";
+      param = undefined;
+    }
     state.page = page;
     if (page !== "reels") pauseAllReels();
     // রিলস পেজে থাকলে টপবার লুকিয়ে পুরো স্ক্রিন রিলের (Instagram-ধাঁচে);
@@ -1366,6 +1960,7 @@
     else if (page === "watch") loadWatch();
     else if (page === "groups") loadGroups();
     else if (page === "group") loadGroup(param);
+    else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
     if (page === "messages" && state.chatPeer) {
@@ -3599,7 +4194,8 @@
     if (c.is_edited) actions.appendChild(el("span", "edited-mark", "· Edited"));
 
     var mine = c.user_id === state.me.id;
-    var canDelete = mine || (postAuthorId && postAuthorId === state.me.id);
+    // মোছার অধিকার: নিজের মন্তব্য, নিজের পোস্টের মন্তব্য, অথবা অ্যাডমিন (যেকোনো মন্তব্য)
+    var canDelete = mine || (postAuthorId && postAuthorId === state.me.id) || isAdmin();
     if (mine || canDelete) {
       var menu = el("span", "comment-menu");
       var menuBtn = el("button", "comment-menu-btn");
@@ -7368,6 +7964,9 @@
       // হ্যাশটি খেতে দিই, তারপর URL পরিষ্কার করি যেন রাউটারের সঙ্গে ধাক্কা না লাগে।
       var authCb = isAuthCallbackHash();
       var authRecovery = authCb && (location.hash || "").indexOf("type=recovery") !== -1;
+      // সাইট সেটিংস আগে লোড করি — ব্র্যান্ড নাম প্রথম পেইন্ট থেকেই ঠিক থাকে,
+      // আর enterApp-এর রক্ষণাবেক্ষণ/সাইনআপ গেট সঠিক মান পায়
+      await loadSiteSettings();
       var res = await sb.auth.getSession();
       if (authCb) {
         try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* noop */ }

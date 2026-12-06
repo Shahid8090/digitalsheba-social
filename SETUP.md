@@ -56,6 +56,33 @@ Facebook-ধাঁচের সোশ্যাল ওয়েবসাইট (�
 > ম্যাপ + ইনলাইন HTML আইকন; সেটিংস/মেনুর আইকন-চিপের ব্যাকগ্রাউন্ড
 > হালকা (`--input-bg`)।
 
+> **v7.0 আপডেট — সুপার অ্যাডমিন সিস্টেম (ডাটাবেস বদল লাগবে):** প্রথমে
+> `migration-v11.sql` ফাইলটি SQL Editor-এ Run করুন (ডেপ্লয়ের আগে বা সাথে) —
+> এতে যোগ হবে: profiles.role ('user'/'admin'/'super_admin') ও
+> profiles.is_banned কলাম, reports.status কলাম, `shahid_official`
+> ব্যবহারকারীকে super_admin করা, অ্যাডমিন মডারেশনের RLS পলিসি
+> (প্রোফাইল আপডেট, যেকোনো পোস্ট/মন্তব্য/স্টোরি মোছা, রিপোর্ট দেখা/নিষ্পত্তি,
+> গ্রুপ বদল/মোছা, গ্রুপ-সদস্যপদ মোছা), `public.is_admin()` ফাংশন, আর নতুন
+> `site_settings` টেবিল (site_name / announcement / maintenance / signups)।
+> তারপর ফাইলগুলো আবার আপলোড করুন। যা যা পাবেন:
+> - **Admin Panel** (মেনুতে শুধু অ্যাডমিনদের দেখায়; `#admin`): Dashboard
+>   (মোট ব্যবহারকারী/পোস্ট/মন্তব্য/গ্রুপ/স্টোরি/রিপোর্ট + খোলা রিপোর্ট),
+>   Users (খোঁজ; Verify/Unverify, Ban/Unban, সুপার-অ্যাডমিনের জন্য
+>   Make/Remove admin, Delete all content), Reports (View post /
+>   Delete post / Dismiss), Posts (সর্বশেষ ৩০টি, Delete), Groups
+>   (Open / Delete group — পোস্ট ও সদস্যপদসহ), Site Settings (শুধু
+>   সুপার অ্যাডমিন)।
+> - **সাইট সেটিংস:** সাইটের নাম (টপবার/লগইন/বুটে সঙ্গে সঙ্গে বদলায়),
+>   Announcement (ফিডের উপরে সবার জন্য ব্যানার), Maintenance mode
+>   (অ্যাডমিন ছাড়া সবাই "Under maintenance" পর্দা পায়), Signups
+>   open/closed (বন্ধ থাকলে সাইনআপ উইজার্ডের বদলে নোটিশ; লগইন চলে)।
+> - **নিষিদ্ধ (Ban):** ব্যান করা ব্যবহারকারী লগইন করলেই "Account
+>   suspended" পর্দা পায়, অ্যাপে ঢুকতে পারে না।
+> - **দ্রষ্টব্য:** "Delete all content" ব্যবহারকারীর সব পোস্ট ও মন্তব্য
+>   মুছে অ্যাকাউন্ট ব্যান করে; কিন্তু লগইন (auth রেকর্ড) নিজে মুছতে হলে
+>   Supabase Dashboard → Authentication → Users থেকে হাতে মুছতে হবে —
+>   অ্যাপের ভেতর থেকে auth রেকর্ড মোছা যায় না।
+
 ## ধাপ ২ — API কী বসান
 
 1. Supabase Dashboard → **Project Settings → API**
@@ -130,3 +157,4 @@ Facebook-ধাঁচের সোশ্যাল ওয়েবসাইট (�
 | `migration-v3.sql` | v2 ডাটাবেসকে v3-তে নেওয়ার মাইগ্রেশন (রিঅ্যাকশন, স্টোরি, রিপোর্ট…) |
 | `migration-v4.sql` | v3 ডাটাবেসকে v4-তে নেওয়ার মাইগ্রেশন (ভিডিও পোস্ট/রিলস, ভয়েস ও ভিডিও মেসেজ, কল) |
 | `migration-v5.sql` | v4 ডাটাবেসকে v5-তে নেওয়ার মাইগ্রেশন (পোস্টে ট্যাগ/লোকেশন/ফিলিং/রঙিন ব্যাকগ্রাউন্ড কলাম + 'tag' নোটিফিকেশন) |
+| `migration-v11.sql` | v7.0 সুপার অ্যাডমিন: profiles.role/is_banned, reports.status, অ্যাডমিন RLS পলিসি, site_settings টেবিল |
