@@ -3816,11 +3816,75 @@
     }
   }
 
+  // ---------------- ছবি কম্প্রেস (আপলোডের আগে) ----------------
+  // বড় ছবি 1920px-এ নামিয়ে JPEG/WebP ~0.82 কোয়ালিটিতে এনকোড করে।
+  // ৩০০ KB-এর ছোট ফাইল, GIF ও SVG ছোঁয়া হয় না; PNG-র স্বচ্ছতা রক্ষায়
+  // PNG আউটপুট PNG-ই থাকে। ডিকোড ব্যর্থ হলে আসল ফাইলই আপলোড হয়।
+  var COMPRESS_MIN_BYTES = 300 * 1024;
+  var COMPRESS_MAX_EDGE = 1920;
+  var COMPRESS_QUALITY = 0.82;
+
+  function formatSize(bytes) {
+    if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    if (bytes >= 1024) return Math.round(bytes / 1024) + " KB";
+    return bytes + " B";
+  }
+
+  // Promise<{file, saved}> — saved = যত বাইট বাঁচল (অপরিবর্তিত থাকলে 0)
+  function compressImageFile(file) {
+    return new Promise(function (resolve) {
+      function unchanged() { resolve({ file: file, saved: 0 }); }
+      try {
+        if (!file || !/^image\//.test(file.type)) return unchanged();
+        if (file.type === "image/gif" || file.type === "image/svg+xml") return unchanged();
+        if (file.size < COMPRESS_MIN_BYTES) return unchanged();
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          try {
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            if (!w || !h) return unchanged();
+            var scale = Math.min(1, COMPRESS_MAX_EDGE / Math.max(w, h));
+            var isPng = file.type === "image/png";
+            // ছোট করা লাগবে না এমন PNG আসল অবস্থায় রাখা হয় (স্বচ্ছতা + মান)
+            if (isPng && scale === 1) return unchanged();
+            var outW = Math.max(1, Math.round(w * scale));
+            var outH = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement("canvas");
+            canvas.width = outW; canvas.height = outH;
+            canvas.getContext("2d").drawImage(img, 0, 0, outW, outH);
+            var outType = isPng ? "image/png" : (file.type === "image/webp" ? "image/webp" : "image/jpeg");
+            var outExt = outType === "image/png" ? "png" : (outType === "image/webp" ? "webp" : "jpg");
+            canvas.toBlob(function (blob) {
+              if (!blob || blob.size >= file.size) return unchanged();
+              var base = (file.name || "image").replace(/\.[^.]*$/, "") || "image";
+              var out = new File([blob], base + "." + outExt, { type: outType, lastModified: Date.now() });
+              resolve({ file: out, saved: file.size - blob.size });
+            }, outType, COMPRESS_QUALITY);
+          } catch (e) { unchanged(); }
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); unchanged(); };
+        img.src = url;
+      } catch (e) { unchanged(); }
+    });
+  }
+
+  // আপলোডের আগে ছবি কম্প্রেস করে; ≥100 KB বাঁচলে টোস্টে জানায়
+  async function compressBeforeUpload(file) {
+    var comp = await compressImageFile(file);
+    if (comp.saved >= 100 * 1024) {
+      toast("ছবি ছোট করা হয়েছে: " + formatSize(comp.file.size + comp.saved) + " → " + formatSize(comp.file.size));
+    }
+    return comp.file;
+  }
+
   // ---------------- ছবি আপলোড ----------------
   async function uploadImage(file, kind) {
     if (!file) return null;
     if (!/^image\//.test(file.type)) throw new Error("Only image files are allowed");
     if (file.size > 5 * 1024 * 1024) throw new Error("Image is larger than 5 MB");
+    file = await compressBeforeUpload(file);
     var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
     var path = state.me.id + "/" + kind + "-" + Date.now() + "." + ext;
     var up = await sb.storage.from("media").upload(path, file, { upsert: true, contentType: file.type });
@@ -3849,6 +3913,7 @@
     if (!file) return null;
     if (!/^image\//.test(file.type)) throw new Error("Only image files are allowed");
     if (file.size > 5 * 1024 * 1024) throw new Error("Image is larger than 5 MB");
+    file = await compressBeforeUpload(file);
     var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
     var path = state.me.id + "/" + folder + "/" + Date.now() + "-" +
       Math.random().toString(36).slice(2, 8) + "." + (ext || "jpg");
