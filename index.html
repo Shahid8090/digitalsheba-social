@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=97">
+<link rel="stylesheet" href="styles.css?v=98">
 </head>
 <body>
 
@@ -382,6 +382,7 @@ try {
               <button class="icon-btn hidden" id="qrBtn" title="QR code"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v2h2V3h-2zm4 0v2h2v2h-2v-2h-2V3h2zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-2v2h2v-2h-2zm2 0h2v2h-2v-2zm2 2v2h2v-2h-2zm-2 2h2v2h-2v-2zm2 2v2h2v-2h-2z"/></svg></button>
             </div>
           </div>
+          <div id="profHighlights" class="hl-row hidden"></div>
           <div class="profile-tabs" id="profTabs">
             <button class="ptab active" data-ptab-view="posts" type="button">Posts</button>
             <button class="ptab" data-ptab-view="photos" type="button">Photos</button>
@@ -2096,6 +2097,46 @@ try {
   <div class="story-foot" id="storyFoot"></div>
 </div>
 
+<!-- ===================== হাইলাইট বাছাই (v8.17) ===================== -->
+<div id="hlPickerModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="add_to_highlight">Add to highlight</h3>
+      <button class="icon-btn" id="hlPickerClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="hlPickerList" class="hl-modal-list"></div>
+    <div class="modal-form">
+      <label><span data-i18n="new_highlight_title">New highlight</span>
+        <input type="text" id="hlPickerNewTitle" maxlength="30" data-i18n-ph="highlight_title_ph" placeholder="Highlight title…">
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="hlPickerCreateBtn" type="button" data-i18n="create_and_add">Create &amp; add</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== নতুন হাইলাইট তৈরি (v8.17) ===================== -->
+<div id="hlCreateModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="create_highlight">Create highlight</h3>
+      <button class="icon-btn" id="hlCreateClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="hlCreateForm" class="modal-form">
+      <label><span data-i18n="new_highlight_title">New highlight</span>
+        <input type="text" id="hlCreateTitle" maxlength="30" required data-i18n-ph="highlight_title_ph" placeholder="Highlight title…">
+      </label>
+      <p class="modal-section" data-i18n="select_stories">Choose stories</p>
+      <div id="hlCreateStories" class="hl-story-list"></div>
+      <p id="hlCreateEmpty" class="empty-state hidden" data-i18n="no_stories_yet">No stories yet — post a story first</p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="hlCreateSubmit" type="submit" data-i18n="create_highlight">Create highlight</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ===================== স্টোরি কম্পোজার (v8.4) ===================== -->
 <div id="storyComposerModal" class="modal hidden">
   <div class="modal-card">
@@ -2122,6 +2163,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=97"></script>
+<script src="app.js?v=98"></script>
 </body>
 </html>

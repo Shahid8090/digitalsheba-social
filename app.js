@@ -1084,6 +1084,18 @@
       story_post: "Post story", story_composer_title: "Your story",
       story_reply_ph: "Reply to story…", story_reply_sent: "Reply sent",
       story_seen_by: "Seen by {n}", story_reacted: "reacted to your story",
+      highlights: "Highlights", new_highlight: "New", highlight_title_ph: "Highlight title…",
+      create_highlight: "Create highlight", add_to_highlight: "Add to highlight",
+      new_highlight_title: "New highlight", create_and_add: "Create & add",
+      highlight_created: "Highlight created", story_added_to_highlight: "Story added to highlight",
+      already_in_highlight: "This story is already in that highlight",
+      remove_from_highlight: "Remove from highlight", delete_highlight: "Delete highlight",
+      highlight_deleted: "Highlight deleted", removed_from_highlight: "Removed from highlight",
+      select_stories: "Choose stories", no_stories_yet: "No stories yet — post a story first",
+      highlight_title_required: "Give the highlight a title",
+      confirm_delete_highlight: "Delete this highlight? The stories themselves will stay.",
+      highlight_empty: "No stories in this highlight",
+      highlight_full: "This highlight already has 100 stories",
       edit_user: "Edit user", edit_btn: "Edit",
       username_l: "Username", city_l: "City", work_l: "Work",
       education_l: "Education", website_l: "Website", cancel_btn: "Cancel",
@@ -1372,6 +1384,18 @@
       story_post: "স্টোরি দিন", story_composer_title: "আপনার স্টোরি",
       story_reply_ph: "স্টোরিতে উত্তর দিন…", story_reply_sent: "উত্তর পাঠানো হয়েছে",
       story_seen_by: "{n} জন দেখেছে", story_reacted: "আপনার স্টোরিতে প্রতিক্রিয়া দিয়েছে",
+      highlights: "হাইলাইট", new_highlight: "নতুন", highlight_title_ph: "হাইলাইটের নাম…",
+      create_highlight: "হাইলাইট তৈরি করুন", add_to_highlight: "হাইলাইটে যোগ করুন",
+      new_highlight_title: "নতুন হাইলাইট", create_and_add: "তৈরি করে যোগ করুন",
+      highlight_created: "হাইলাইট তৈরি হয়েছে", story_added_to_highlight: "স্টোরি হাইলাইটে যোগ হয়েছে",
+      already_in_highlight: "এই স্টোরিটি ওই হাইলাইটে আগেই আছে",
+      remove_from_highlight: "হাইলাইট থেকে সরান", delete_highlight: "হাইলাইট মুছুন",
+      highlight_deleted: "হাইলাইট মোছা হয়েছে", removed_from_highlight: "হাইলাইট থেকে সরানো হয়েছে",
+      select_stories: "স্টোরি বেছে নিন", no_stories_yet: "এখনো কোনো স্টোরি নেই — আগে একটি স্টোরি দিন",
+      highlight_title_required: "হাইলাইটের একটি নাম দিন",
+      confirm_delete_highlight: "এই হাইলাইটটি মুছবেন? স্টোরিগুলো থেকে যাবে।",
+      highlight_empty: "এই হাইলাইটে কোনো স্টোরি নেই",
+      highlight_full: "এই হাইলাইটে ১০০টি স্টোরি হয়ে গেছে",
       edit_user: "ব্যবহারকারী সম্পাদনা", edit_btn: "সম্পাদনা",
       username_l: "ব্যবহারকারীর নাম", city_l: "শহর", work_l: "কাজ",
       education_l: "শিক্ষা", website_l: "ওয়েবসাইট", cancel_btn: "বাতিল",
@@ -5026,10 +5050,13 @@
   function closeStoryViewer() {
     if (storyViewState && storyViewState.timer) clearTimeout(storyViewState.timer);
     storyViewState = null;
+    if (hlViewState && hlViewState.timer) clearTimeout(hlViewState.timer);
+    hlViewState = null;
     var v = $("storyViewer");
     if (v) v.classList.add("hidden");
   }
   function storyAdvance() {
+    if (hlViewState) { hlAdvance(); return; }
     if (!storyViewState) return;
     var g = storyGroups[storyViewState.gi];
     if (!g) { closeStoryViewer(); return; }
@@ -5046,6 +5073,7 @@
     }
   }
   function storyBack() {
+    if (hlViewState) { hlBack(); return; }
     if (!storyViewState) return;
     if (storyViewState.si > 0) {
       storyViewState.si--;
@@ -5123,6 +5151,13 @@
       if (myReactState && myReactState.total > 0) {
         mrow.appendChild(el("span", "story-react-summary", storyReactionSummaryText(myReactState.counts)));
       }
+      // হাইলাইটে যোগ (batch-3 item 10, v8.17) — নিজের স্টোরি থেকে
+      var hlAdd = el("button", "btn btn-light", t("add_to_highlight"));
+      hlAdd.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        openHlPicker(s);
+      });
+      mrow.appendChild(hlAdd);
       var del = el("button", "btn btn-light", t("delete_story"));
       del.addEventListener("click", async function (ev) {
         ev.stopPropagation();
@@ -5252,6 +5287,411 @@
   $("storyCloseBtn").addEventListener("click", function () { closeStoryViewer(); loadStories(); });
   $("storyNext").addEventListener("click", function () { storyAdvance(); });
   $("storyPrev").addEventListener("click", function () { storyBack(); });
+
+  // ---------------- স্টোরি হাইলাইট (batch-3 item 10, v8.17) ----------------
+  // হাইলাইট = নিজের স্টোরির নাম দেওয়া সংগ্রহ; প্রোফাইলে বাবল আকারে দেখায়,
+  // ট্যাপে স্টোরি ভিউয়ারেই একটার পর একটা চলে। আইটেমে স্টোরির ছবি +
+  // audience + সময়ের স্ন্যাপশট থাকে — স্টোরি মেয়াদোত্তীর্ণ (২৪ ঘণ্টা) হলে
+  // বা মুছে ফেললেও হাইলাইট চলে (migration-v34-এর cleanup-ও হাইলাইটের
+  // স্টোরি বাদ দেয়)। দৃশ্যমানতা মালিকের প্রাইভেসি মেনে চলে: ব্যক্তিগত
+  // অ্যাকাউন্টের হাইলাইট শুধু ফলোয়ার/অ্যাডমিন দেখে; আইটেমের নিজের
+  // audience-ও মানা হয় (only_me আইটেম শুধু মালিক দেখে)।
+  var hlViewState = null; // { owner, title, items, idx, timer, highlightId }
+  var HL_MAX_ITEMS = 100;
+
+  // এই প্রোফাইলের হাইলাইট আমি দেখতে পারি কি না — ব্যক্তিগত অ্যাকাউন্ট +
+  // ব্লক (v27-এর লক করা প্রোফাইলের নিয়মেরই আয়না)
+  function canViewHighlightsOf(owner) {
+    if (!owner) return false;
+    if (owner.id === state.me.id) return true;
+    if (isBlockedEither(owner.id)) return false;
+    if (owner.is_private && !isFollowing(owner.id) && !isAdmin()) return false;
+    return true;
+  }
+  // হাইলাইটের এক আইটেম আমি দেখতে পারি কি না — আইটেমের স্ন্যাপশট audience
+  function canViewHighlightItem(item, owner) {
+    if (!item || !owner) return false;
+    if (owner.id === state.me.id) return true;
+    var a = item.audience || "friends";
+    if (a === "public") return true;
+    if (a === "friends") return state.friends.has(owner.id);
+    return false; // only_me
+  }
+  // এক ব্যবহারকারীর হাইলাইট + সব আইটেম (সৃষ্টির ক্রমে) একসাথে আনি
+  async function fetchHighlights(userId) {
+    var hr = await sb.from("highlights")
+      .select("id, user_id, title, cover_url, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true });
+    if (hr.error) throw hr.error;
+    var list = hr.data || [];
+    var itemsByHl = {};
+    if (list.length) {
+      var ir = await sb.from("highlight_items")
+        .select("id, highlight_id, story_id, image_url, audience, story_created_at, created_at")
+        .in("highlight_id", list.map(function (h) { return h.id; }))
+        .order("created_at", { ascending: true });
+      if (ir.error) throw ir.error;
+      (ir.data || []).forEach(function (it) {
+        (itemsByHl[it.highlight_id] = itemsByHl[it.highlight_id] || []).push(it);
+      });
+    }
+    return list.map(function (h) {
+      return { id: h.id, user_id: h.user_id, title: h.title, cover_url: h.cover_url,
+        created_at: h.created_at, items: itemsByHl[h.id] || [] };
+    });
+  }
+  // প্রোফাইলের হাইলাইট লোড করে বাবল সারি আঁকি (লক করা প্রোফাইলে নয়)
+  async function loadHighlights(userId, owner) {
+    var row = $("profHighlights");
+    if (!row || !state.me) return;
+    row.innerHTML = "";
+    row.classList.add("hidden");
+    state.profileHighlights = [];
+    state.profileHighlightsOwner = owner || null;
+    if (!canViewHighlightsOf(owner)) return;
+    var seq = profileSeq;
+    try {
+      var list = await fetchHighlights(userId);
+      if (seq !== profileSeq) return; // এর মধ্যে অন্য প্রোফাইলে চলে গেছে
+      state.profileHighlights = list;
+      renderHighlightsRow(owner);
+    } catch (e) {
+      // হাইলাইট লোড না হলেও প্রোফাইল চলবে
+      state.profileHighlights = [];
+    }
+  }
+  function renderHighlightsRow(owner) {
+    var row = $("profHighlights");
+    if (!row) return;
+    row.innerHTML = "";
+    var mine = owner && owner.id === state.me.id;
+    var list = (state.profileHighlights || []).filter(function (h) { return (h.items || []).length > 0; });
+    if (!list.length && !mine) { row.classList.add("hidden"); return; }
+    row.classList.remove("hidden");
+    list.forEach(function (h) {
+      var cover = h.cover_url || (h.items[0] && h.items[0].image_url);
+      var b = el("button", "hl-bubble");
+      b.type = "button";
+      b.setAttribute("aria-label", h.title);
+      b.innerHTML =
+        '<span class="hl-cover">' +
+          (cover
+            ? '<img src="' + esc(cover) + '" alt="">'
+            : '<span class="hl-cover-fallback">' + esc((h.title || "?").trim().charAt(0).toUpperCase()) + "</span>") +
+        "</span>" +
+        '<span class="hl-name">' + esc(h.title) + "</span>";
+      b.addEventListener("click", function () { openHighlightViewer(h, owner); });
+      row.appendChild(b);
+    });
+    if (mine) {
+      var add = el("button", "hl-bubble hl-add-bubble");
+      add.type = "button";
+      add.innerHTML =
+        '<span class="hl-cover hl-add-cover">' + icon("plus", 22) + "</span>" +
+        '<span class="hl-name">' + esc(t("new_highlight")) + "</span>";
+      add.addEventListener("click", openHlCreate);
+      row.appendChild(add);
+    }
+  }
+  // হাইলাইট ভিউয়ার — স্টোরি ভিউয়ারের একই মোডাল (#storyViewer) ব্যবহার
+  // করি, তবে নিজের hlViewState দিয়ে; নেভিগেশন storyAdvance/storyBack-এ
+  // ঢোকানো আছে, বন্ধ করা closeStoryViewer-এ।
+  function openHighlightViewer(h, owner) {
+    var items = (h.items || []).filter(function (it) { return canViewHighlightItem(it, owner); });
+    if (!items.length) { toast(t("highlight_empty"), "error"); return; }
+    hlViewState = { owner: owner, title: h.title, items: items, idx: 0, timer: null, highlightId: h.id };
+    $("storyViewer").classList.remove("hidden");
+    showHighlightItem();
+  }
+  function hlRestartTimer() {
+    if (!hlViewState) return;
+    if (hlViewState.timer) clearTimeout(hlViewState.timer);
+    hlViewState.timer = setTimeout(hlAdvance, 5000);
+  }
+  function hlAdvance() {
+    if (!hlViewState) return;
+    if (hlViewState.idx < hlViewState.items.length - 1) {
+      hlViewState.idx++;
+      showHighlightItem();
+    } else {
+      closeStoryViewer();
+      loadStories();
+    }
+  }
+  function hlBack() {
+    if (!hlViewState) return;
+    if (hlViewState.idx > 0) { hlViewState.idx--; showHighlightItem(); }
+    else showHighlightItem();
+  }
+  function showHighlightItem() {
+    if (!hlViewState) return;
+    var it = hlViewState.items[hlViewState.idx];
+    if (!it) { closeStoryViewer(); return; }
+    var owner = hlViewState.owner;
+    $("storyImg").src = it.image_url;
+    $("storyAuthor").innerHTML = avatarHTML(owner) +
+      "<span>" + nameHtml(owner) + "</span>" +
+      '<span class="story-time">' + esc(hlViewState.title) + " · " + esc(timeAgo(it.story_created_at)) + "</span>";
+    var seg = $("storySegments");
+    seg.innerHTML = "";
+    hlViewState.items.forEach(function (st, i) {
+      var d = el("span", "story-segment" + (i < hlViewState.idx ? " done" : (i === hlViewState.idx ? " active" : "")));
+      d.appendChild(el("span", "fill"));
+      seg.appendChild(d);
+    });
+    var foot = $("storyFoot");
+    foot.innerHTML = "";
+    if (owner.id === state.me.id) {
+      var mrow = el("div", "story-foot-row");
+      var rm = el("button", "btn btn-light", t("remove_from_highlight"));
+      rm.addEventListener("click", async function (ev) {
+        ev.stopPropagation();
+        rm.disabled = true;
+        await removeHighlightItem(it.id, hlViewState.highlightId);
+      });
+      mrow.appendChild(rm);
+      var delHl = el("button", "btn btn-light", t("delete_highlight"));
+      delHl.addEventListener("click", async function (ev) {
+        ev.stopPropagation();
+        if (!confirm(t("confirm_delete_highlight"))) return;
+        delHl.disabled = true;
+        await deleteHighlight(hlViewState.highlightId);
+      });
+      mrow.appendChild(delHl);
+      foot.appendChild(mrow);
+    } else {
+      foot.appendChild(el("span", "hl-view-title", hlViewState.title));
+    }
+    if (!hlViewState) return;
+    var cur = hlViewState.items[hlViewState.idx];
+    if (!cur || cur.id !== it.id) return;
+    hlRestartTimer();
+  }
+  // হাইলাইট থেকে এক আইটেম সরাই; শেষ আইটেম গেলে হাইলাইটটাই মুছে যায়
+  async function removeHighlightItem(itemId, highlightId) {
+    try {
+      var d = await sb.from("highlight_items").delete().eq("id", itemId);
+      if (d.error) throw d.error;
+      var h = (state.profileHighlights || []).find(function (x) { return x.id === highlightId; });
+      if (h) h.items = (h.items || []).filter(function (x) { return x.id !== itemId; });
+      if (hlViewState && hlViewState.highlightId === highlightId) {
+        hlViewState.items = hlViewState.items.filter(function (x) { return x.id !== itemId; });
+      }
+      toast(t("removed_from_highlight"), "success");
+      if (h && !h.items.length) {
+        await deleteHighlight(highlightId, true);
+        return;
+      }
+      if (h && h.items.length && h.cover_url && h.items[0].image_url !== h.cover_url) {
+        // কভার ছিল মুছে যাওয়া আইটেমের ছবি — প্রথম আইটেমের ছবি বসাই
+        h.cover_url = h.items[0].image_url;
+        try { await sb.from("highlights").update({ cover_url: h.cover_url }).eq("id", highlightId); } catch (e2) { /* ঐচ্ছিক */ }
+      }
+      if (hlViewState && hlViewState.highlightId === highlightId) {
+        if (!hlViewState.items.length) closeStoryViewer();
+        else {
+          if (hlViewState.idx >= hlViewState.items.length) hlViewState.idx = hlViewState.items.length - 1;
+          showHighlightItem();
+        }
+      }
+      renderHighlightsRow(state.profileHighlightsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function deleteHighlight(highlightId, silent) {
+    try {
+      var d = await sb.from("highlights").delete().eq("id", highlightId);
+      if (d.error) throw d.error;
+      state.profileHighlights = (state.profileHighlights || []).filter(function (x) { return x.id !== highlightId; });
+      if (hlViewState && hlViewState.highlightId === highlightId) closeStoryViewer();
+      if (!silent) toast(t("highlight_deleted"), "success");
+      renderHighlightsRow(state.profileHighlightsOwner);
+      return true;
+    } catch (e) {
+      toast(errMsg(e), "error");
+      return false;
+    }
+  }
+  // হাইলাইট বাছাই মোডাল — নিজের স্টোরি থেকে যোগ করার সময়
+  var hlPickerStory = null;
+  function paintHlPickerList() {
+    var list = $("hlPickerList");
+    list.innerHTML = "";
+    (state.profileHighlights || []).forEach(function (h) {
+      var row = el("button", "hl-pick-row");
+      row.type = "button";
+      var cover = h.cover_url || (h.items[0] && h.items[0].image_url);
+      row.innerHTML =
+        '<span class="hl-pick-cover">' +
+          (cover ? '<img src="' + esc(cover) + '" alt="">' : '<span class="hl-cover-fallback">?</span>') +
+        "</span>" +
+        '<span class="hl-pick-name">' + esc(h.title) + "</span>" +
+        '<span class="hl-pick-count">' + bn((h.items || []).length) + "</span>";
+      row.addEventListener("click", async function () {
+        row.disabled = true;
+        await addStoryToHighlight(h.id, hlPickerStory);
+        row.disabled = false;
+      });
+      list.appendChild(row);
+    });
+    var title = $("hlPickerNewTitle");
+    if (title) title.value = "";
+  }
+  async function openHlPicker(story) {
+    hlPickerStory = story;
+    paintHlPickerList();
+    $("hlPickerModal").classList.remove("hidden");
+    // আমার হাইলাইট সবসময় টাটকা থাকুক (ফিড থেকে খুললেও)
+    try {
+      state.profileHighlights = await fetchHighlights(state.me.id);
+      paintHlPickerList();
+    } catch (e) { /* ঐচ্ছিক — পুরনো তালিকাই দেখাই */ }
+  }
+  function closeHlPicker() {
+    hlPickerStory = null;
+    $("hlPickerModal").classList.add("hidden");
+  }
+  async function addStoryToHighlight(highlightId, story) {
+    if (!story) return;
+    try {
+      var h = (state.profileHighlights || []).find(function (x) { return x.id === highlightId; });
+      if (!h) return;
+      if ((h.items || []).length >= HL_MAX_ITEMS) { toast(t("highlight_full"), "error"); return; }
+      var ex = await sb.from("highlight_items").select("id, story_id").eq("highlight_id", highlightId);
+      if (ex.error) throw ex.error;
+      if ((ex.data || []).some(function (it) { return it.story_id === story.id; })) {
+        toast(t("already_in_highlight"), "error");
+        return;
+      }
+      var ins = await sb.from("highlight_items").insert({
+        highlight_id: highlightId,
+        story_id: story.id,
+        image_url: story.image_url,
+        audience: story.audience || "friends",
+        story_created_at: story.created_at,
+      });
+      if (ins.error) throw ins.error;
+      if (!h.cover_url) {
+        h.cover_url = story.image_url;
+        try { await sb.from("highlights").update({ cover_url: story.image_url }).eq("id", highlightId); } catch (e2) { /* ঐচ্ছিক */ }
+      }
+      toast(t("story_added_to_highlight"), "success");
+      closeHlPicker();
+      if (state.profileId) loadHighlights(state.profileId, state.profileHighlightsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function submitHlPickerCreate() {
+    var title = ($("hlPickerNewTitle").value || "").trim();
+    if (!title) { toast(t("highlight_title_required"), "error"); return; }
+    var story = hlPickerStory;
+    if (!story) return;
+    var btn = $("hlPickerCreateBtn");
+    btn.disabled = true;
+    try {
+      var cr = await sb.from("highlights").insert({
+        user_id: state.me.id, title: title, cover_url: story.image_url,
+      }).select("id").single();
+      if (cr.error) throw cr.error;
+      var hid = cr.data && cr.data.id;
+      if (!hid) throw new Error("no id");
+      var ins = await sb.from("highlight_items").insert({
+        highlight_id: hid, story_id: story.id, image_url: story.image_url,
+        audience: story.audience || "friends", story_created_at: story.created_at,
+      });
+      if (ins.error) throw ins.error;
+      toast(t("highlight_created"), "success");
+      closeHlPicker();
+      if (state.profileId) loadHighlights(state.profileId, state.profileHighlightsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    btn.disabled = false;
+  }
+  // নতুন হাইলাইট তৈরি — নিজের সব স্টোরি (সক্রিয় + মেয়াদোত্তীর্ণ) থেকে বাছাই
+  async function openHlCreate() {
+    var title = $("hlCreateTitle");
+    if (title) title.value = "";
+    var list = $("hlCreateStories");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    $("hlCreateEmpty").classList.add("hidden");
+    $("hlCreateModal").classList.remove("hidden");
+    try {
+      // ২৪ ঘণ্টার ফিল্টার ছাড়াই নিজের সব স্টোরি — মেয়াদোত্তীর্ণটাও
+      // ডাটাবেজে থাকলে হাইলাইটে নেওয়া যায় (v34-এর স্ন্যাপশট ডিজাইন)
+      var r = await sb.from("stories")
+        .select("id, image_url, audience, created_at")
+        .eq("user_id", state.me.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      list.innerHTML = "";
+      if (!rows.length) { $("hlCreateEmpty").classList.remove("hidden"); return; }
+      rows.forEach(function (s) {
+        var lab = el("label", "hl-story-pick");
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = s.id;
+        cb._story = s;
+        lab.appendChild(cb);
+        var img = el("img", "hl-story-thumb");
+        img.src = s.image_url; img.alt = "";
+        lab.appendChild(img);
+        lab.appendChild(el("span", "hl-story-meta",
+          timeAgo(s.created_at) + (s.audience === "only_me" ? " · " + t("story_aud_only_me") : "")));
+        list.appendChild(lab);
+      });
+    } catch (e) {
+      list.innerHTML = "";
+      toast(errMsg(e), "error");
+    }
+  }
+  function closeHlCreate() { $("hlCreateModal").classList.add("hidden"); }
+  async function submitHlCreate(ev) {
+    ev.preventDefault();
+    var title = ($("hlCreateTitle").value || "").trim();
+    if (!title) { toast(t("highlight_title_required"), "error"); return; }
+    var checked = Array.prototype.slice.call(
+      document.querySelectorAll("#hlCreateStories input[type=checkbox]:checked")
+    ).map(function (cb) { return cb._story; }).filter(Boolean);
+    if (!checked.length) { toast(t("select_stories"), "error"); return; }
+    // পুরনো স্টোরি আগে — ভিউয়ারে কালানুক্রমে চলে
+    checked.sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
+    var btn = $("hlCreateSubmit");
+    btn.disabled = true;
+    try {
+      var cr = await sb.from("highlights").insert({
+        user_id: state.me.id, title: title, cover_url: checked[0].image_url,
+      }).select("id").single();
+      if (cr.error) throw cr.error;
+      var hid = cr.data && cr.data.id;
+      if (!hid) throw new Error("no id");
+      for (var i = 0; i < checked.length; i++) {
+        var s = checked[i];
+        var ins = await sb.from("highlight_items").insert({
+          highlight_id: hid, story_id: s.id, image_url: s.image_url,
+          audience: s.audience || "friends", story_created_at: s.created_at,
+        });
+        if (ins.error) throw ins.error;
+      }
+      toast(t("highlight_created"), "success");
+      closeHlCreate();
+      if (state.profileId) loadHighlights(state.profileId, state.profileHighlightsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    btn.disabled = false;
+  }
+  $("hlPickerClose").addEventListener("click", closeHlPicker);
+  $("hlPickerModal").addEventListener("click", function (ev) { if (ev.target === this) closeHlPicker(); });
+  $("hlPickerCreateBtn").addEventListener("click", function () { guardBtn(this, submitHlPickerCreate()); });
+  $("hlCreateClose").addEventListener("click", closeHlCreate);
+  $("hlCreateModal").addEventListener("click", function (ev) { if (ev.target === this) closeHlCreate(); });
+  $("hlCreateForm").addEventListener("submit", submitHlCreate);
 
   // ---------------- হ্যাশট্যাগ পেজ ----------------
   // #tag-ওয়ালা পোস্ট দেখাই — ট্যাগ মিলাই ক্লায়েন্টে (কন্টেন্ট থেকে ট্যাগ
@@ -6291,6 +6731,8 @@
       closeLightbox();
       closeStoryViewer();
       closeQrModal();
+      closeHlPicker();
+      closeHlCreate();
     } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
         !$("lightbox").classList.contains("hidden")) {
       lightboxStep(ev.key === "ArrowLeft" ? -1 : 1);
@@ -9342,6 +9784,9 @@
           .forEach(function (id) { $(id).classList.add("hidden"); });
         $("profilePosts").innerHTML = "";
         $("profilePostsEmpty").classList.add("hidden");
+        // লক করা প্রোফাইলে হাইলাইটও দেখাই না (v8.17)
+        $("profHighlights").classList.add("hidden");
+        $("profHighlights").innerHTML = "";
       }
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       state.profileTab = "posts";
@@ -9350,6 +9795,7 @@
       if (seq !== profileSeq) return; // এর মধ্যে অন্য প্রোফাইলে চলে গেছে
       if (locked) return; // লক করা প্রোফাইলে পোস্ট/বন্ধু লোড করি না
       loadProfileFriends(userId);
+      loadHighlights(userId, p); // হাইলাইট বাবল (v8.17)
       var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
       // পিন করা পোস্ট সবার উপরে, বাকিগুলো নতুন থেকে পুরনো (v8.11)
       posts.sort(function (a, b) {
