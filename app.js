@@ -893,6 +893,7 @@
       verification_cancel: "Cancel request",
       verification_request_h: "Request verification",
       notif_pref_verification: "Verification decisions",
+      notif_pref_birthday: "Birthdays", notif_pref_memory: "Memories",
       audit_verification_reject: "Rejected verification request",
       private_profile_h: "This account is private",
       private_profile_p: "Follow this account to see their posts and details.",
@@ -1173,6 +1174,7 @@
       verification_cancel: "অনুরোধ বাতিল করুন",
       verification_request_h: "যাচাইয়ের অনুরোধ",
       notif_pref_verification: "যাচাইয়ের সিদ্ধান্ত",
+      notif_pref_birthday: "জন্মদিন", notif_pref_memory: "স্মৃতি",
       audit_verification_reject: "যাচাইয়ের অনুরোধ প্রত্যাখ্যান",
       private_profile_h: "এই অ্যাকাউন্টটি ব্যক্তিগত",
       private_profile_p: "এই অ্যাকাউন্টের পোস্ট ও বিবরণ দেখতে ফলো করুন।",
@@ -2132,6 +2134,7 @@
     await loadBlockSets();
     await refreshSaved();
     await refreshNotifPrefs(); // আমার নোটিফিকেশন পছন্দ (v24) — ব্যাজ/তালিকা ফিল্টারে লাগে
+    await checkDailyNotifications(); // জন্মদিন + স্মৃতি নোটিফিকেশন (v32, batch-3 item 7)
     startPresence();
     // বুট/লগইনের সময় ঠিকানা বারের রাউট থাকলে সেই ভিউই খুলি (রিফ্রেশে হোমে যায় না)।
     // গুরুত্বপূর্ণ: রাউট প্রয়োগের আগে অ্যাপ দেখাই না — নইলে রিফ্রেশে আগে ফিড
@@ -4572,6 +4575,66 @@
         .eq("user_id", state.me.id).eq("status", "scheduled")
         .lte("scheduled_at", new Date().toISOString());
     } catch (e) { /* ফ্লিপ ঐচ্ছিক — ফিডের query-time ফিল্টারই আসল গেট */ }
+  }
+
+  // জন্মদিন + স্মৃতি নোটিফিকেশন (migration v32, batch-3 item 7) — বুটে
+  // একবার চলে (enterApp, refreshNotifPrefs-এর পরে)। দুটোই best-effort:
+  // ব্যর্থ হলে অ্যাপ চলতেই থাকে, পরের লগইনে আবার চেষ্টা হয়।
+  // (a) বন্ধুর জন্মদিন আজ: বন্ধুর dob-র মাস+দিন আজকের সাথে মিললে
+  //     create_daily_notification('birthday', friend) ডাকি — ফাংশনটি
+  //     বন্ধুত্ব/জন্মদিন/পছন্দ/ডিডাপ (আজ একবার) সার্ভার-পাশে যাচাই করে।
+  // (b) স্মৃতি: নিজের ব্যক্তিগত প্রকাশিত পোস্টের মধ্যে ঠিক ১ বছর আগের
+  //     আজকের দিনের ও ঠিক ৬ মাস আগের আজকের দিনের প্রথম পোস্টটি খুঁজে
+  //     create_daily_notification('memory', me, post, '1y'/'6m') ডাকি।
+  //     পেজ/গ্রুপের পোস্ট স্মৃতি নয়; একই দিনে একাধিক পোস্ট থাকলে
+  //     সবচেয়ে পুরনোটিই স্মৃতি হয়। ডিডাপ ফাংশনেই হয় (আজ একবার)।
+  // সীমা: ব্যবহারকারী সারাদিন লগইন না করলে সেদিনের নোটিফিকেশন আসে না
+  // (পরের লগইনে "আজ" বদলে যায়); দীর্ঘ সেশনে দিন পেরিয়ে গেলেও আবার
+  // চলে না — পরের বুটে হয়। এটা নোটিফিকেশন স্প্যাম ঠেকানোর দাম।
+  async function checkDailyNotifications() {
+    if (!state.me) return;
+    try {
+      var today = new Date();
+      if (notifTypeOn("birthday")) {
+        var ids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
+        if (ids.length) {
+          var profs = await fetchProfilesByIds(ids);
+          for (var i = 0; i < ids.length; i++) {
+            var p = profs[ids[i]];
+            if (!p || !p.dob) continue;
+            var b = parseDateOnly(p.dob);
+            if (!b) continue;
+            if (b.getMonth() === today.getMonth() && b.getDate() === today.getDate()) {
+              try {
+                await sb.rpc("create_daily_notification",
+                  { p_type: "birthday", p_actor_id: p.id, p_post_id: null, p_detail: null });
+              } catch (e) { /* এক বন্ধুর ব্যর্থতা অন্যদের থামায় না */ }
+            }
+          }
+        }
+      }
+      if (notifTypeOn("memory")) {
+        var windows = [
+          { detail: "1y", d: new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()) },
+          { detail: "6m", d: new Date(today.getFullYear(), today.getMonth() - 6, today.getDate()) },
+        ];
+        for (var w = 0; w < windows.length; w++) {
+          var day = windows[w].d;
+          var start = new Date(day.getFullYear(), day.getMonth(), day.getDate()).toISOString();
+          var end = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).toISOString();
+          var r = await sb.from("posts").select("id").eq("user_id", state.me.id)
+            .is("page_id", null).is("group_id", null).eq("status", "published")
+            .gte("created_at", start).lt("created_at", end)
+            .order("created_at", { ascending: true }).limit(1);
+          if (!r.error && r.data && r.data.length) {
+            try {
+              await sb.rpc("create_daily_notification",
+                { p_type: "memory", p_actor_id: state.me.id, p_post_id: r.data[0].id, p_detail: windows[w].detail });
+            } catch (e) { /* স্মৃতির ব্যর্থতা জন্মদিনকে থামায় না */ }
+          }
+        }
+      }
+    } catch (e) { /* দৈনিক চেক ঐচ্ছিক — ব্যর্থ হলে বুট চলতেই থাকে */ }
   }
 
   var feedSeq = 0;
@@ -10052,7 +10115,8 @@
 
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
   var NOTIF_TYPES = ["like", "comment", "follow", "follow_request", "friend_request", "friend_accept",
-    "share", "tag", "mention", "story_reaction", "call", "group_request", "verification"];
+    "share", "tag", "mention", "story_reaction", "call", "group_request", "verification",
+    "birthday", "memory"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
   async function refreshNotifPrefs() {
@@ -10078,6 +10142,7 @@
     mention: "mentioned you in a post",
     story_reaction: "reacted to your story",
     verification: "reviewed your verification request",
+    birthday: "has a birthday today",
   };
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {
@@ -10112,6 +10177,12 @@
       if (n.detail === "approved") return "approved your verification request";
       if (n.detail === "rejected") return "rejected your verification request";
       return "reviewed your verification request";
+    }
+    if (n.type === "memory") {
+      // detail: "1y" (১ বছর) / "6m" (৬ মাস) — actor নিজেই, post_id-তে
+      // ক্লিকে পুরনো পোস্ট খোলে (renderNotifications-এর post_id শাখা)
+      if (n.detail === "6m") return "posted this 6 months ago — see your memory";
+      return "posted this 1 year ago — see your memory";
     }
     return NOTIF_TEXT[n.type] || "activity";
   }
