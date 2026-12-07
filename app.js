@@ -64,6 +64,14 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function bn(n) { return String(n); }
+  // বাইট → মানুষের পড়ার মতো আকার ("512 MB", "812 KB", "1.5 GB", "0 B")
+  function fmtBytes(n) {
+    var v = Number(n) || 0;
+    if (v < 1024) return v + " B";
+    if (v < 1024 * 1024) return Number((v / 1024).toFixed(0)) + " KB";
+    if (v < 1024 * 1024 * 1024) return Number((v / (1024 * 1024)).toFixed(1)) + " MB";
+    return Number((v / (1024 * 1024 * 1024)).toFixed(2)) + " GB";
+  }
 
   function timeAgo(iso) {
     var then = new Date(iso).getTime();
@@ -1022,6 +1030,24 @@
       account_gone_text: "This account was deleted by an admin. If you think this is a mistake, please contact the site owner.",
       admin_view_readonly: "Admin view — read only",
       total_messages: "Total messages", back_btn: "Back",
+      audit_log: "Audit Log", audit_empty_h: "No audit entries yet",
+      audit_empty_p: "Admin actions will appear here.",
+      storage_usage: "Storage usage",
+      storage_used_of: "{used} of {total} used",
+      storage_files: "{n} files",
+      storage_images: "Images", storage_videos: "Videos", storage_other: "Other files",
+      storage_upload_limit: "Upload limit",
+      storage_bucket_limit: "Bucket limit: {limit} per file",
+      storage_no_bucket_limit: "No per-file bucket limit set",
+      storage_platform_cap: "Supabase free plan caps any single upload at 50 MB",
+      storage_load_failed: "Couldn't load storage usage",
+      audit_user_ban: "Banned user", audit_user_unban: "Unbanned user",
+      audit_verify: "Verified user", audit_unverify: "Removed verification",
+      audit_role_change: "Changed role", audit_profile_edit: "Edited profile",
+      audit_content_delete: "Deleted all content", audit_account_delete: "Deleted account",
+      audit_settings_change: "Changed site setting", audit_post_delete: "Deleted post",
+      audit_story_delete: "Deleted story", audit_group_delete: "Deleted group",
+      audit_page_delete: "Deleted page", audit_report_dismiss: "Dismissed report",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -1232,6 +1258,24 @@
       account_gone_text: "একজন অ্যাডমিন এই অ্যাকাউন্টটি মুছে দিয়েছেন। ভুল মনে হলে অনুগ্রহ করে সাইটের মালিকের সাথে যোগাযোগ করুন।",
       admin_view_readonly: "অ্যাডমিন ভিউ — শুধু পড়ার জন্য",
       total_messages: "মোট বার্তা", back_btn: "পেছনে",
+      audit_log: "অডিট লগ", audit_empty_h: "এখনো কোনো অডিট এন্ট্রি নেই",
+      audit_empty_p: "অ্যাডমিনের কাজগুলো এখানে দেখা যাবে।",
+      storage_usage: "স্টোরেজ ব্যবহার",
+      storage_used_of: "{used} / {total} ব্যবহৃত",
+      storage_files: "{n}টি ফাইল",
+      storage_images: "ছবি", storage_videos: "ভিডিও", storage_other: "অন্যান্য ফাইল",
+      storage_upload_limit: "আপলোড সীমা",
+      storage_bucket_limit: "বাকেট সীমা: ফাইলপ্রতি {limit}",
+      storage_no_bucket_limit: "বাকেটে ফাইলপ্রতি কোনো সীমা নির্ধারণ করা নেই",
+      storage_platform_cap: "Supabase ফ্রি প্ল্যানে একবারে সর্বোচ্চ 50 MB আপলোড করা যায়",
+      storage_load_failed: "স্টোরেজ ব্যবহার লোড করা যায়নি",
+      audit_user_ban: "ব্যবহারকারী নিষিদ্ধ", audit_user_unban: "নিষেধাজ্ঞা তোলা",
+      audit_verify: "ব্যবহারকারী যাচাই", audit_unverify: "যাচাই তোলা",
+      audit_role_change: "ভূমিকা বদল", audit_profile_edit: "প্রোফাইল সম্পাদনা",
+      audit_content_delete: "সব কন্টেন্ট মোছা", audit_account_delete: "অ্যাকাউন্ট মোছা",
+      audit_settings_change: "সাইট সেটিং বদল", audit_post_delete: "পোস্ট মোছা",
+      audit_story_delete: "স্টোরি মোছা", audit_group_delete: "গ্রুপ মোছা",
+      audit_page_delete: "পেজ মোছা", audit_report_dismiss: "রিপোর্ট খারিজ",
     },
   };
   var lang = "en";
@@ -2123,16 +2167,17 @@
   function loadAdmin() {
     $("adminSettingsTabBtn").classList.toggle("hidden", !isSuperAdmin());
     $("adminMessagesTabBtn").classList.toggle("hidden", !isSuperAdmin());
+    $("adminAuditTabBtn").classList.toggle("hidden", !isSuperAdmin());
     setAdminTab(state.adminTab || "dashboard");
   }
   function setAdminTab(tab) {
-    // সেটিংস ও মেসেজ-তদারকি শুধু সুপার অ্যাডমিনের — অন্য ট্যাব চাইলে ড্যাশবোর্ড
-    if ((tab === "settings" || tab === "messages") && !isSuperAdmin()) tab = "dashboard";
+    // সেটিংস, মেসেজ-তদারকি ও অডিট লগ শুধু সুপার অ্যাডমিনের — অন্য ট্যাব চাইলে ড্যাশবোর্ড
+    if ((tab === "settings" || tab === "messages" || tab === "audit") && !isSuperAdmin()) tab = "dashboard";
     state.adminTab = tab;
     document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-atab") === tab);
     });
-    ["dashboard", "users", "reports", "posts", "stories", "groups", "pages", "messages", "settings"].forEach(function (name) {
+    ["dashboard", "users", "reports", "posts", "stories", "groups", "pages", "messages", "settings", "audit"].forEach(function (name) {
       $("adminView" + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle("hidden", name !== tab);
     });
     if (tab === "dashboard") loadAdminDashboard();
@@ -2144,6 +2189,7 @@
     else if (tab === "pages") loadAdminPages();
     else if (tab === "messages") loadAdminMessages();
     else if (tab === "settings") fillAdminSettings();
+    else if (tab === "audit") loadAdminAudit();
   }
   document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
     b.addEventListener("click", function () { setAdminTab(b.getAttribute("data-atab")); });
@@ -2166,29 +2212,132 @@
   async function loadAdminDashboard() {
     var grid = $("adminStats");
     grid.innerHTML = '<div class="loading-row">Loading…</div>';
+    // একটি সংখ্যা আনতে ব্যর্থ হলেও বাকিগুলো দেখাই — এক টেবিলের ভুলে
+    // পুরো ড্যাশবোর্ড ফাঁকা হয়ে যাওয়া চলবে না (v8.7)
+    async function safeCount(table, statusEq) {
+      try { return await adminCount(table, statusEq); }
+      catch (e) { return null; }
+    }
+    var counts = await Promise.all([
+      safeCount("profiles"), safeCount("posts"), safeCount("comments"),
+      safeCount("groups"), safeCount("stories"), safeCount("reports"),
+      safeCount("reports", "open"), safeCount("messages"), safeCount("pages"),
+    ]);
+    var cards = [
+      [t("total_users"), counts[0]], [t("total_posts"), counts[1]],
+      [t("total_comments"), counts[2]], [t("total_groups"), counts[3]],
+      [t("total_stories"), counts[4]], [t("total_reports"), counts[5]],
+      [t("open_reports"), counts[6]], [t("total_messages"), counts[7]],
+      [t("total_pages"), counts[8]],
+    ];
+    grid.innerHTML = "";
+    cards.forEach(function (c) {
+      var card = el("div", "stat-card");
+      card.innerHTML = '<div class="stat-num">' + (c[1] == null ? "–" : bn(c[1])) + '</div><div class="stat-label">' + esc(c[0]) + "</div>";
+      grid.appendChild(card);
+    });
+    paintAdminReportBadge(counts[6] || 0);
+    if (counts.some(function (n) { return n == null; })) toast("Couldn't load some dashboard counts", "error");
+    loadAdminStorage(); // সংখ্যার পাশাপাশি স্টোরেজ — আলাদা করে, ব্যর্থ হলেও ড্যাশবোর্ড ঠিক থাকে
+  }
+
+  // ---- অডিট লগ (v8.7, migration v26) ----
+  // অ্যাডমিন প্যানেলের প্রতিটি কাজের এক সারি admin_audit-এ লেখা হয়।
+  // লগ লেখা ব্যর্থ হলেও আসল কাজটি থামে না — অডিট কখনো অ্যাকশন ভাঙে না।
+  function auditActionLabel(action) {
+    return t("audit_" + action);
+  }
+  async function logAdminAudit(action, targetType, targetId, detail) {
+    if (!state.me) return;
     try {
-      var counts = await Promise.all([
-        adminCount("profiles"), adminCount("posts"), adminCount("comments"),
-        adminCount("groups"), adminCount("stories"), adminCount("reports"),
-        adminCount("reports", "open"), adminCount("messages"), adminCount("pages"),
-      ]);
-      var cards = [
-        [t("total_users"), counts[0]], [t("total_posts"), counts[1]],
-        [t("total_comments"), counts[2]], [t("total_groups"), counts[3]],
-        [t("total_stories"), counts[4]], [t("total_reports"), counts[5]],
-        [t("open_reports"), counts[6]], [t("total_messages"), counts[7]],
-        [t("total_pages"), counts[8]],
-      ];
-      grid.innerHTML = "";
-      cards.forEach(function (c) {
-        var card = el("div", "stat-card");
-        card.innerHTML = '<div class="stat-num">' + bn(c[1]) + '</div><div class="stat-label">' + esc(c[0]) + "</div>";
-        grid.appendChild(card);
+      var r = await sb.from("admin_audit").insert({
+        actor_id: state.me.id,
+        action: action,
+        target_type: targetType || null,
+        target_id: targetId || null,
+        detail: detail || null,
       });
-      paintAdminReportBadge(counts[6]);
+      if (r.error) throw r.error;
+    } catch (e) { /* অডিট ব্যর্থতা নীরব — মূল অ্যাকশনই আসল */ }
+  }
+
+  // ---- স্টোরেজ ব্যবহার (v8.7): আসল সংখ্যা admin_storage_stats() rpc থেকে ----
+  var STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024; // Supabase ফ্রি প্ল্যান: 1 GB
+  async function loadAdminStorage() {
+    var card = $("adminStorageCard");
+    if (!card) return;
+    card.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.rpc("admin_storage_stats");
+      if (r.error) throw r.error;
+      var row = Array.isArray(r.data) ? (r.data[0] || null) : (r.data || null);
+      if (!row) throw new Error("empty storage stats");
+      paintAdminStorage(row);
     } catch (e) {
-      grid.innerHTML = "";
-      toast("Couldn't load dashboard: " + errMsg(e), "error");
+      card.innerHTML = '<div class="storage-head"><span class="storage-title">' + esc(t("storage_usage")) +
+        '</span></div><p class="admin-note">' + esc(t("storage_load_failed")) + ": " + esc(errMsg(e)) + "</p>";
+    }
+  }
+  function paintAdminStorage(row) {
+    var card = $("adminStorageCard");
+    if (!card) return;
+    var total = Number(row.total_bytes) || 0;
+    var pct = Math.min(100, Math.round((total / STORAGE_QUOTA_BYTES) * 100));
+    var barCls = pct >= 95 ? " danger" : (pct >= 80 ? " warn" : "");
+    var limitLine = (row.bucket_limit != null)
+      ? t("storage_bucket_limit").replace("{limit}", fmtBytes(row.bucket_limit))
+      : t("storage_no_bucket_limit");
+    card.innerHTML =
+      '<div class="storage-head"><span class="storage-title">' + esc(t("storage_usage")) + "</span>" +
+      '<span class="storage-used">' + esc(t("storage_used_of")
+        .replace("{used}", fmtBytes(total))
+        .replace("{total}", fmtBytes(STORAGE_QUOTA_BYTES))) + " · " + bn(pct) + "%</span></div>" +
+      '<div class="storage-bar"><div class="storage-fill' + barCls + '" style="width:' + pct + '%"></div></div>' +
+      '<div class="storage-rows">' +
+      storageRow(t("storage_images"), row.image_bytes, row.image_count) +
+      storageRow(t("storage_videos"), row.video_bytes, row.video_count) +
+      storageRow(t("storage_other"), row.other_bytes, row.other_count) +
+      "</div>" +
+      '<div class="storage-limit"><span class="set-label">' + esc(t("storage_upload_limit")) + "</span> " +
+      esc(limitLine) + "</div>" +
+      '<p class="admin-note">' + esc(t("storage_platform_cap")) + "</p>";
+    function storageRow(label, bytes, count) {
+      return '<div class="storage-row"><span>' + esc(label) + "</span><span>" + esc(fmtBytes(bytes)) +
+        " · " + esc(t("storage_files").replace("{n}", bn(Number(count) || 0))) + "</span></div>";
+    }
+  }
+
+  // ---- অডিট লগ তালিকা (শুধু সুপার অ্যাডমিন) ----
+  async function loadAdminAudit() {
+    if (!isSuperAdmin()) return;
+    var list = $("adminAuditList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("admin_audit")
+        .select("id, actor_id, action, target_type, target_id, detail, created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      var actorIds = rows.map(function (x) { return x.actor_id; }).filter(Boolean);
+      var actors = await fetchProfilesByIds(actorIds);
+      list.innerHTML = "";
+      rows.forEach(function (x) {
+        var actor = actors[x.actor_id] || { name: "Admin" };
+        var row = el("div", "person-row");
+        var av = el("span");
+        av.innerHTML = avatarHTML(actor);
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        info.innerHTML = '<div class="p-name">' + nameHtml(actor) +
+          ' <span class="role-chip">' + esc(auditActionLabel(x.action)) + "</span></div>" +
+          '<div class="p-user">' + esc(x.detail || "") + " · " + timeAgo(x.created_at) + "</div>";
+        row.appendChild(info);
+        list.appendChild(row);
+      });
+      $("adminAuditEmpty").classList.toggle("hidden", rows.length > 0);
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load audit log: " + errMsg(e), "error");
     }
   }
 
@@ -2302,6 +2451,7 @@
           var ub = await sb.from("profiles").update({ is_banned: true }).eq("id", u.id);
           if (ub.error) throw ub.error;
           u.is_banned = true;
+          logAdminAudit("content_delete", "user", u.id, "@" + (u.username || ""));
           toast("Content deleted and account banned", "success");
           row.replaceWith(adminUserRow(u));
         } catch (e) {
@@ -2322,6 +2472,7 @@
         btn.disabled = true;
         try {
           await adminEraseUser(u.id);
+          logAdminAudit("account_delete", "user", u.id, "@" + (u.username || ""));
           toast(t("account_deleted"), "success");
           row.remove();
           $("adminUserEmpty").classList.toggle("hidden", $("adminUserList").children.length > 0);
@@ -2432,6 +2583,7 @@
       var r = await sb.from("profiles").update(patch).eq("id", u.id);
       if (r.error) throw r.error;
       Object.assign(u, patch);
+      logAdminAudit("profile_edit", "user", u.id, "@" + (u.username || ""));
       var row = adminEditRowEl;
       closeAdminEditModal();
       if (state.me && u.id === state.me.id) { state.me = Object.assign(state.me, patch); paintMe(); }
@@ -2445,10 +2597,21 @@
   });
   async function adminProfileAction(u, patch, btn, row) {
     btn.disabled = true;
+    var oldRole = u.role;
     try {
       var r = await sb.from("profiles").update(patch).eq("id", u.id);
       if (r.error) throw r.error;
       Object.assign(u, patch);
+      var auditAction = null, auditDetail = "@" + (u.username || "");
+      if (Object.prototype.hasOwnProperty.call(patch, "role")) {
+        auditAction = "role_change";
+        auditDetail = (oldRole || "user") + " → " + patch.role + " (@" + (u.username || "") + ")";
+      } else if (Object.prototype.hasOwnProperty.call(patch, "is_banned")) {
+        auditAction = patch.is_banned ? "user_ban" : "user_unban";
+      } else if (Object.prototype.hasOwnProperty.call(patch, "verified")) {
+        auditAction = patch.verified ? "verify" : "unverify";
+      }
+      if (auditAction) logAdminAudit(auditAction, "user", u.id, auditDetail);
       toast(t("settings_saved"), "success");
       row.replaceWith(adminUserRow(u));
     } catch (e) {
@@ -2518,6 +2681,7 @@
           if (d.error) throw d.error;
           var u = await sb.from("reports").update({ status: "resolved" }).eq("id", rep.id);
           if (u.error) throw u.error;
+          logAdminAudit("post_delete", "post", rep.post_id, snippet);
           toast("Post deleted", "success");
           row.remove();
           afterAdminReportHandled();
@@ -2535,6 +2699,7 @@
       try {
         var u2 = await sb.from("reports").update({ status: "dismissed" }).eq("id", rep.id);
         if (u2.error) throw u2.error;
+        logAdminAudit("report_dismiss", "report", rep.id, rep.reason || "");
         toast(t("settings_saved"), "success");
         row.remove();
         afterAdminReportHandled();
@@ -2585,6 +2750,7 @@
           try {
             var d = await sb.from("posts").delete().eq("id", p.id);
             if (d.error) throw d.error;
+            logAdminAudit("post_delete", "post", p.id, snippet);
             toast("Post deleted", "success");
             row.remove();
             $("adminPostEmpty").classList.toggle("hidden", $("adminPostList").children.length > 0);
@@ -2647,6 +2813,7 @@
             if (dm.error) throw dm.error;
             var dg = await sb.from("groups").delete().eq("id", g.id);
             if (dg.error) throw dg.error;
+            logAdminAudit("group_delete", "group", g.id, g.name || "");
             toast("Group deleted", "success");
             row.remove();
             $("adminGroupEmpty").classList.toggle("hidden", $("adminGroupList").children.length > 0);
@@ -2712,6 +2879,7 @@
             if (da.error) throw da.error;
             var dg = await sb.from("pages").delete().eq("id", pg.id);
             if (dg.error) throw dg.error;
+            logAdminAudit("page_delete", "page", pg.id, pg.name || "");
             toast(t("page_deleted"), "success");
             row.remove();
             $("adminPageEmpty").classList.toggle("hidden", $("adminPageList").children.length > 0);
@@ -2765,6 +2933,7 @@
           try {
             var d = await sb.from("stories").delete().eq("id", s.id);
             if (d.error) throw d.error;
+            logAdminAudit("story_delete", "story", s.id, author.name || "User");
             toast("Story deleted", "success");
             row.remove();
             $("adminStoryEmpty").classList.toggle("hidden", $("adminStoryList").children.length > 0);
@@ -2921,6 +3090,7 @@
       if (!v) { toast("Site name can't be empty", "error"); return; }
       await saveSiteSetting("site_name", v);
       paintBrand();
+      logAdminAudit("settings_change", "settings", null, "site_name → " + v);
       toast(t("settings_saved"), "success");
     } catch (e) {
       toast(errMsg(e), "error");
@@ -2934,6 +3104,7 @@
     try {
       await saveSiteSetting("announcement", $("setAnnouncement").value.trim());
       paintAnnouncement();
+      logAdminAudit("settings_change", "settings", null, "announcement updated");
       toast(t("settings_saved"), "success");
     } catch (e) {
       toast(errMsg(e), "error");
@@ -2945,6 +3116,7 @@
     var on = this.checked;
     try {
       await saveSiteSetting("maintenance", on ? "on" : "off");
+      logAdminAudit("settings_change", "settings", null, "maintenance " + (on ? "on" : "off"));
       toast(t("settings_saved"), "success");
     } catch (e) {
       this.checked = !on;
@@ -2955,6 +3127,7 @@
     var open = this.checked;
     try {
       await saveSiteSetting("signups", open ? "open" : "closed");
+      logAdminAudit("settings_change", "settings", null, "signups " + (open ? "open" : "closed"));
       toast(t("settings_saved"), "success");
     } catch (e) {
       this.checked = !open;

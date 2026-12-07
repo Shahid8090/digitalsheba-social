@@ -1695,6 +1695,21 @@ body.reels-open .topbar { display: none; }
 .admin-note { color: var(--text-2); font-size: 13px; line-height: 1.45; margin-top: 6px; }
 .report-reason { font-weight: 600; }
 
+/* ---------- v8.7: অ্যাডমিন স্টোরেজ কার্ড + অডিট লগ ---------- */
+.storage-card { margin-top: 12px; padding: 14px; }
+.storage-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.storage-title { font-weight: 700; font-size: 15.5px; }
+.storage-used { color: var(--text-2); font-size: 13.5px; }
+.storage-bar { height: 10px; border-radius: 999px; background: var(--input-bg); overflow: hidden; margin: 10px 0 12px; }
+.storage-fill { height: 100%; border-radius: 999px; background: var(--blue); }
+.storage-fill.warn { background: #f5a623; }
+.storage-fill.danger { background: var(--danger); }
+.storage-rows { display: flex; flex-direction: column; gap: 6px; }
+.storage-row { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.storage-row span:last-child { color: var(--text-2); }
+.storage-limit { margin-top: 10px; font-size: 14px; }
+.storage-limit .set-label { font-weight: 600; }
+
 /* ---------- v7.1: অ্যাডমিন স্টোরি ট্যাব + মেসেজ তদারকি ---------- */
 .admin-story-thumb {
   width: 46px; height: 46px; border-radius: 10px; object-fit: cover; flex: none;

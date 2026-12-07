@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=87">
+<link rel="stylesheet" href="styles.css?v=88">
 </head>
 <body>
 
@@ -767,10 +767,12 @@ try {
           <button type="button" class="tab-btn" data-atab="pages" data-i18n="pages">Pages</button>
           <button type="button" class="tab-btn hidden" id="adminMessagesTabBtn" data-atab="messages" data-i18n="messages">Messages</button>
           <button type="button" class="tab-btn hidden" id="adminSettingsTabBtn" data-atab="settings" data-i18n="site_settings">Site Settings</button>
+          <button type="button" class="tab-btn hidden" id="adminAuditTabBtn" data-atab="audit" data-i18n="audit_log">Audit Log</button>
         </div>
 
         <div id="adminViewDashboard" class="admin-view">
           <div class="stat-grid" id="adminStats"></div>
+          <div class="card storage-card" id="adminStorageCard"><div class="loading-row">Loading…</div></div>
         </div>
 
         <div id="adminViewUsers" class="admin-view hidden">
@@ -861,6 +863,14 @@ try {
               <label class="switch"><input type="checkbox" id="setSignupsToggle"><span class="track"></span></label>
             </div>
             <p class="admin-note" data-i18n="settings_note">Maintenance mode blocks everyone except admins. Turning signups off hides the signup form for new visitors; existing users can still log in.</p>
+          </div>
+        </div>
+
+        <div id="adminViewAudit" class="admin-view hidden">
+          <div id="adminAuditList"></div>
+          <div id="adminAuditEmpty" class="empty-state hidden">
+            <h3 data-i18n="audit_empty_h">No audit entries yet</h3>
+            <p data-i18n="audit_empty_p">Admin actions will appear here.</p>
           </div>
         </div>
       </section>
@@ -1987,6 +1997,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=87"></script>
+<script src="app.js?v=88"></script>
 </body>
 </html>

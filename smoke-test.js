@@ -383,6 +383,24 @@ async function main() {
   } catch (e) { errors.push("notif prefs probe: " + e.message); }
   results.push({ tag: "feature probes (notif prefs)", errors: errors.length });
 
+  // ---- Admin completion probe (batch-2 item 16) — the smoke user is a plain
+  // user, so the admin page must refuse entry and the Audit tab must stay
+  // hidden; the storage card markup must exist for admins ----
+  try {
+    const auditBtn = window.document.getElementById("adminAuditTabBtn");
+    if (!auditBtn) throw new Error("adminAuditTabBtn missing");
+    if (!auditBtn.classList.contains("hidden")) throw new Error("audit tab button must start hidden for non-admins");
+    if (!window.document.getElementById("adminStorageCard")) throw new Error("adminStorageCard missing");
+    if (!window.document.getElementById("adminViewAudit")) throw new Error("adminViewAudit missing");
+    window.location.hash = "#admin";
+    window.dispatchEvent(new window.Event("hashchange"));
+    await sleep(500);
+    if (!window.document.getElementById("page-admin").classList.contains("hidden")) throw new Error("admin page opened for a non-admin");
+    if (window.document.getElementById("page-feed").classList.contains("hidden")) throw new Error("non-admin was not sent back to the feed");
+    if (!auditBtn.classList.contains("hidden")) throw new Error("audit tab button became visible for a non-admin");
+  } catch (e) { errors.push("admin probe: " + e.message); }
+  results.push({ tag: "feature probes (admin completion)", errors: errors.length });
+
   // ---- report ----
   console.log("=== SMOKE TEST ===");
   console.log("boot appView visible:", results[0].appVisible);
