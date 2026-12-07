@@ -872,6 +872,27 @@
       private_account: "Private account",
       private_account_on: "Your account is now private — only your followers can see your posts",
       private_account_off: "Your account is now public",
+      verification_h: "Verification",
+      verification_desc: "Verified accounts get a blue tick next to their name. An admin reviews each request.",
+      request_verification: "Request verification",
+      verification_note_ph: "Why should your account be verified? (optional)",
+      verification_pending: "Verification request pending — an admin will review it",
+      verification_request_sent: "Verification request sent",
+      verification_already_pending: "You already have a pending verification request",
+      verification_cancelled: "Verification request cancelled",
+      verification_verified_label: "Your account is verified",
+      verification_approved: "Verification approved",
+      verification_rejected: "Verification request rejected",
+      verification_requests_h: "Verification requests",
+      verification_none: "No verification requests",
+      verification_decided_h: "Decided requests",
+      verification_note_label: "Note",
+      verification_approve: "Approve",
+      verification_reject: "Reject",
+      verification_cancel: "Cancel request",
+      verification_request_h: "Request verification",
+      notif_pref_verification: "Verification decisions",
+      audit_verification_reject: "Rejected verification request",
       private_profile_h: "This account is private",
       private_profile_p: "Follow this account to see their posts and details.",
       follow_requested: "Follow request sent",
@@ -1112,6 +1133,27 @@
       private_account: "ব্যক্তিগত অ্যাকাউন্ট",
       private_account_on: "আপনার অ্যাকাউন্ট এখন ব্যক্তিগত — শুধু আপনার ফলোয়াররাই আপনার পোস্ট দেখতে পারবে",
       private_account_off: "আপনার অ্যাকাউন্ট এখন সর্বজনীন",
+      verification_h: "যাচাইকরণ",
+      verification_desc: "যাচাইকৃত অ্যাকাউন্টের নামের পাশে নীল টিক থাকে। প্রতিটি অনুরোধ অ্যাডমিন দেখেন।",
+      request_verification: "যাচাইয়ের অনুরোধ করুন",
+      verification_note_ph: "আপনার অ্যাকাউন্ট কেন যাচাই করা উচিত? (ঐচ্ছিক)",
+      verification_pending: "যাচাইয়ের অনুরোধ অপেক্ষমাণ — অ্যাডমিন দেখবেন",
+      verification_request_sent: "যাচাইয়ের অনুরোধ পাঠানো হয়েছে",
+      verification_already_pending: "আপনার একটি অনুরোধ ইতিমধ্যে অপেক্ষমাণ আছে",
+      verification_cancelled: "যাচাইয়ের অনুরোধ বাতিল করা হয়েছে",
+      verification_verified_label: "আপনার অ্যাকাউন্ট যাচাইকৃত",
+      verification_approved: "যাচাই অনুমোদিত হয়েছে",
+      verification_rejected: "যাচাইয়ের অনুরোধ প্রত্যাখ্যান করা হয়েছে",
+      verification_requests_h: "যাচাইয়ের অনুরোধ",
+      verification_none: "কোনো যাচাইয়ের অনুরোধ নেই",
+      verification_decided_h: "নিষ্পত্তি হওয়া অনুরোধ",
+      verification_note_label: "নোট",
+      verification_approve: "অনুমোদন করুন",
+      verification_reject: "প্রত্যাখ্যান করুন",
+      verification_cancel: "অনুরোধ বাতিল করুন",
+      verification_request_h: "যাচাইয়ের অনুরোধ",
+      notif_pref_verification: "যাচাইয়ের সিদ্ধান্ত",
+      audit_verification_reject: "যাচাইয়ের অনুরোধ প্রত্যাখ্যান",
       private_profile_h: "এই অ্যাকাউন্টটি ব্যক্তিগত",
       private_profile_p: "এই অ্যাকাউন্টের পোস্ট ও বিবরণ দেখতে ফলো করুন।",
       follow_requested: "ফলো অনুরোধ পাঠানো হয়েছে",
@@ -2046,6 +2088,7 @@
     await refreshMyPages();
     await refreshFriends();
     await refreshFollowRequests(); // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, v27)
+    await refreshMyVerifReq(); // আমার pending যাচাই-অনুরোধ (v28)
     await loadBlockSets();
     await refreshSaved();
     await refreshNotifPrefs(); // আমার নোটিফিকেশন পছন্দ (v24) — ব্যাজ/তালিকা ফিল্টারে লাগে
@@ -2205,12 +2248,13 @@
     document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-atab") === tab);
     });
-    ["dashboard", "users", "reports", "posts", "stories", "groups", "pages", "messages", "settings", "audit"].forEach(function (name) {
+    ["dashboard", "users", "reports", "verification", "posts", "stories", "groups", "pages", "messages", "settings", "audit"].forEach(function (name) {
       $("adminView" + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle("hidden", name !== tab);
     });
     if (tab === "dashboard") loadAdminDashboard();
     else if (tab === "users") loadAdminUsers($("adminUserSearch").value.trim());
     else if (tab === "reports") loadAdminReports();
+    else if (tab === "verification") loadAdminVerification();
     else if (tab === "posts") loadAdminPosts();
     else if (tab === "stories") loadAdminStories();
     else if (tab === "groups") loadAdminGroups();
@@ -2678,6 +2722,117 @@
     var left = $("adminReportList").children.length;
     $("adminReportEmpty").classList.toggle("hidden", left > 0);
     paintAdminReportBadge(left);
+  }
+  function paintAdminVerificationBadge(n) {
+    var b = $("adminVerificationBadge");
+    if (!b) return;
+    b.textContent = bn(n);
+    b.classList.toggle("hidden", !n);
+  }
+
+  // ---- যাচাইয়ের অনুরোধ: অ্যাডমিন অনুমোদন/প্রত্যাখ্যান (migration v28) ----
+  async function loadAdminVerification() {
+    var list = $("adminVerifList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var r = await sb.from("verification_requests")
+        .select("id, user_id, note, status, created_at, profiles!verification_requests_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .eq("status", "pending").order("created_at", { ascending: false }).limit(50);
+      if (r.error) throw r.error;
+      var reqs = r.data || [];
+      paintAdminVerificationBadge(reqs.length);
+      list.innerHTML = "";
+      reqs.forEach(function (req) { list.appendChild(adminVerifRow(req)); });
+      $("adminVerifEmpty").classList.toggle("hidden", reqs.length > 0);
+      loadAdminVerifDecided();
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load verification requests: " + errMsg(e), "error");
+    }
+  }
+  async function loadAdminVerifDecided() {
+    var list = $("adminVerifDecidedList");
+    if (!list) return;
+    try {
+      var r = await sb.from("verification_requests")
+        .select("id, user_id, note, status, created_at, decided_at, profiles!verification_requests_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .neq("status", "pending").order("decided_at", { ascending: false }).limit(20);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      list.innerHTML = "";
+      rows.forEach(function (req) {
+        var u = req.profiles || { name: "User" };
+        var row = el("div", "person-row");
+        var av = el("span");
+        av.innerHTML = avatarHTML(u);
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        info.innerHTML = '<div class="p-name">' + nameHtml(u) + ' <span class="role-chip">' +
+          esc(req.status === "approved" ? t("verification_approved") : t("verification_rejected")) + '</span></div>' +
+          '<div class="p-user">@' + esc(u.username || "") + ' · ' + esc(timeAgo(req.decided_at || req.created_at)) + '</div>';
+        row.appendChild(info);
+        list.appendChild(row);
+      });
+      $("adminVerifDecidedEmpty").classList.toggle("hidden", rows.length > 0);
+    } catch (e) { /* নিষ্পত্তির তালিকা ঐচ্ছিক */ }
+  }
+  function adminVerifRow(req) {
+    var u = req.profiles || { name: "User" };
+    var row = el("div", "person-row");
+    var av = el("span");
+    av.innerHTML = avatarHTML(u);
+    av.style.cursor = "pointer";
+    av.addEventListener("click", function () { navTo("profile", u.id); });
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.type = "button";
+    var noteHtml = (req.note || "").trim()
+      ? '<div class="p-bio">' + esc(t("verification_note_label")) + ': ' + esc(req.note) + '</div>'
+      : "";
+    info.innerHTML = '<div class="p-name">' + nameHtml(u) + '</div>' +
+      '<div class="p-user">@' + esc(u.username || "") + ' · ' + esc(timeAgo(req.created_at)) + '</div>' + noteHtml;
+    info.addEventListener("click", function () { navTo("profile", u.id); });
+    row.appendChild(info);
+    var acts = el("div", "person-actions wrap");
+    var approveBtn = el("button", "btn btn-primary", t("verification_approve"));
+    approveBtn.type = "button";
+    approveBtn.addEventListener("click", function () { decideVerification(req, u, true, approveBtn, row); });
+    acts.appendChild(approveBtn);
+    var rejectBtn = el("button", "btn btn-light", t("verification_reject"));
+    rejectBtn.type = "button";
+    rejectBtn.addEventListener("click", function () { decideVerification(req, u, false, rejectBtn, row); });
+    acts.appendChild(rejectBtn);
+    row.appendChild(acts);
+    return row;
+  }
+  async function decideVerification(req, u, approve, btn, row) {
+    btn.disabled = true;
+    try {
+      var now = new Date().toISOString();
+      var upd = await sb.from("verification_requests").update({
+        status: approve ? "approved" : "rejected",
+        decided_at: now, decided_by: state.me.id,
+      }).eq("id", req.id);
+      if (upd.error) throw upd.error;
+      if (approve) {
+        var vp = await sb.from("profiles").update({ verified: true }).eq("id", req.user_id);
+        if (vp.error) throw vp.error;
+        logAdminAudit("verify", "user", req.user_id, "@" + (u.username || ""));
+      } else {
+        logAdminAudit("verification_reject", "user", req.user_id, "@" + (u.username || ""));
+      }
+      // সিদ্ধান্তের নোটিফিকেশন অনুরোধকারীকে (detail: approved/rejected)
+      await notify(req.user_id, "verification", null, approve ? "approved" : "rejected");
+      toast(approve ? t("verification_approved") : t("verification_rejected"), "success");
+      row.remove();
+      var left = $("adminVerifList").children.length;
+      $("adminVerifEmpty").classList.toggle("hidden", left > 0);
+      paintAdminVerificationBadge(left);
+      loadAdminVerifDecided();
+    } catch (e) {
+      toast(errMsg(e), "error");
+      btn.disabled = false;
+    }
   }
   function adminReportRow(rep, reporter, post) {
     var row = el("div", "person-row");
@@ -3653,6 +3808,104 @@
       });
       paintReqBadge();
     } catch (e) { /* ফলো অনুরোধ ঐচ্ছিকভাবে ব্যর্থ হতে পারে */ }
+  }
+
+  // ---- যাচাইয়ের অনুরোধ (migration v28, batch-3 item 3) ----
+  var myVerifReq = null; // আমার pending অনুরোধ (না থাকলে null)
+  async function refreshMyVerifReq() {
+    myVerifReq = null;
+    if (!state.me) return;
+    try {
+      var r = await sb.from("verification_requests").select("id, note, status, created_at")
+        .eq("user_id", state.me.id).eq("status", "pending").maybeSingle();
+      if (!r.error && r.data) myVerifReq = r.data;
+    } catch (e) { /* ঐচ্ছিক — ব্যর্থ হলে অনুরোধ-ছাড়া ধরি */ }
+    paintVerificationSettings();
+    paintVerifyProfileBtn();
+  }
+  // সেটিংসের Verification কার্ড: যাচাইকৃত / pending / অনুরোধ-বোতাম
+  function paintVerificationSettings() {
+    var st = $("verifySettingsState");
+    var reqBtn = $("verifyRequestBtn");
+    var cancelBtn = $("verifyCancelBtn");
+    if (!st || !reqBtn || !cancelBtn || !state.me) return;
+    if (state.me.verified) {
+      st.textContent = t("verification_verified_label");
+      reqBtn.classList.add("hidden");
+      cancelBtn.classList.add("hidden");
+    } else if (myVerifReq) {
+      st.textContent = t("verification_pending");
+      reqBtn.classList.add("hidden");
+      cancelBtn.classList.remove("hidden");
+    } else {
+      st.textContent = t("verification_desc");
+      reqBtn.classList.remove("hidden");
+      cancelBtn.classList.add("hidden");
+    }
+  }
+  // নিজের প্রোফাইলে "Request verification" বোতাম — যাচাইকৃত বা pending হলে নয়
+  function paintVerifyProfileBtn() {
+    var b = $("verifyReqProfileBtn");
+    if (!b) return;
+    var show = !!(state.me && state.page === "profile" && state.profileId === state.me.id
+      && !state.me.verified && !myVerifReq);
+    b.classList.toggle("hidden", !show);
+  }
+  function openVerifyReqModal() {
+    if (!state.me) return;
+    if (state.me.verified) { toast(t("verification_verified_label")); return; }
+    if (myVerifReq) { toast(t("verification_already_pending")); return; }
+    $("verifyReqNote").value = "";
+    $("verifyReqError").textContent = "";
+    $("verifyReqError").classList.add("hidden");
+    $("verifyReqModal").classList.remove("hidden");
+  }
+  function closeVerifyReqModal() {
+    $("verifyReqModal").classList.add("hidden");
+  }
+  async function submitVerifyReq() {
+    var note = $("verifyReqNote").value.trim().slice(0, 300);
+    var btn = $("verifyReqSaveBtn");
+    btn.disabled = true;
+    try {
+      var ins = await sb.from("verification_requests").insert({
+        user_id: state.me.id, note: note,
+      }).select().single();
+      if (ins.error) throw ins.error;
+      myVerifReq = ins.data;
+      closeVerifyReqModal();
+      paintVerificationSettings();
+      paintVerifyProfileBtn();
+      toast(t("verification_request_sent"), "success");
+    } catch (e) {
+      // একই pending অনুরোধ থাকলে DB-র one_pending ইউনিক সূচক আটকায়
+      var msg = errMsg(e);
+      if (String(msg).toLowerCase().indexOf("duplicate") !== -1
+        || String(msg).toLowerCase().indexOf("idx_verif_req_one_pending") !== -1) {
+        toast(t("verification_already_pending"), "error");
+        await refreshMyVerifReq();
+      } else {
+        var errEl = $("verifyReqError");
+        errEl.textContent = msg;
+        errEl.classList.remove("hidden");
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  async function cancelMyVerifReq() {
+    if (!myVerifReq) return;
+    if (!confirm(t("verification_cancel") + "?")) return;
+    try {
+      var del = await sb.from("verification_requests").delete().eq("id", myVerifReq.id);
+      if (del.error) throw del.error;
+      myVerifReq = null;
+      paintVerificationSettings();
+      paintVerifyProfileBtn();
+      toast(t("verification_cancelled"), "success");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
   }
   function isFriend(id) { return state.friends.has(id); }
   function friendState(otherId) {
@@ -8434,6 +8687,7 @@
       }
       var mine = p.id === state.me.id;
       $("editProfileBtn").classList.toggle("hidden", !mine);
+      paintVerifyProfileBtn(); // নিজের প্রোফাইলে যাচাই-অনুরোধ বোতাম (v28)
       $("profCoverCam").classList.toggle("hidden", !mine);
       $("profAvatarCam").classList.toggle("hidden", !mine);
       // Viewers ট্যাব শুধু নিজের প্রোফাইলে; অন্যের প্রোফাইল দেখলে ভিউ লিখি
@@ -9272,7 +9526,7 @@
 
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
   var NOTIF_TYPES = ["like", "comment", "follow", "follow_request", "friend_request", "friend_accept",
-    "share", "tag", "mention", "story_reaction", "call", "group_request"];
+    "share", "tag", "mention", "story_reaction", "call", "group_request", "verification"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
   async function refreshNotifPrefs() {
@@ -9297,6 +9551,7 @@
     tag: "tagged you in a post",
     mention: "mentioned you in a post",
     story_reaction: "reacted to your story",
+    verification: "reviewed your verification request",
   };
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {
@@ -9325,6 +9580,12 @@
       var gd = (n.detail || "").split(":");
       if (gd[0] === "approved") return "approved your request to join the group";
       return "requested to join your group";
+    }
+    if (n.type === "verification") {
+      // detail: "approved" / "rejected" (অ্যাডমিনের সিদ্ধান্ত)
+      if (n.detail === "approved") return "approved your verification request";
+      if (n.detail === "rejected") return "rejected your verification request";
+      return "reviewed your verification request";
     }
     return NOTIF_TEXT[n.type] || "activity";
   }
@@ -11516,6 +11777,7 @@
     if (hc) hc.textContent = bn(state.hiddenPosts.size);
     paintPushSettings(); // পুশ টগলের আসল অবস্থা (supported/denied/on/off) দেখায়
     paintNotifPrefs(); // নোটিফিকেশন পছন্দের টগল সারিগুলো আঁকে
+    paintVerificationSettings(); // যাচাইয়ের অনুরোধের অবস্থা (v28)
   }
   // নোটিফিকেশন পছন্দ — প্রতি ধরনে একটি টগল সারি (migration v24)।
   // সারিগুলো JS-এ বানাই (১০ ধরনের একই মার্কআপ HTML-এ লিখলে ডুপ্লিকেশন);
@@ -11624,6 +11886,17 @@
       toast(errMsg(e), "error");
     }
     this.disabled = false;
+  });
+  // যাচাইয়ের অনুরোধ (migration v28) — সেটিংসের বোতাম + মোডাল
+  $("verifyRequestBtn").addEventListener("click", openVerifyReqModal);
+  $("verifyReqProfileBtn").addEventListener("click", openVerifyReqModal);
+  $("verifyCancelBtn").addEventListener("click", cancelMyVerifReq);
+  $("verifyReqCloseBtn").addEventListener("click", closeVerifyReqModal);
+  $("verifyReqCancelBtn").addEventListener("click", closeVerifyReqModal);
+  $("verifyReqModal").addEventListener("click", function (ev) { if (ev.target === this) closeVerifyReqModal(); });
+  $("verifyReqForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    await submitVerifyReq();
   });
   $("settingsForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
