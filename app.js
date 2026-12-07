@@ -512,6 +512,7 @@
     videoCam: '<rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/>',
     pin: '<path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/>',
     pushpin: '<path d="M9 3.5h6l-.8 6.2 2.8 2.8v1.5H7v-1.5l2.8-2.8L9 3.5z"/><path d="M12 14v6.5"/>',
+    qrcode: '<path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v2h2V3h-2zm4 0v2h2v2h-2v-2h-2V3h2zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-2v2h2v-2h-2zm2 0h2v2h-2v-2zm2 2v2h2v-2h-2zm-2 2h2v2h-2v-2zm2 2v2h2v-2h-2z"/>',
     play: '<path d="M8 5.3v13.4L18.5 12z"/>',
     film: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/>',
     groups: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/>',
@@ -1042,6 +1043,11 @@
       only_images_allowed: "Only image files are allowed",
       post_pinned: "Post pinned to your profile", post_unpinned: "Post unpinned",
       comment_pinned: "Comment pinned", comment_unpinned: "Comment unpinned",
+      qr_code: "QR code", qr_title: "Profile QR code", qr_scan_hint: "Scan to visit this profile",
+      qr_download: "Download PNG", qr_share: "Share", qr_copy_link: "Copy link",
+      qr_link_copied: "Profile link copied", qr_downloaded: "QR code downloaded",
+      qr_download_failed: "Could not download the QR code", qr_shared: "QR code shared",
+      qr_too_long: "Profile link is too long for a QR code",
       save_draft: "Save draft", draft_saved: "Draft saved",
       draft_empty: "Write something first to save a draft",
       schedule_post: "Schedule", schedule_personal_only: "Scheduling is available for personal posts only",
@@ -1325,6 +1331,11 @@
       only_images_allowed: "শুধু ছবির ফাইল দেওয়া যায়",
       post_pinned: "পোস্ট আপনার প্রোফাইলে পিন করা হয়েছে", post_unpinned: "পোস্টের পিন খোলা হয়েছে",
       comment_pinned: "মন্তব্য পিন করা হয়েছে", comment_unpinned: "মন্তব্যের পিন খোলা হয়েছে",
+      qr_code: "কিউআর কোড", qr_title: "প্রোফাইলের কিউআর কোড", qr_scan_hint: "প্রোফাইলটি দেখতে স্ক্যান করুন",
+      qr_download: "PNG ডাউনলোড", qr_share: "শেয়ার", qr_copy_link: "লিংক কপি করুন",
+      qr_link_copied: "প্রোফাইলের লিংক কপি হয়েছে", qr_downloaded: "কিউআর কোড ডাউনলোড হয়েছে",
+      qr_download_failed: "কিউআর কোড ডাউনলোড করা যায়নি", qr_shared: "কিউআর কোড শেয়ার হয়েছে",
+      qr_too_long: "প্রোফাইলের লিংক কিউআর কোডের জন্য অনেক লম্বা",
       save_draft: "ড্রাফট সংরক্ষণ করুন", draft_saved: "ড্রাফট সংরক্ষণ করা হয়েছে",
       draft_empty: "ড্রাফট সংরক্ষণ করতে প্রথমে কিছু লিখুন",
       schedule_post: "সময় নির্ধারণ করুন", schedule_personal_only: "শুধু ব্যক্তিগত পোস্টের সময় নির্ধারণ করা যায়",
@@ -6279,6 +6290,7 @@
     if (ev.key === "Escape") {
       closeLightbox();
       closeStoryViewer();
+      closeQrModal();
     } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
         !$("lightbox").classList.contains("hidden")) {
       lightboxStep(ev.key === "ArrowLeft" ? -1 : 1);
@@ -9466,10 +9478,16 @@
   function renderProfileActions(p) {
     var b1 = $("friendBtn"), b2 = $("friendBtn2");
     var msgBtn = $("profileMsgBtn"), blockBtn = $("blockBtn"), fb = $("profileFollowBtn");
+    var qrBtn = $("qrBtn");
     b1.classList.add("hidden"); b2.classList.add("hidden");
     msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden"); fb.classList.add("hidden");
+    qrBtn.classList.add("hidden");
     b1.onclick = null; b2.onclick = null; msgBtn.onclick = null; blockBtn.onclick = null;
+    qrBtn.onclick = null;
     fb.removeAttribute("data-follow"); fb.removeAttribute("data-private");
+    // QR বাটন — নিজের ও অন্যের প্রোফাইল দুটোতেই (লক করা প্রোফাইলেও)
+    qrBtn.classList.remove("hidden");
+    qrBtn.onclick = function () { openQrModal(p); };
     if (p.id === state.me.id) return;
     if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
     var st = friendState(p.id);
@@ -9519,6 +9537,348 @@
       b1.onclick = function () { guardBtn(b1, unfriend(p.id)); };
     }
   }
+
+  // ---------------- প্রোফাইল QR কোড (batch-3 item 9, v8.16) ----------------
+  // ভেন্ডর করা ছোট QR এনকোডার — কোনো বাইরের API/লাইব্রেরি নয়, অফলাইনেও চলে।
+  // Byte mode, EC level M, version 1–10 স্বয়ংক্রিয়; মাস্ক পেনাল্টি-স্কোরে বাছাই
+  // (ISO/IEC 18004; রেফারেন্স qrcode লাইব্রেরির সঙ্গে যাচাই করা)।
+  // ---- QR ENCODER START ----
+  var QR_EC_M = [ // version 1..10, EC level M — [count, total, data] গ্রুপ
+    [[1, 26, 16]], [[1, 44, 28]], [[1, 70, 44]], [[2, 50, 32]], [[2, 67, 43]],
+    [[4, 43, 27]], [[4, 49, 31]], [[2, 60, 38], [2, 61, 39]],
+    [[3, 58, 36], [2, 59, 37]], [[4, 69, 43], [1, 70, 44]],
+  ];
+  var QR_ALIGN = [ // version 1..10 — alignment pattern কেন্দ্র
+    [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+    [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50],
+  ];
+  var QR_EXP = [], QR_LOG = [];
+  (function () {
+    var x = 1;
+    for (var i = 0; i < 255; i++) { QR_EXP[i] = x; QR_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D; }
+    QR_EXP[255] = QR_EXP[0];
+  })();
+  function qrGfMul(a, b) { return (!a || !b) ? 0 : QR_EXP[(QR_LOG[a] + QR_LOG[b]) % 255]; }
+  function qrRsDivisor(degree) {
+    var result = [], i, j, root = 1;
+    for (i = 0; i < degree - 1; i++) result.push(0);
+    result.push(1);
+    for (i = 0; i < degree; i++) {
+      for (j = 0; j < result.length; j++) {
+        result[j] = qrGfMul(result[j], root);
+        if (j + 1 < result.length) result[j] ^= result[j + 1];
+      }
+      root = qrGfMul(root, 2);
+    }
+    return result;
+  }
+  function qrRsCompute(data, divisor) {
+    var result = [], i, j;
+    for (i = 0; i < divisor.length; i++) result.push(0);
+    for (i = 0; i < data.length; i++) {
+      var factor = data[i] ^ result.shift();
+      result.push(0);
+      for (j = 0; j < divisor.length; j++) result[j] ^= qrGfMul(divisor[j], factor);
+    }
+    return result;
+  }
+  function qrDataCodewords(version) {
+    var total = 0;
+    QR_EC_M[version - 1].forEach(function (g) { total += g[0] * g[2]; });
+    return total;
+  }
+  function qrUtf8Bytes(s) {
+    var bytes = [], i, c, c2, cp;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i);
+      if (c < 0x80) bytes.push(c);
+      else if (c < 0x800) { bytes.push(0xC0 | (c >> 6)); bytes.push(0x80 | (c & 0x3F)); }
+      else if (c >= 0xD800 && c < 0xDC00 && i + 1 < s.length) {
+        c2 = s.charCodeAt(i + 1);
+        if (c2 >= 0xDC00 && c2 < 0xE000) {
+          cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00); i++;
+          bytes.push(0xF0 | (cp >> 18)); bytes.push(0x80 | ((cp >> 12) & 0x3F));
+          bytes.push(0x80 | ((cp >> 6) & 0x3F)); bytes.push(0x80 | (cp & 0x3F));
+        } else bytes.push(0xEF, 0xBF, 0xBD);
+      } else { bytes.push(0xE0 | (c >> 12)); bytes.push(0x80 | ((c >> 6) & 0x3F)); bytes.push(0x80 | (c & 0x3F)); }
+    }
+    return bytes;
+  }
+  function qrMaskBit(mask, r, c) {
+    switch (mask) {
+      case 0: return (r + c) % 2 === 0;
+      case 1: return r % 2 === 0;
+      case 2: return c % 3 === 0;
+      case 3: return (r + c) % 3 === 0;
+      case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      case 5: return (r * c) % 2 + (r * c) % 3 === 0;
+      case 6: return ((r * c) % 2 + (r * c) % 3) % 2 === 0;
+      default: return ((r * c) % 3 + (r + c) % 2) % 2 === 0;
+    }
+  }
+  function qrFormatBits(mask) {
+    var data = mask; // EC level M → ফরম্যাট বিট 00
+    var rem = data, i;
+    for (i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537);
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+  function qrVersionBits(version) {
+    var rem = version, i;
+    for (i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1F25);
+    return (version << 12) | rem;
+  }
+  // ফাংশন প্যাটার্নসহ বেস ম্যাট্রিক্স — mods-এ null = ডেটা এলাকা
+  function qrBaseMatrix(version, size) {
+    var mods = new Array(size * size), func = new Array(size * size).fill(false), i, j;
+    function setF(rr, cc, dark) {
+      if (rr < 0 || cc < 0 || rr >= size || cc >= size) return;
+      mods[rr * size + cc] = !!dark; func[rr * size + cc] = true;
+    }
+    for (i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); } // টাইমিং
+    function finder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+        var dist = Math.max(Math.abs(dx), Math.abs(dy));
+        setF(cy + dy, cx + dx, dist !== 2 && dist !== 4);
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    var pos = QR_ALIGN[version - 1], n = pos.length;
+    for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) continue;
+      var ax = pos[i], ay = pos[j];
+      for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++)
+        setF(ay + dy, ax + dx, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    // ফরম্যাট তথ্যের জায়গা রিজার্ভ (মান পরে বসে; 6 নম্বর টাইমিং লাইন নয়)
+    for (i = 0; i < 9; i++) if (i !== 6) { setF(8, i, false); setF(i, 8, false); }
+    for (i = 0; i < 8; i++) { setF(8, size - 1 - i, false); setF(size - 1 - i, 8, false); }
+    setF(size - 8, 8, false); // ডার্ক মডিউল (row size-8, col 8)
+    if (version >= 7) for (i = 0; i < 18; i++) { // ভার্সন তথ্যের জায়গা
+      setF((i / 3) | 0, i % 3 + size - 11, false);
+      setF(i % 3 + size - 11, (i / 3) | 0, false);
+    }
+    return { mods: mods, func: func };
+  }
+  function qrApplyMask(base, dataBits, size, mask, test) {
+    var mods = base.mods.slice(), func = base.func, bitIdx = 0, right, vert, j;
+    for (right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (vert = 0; vert < size; vert++) {
+        for (j = 0; j < 2; j++) {
+          var x = right - j;
+          var upward = ((right + 1) & 2) === 0;
+          var y = upward ? size - 1 - vert : vert;
+          var idx = y * size + x;
+          if (func[idx]) continue;
+          var dark = bitIdx < dataBits.length ? !!dataBits[bitIdx] : false;
+          bitIdx++;
+          if (qrMaskBit(mask, y, x)) dark = !dark;
+          mods[idx] = dark;
+        }
+      }
+    }
+    if (!test) { // আসল ফরম্যাট + ভার্সন তথ্য (টেস্টে সব হালকা থাকে)
+      var fmt = qrFormatBits(mask), i;
+      for (i = 0; i <= 5; i++) mods[i * size + 8] = !!((fmt >> i) & 1); // (row i, col 8)
+      mods[7 * size + 8] = !!((fmt >> 6) & 1); // (row 7, col 8)
+      mods[8 * size + 8] = !!((fmt >> 7) & 1); // (row 8, col 8)
+      mods[8 * size + 7] = !!((fmt >> 8) & 1); // (row 8, col 7)
+      for (i = 9; i < 15; i++) mods[8 * size + 14 - i] = !!((fmt >> i) & 1); // (row 8, col 14-i)
+      for (i = 0; i < 8; i++) mods[8 * size + size - 1 - i] = !!((fmt >> i) & 1); // (row 8, col size-1-i)
+      for (i = 8; i < 15; i++) mods[(size - 15 + i) * size + 8] = !!((fmt >> i) & 1); // (row size-15+i, col 8)
+      mods[(size - 8) * size + 8] = true; // ডার্ক মডিউল (row size-8, col 8)
+      if (size >= 45) {
+        var vb = qrVersionBits((size - 17) / 4);
+        for (i = 0; i < 18; i++) {
+          var bit = !!((vb >> i) & 1);
+          mods[((i / 3) | 0) * size + i % 3 + size - 11] = bit;
+          mods[(i % 3 + size - 11) * size + ((i / 3) | 0)] = bit;
+        }
+      }
+    }
+    return mods;
+  }
+  function qrPenalty(mods, size) {
+    var score = 0, r, c, l, i;
+    var container = new Array(size + 1).fill(0);
+    for (r = 0; r < size; r++) {
+      var prev = mods[r * size], len = 0;
+      for (c = 0; c < size; c++) {
+        if (mods[r * size + c] === prev) len++;
+        else { if (len >= 5) container[len]++; len = 1; prev = mods[r * size + c]; }
+      }
+      if (len >= 5) container[len]++;
+    }
+    for (c = 0; c < size; c++) {
+      var prev2 = mods[c], len2 = 0;
+      for (r = 0; r < size; r++) {
+        if (mods[r * size + c] === prev2) len2++;
+        else { if (len2 >= 5) container[len2]++; len2 = 1; prev2 = mods[r * size + c]; }
+      }
+      if (len2 >= 5) container[len2]++;
+    }
+    for (l = 5; l <= size; l++) score += container[l] * (l - 2);
+    for (r = 0; r < size - 1; r++) for (c = 0; c < size - 1; c++) {
+      var v = mods[r * size + c];
+      if (v === mods[r * size + c + 1] && v === mods[(r + 1) * size + c] && v === mods[(r + 1) * size + c + 1]) score += 3;
+    }
+    function level3(get) {
+      var s = 0;
+      for (i = 0; i <= size - 11; i++) {
+        var b = [];
+        for (var k = 0; k < 11; k++) b.push(get(i + k));
+        if (b[1] === false && b[4] === true && b[5] === false && b[6] === true && b[9] === false) {
+          if ((b[0] && b[2] && b[3] && !b[7] && !b[8] && !b[10]) ||
+              (!b[0] && !b[2] && !b[3] && b[7] && b[8] && b[10])) s += 40;
+        }
+      }
+      return s;
+    }
+    for (r = 0; r < size; r++) score += level3(function (k) { return mods[r * size + k]; });
+    for (c = 0; c < size; c++) score += level3(function (k) { return mods[k * size + c]; });
+    var dark = 0;
+    for (i = 0; i < size * size; i++) if (mods[i]) dark++;
+    score += Math.floor(Math.abs(dark * 100 / (size * size) - 50) / 5) * 10;
+    return score;
+  }
+  // টেক্সট → QR ম্যাট্রিক্স; বেশি লম্বা হলে null (v10-M: ২১৩ বাইট)
+  function qrEncodeText(text) {
+    var bytes = qrUtf8Bytes(text == null ? "" : String(text));
+    var version = 0, dataCw = 0, v;
+    for (v = 1; v <= 10; v++) {
+      var dc = qrDataCodewords(v);
+      if (4 + (v <= 9 ? 8 : 16) + bytes.length * 8 <= dc * 8) { version = v; dataCw = dc; break; }
+    }
+    if (!version) return null;
+    var bits = [], i, j, p;
+    function put(val, len) { for (var k = len - 1; k >= 0; k--) bits.push((val >> k) & 1); }
+    put(4, 4);
+    put(bytes.length, version <= 9 ? 8 : 16);
+    for (i = 0; i < bytes.length; i++) put(bytes[i], 8);
+    var capBits = dataCw * 8;
+    for (p = 0; p < Math.min(4, capBits - bits.length); p++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    var data = [];
+    for (i = 0; i < bits.length; i += 8) {
+      var b = 0;
+      for (j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      data.push(b);
+    }
+    for (p = 0; data.length < dataCw; p++) data.push(p % 2 === 0 ? 0xEC : 0x11);
+    var blocks = [], off = 0;
+    QR_EC_M[version - 1].forEach(function (g) {
+      for (var k = 0; k < g[0]; k++) {
+        var d = data.slice(off, off + g[2]); off += g[2];
+        blocks.push({ data: d, ec: qrRsCompute(d, qrRsDivisor(g[1] - g[2])) });
+      }
+    });
+    var finalBytes = [], maxData = 0;
+    blocks.forEach(function (bl) { if (bl.data.length > maxData) maxData = bl.data.length; });
+    for (i = 0; i < maxData; i++) blocks.forEach(function (bl) { if (i < bl.data.length) finalBytes.push(bl.data[i]); });
+    var ecLen = blocks[0].ec.length;
+    for (i = 0; i < ecLen; i++) blocks.forEach(function (bl) { finalBytes.push(bl.ec[i]); });
+    var dataBits = [];
+    finalBytes.forEach(function (by) { for (var k = 7; k >= 0; k--) dataBits.push((by >> k) & 1); });
+    var size = version * 4 + 17;
+    var base = qrBaseMatrix(version, size);
+    var bestMask = 0, bestScore = Infinity, m;
+    for (m = 0; m < 8; m++) {
+      var sc = qrPenalty(qrApplyMask(base, dataBits, size, m, true), size);
+      if (sc < bestScore) { bestScore = sc; bestMask = m; }
+    }
+    return { version: version, size: size, mask: bestMask, modules: qrApplyMask(base, dataBits, size, bestMask, false) };
+  }
+  function qrDraw(canvas, encoded) {
+    var ctx = canvas.getContext("2d");
+    if (!ctx || !encoded) return false;
+    var size = encoded.size, quiet = 4;
+    var scale = Math.max(4, Math.floor(440 / (size + quiet * 2)));
+    var px = (size + quiet * 2) * scale;
+    canvas.width = px; canvas.height = px;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, px, px);
+    ctx.fillStyle = "#000000";
+    for (var r = 0; r < size; r++) for (var c = 0; c < size; c++)
+      if (encoded.modules[r * size + c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+    return true;
+  }
+  // ---- QR ENCODER END ----
+
+  function profileLink(userId) {
+    return location.origin + location.pathname + "#profile/" + userId;
+  }
+  var qrProfile = null;
+  function openQrModal(p) {
+    if (!p) return;
+    qrProfile = p;
+    var url = profileLink(p.id);
+    var enc = qrEncodeText(url);
+    $("qrAvatarWrap").innerHTML = avatarHTML(p);
+    $("qrName").textContent = p.name || "";
+    $("qrUsername").textContent = "@" + (p.username || "");
+    $("qrUrlText").textContent = url;
+    var ok = qrDraw($("qrCanvas"), enc);
+    $("qrCanvas").classList.toggle("hidden", !ok);
+    $("qrDownloadBtn").disabled = !ok;
+    $("qrShareBtn").disabled = !ok;
+    if (!ok) toast(t("qr_too_long"), "error");
+    $("qrModal").classList.remove("hidden");
+  }
+  function closeQrModal() { qrProfile = null; $("qrModal").classList.add("hidden"); }
+  function qrDownload() {
+    if (!qrProfile) return;
+    var name = "digitalsheba-" + (qrProfile.username || "profile") + "-qr.png";
+    function save(blob) {
+      var objUrl = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = objUrl; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(objUrl); } catch (e) { /* noop */ } }, 5000);
+      toast(t("qr_downloaded"), "success");
+    }
+    try {
+      if ($("qrCanvas").toBlob) { $("qrCanvas").toBlob(function (blob) { if (blob) save(blob); else toast(t("qr_download_failed"), "error"); }, "image/png"); return; }
+      var a2 = document.createElement("a");
+      a2.href = $("qrCanvas").toDataURL("image/png"); a2.download = name;
+      document.body.appendChild(a2); a2.click(); a2.remove();
+      toast(t("qr_downloaded"), "success");
+    } catch (e) { toast(t("qr_download_failed"), "error"); }
+  }
+  function qrCopyLink() {
+    if (!qrProfile) return;
+    var url = profileLink(qrProfile.id);
+    function done() { toast(t("qr_link_copied"), "success"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+    else { fallbackCopy(url); done(); }
+  }
+  async function qrShare() {
+    if (!qrProfile) return;
+    var url = profileLink(qrProfile.id);
+    if (navigator.share) {
+      try {
+        var blob = await new Promise(function (resolve) {
+          if ($("qrCanvas").toBlob) $("qrCanvas").toBlob(function (b) { resolve(b); }, "image/png");
+          else resolve(null);
+        });
+        if (blob && navigator.canShare) {
+          var file = new File([blob], "digitalsheba-" + (qrProfile.username || "profile") + "-qr.png", { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: (qrProfile.name || "DigitalSheba"), text: url });
+            toast(t("qr_shared"), "success");
+            return;
+          }
+        }
+        await navigator.share({ title: (qrProfile.name || "DigitalSheba"), text: url, url: url });
+        toast(t("qr_shared"), "success");
+      } catch (e) { /* ব্যবহারকারী শেয়ার বাতিল করেছেন — কিছু করার নেই */ }
+      return;
+    }
+    qrCopyLink(); // native share না থাকলে লিংক কপিই ফলব্যাক
+  }
+  $("qrCloseBtn").addEventListener("click", closeQrModal);
+  $("qrModal").addEventListener("click", function (ev) { if (ev.target === this) closeQrModal(); });
+  $("qrDownloadBtn").addEventListener("click", qrDownload);
+  $("qrShareBtn").addEventListener("click", function () { qrShare(); });
+  $("qrCopyBtn").addEventListener("click", qrCopyLink);
 
   async function loadProfileCounts(userId) {
     try {
