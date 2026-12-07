@@ -913,9 +913,16 @@
       language: "Language", search_settings_ph: "Search settings…",
       pill: "What's on your mind, {name}?", pill_short: "What's on your mind?",
       new_post: "New post", post: "Post", tag_people: "Tag people", location: "Location",
-      feeling: "Feeling/activity", gallery: "Gallery", video: "Video", background: "Background",
+      feeling: "Feeling/activity", gallery: "Gallery", video: "Video", voice: "Voice", background: "Background",
       public_a: "Public", friends_a: "Friends", only_me: "Only me",
-      photo_post: "Photo post", video_post: "Video post", reel_post: "Reel post",
+      photo_post: "Photo post", video_post: "Video post", voice_post: "Voice post", reel_post: "Reel post",
+      record_voice: "Record a voice post", voice_recording: "Recording…",
+      stop_recording: "Stop", cancel_recording: "Cancel",
+      voice_too_long: "Voice posts are up to 5 minutes",
+      voice_empty: "Recording was empty",
+      voice_media_conflict: "Voice posts work on their own — remove the photo, video or poll first",
+      mic_not_supported: "Voice recording isn't supported in this browser",
+      mic_denied: "Microphone permission denied — allow microphone access to record a voice post",
       poll: "Poll", add_option: "Add option",
       like: "Like", comment: "Comment", share: "Share",
       send_in_chat: "Send in chat", search_people: "Search people…", send: "Send",
@@ -1058,7 +1065,7 @@
       drafts_section: "Drafts", scheduled_section: "Scheduled posts",
       no_drafts: "No drafts yet", no_scheduled: "No scheduled posts",
       resume: "Resume", delete_btn: "Delete", delete_draft_confirm: "Delete this draft?",
-      draft_deleted: "Draft deleted", draft_photo: "Photo post", draft_video: "Video post",
+      draft_deleted: "Draft deleted", draft_photo: "Photo post", draft_video: "Video post", draft_voice: "Voice post",
       post_now: "Post now", edit_time: "Change time", time_updated: "Time updated",
       cancel_scheduled_confirm: "Cancel this scheduled post?", scheduled_cancelled: "Scheduled post cancelled",
       account_suspended: "Account suspended",
@@ -1213,9 +1220,16 @@
       language: "ভাষা", search_settings_ph: "সেটিংস খুঁজুন…",
       pill: "আপনার মনে কী আছে, {name}?", pill_short: "আপনার মনে কী আছে?",
       new_post: "নতুন পোস্ট", post: "পোস্ট", tag_people: "মানুষদের ট্যাগ করুন", location: "অবস্থান",
-      feeling: "অনুভূতি/কার্যকলাপ", gallery: "গ্যালারি", video: "ভিডিও", background: "ব্যাকগ্রাউন্ড",
+      feeling: "অনুভূতি/কার্যকলাপ", gallery: "গ্যালারি", video: "ভিডিও", voice: "ভয়েস", background: "ব্যাকগ্রাউন্ড",
       public_a: "সর্বজনীন", friends_a: "বন্ধুরা", only_me: "শুধু আমি",
-      photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", reel_post: "রিল পোস্ট",
+      photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", voice_post: "ভয়েস পোস্ট", reel_post: "রিল পোস্ট",
+      record_voice: "ভয়েস পোস্ট রেকর্ড করুন", voice_recording: "রেকর্ড হচ্ছে…",
+      stop_recording: "থামান", cancel_recording: "বাতিল",
+      voice_too_long: "ভয়েস পোস্ট সর্বোচ্চ ৫ মিনিট",
+      voice_empty: "রেকর্ডিং খালি ছিল",
+      voice_media_conflict: "ভয়েস পোস্ট একাই হয় — আগে ছবি, ভিডিও বা পোল সরান",
+      mic_not_supported: "এই ব্রাউজারে ভয়েস রেকর্ডিং সমর্থিত নয়",
+      mic_denied: "মাইক্রোফোনের অনুমতি দেওয়া হয়নি — ভয়েস পোস্ট রেকর্ড করতে মাইক্রোফোনের অনুমতি দিন",
       poll: "পোল", add_option: "অপশন যোগ করুন",
       like: "পছন্দ", comment: "মন্তব্য", share: "শেয়ার",
       send_in_chat: "চ্যাটে পাঠান", search_people: "মানুষ খুঁজুন…", send: "পাঠান",
@@ -1358,7 +1372,7 @@
       drafts_section: "ড্রাফট", scheduled_section: "নির্ধারিত পোস্ট",
       no_drafts: "এখনো কোনো ড্রাফট নেই", no_scheduled: "কোনো নির্ধারিত পোস্ট নেই",
       resume: "চালিয়ে যান", delete_btn: "মুছুন", delete_draft_confirm: "এই ড্রাফটটি মুছবেন?",
-      draft_deleted: "ড্রাফট মোছা হয়েছে", draft_photo: "ছবির পোস্ট", draft_video: "ভিডিও পোস্ট",
+      draft_deleted: "ড্রাফট মোছা হয়েছে", draft_photo: "ছবির পোস্ট", draft_video: "ভিডিও পোস্ট", draft_voice: "ভয়েস পোস্ট",
       post_now: "এখনই পোস্ট করুন", edit_time: "সময় বদলান", time_updated: "সময় আপডেট করা হয়েছে",
       cancel_scheduled_confirm: "এই নির্ধারিত পোস্টটি বাতিল করবেন?", scheduled_cancelled: "নির্ধারিত পোস্ট বাতিল করা হয়েছে",
       account_suspended: "অ্যাকাউন্ট স্থগিত",
@@ -2924,7 +2938,7 @@
     row.appendChild(av);
     var info = el("div", "person-info");
     var snippet = post
-      ? ((post.content || "").trim() || (post.video_url ? "Video post" : (post.image_url ? "Photo post" : "Post")))
+      ? ((post.content || "").trim() || (post.video_url ? "Video post" : (post.audio_url ? "Voice post" : (post.image_url ? "Photo post" : "Post"))))
       : "Post no longer available";
     if (snippet.length > 90) snippet = snippet.slice(0, 90) + "…";
     info.innerHTML = '<div class="p-name"><span class="report-reason">' + esc(rep.reason || "Report") + "</span></div>" +
@@ -2999,7 +3013,7 @@
         av.addEventListener("click", function () { navTo("profile", p.user_id); });
         row.appendChild(av);
         var info = el("div", "person-info");
-        var snippet = (p.content || "").trim() || (p.video_url ? "Video post" : (p.image_url ? "Photo post" : "Post"));
+        var snippet = (p.content || "").trim() || (p.video_url ? "Video post" : (p.audio_url ? "Voice post" : (p.image_url ? "Photo post" : "Post")));
         if (snippet.length > 110) snippet = snippet.slice(0, 110) + "…";
         info.innerHTML = '<div class="p-name">' + nameHtml(author) + '</div><div class="p-user">' + esc(snippet) + '</div><div class="p-user">' + timeAgo(p.created_at) + "</div>";
         row.appendChild(info);
@@ -4238,7 +4252,7 @@
         row.appendChild(av);
         var info = el("div", "person-info");
         var snippet = (p.content || "").trim();
-        if (!snippet) snippet = p.video_url ? "Video post" : (p.image_url ? "Photo post" : (p.is_poll ? "Poll" : "Post"));
+        if (!snippet) snippet = p.video_url ? "Video post" : (p.audio_url ? "Voice post" : (p.image_url ? "Photo post" : (p.is_poll ? "Poll" : "Post")));
         if (snippet.length > 90) snippet = snippet.slice(0, 90) + "…";
         info.innerHTML = '<div class="p-name">' + nameHtml(p.author || { name: "User" }) + '</div><div class="p-user">' + esc(snippet) + "</div>";
         row.appendChild(info);
@@ -4414,7 +4428,7 @@
 
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
-    "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, is_pinned, status, scheduled_at, " +
+    "id, user_id, content, image_url, video_url, audio_url, audio_duration, created_at, visibility, shared_post_id, is_edited, is_pinned, status, scheduled_at, " +
     "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified, is_private ), " +
@@ -4432,6 +4446,9 @@
       id: p.id, user_id: p.user_id, content: p.content, image_url: p.image_url,
       images: [], // মাল্টি-ছবি (v8.3) — enrichPosts post_images থেকে ভরে
       video_url: p.video_url || null,
+      // ভয়েস পোস্ট (v35): রেকর্ড করা অডিও + দৈর্ঘ্য (সেকেন্ড)
+      audio_url: p.audio_url || null,
+      audio_duration: (p.audio_duration != null && isFinite(+p.audio_duration)) ? Math.max(0, Math.round(+p.audio_duration)) : null,
       created_at: p.created_at, author: p.profiles,
       visibility: p.visibility || "public",
       shared_post_id: p.shared_post_id || null,
@@ -6143,6 +6160,7 @@
     if (orig.content) inner += '<div class="post-content">' + richTextHtml(orig.content) + "</div>";
     if (orig.image_url) inner += '<img class="post-image" src="' + esc(orig.image_url) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(orig.image_url) + '">';
     if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '" controls preload="metadata" playsinline></video>';
+    if (orig.audio_url) inner += '<div class="post-audio-wrap"><span class="post-audio-ic">' + icon("mic", 18) + '</span><audio class="post-audio" src="' + esc(orig.audio_url) + '" controls preload="metadata"></audio>' + (orig.audio_duration != null ? '<span class="post-audio-dur">' + esc(fmtRecTime(orig.audio_duration * 1000)) + '</span>' : '') + '</div>';
     inner += '<div class="shared-embed-stats">' + reactionSummaryHtml(orig.reactionCounts, orig.likeCount) +
       '<span>' + esc(countsText(orig)) + "</span></div></div>";
     return inner;
@@ -6424,7 +6442,7 @@
       card.appendChild(pinLabel);
     }
 
-    if (p.content && p.bg_color && !p.image_url && !p.video_url) {
+    if (p.content && p.bg_color && !p.image_url && !p.video_url && !p.audio_url) {
       // রঙিন ব্যাকগ্রাউন্ড পোস্ট — FB-ধাঁচে বড় গাঢ় লেখা রঙিন ব্লকে
       var bgBlock = el("div", "post-bg-block");
       bgBlock.style.background = p.bg_color;
@@ -6470,6 +6488,24 @@
       vid.setAttribute("playsinline", "");
       card.appendChild(vid);
       observeFeedVideo(vid);
+    }
+    if (p.audio_url) {
+      // ভয়েস পোস্ট (v35): আসল অডিও প্লেয়ার কার্ড
+      var aw = el("div", "post-audio-wrap");
+      var aic = el("span", "post-audio-ic");
+      aic.innerHTML = icon("mic", 18);
+      aw.appendChild(aic);
+      var aud = el("audio", "post-audio");
+      aud.src = p.audio_url;
+      aud.controls = true;
+      aud.preload = "metadata";
+      aw.appendChild(aud);
+      if (p.audio_duration != null) {
+        var adur = el("span", "post-audio-dur");
+        adur.textContent = fmtRecTime(p.audio_duration * 1000);
+        aw.appendChild(adur);
+      }
+      card.appendChild(aw);
     }
     if (p.shared_post_id) {
       var embedWrap = el("div");
@@ -7697,6 +7733,10 @@
       imageUrls: [],      // [url, ...] — নতুন ফাইলের সঙ্গে মিলিয়ে প্রকাশ হয়
       videoUrl: null,     // আগেই আপলোড করা ভিডিওর URL
       draftId: null,      // ড্রাফট থেকে ফেরানো হলে তার id (প্রকাশে মুছে যায়)
+      // ভয়েস পোস্ট (v35): রেকর্ড করা Blob, বা ড্রাফট থেকে ফেরানো URL + দৈর্ঘ্য
+      audioFile: null,
+      audioUrl: null,
+      audioDuration: null,
     };
   }
 
@@ -7729,6 +7769,7 @@
     else setTimeout(function () { $("ncText").focus(); }, 60);
   }
   function closeComposer() {
+    if (ncVoiceRec) cancelPostVoiceRecording(); // মাইক ধরে রেখে কম্পোজার বন্ধ নয়
     ncState = ncFreshState();
     var r = composerReturn || { page: "feed", param: undefined };
     composerReturn = null;
@@ -7936,6 +7977,7 @@
   function paintNcPreview() {
     var wrap = $("ncPreview");
     var img = $("ncPreviewImg"), vid = $("ncPreviewVideo"), thumbs = $("ncPhotoThumbs");
+    var aud = $("ncPreviewAudio");
     var photos = (ncState && ncState.imageFiles) || [];
     // ড্রাফট থেকে ফেরানো ছবি (v30): URL-স্ট্রিং — File-এর পাশাপাশি দেখাই
     var savedPhotos = (ncState && ncState.imageUrls) || [];
@@ -7946,10 +7988,12 @@
       thumbs.classList.add("hidden");
       thumbs.innerHTML = "";
       vid.classList.add("hidden");
+      aud.classList.add("hidden");
       wrap.classList.remove("hidden");
     } else if (totalPhotos > 1) {
       img.classList.add("hidden");
       vid.classList.add("hidden");
+      aud.classList.add("hidden");
       thumbs.innerHTML = "";
       photos.forEach(function (f, i) {
         var th = el("div", "nc-thumb");
@@ -7993,6 +8037,16 @@
       vid.src = ncState.videoFile ? URL.createObjectURL(ncState.videoFile) : ncState.videoUrl;
       vid.classList.remove("hidden");
       img.classList.add("hidden");
+      aud.classList.add("hidden");
+      thumbs.classList.add("hidden");
+      thumbs.innerHTML = "";
+      wrap.classList.remove("hidden");
+    } else if (ncState && (ncState.audioFile || ncState.audioUrl)) {
+      // ভয়েস পোস্ট (v35): রেকর্ডিংয়ের প্রিভিউ প্লেয়ার
+      aud.src = ncState.audioFile ? URL.createObjectURL(ncState.audioFile) : ncState.audioUrl;
+      aud.classList.remove("hidden");
+      img.classList.add("hidden");
+      vid.classList.add("hidden");
       thumbs.classList.add("hidden");
       thumbs.innerHTML = "";
       wrap.classList.remove("hidden");
@@ -8004,6 +8058,10 @@
       try { vid.pause(); } catch (e) { /* noop */ }
       vid.removeAttribute("src");
       if (vid.load) vid.load();
+      try { aud.pause(); } catch (e) { /* noop */ }
+      aud.removeAttribute("src");
+      if (aud.load) aud.load();
+      aud.classList.add("hidden");
     }
   }
   function ncSetMedia(kind, file) {
@@ -8019,6 +8077,8 @@
       ncState.videoFile = null; ncState.videoUrl = null; $("ncVideoFile").value = "";
     }
     else { ncState.videoFile = file; ncState.videoUrl = null; ncState.imageFiles = []; ncState.imageUrls = []; $("ncPhotoFile").value = ""; }
+    // ভয়েস পোস্ট (v35): ছবি/ভিডিও এলে ভয়েস বাতিল (এক পোস্টে এক মিডিয়া)
+    ncState.audioFile = null; ncState.audioUrl = null; ncState.audioDuration = null;
     if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // মিডিয়া এলে ব্যাকগ্রাউন্ড বাতিল (FB-নিয়ম)
     if (ncState.poll) { ncState.poll = null; paintNcPoll(); } // মিডিয়া এলে পোলও বাতিল
     paintNcPreview();
@@ -8045,10 +8105,19 @@
     if (!ncState) return;
     ncState.imageFiles = []; ncState.imageUrls = [];
     ncState.videoFile = null; ncState.videoUrl = null;
+    ncState.audioFile = null; ncState.audioUrl = null; ncState.audioDuration = null;
     $("ncPhotoFile").value = ""; $("ncVideoFile").value = "";
     paintNcPreview();
     syncNcPostBtn();
   });
+
+  // --- ভয়েস পোস্ট (v35): Voice টাইল → রেকর্ড → Stop-এ প্রিভিউ, Cancel-এ বাতিল ---
+  $("ncVoiceTile").addEventListener("click", function () {
+    if (!ncState) return;
+    startPostVoiceRecording();
+  });
+  $("ncVoiceStopBtn").addEventListener("click", function () { stopPostVoiceRecording(true); });
+  $("ncVoiceCancelBtn").addEventListener("click", function () { cancelPostVoiceRecording(); });
 
   // --- ব্যাকগ্রাউন্ড রং (শুধু টেক্সট-পোস্টে; মিডিয়া থাকলে নয়) ---
   function paintNcBg() {
@@ -8135,7 +8204,7 @@
   }
   $("ncPollTile").addEventListener("click", function () {
     if (!ncState) return;
-    if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) || ncState.videoFile || ncState.videoUrl) {
+    if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) || ncState.videoFile || ncState.videoUrl || ncState.audioFile || ncState.audioUrl) {
       toast("Polls work with text posts — remove the photo or video first", "error");
       return;
     }
@@ -8168,7 +8237,7 @@
     var has = false;
     if (ncState) {
       has = $("ncText").value.trim().length > 0 || (ncState.imageFiles && ncState.imageFiles.length > 0) ||
-        (ncState.imageUrls && ncState.imageUrls.length > 0) || !!ncState.videoFile || !!ncState.videoUrl || ncPollValid();
+        (ncState.imageUrls && ncState.imageUrls.length > 0) || !!ncState.videoFile || !!ncState.videoUrl || !!ncState.audioFile || !!ncState.audioUrl || ncPollValid();
     }
     btn.disabled = !has;
   }
@@ -8184,7 +8253,7 @@
     var text = $("ncText").value.trim();
     var files = (ncState.imageFiles || []).slice(), vfile = ncState.videoFile;
     var wantPoll = ncPollValid();
-    if (!text && !files.length && !vfile && !wantPoll) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
+    if (!text && !files.length && !vfile && !wantPoll && !ncState.audioFile && !ncState.audioUrl) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
     var btn = this;
     btn.disabled = true; btn.textContent = "Posting…";
     try {
@@ -8193,15 +8262,22 @@
       var imageUrls = (ncState.imageUrls || []).slice(), videoUrl = ncState.videoUrl || null;
       for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
       if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
+      // ভয়েস পোস্ট (v35): রেকর্ড করা অডিও এখন আপলোড হয় (ড্রাফটের URL থাকলে সেটাই)
+      var audioUrl = ncState.audioUrl || null, audioDuration = ncState.audioDuration || null;
+      if (ncState.audioFile) {
+        audioUrl = await uploadMediaFile(ncState.audioFile, "voice-posts", 25);
+        audioDuration = ncState.audioDuration || null;
+      }
       // image_url = প্রথম ছবি (পুরনো ক্লায়েন্ট/Explore/Photos-ট্যাবের জন্য)
       var imageUrl = imageUrls.length ? imageUrls[0] : null;
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
+        audio_url: audioUrl, audio_duration: audioDuration,
         visibility: ncState.pageId ? "public" : (ncState.audience || "public"),
         tagged: ncState.tags.map(function (t) { return t.id; }),
         location: ncState.location ? ncState.location.trim() : null,
         feeling: ncState.feeling || null,
-        bg_color: (!files.length && !(ncState.imageUrls || []).length && !vfile && !ncState.videoUrl && text && ncState.bg) ? ncState.bg : null,
+        bg_color: (!files.length && !(ncState.imageUrls || []).length && !vfile && !ncState.videoUrl && !ncState.audioFile && !ncState.audioUrl && text && ncState.bg) ? ncState.bg : null,
         is_poll: wantPoll,
         group_id: ncState.groupId || null,
         page_id: ncState.pageId || null,
@@ -8280,7 +8356,7 @@
     return $("ncText").value.trim().length > 0 ||
       (ncState.imageFiles && ncState.imageFiles.length > 0) ||
       (ncState.imageUrls && ncState.imageUrls.length > 0) ||
-      !!ncState.videoFile || !!ncState.videoUrl || ncPollValid();
+      !!ncState.videoFile || !!ncState.videoUrl || !!ncState.audioFile || !!ncState.audioUrl || ncPollValid();
   }
   // কম্পোজারের নতুন মিডিয়া আপলোড করে ড্রাফটের পুরনো URL-এর সঙ্গে মিলিয়ে দেয়
   async function collectNcMedia() {
@@ -8289,7 +8365,13 @@
     for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
     var videoUrl = ncState.videoUrl || null;
     if (ncState.videoFile) videoUrl = await uploadMediaFile(ncState.videoFile, "videos", 50);
-    return { imageUrls: imageUrls, videoUrl: videoUrl };
+    // ভয়েস পোস্ট (v35): রেকর্ড করা অডিও এখন আপলোড হয়; ড্রাফটের URL থাকলে সেটাই
+    var audioUrl = ncState.audioUrl || null, audioDuration = ncState.audioDuration || null;
+    if (ncState.audioFile) {
+      audioUrl = await uploadMediaFile(ncState.audioFile, "voice-posts", 25);
+      audioDuration = ncState.audioDuration || null;
+    }
+    return { imageUrls: imageUrls, videoUrl: videoUrl, audioUrl: audioUrl, audioDuration: audioDuration };
   }
   // নির্ধারণ (Schedule) শুধু ব্যক্তিগত পোস্টে — গ্রুপ/পেজে নয়
   function paintNcScheduleBtn() {
@@ -8309,11 +8391,12 @@
       var row = {
         user_id: state.me.id, content: $("ncText").value.trim(),
         image_urls: media.imageUrls, video_url: media.videoUrl,
+        audio_url: media.audioUrl, audio_duration: media.audioDuration,
         visibility: ncState.pageId ? "public" : (ncState.audience || "public"),
         tagged: ncState.tags.map(function (tg) { return tg.id; }),
         location: ncState.location ? ncState.location.trim() : null,
         feeling: ncState.feeling || null,
-        bg_color: (!ncState.imageFiles.length && !media.imageUrls.length && !ncState.videoFile && !media.videoUrl && $("ncText").value.trim() && ncState.bg) ? ncState.bg : null,
+        bg_color: (!ncState.imageFiles.length && !media.imageUrls.length && !ncState.videoFile && !media.videoUrl && !ncState.audioFile && !media.audioUrl && $("ncText").value.trim() && ncState.bg) ? ncState.bg : null,
         is_poll: ncPollValid(),
         poll_options: ncPollTexts(),
         group_id: ncState.groupId || null,
@@ -8371,11 +8454,12 @@
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: media.imageUrls.length ? media.imageUrls[0] : null,
         video_url: media.videoUrl,
+        audio_url: media.audioUrl, audio_duration: media.audioDuration,
         visibility: ncState.audience || "public",
         tagged: ncState.tags.map(function (tg) { return tg.id; }),
         location: ncState.location ? ncState.location.trim() : null,
         feeling: ncState.feeling || null,
-        bg_color: (!media.imageUrls.length && !media.videoUrl && text && ncState.bg) ? ncState.bg : null,
+        bg_color: (!media.imageUrls.length && !media.videoUrl && !media.audioUrl && text && ncState.bg) ? ncState.bg : null,
         is_poll: ncPollValid(),
         group_id: null, page_id: null,
         status: "scheduled",
@@ -8421,6 +8505,7 @@
     if (c) return c.length > 120 ? c.slice(0, 120) + "…" : c;
     if (d.image_urls && d.image_urls.length) return t("draft_photo");
     if (d.video_url) return t("draft_video");
+    if (d.audio_url) return t("draft_voice");
     if (d.is_poll) return t("poll");
     return "";
   }
@@ -8429,6 +8514,7 @@
     if (c) return c.length > 120 ? c.slice(0, 120) + "…" : c;
     if (p.image_url) return t("draft_photo");
     if (p.video_url) return t("draft_video");
+    if (p.audio_url) return t("draft_voice");
     return "";
   }
   async function openDraftsModal() {
@@ -8570,6 +8656,8 @@
     ncState.bg = d.bg_color || "";
     ncState.imageUrls = (d.image_urls || []).slice();
     ncState.videoUrl = d.video_url || null;
+    ncState.audioUrl = d.audio_url || null;
+    ncState.audioDuration = (d.audio_duration != null) ? d.audio_duration : null;
     if (d.is_poll && Array.isArray(d.poll_options) && d.poll_options.length) {
       ncState.poll = { options: d.poll_options.slice() };
       while (ncState.poll.options.length < 2) ncState.poll.options.push("");
@@ -12563,6 +12651,16 @@
     if (m.indexOf("mp4") !== -1 || m.indexOf("aac") !== -1 || m.indexOf("m4a") !== -1) return "m4a";
     return "webm";
   }
+  // MediaRecorder-এর জন্য ব্রাউজার-সমর্থিত অডিও mime বাছাই (চ্যাট ভয়েস +
+  // ভয়েস পোস্ট — দুজনেই একই helper ব্যবহার করে)
+  function pickAudioMime() {
+    var candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+    for (var i = 0; i < candidates.length; i++) {
+      try { if (window.MediaRecorder && window.MediaRecorder.isTypeSupported(candidates[i])) return candidates[i]; }
+      catch (e) { /* পরেরটি চেষ্টা */ }
+    }
+    return "";
+  }
   function showVoiceBar(show) {
     $("voiceRecBar").classList.toggle("hidden", !show);
     $("chatForm").classList.toggle("hidden", show);
@@ -12588,12 +12686,7 @@
       toast("Microphone permission denied — allow microphone access to send a voice message", "error");
       return;
     }
-    var mime = "";
-    var candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
-    for (var i = 0; i < candidates.length; i++) {
-      try { if (window.MediaRecorder.isTypeSupported(candidates[i])) { mime = candidates[i]; break; } }
-      catch (e) { /* পরেরটি চেষ্টা */ }
-    }
+    var mime = pickAudioMime();
     var rec;
     try {
       rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -12656,6 +12749,106 @@
   $("chatMicBtn").addEventListener("click", function () { startVoiceRecording(); });
   $("voiceCancelBtn").addEventListener("click", function () { cancelVoiceRecording(); });
   $("voiceSendBtn").addEventListener("click", function () { sendVoiceRecording(); });
+
+  // ---------------- ভয়েস পোস্ট (রেকর্ডিং) — batch-3 item 11 (v35) ----------------
+  // কম্পোজারে ভয়েস রেকর্ড করে পোস্ট করা যায়; রেকর্ডিং ncState.audioFile-এ
+  // Blob হিসেবে থাকে, প্রকাশের সময় uploadMediaFile("voice-posts", 25 MB)-এ
+  // আপলোড হয়ে posts.audio_url + audio_duration হয়। সর্বোচ্চ ৫ মিনিট —
+  // সময় শেষ হলে আপনা-আপনি থেমে রেকর্ডিংটি রেখে দেওয়া হয়।
+  var ncVoiceRec = null; // { recorder, stream, chunks, mime, timer, startedAt }
+  var VOICE_POST_MAX_MS = 5 * 60 * 1000;
+  function paintNcVoiceRec() {
+    var row = $("ncVoiceRecRow");
+    if (!row) return;
+    row.classList.toggle("hidden", !ncVoiceRec);
+    if (ncVoiceRec) $("ncVoiceRecTime").textContent = fmtRecTime(Date.now() - ncVoiceRec.startedAt);
+  }
+  function stopNcVoiceStream() {
+    if (!ncVoiceRec) return;
+    if (ncVoiceRec.timer) { clearInterval(ncVoiceRec.timer); ncVoiceRec.timer = null; }
+    if (ncVoiceRec.stream) {
+      ncVoiceRec.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      ncVoiceRec.stream = null;
+    }
+  }
+  async function startPostVoiceRecording() {
+    if (!ncState) return;
+    if (ncVoiceRec) return;
+    if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) ||
+        ncState.videoFile || ncState.videoUrl || ncState.audioFile || ncState.audioUrl || ncPollValid()) {
+      toast(t("voice_media_conflict"), "error");
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast(t("mic_not_supported"), "error");
+      return;
+    }
+    var stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      toast(t("mic_denied"), "error");
+      return;
+    }
+    var mime = pickAudioMime();
+    var rec;
+    try {
+      rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    } catch (e) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      toast(t("mic_not_supported"), "error");
+      return;
+    }
+    var vr = {
+      recorder: rec, stream: stream, chunks: [],
+      mime: rec.mimeType || mime || "audio/webm",
+      timer: null, startedAt: Date.now(),
+    };
+    ncVoiceRec = vr;
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) vr.chunks.push(e.data); };
+    rec.start(250);
+    if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // ভয়েস এলে ব্যাকগ্রাউন্ড বাতিল (মিডিয়া-নিয়ম)
+    paintNcVoiceRec();
+    vr.timer = setInterval(function () {
+      if (!ncVoiceRec || ncVoiceRec !== vr) return;
+      // কম্পোজার ছেড়ে গেলে রেকর্ডিং বাতিল — মাইক ধরে রাখি না
+      if (state.page !== "composer") { cancelPostVoiceRecording(); return; }
+      var elapsed = Date.now() - vr.startedAt;
+      $("ncVoiceRecTime").textContent = fmtRecTime(elapsed);
+      if (elapsed >= VOICE_POST_MAX_MS) {
+        stopPostVoiceRecording(true);
+        toast(t("voice_too_long"), "info");
+      }
+    }, 250);
+  }
+  function cancelPostVoiceRecording() {
+    if (!ncVoiceRec) { paintNcVoiceRec(); return; }
+    var vr = ncVoiceRec;
+    ncVoiceRec = null;
+    try { vr.recorder.onstop = null; vr.recorder.stop(); } catch (e) { /* noop */ }
+    if (vr.timer) clearInterval(vr.timer);
+    if (vr.stream) vr.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+    paintNcVoiceRec();
+  }
+  async function stopPostVoiceRecording(save) {
+    if (!ncVoiceRec) return;
+    var vr = ncVoiceRec;
+    var stopped = new Promise(function (res) { vr.recorder.onstop = res; });
+    try { vr.recorder.stop(); } catch (e) { /* noop */ }
+    await stopped;
+    stopNcVoiceStream(); // ncVoiceRec এখনো vr — টাইমার + স্ট্রিম এখানেই বন্ধ হয়
+    ncVoiceRec = null;
+    paintNcVoiceRec();
+    if (!save) return;
+    var blob = new Blob(vr.chunks, { type: vr.mime });
+    if (!blob.size) { toast(t("voice_empty"), "error"); return; }
+    if (!ncState) return;
+    ncState.audioFile = new File([blob], "voice-post-" + Date.now() + "." + voiceExt(vr.mime), { type: vr.mime });
+    ncState.audioUrl = null;
+    ncState.audioDuration = Math.max(1, Math.round((Date.now() - vr.startedAt) / 1000));
+    paintNcPreview();
+    syncNcPostBtn();
+  }
 
   // ---------------- অডিও / HD ভিডিও কল (WebRTC + Realtime broadcast সিগন্যালিং) ----------------
   // সিগন্যালিং: আমার ইনবক্স চ্যানেল "calls-<আমার id>", পিয়ারের কাছে পাঠাই "calls-<পিয়ারের id>"।
