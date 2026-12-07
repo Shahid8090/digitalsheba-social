@@ -35,6 +35,7 @@ const NOTIF_TEXT: Record<string, string> = {
   mention: "mentioned you in a post",
   story_reaction: "reacted to your story",
   verification: "reviewed your verification request",
+  birthday: "has a birthday today",
 };
 
 function notifText(n: { type: string; detail?: string | null }): string {
@@ -74,12 +75,17 @@ function notifText(n: { type: string; detail?: string | null }): string {
     if (n.detail === "rejected") return "rejected your verification request";
     return "reviewed your verification request";
   }
+  if (n.type === "memory") {
+    if (n.detail === "6m") return "posted this 6 months ago — see your memory";
+    return "posted this 1 year ago — see your memory";
+  }
   return NOTIF_TEXT[n.type] || "sent you a notification";
 }
 
-function pushUrl(n: { post_id?: string | null; type?: string; detail?: string | null }): string {
+function pushUrl(n: { post_id?: string | null; type?: string; detail?: string | null; actor_id?: string | null }): string {
   // Deep-link: a post notification opens that post, a group-request
-  // notification opens the group, everything else opens notifications.
+  // notification opens the group, a birthday opens the friend's profile,
+  // everything else opens notifications.
   // The SW notificationclick handler navigates here.
   if (n.post_id) return `/#post/${n.post_id}`;
   if (n.type === "group_request") {
@@ -87,6 +93,7 @@ function pushUrl(n: { post_id?: string | null; type?: string; detail?: string | 
     if (gid) return `/#group/${gid}`;
     return "/#groups";
   }
+  if (n.type === "birthday" && n.actor_id) return `/#profile/${n.actor_id}`;
   return "/#notifications";
 }
 
