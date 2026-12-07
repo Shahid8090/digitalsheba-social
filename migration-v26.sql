@@ -88,22 +88,25 @@ begin
   end if;
   return query
     select
-      coalesce(sum(coalesce((o.metadata ->> 'size')::bigint, 0)), 0),
+      coalesce(sum(coalesce((o.metadata ->> 'size')::bigint, 0)), 0)::bigint,
       count(*),
       coalesce(sum(case when o.metadata ->> 'mimetype' like 'image/%'
-        then coalesce((o.metadata ->> 'size')::bigint, 0) else 0 end), 0),
+        then coalesce((o.metadata ->> 'size')::bigint, 0) else 0 end), 0)::bigint,
       count(*) filter (where o.metadata ->> 'mimetype' like 'image/%'),
       coalesce(sum(case when o.metadata ->> 'mimetype' like 'video/%'
-        then coalesce((o.metadata ->> 'size')::bigint, 0) else 0 end), 0),
+        then coalesce((o.metadata ->> 'size')::bigint, 0) else 0 end), 0)::bigint,
       count(*) filter (where o.metadata ->> 'mimetype' like 'video/%'),
       coalesce(sum(case when coalesce(o.metadata ->> 'mimetype', '') not like 'image/%'
         and coalesce(o.metadata ->> 'mimetype', '') not like 'video/%'
-        then coalesce((o.metadata ->> 'size')::bigint, 0) else 0 end), 0),
+        then coalesce((o.metadata ->> 'size')::bigint, 0) else 0 end), 0)::bigint,
       count(*) filter (where coalesce(o.metadata ->> 'mimetype', '') not like 'image/%'
         and coalesce(o.metadata ->> 'mimetype', '') not like 'video/%'),
       (select b.file_size_limit from storage.buckets b where b.id = 'media')
     from storage.objects o
     where o.bucket_id = 'media';
+-- NOTE (2026-12-07 fix): sum(bigint) returns numeric in Postgres, so each
+-- sum MUST be cast ::bigint or the function errors 42804 ("Returned type
+-- numeric does not match expected type bigint") when an admin calls it.
 end;
 $$;
 
@@ -122,11 +125,14 @@ $$;
 -- select public.is_super_admin('00000000-0000-0000-0000-000000000000');
 --   -- আশা: false
 -- -- স্টোরেজ ফাংশনটি শুধু অ্যাডমিন প্রসঙ্গে চলে — SQL এডিটরে
--- -- প্রথমে একজন আসল অ্যাডমিনের id নিন, তারপর JWT ক্লেইম বসিয়ে যাচাই করুন:
+-- -- set_config transaction-local: SQL এডিটর প্রতিটি Run আলাদা transaction-এ
+-- -- চালায়, তাই set_config + function call একই Run-এ একসাথে চালাতে হবে
+-- -- (আলাদা Run-এ চালালে 'admin only' exception আসবেই — এটা ফাংশনের দোষ নয়)।
 -- -- select id from public.profiles where username = 'shahid_official';
 -- -- select set_config('request.jwt.claims',
 -- --   json_build_object('sub', '<ওই id>')::text, true);
 -- -- select * from public.admin_storage_stats();
--- --   -- আশা: 1 row (total_bytes, file_count, image/video/other ভাগ,
--- --   -- bucket_limit); set_config ছাড়া ডাকলে 'admin only' exception
+-- --   -- উপরের তিনটি লাইন একই Run-এ একসাথে চালান — আশা: 1 row
+-- --   -- (total_bytes, file_count, image/video/other ভাগ, bucket_limit);
+-- --   -- set_config ছাড়া ডাকলে 'admin only' exception
 -- ============================================================================

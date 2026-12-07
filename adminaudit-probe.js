@@ -284,6 +284,7 @@ async function main() {
     migration.indexOf("storage.buckets") !== -1 &&
     migration.indexOf("raise exception 'admin only'") !== -1 &&
     migration.indexOf("'user_ban', 'user_unban', 'verify', 'unverify', 'role_change'") !== -1 &&
+    (migration.match(/::bigint/g) || []).length >= 8 && // 4 size casts + 4 sum casts (sum(bigint) is numeric — uncast sums error 42804)
     migration.indexOf("file_size_limit") !== -1);
 
   // ---------- live checks: super_admin ----------
