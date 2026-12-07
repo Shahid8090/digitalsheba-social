@@ -511,6 +511,7 @@
     photo: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/>',
     videoCam: '<rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/>',
     pin: '<path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/>',
+    pushpin: '<path d="M9 3.5h6l-.8 6.2 2.8 2.8v1.5H7v-1.5l2.8-2.8L9 3.5z"/><path d="M12 14v6.5"/>',
     play: '<path d="M8 5.3v13.4L18.5 12z"/>',
     film: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/>',
     groups: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/>',
@@ -1032,6 +1033,10 @@
       verify: "Verify", unverify: "Unverify", ban: "Ban", unban: "Unban",
       make_admin: "Make admin", remove_admin: "Remove admin", dismiss: "Dismiss",
       delete_post: "Delete post", view_post: "View post",
+      pinned: "Pinned", pin_post: "Pin post", unpin_post: "Unpin post",
+      pin_comment: "Pin comment", unpin_comment: "Unpin comment",
+      post_pinned: "Post pinned to your profile", post_unpinned: "Post unpinned",
+      comment_pinned: "Comment pinned", comment_unpinned: "Comment unpinned",
       account_suspended: "Account suspended",
       account_suspended_text: "Your account has been suspended by an admin. If you think this is a mistake, please contact the site owner.",
       under_maintenance: "Under maintenance",
@@ -1293,6 +1298,10 @@
       verify: "যাচাই করুন", unverify: "যাচাই তুলুন", ban: "নিষিদ্ধ করুন", unban: "নিষেধাজ্ঞা তুলুন",
       make_admin: "অ্যাডমিন করুন", remove_admin: "অ্যাডমিন সরান", dismiss: "খারিজ করুন",
       delete_post: "পোস্ট মুছুন", view_post: "পোস্ট দেখুন",
+      pinned: "পিন করা", pin_post: "পোস্ট পিন করুন", unpin_post: "পিন খুলুন",
+      pin_comment: "মন্তব্য পিন করুন", unpin_comment: "মন্তব্যের পিন খুলুন",
+      post_pinned: "পোস্ট আপনার প্রোফাইলে পিন করা হয়েছে", post_unpinned: "পোস্টের পিন খোলা হয়েছে",
+      comment_pinned: "মন্তব্য পিন করা হয়েছে", comment_unpinned: "মন্তব্যের পিন খোলা হয়েছে",
       account_suspended: "অ্যাকাউন্ট স্থগিত",
       account_suspended_text: "একজন অ্যাডমিন আপনার অ্যাকাউন্ট স্থগিত করেছেন। ভুল মনে হলে অনুগ্রহ করে সাইটের মালিকের সাথে যোগাযোগ করুন।",
       under_maintenance: "রক্ষণাবেক্ষণ চলছে",
@@ -4331,7 +4340,7 @@
 
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
-    "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
+    "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, is_pinned, " +
     "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified, is_private ), " +
@@ -4353,6 +4362,7 @@
       visibility: p.visibility || "public",
       shared_post_id: p.shared_post_id || null,
       is_edited: !!p.is_edited,
+      is_pinned: !!p.is_pinned,
       tagged: Array.isArray(p.tagged) ? p.tagged : [],
       taggedProfiles: [],
       location: p.location || null,
@@ -5751,6 +5761,21 @@
       editItem.addEventListener("click", function () { menuList.classList.add("hidden"); openEditPost(p, card); });
       menuList.appendChild(editItem);
     }
+    // পিন করা — শুধু নিজের ব্যক্তিগত পোস্টে (পেজ/গ্রুপের পোস্টে নয়, v8.11)
+    if (mine && !p.page_id && !p.group_id) {
+      var pinItem = el("button");
+      var paintPinItem = function () {
+        pinItem.innerHTML = icon("pushpin", 18) + " " + (p.is_pinned ? t("unpin_post") : t("pin_post"));
+      };
+      paintPinItem();
+      pinItem.addEventListener("click", function () {
+        menuList.classList.add("hidden");
+        pinItem.disabled = true;
+        togglePinPost(p, card).then(function () { pinItem.disabled = false; paintPinItem(); },
+          function () { pinItem.disabled = false; });
+      });
+      menuList.appendChild(pinItem);
+    }
     var saveItem = el("button");
     saveItem.innerHTML = icon(state.savedPosts.has(p.id) ? "bookmarkFill" : "bookmark", 18) +
       (state.savedPosts.has(p.id) ? " Unsave post" : " Save post");
@@ -5809,6 +5834,14 @@
     menu.appendChild(menuBtn); menu.appendChild(menuList);
     head.appendChild(menu);
     card.appendChild(head);
+
+    // পিন করা পোস্ট — প্রোফাইলের উপরে থাকে (v8.11)
+    if (p.is_pinned) {
+      var pinLabel = el("div", "pinned-label");
+      pinLabel.setAttribute("data-pinned-label", "");
+      pinLabel.innerHTML = icon("pushpin", 14) + "<span>" + esc(t("pinned")) + "</span>";
+      card.appendChild(pinLabel);
+    }
 
     if (p.content && p.bg_color && !p.image_url && !p.video_url) {
       // রঙিন ব্যাকগ্রাউন্ড পোস্ট — FB-ধাঁচে বড় গাঢ় লেখা রঙিন ব্লকে
@@ -6534,6 +6567,31 @@
     }
   }
 
+  // পোস্ট পিন করা/খোলা (v8.11) — set_pinned_post RPC মালিক যাচাই করে ও
+  // আগের পিন খুলে দেয়; প্রোফাইলে থাকলে পোস্টগুলো আবার সাজিয়ে আনি
+  async function togglePinPost(p, card) {
+    var pin = !p.is_pinned;
+    try {
+      var r = await sb.rpc("set_pinned_post", { p_post_id: p.id, p_pin: pin });
+      if (r.error) throw r.error;
+      p.is_pinned = pin;
+      toast(pin ? t("post_pinned") : t("post_unpinned"), "success");
+      var label = card ? card.querySelector("[data-pinned-label]") : null;
+      if (label) label.classList.toggle("hidden", !pin);
+      else if (pin && card) {
+        var pinLabel = el("div", "pinned-label");
+        pinLabel.setAttribute("data-pinned-label", "");
+        pinLabel.innerHTML = icon("pushpin", 14) + "<span>" + esc(t("pinned")) + "</span>";
+        var headEl = card.querySelector(".post-head");
+        if (headEl && headEl.nextSibling) card.insertBefore(pinLabel, headEl.nextSibling);
+        else card.appendChild(pinLabel);
+      }
+      if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+
   // ---------------- সংরক্ষিত পোস্ট ----------------
   function saveLabel(on) {
     return icon(on ? "bookmarkFill" : "bookmark", 20) + "<span>" + (on ? "Saved" : "Save") + "</span>";
@@ -6647,10 +6705,15 @@
     area.innerHTML = '<div class="loading-row">Loading comments…</div>';
     try {
       var r = await sb.from("comments")
-        .select("id, content, created_at, user_id, parent_id, is_edited, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .select("id, content, created_at, user_id, parent_id, is_edited, is_pinned, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("post_id", postId).order("created_at", { ascending: true });
       if (r.error) throw r.error;
       var rows = r.data || [];
+      // পিন করা মন্তব্য সবার উপরে, বাকিগুলো পুরনো থেকে নতুন (v8.11)
+      rows.sort(function (a, b) {
+        if (!!a.is_pinned !== !!b.is_pinned) return b.is_pinned ? 1 : -1;
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      });
       // কমেন্ট রিঅ্যাকশন জুড়ে দিই
       var ids = rows.map(function (c) { return c.id; });
       var likeMap = {};
@@ -6695,6 +6758,20 @@
       }
     } catch (e) {
       area.innerHTML = '<div class="loading-row">Could not load comments</div>';
+    }
+  }
+
+  // মন্তব্য পিন করা/খোলা (v8.11) — set_pinned_comment RPC মালিক যাচাই করে
+  // ও আগের পিন খুলে দেয়; সফল হলে মন্তব্যগুলো আবার সাজিয়ে আনি
+  async function togglePinComment(c, postId, area, card) {
+    var pin = !c.is_pinned;
+    try {
+      var r = await sb.rpc("set_pinned_comment", { p_comment_id: c.id, p_pin: pin });
+      if (r.error) throw r.error;
+      toast(pin ? t("comment_pinned") : t("comment_unpinned"), "success");
+      loadComments(postId, area, card);
+    } catch (e) {
+      toast(errMsg(e), "error");
     }
   }
 
@@ -6761,6 +6838,7 @@
     var wrap = el("div", "comment-bubble-wrap");
     var bubble = el("div", "comment-bubble");
     bubble.innerHTML = '<div class="c-name">' + nameHtml(author) + '</div>' +
+      (c.is_pinned ? '<div class="pinned-label">' + icon("pushpin", 12) + "<span>" + esc(t("pinned")) + "</span></div>" : "") +
       '<div class="c-text" data-c-text></div>';
     setCollapsibleText(bubble.querySelector("[data-c-text]"), c.content, 280);
     wrap.appendChild(bubble);
@@ -6806,6 +6884,21 @@
           startCommentEdit(c, bubble, postId, area, card);
         });
         menuList.appendChild(editItem);
+      }
+      // মন্তব্য পিন করা — শুধু পোস্টের মালিক, শুধু মূল মন্তব্যে (v8.11)
+      if (!isReply && postAuthorId && postAuthorId === state.me.id) {
+        var pinCItem = el("button");
+        var paintPinCItem = function () {
+          pinCItem.innerHTML = icon("pushpin", 16) + " " + (c.is_pinned ? t("unpin_comment") : t("pin_comment"));
+        };
+        paintPinCItem();
+        pinCItem.addEventListener("click", async function () {
+          menuList.classList.add("hidden");
+          pinCItem.disabled = true;
+          await togglePinComment(c, postId, area, card);
+          pinCItem.disabled = false;
+        });
+        menuList.appendChild(pinCItem);
       }
       if (canDelete) {
         var delItem = el("button", "danger");
@@ -8711,6 +8804,11 @@
       if (locked) return; // লক করা প্রোফাইলে পোস্ট/বন্ধু লোড করি না
       loadProfileFriends(userId);
       var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
+      // পিন করা পোস্ট সবার উপরে, বাকিগুলো নতুন থেকে পুরনো (v8.11)
+      posts.sort(function (a, b) {
+        if (!!a.is_pinned !== !!b.is_pinned) return b.is_pinned ? 1 : -1;
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+      });
       if (seq !== profileSeq) return;
       var wrap = $("profilePosts");
       releaseFeedVideos(wrap);
