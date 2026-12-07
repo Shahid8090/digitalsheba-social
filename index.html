@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=92">
+<link rel="stylesheet" href="styles.css?v=93">
 </head>
 <body>
 
@@ -764,6 +764,7 @@ try {
           <button class="menu-item" data-nav="events"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9.5h18M8 2.8v3.7M16 2.8v3.7"/></svg></span><span data-i18n="events">Events</span></button>
           <button class="menu-item" data-nav="pages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/></svg></span><span data-i18n="pages">Pages</span></button>
           <button class="menu-item" data-nav="saved"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><span data-i18n="saved_posts">Saved posts</span></button>
+          <button class="menu-item" id="draftsMenuBtn"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg></span><span data-i18n="drafts_scheduled">Drafts &amp; scheduled</span></button>
           <button class="menu-item" data-nav="gallery"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg></span><span data-i18n="media_gallery">Media gallery</span></button>
           <button class="menu-item" data-nav="memories"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg></span><span data-i18n="memories">Memories</span></button>
           <button class="menu-item" data-nav="messages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/></svg></span><span data-i18n="messages">Messages</span></button>
@@ -1491,6 +1492,11 @@ try {
             <button type="button" class="tile-btn" id="ncBgTile"><span class="tile-a">A</span><span data-i18n="background">Background</span></button>
             <button type="button" class="tile-btn" id="ncPollTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M12 20V6M19 20v-9"/></svg><span data-i18n="poll">Poll</span></button>
           </div>
+          <div class="nc-actions">
+            <button type="button" class="btn btn-light btn-sm" id="ncSaveDraftBtn" data-i18n="save_draft">Save draft</button>
+            <button type="button" class="btn btn-light btn-sm" id="ncScheduleBtn" data-i18n="schedule_post">Schedule</button>
+            <button type="button" class="btn btn-light btn-sm" id="ncDraftsBtn" data-i18n="drafts_scheduled">Drafts &amp; scheduled</button>
+          </div>
           </div>
           <input type="file" id="ncPhotoFile" accept="image/*" multiple hidden>
           <input type="file" id="ncVideoFile" accept="video/*" hidden>
@@ -1616,6 +1622,40 @@ try {
 </div>
 
 <!-- ===================== যাচাইয়ের অনুরোধ মোডাল (v28, batch-3 item 3) ===================== -->
+<!-- ===================== ড্রাফট ও নির্ধারিত পোস্ট (v30) ===================== -->
+<div id="scheduleModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="schedule_title">Schedule post</h3>
+      <button class="icon-btn" id="schedCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="schedForm" class="modal-form">
+      <p class="admin-note" data-i18n="schedule_desc">Your post will appear in the feed at this time.</p>
+      <label><span data-i18n="schedule_time_label">Publish at</span>
+        <input type="datetime-local" id="schedInput" required>
+      </label>
+      <p class="wiz-error hidden" id="schedError"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="schedCancelBtn" data-i18n="cancel_btn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="schedSaveBtn" data-i18n="schedule_post">Schedule</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="draftsModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="drafts_title">Drafts &amp; scheduled posts</h3>
+      <button class="icon-btn" id="draftsCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <h4 class="modal-section" data-i18n="drafts_section">Drafts</h4>
+    <div id="draftsList"></div>
+    <h4 class="modal-section" data-i18n="scheduled_section">Scheduled posts</h4>
+    <div id="schedList"></div>
+  </div>
+</div>
+
 <div id="verifyReqModal" class="modal hidden">
   <div class="modal-card">
     <div class="modal-head">
@@ -2054,6 +2094,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=92"></script>
+<script src="app.js?v=93"></script>
 </body>
 </html>
