@@ -2,7 +2,7 @@
 /* DigitalSheba — Notification preferences + mutual friends probe (batch-2 item 14, v8.5).
  * Boots the real app in jsdom with a stubbed Supabase client and drives the
  * feature end-to-end:
- *  - Settings shows 13 per-type toggle rows; toggling one upserts
+ *  - Settings shows 15 per-type toggle rows; toggling one upserts
  *    notification_preferences (onConflict user_id,type) and updates state
  *  - notify() honours the recipient's preference via the notif_type_enabled
  *    rpc: following Sakib (follow disabled) creates NO notification row,
@@ -255,8 +255,8 @@ function mutualTexts(doc, scope) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=91 cache-buster in index.html", html.indexOf("styles.css?v=91") !== -1 && html.indexOf("app.js?v=91") !== -1);
-  check("sw.js CACHE_VERSION v91 + SHELL ?v=91", swSrc.indexOf('CACHE_VERSION = "v91"') !== -1 && swSrc.indexOf("styles.css?v=91") !== -1 && swSrc.indexOf("app.js?v=91") !== -1);
+  check("?v=100 cache-buster in index.html", html.indexOf("styles.css?v=100") !== -1 && html.indexOf("app.js?v=100") !== -1);
+  check("sw.js CACHE_VERSION v100 + SHELL ?v=100", swSrc.indexOf('CACHE_VERSION = "v100"') !== -1 && swSrc.indexOf("styles.css?v=100") !== -1 && swSrc.indexOf("app.js?v=100") !== -1);
   check("settings markup: notifPrefsList", html.indexOf("notifPrefsList") !== -1 && html.indexOf('data-i18n="notif_prefs_h"') !== -1);
   check("app.js has notif prefs code",
     appSrc.indexOf("NOTIF_TYPES") !== -1 && appSrc.indexOf("notif_type_enabled") !== -1 &&
@@ -301,12 +301,12 @@ async function main() {
   check("badge excludes disabled like (2 unread)", badge && !badge.classList.contains("hidden") && badge.textContent.trim() === "2",
     badge ? ("text=" + badge.textContent.trim() + " hidden=" + badge.classList.contains("hidden")) : "no badge");
 
-  // Settings: 13 toggle rows (v8.6 adds group_request, v8.9 adds follow_request, v8.10 adds verification), like off, comment on
+  // Settings: 15 toggle rows (v8.6 adds group_request, v8.9 adds follow_request, v8.10 adds verification, v8.14 adds birthday + memory), like off, comment on
   navTo(window, "settings");
   await sleep(600);
   const prefsList = doc.getElementById("notifPrefsList");
   const rows = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("settings: 13 notif pref toggles", rows.length === 13, "got " + rows.length);
+  check("settings: 15 notif pref toggles", rows.length === 15, "got " + rows.length);
   const likeCb = prefsList ? prefsList.querySelector('input[data-ntype="like"]') : null;
   const commentCb = prefsList ? prefsList.querySelector('input[data-ntype="comment"]') : null;
   check("settings: like toggle OFF (pref row)", !!likeCb && likeCb.checked === false);
@@ -315,6 +315,10 @@ async function main() {
   check("settings: group_request toggle present + ON by default", !!groupReqCb && groupReqCb.checked === true);
   const followReqCb = prefsList ? prefsList.querySelector('input[data-ntype="follow_request"]') : null;
   check("settings: follow_request toggle present + ON by default", !!followReqCb && followReqCb.checked === true);
+  const bdayCb = prefsList ? prefsList.querySelector('input[data-ntype="birthday"]') : null;
+  check("settings: birthday toggle present + ON by default", !!bdayCb && bdayCb.checked === true);
+  const memCb = prefsList ? prefsList.querySelector('input[data-ntype="memory"]') : null;
+  check("settings: memory toggle present + ON by default", !!memCb && memCb.checked === true);
 
   // Toggle comment OFF -> upsert recorded, state updated
   if (commentCb) { commentCb.click(); await sleep(500); }

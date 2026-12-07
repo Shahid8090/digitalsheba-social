@@ -1017,6 +1017,15 @@
       group_deleted: "Group deleted", group_not_found: "Group not found",
       rename_group: "Rename group", group_renamed: "Group renamed",
       made_admin: "{name} is now an admin", admin_removed: "{name} is no longer an admin",
+      chat_settings: "Chat settings", nickname: "Nickname",
+      nickname_ph: "Nickname for {name}", nickname_saved: "Nickname saved",
+      nickname_removed: "Nickname removed",
+      nickname_hint: "Only you see this nickname in this chat.",
+      remove_nickname: "Remove nickname",
+      member_nicknames: "Nicknames for members",
+      chat_color: "Chat colour", chat_color_default: "Default",
+      chat_color_hint: "Everyone in this chat sees the same colour.",
+      color_saved: "Chat colour updated", color_removed: "Chat colour reset to default",
       group_no_messages: "No messages yet", group_chat: "Group chat",
       group_privacy: "Privacy", group_public: "Public", group_private: "Private",
       group_public_opt: "Public — anyone can see and join",
@@ -1324,6 +1333,15 @@
       group_deleted: "গ্রুপ মুছে ফেলা হয়েছে", group_not_found: "গ্রুপ পাওয়া যায়নি",
       rename_group: "নাম বদলান", group_renamed: "গ্রুপের নাম বদলানো হয়েছে",
       made_admin: "{name} এখন অ্যাডমিন", admin_removed: "{name} আর অ্যাডমিন নন",
+      chat_settings: "চ্যাট সেটিংস", nickname: "ডাকনাম",
+      nickname_ph: "{name}-এর জন্য ডাকনাম", nickname_saved: "ডাকনাম সংরক্ষণ করা হয়েছে",
+      nickname_removed: "ডাকনাম মুছে ফেলা হয়েছে",
+      nickname_hint: "এই ডাকনাম শুধু আপনি এই চ্যাটে দেখবেন।",
+      remove_nickname: "ডাকনাম মুছুন",
+      member_nicknames: "সদস্যদের ডাকনাম",
+      chat_color: "চ্যাটের রং", chat_color_default: "ডিফল্ট",
+      chat_color_hint: "এই চ্যাটের সবাই একই রং দেখে।",
+      color_saved: "চ্যাটের রং বদলানো হয়েছে", color_removed: "চ্যাটের রং ডিফল্টে ফিরেছে",
       group_no_messages: "এখনো কোনো বার্তা নেই", group_chat: "গ্রুপ চ্যাট",
       group_privacy: "গোপনীয়তা", group_public: "সর্বজনীন", group_private: "ব্যক্তিগত",
       group_public_opt: "সর্বজনীন — যে কেউ দেখতে ও যোগ দিতে পারে",
@@ -2183,6 +2201,7 @@
     await refreshFriends();
     await refreshFollowRequests(); // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, v27)
     await refreshMyVerifReq(); // আমার pending যাচাই-অনুরোধ (v28)
+    await refreshChatCustomizations(); // ডাকনাম + চ্যাটের রং (v36, batch-3 item 12)
     await publishDueScheduled(); // সময় পার হওয়া নির্ধারিত পোস্ট প্রকাশ করি (v30)
     await loadBlockSets();
     await refreshSaved();
@@ -11412,7 +11431,7 @@
         var initial = (g.name || "G").trim().charAt(0).toUpperCase();
         var row = el("button", "conv-row" + (state.chatGroup && state.chatGroup.id === c.groupId ? " active" : ""));
         var lastTxt = c.last
-          ? esc(groupLastSenderName(c.last)) + ": " + lastPreviewHtml(c.last)
+          ? esc(groupLastSenderName(c.last, c.groupId)) + ": " + lastPreviewHtml(c.last)
           : esc(t("group_no_messages"));
         row.innerHTML = '<span class="avatar-wrap"><span class="avatar-fallback group-avatar">' + esc(initial) + "</span></span>" +
           '<span class="conv-info"><span class="conv-name">' + esc(g.name || t("group_chat")) + "</span><br>" +
@@ -11426,7 +11445,7 @@
       var p = c.profile;
       var row1 = el("button", "conv-row" + (state.chatPeer && state.chatPeer.id === pid ? " active" : ""));
       row1.innerHTML = avatarWithDot(p) +
-        '<span class="conv-info"><span class="conv-name">' + nameHtml(p) + "</span><br>" +
+        '<span class="conv-info"><span class="conv-name">' + chatNameHtml(p, null) + "</span><br>" +
         '<span class="conv-last' + (c.unread ? " unread" : "") + '">' +
         (c.last.sender_id === state.me.id ? "You: " : "") + lastPreviewHtml(c.last) + "</span></span>" +
         (c.unread ? '<span class="conv-badge">' + bn(c.unread) + "</span>" : "");
@@ -11446,10 +11465,10 @@
       }
     }
   }
-  function groupLastSenderName(m) {
+  function groupLastSenderName(m, groupId) {
     if (m.sender_id === state.me.id) return "You";
     var p = groupLastSenders[m.sender_id];
-    return p ? (p.name || "User") : "User";
+    return p ? chatDisplayName(p, groupId) : "User";
   }
   // ফিল্টার ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে তালিকা আবার আঁকি
   document.querySelectorAll("#convTabs [data-ctab]").forEach(function (b) {
@@ -11536,6 +11555,202 @@
     if (shell) { shell.style.top = ""; shell.style.height = ""; }
   }
 
+  // ---------------- চ্যাটের ডাকনাম + চ্যাটের রং (batch-3 item 12, v8.19) ----------------
+  // ডাকনাম শুধু যে দেয় সেই দেখে (setter-ভিত্তিক — অন্যের ডাকনাম কখনো ফাঁস
+  // হয় না); রং চ্যাট-ভিত্তিক — ১-১-এ জোড়ার দুজন, গ্রুপে সব সদস্য একই রং
+  // দেখে। রং #chatWindowCol-এর --chat-accent ভেরিয়েবলে বসে; নিজের বাবল +
+  // হেডারের নিচের রেখা + পাঠানো বোতাম তা ব্যবহার করে (styles.css)।
+  var CHAT_COLORS = ["#1877f2", "#8b5cf6", "#e1306c", "#e03131", "#f76707", "#2f9e44", "#0ca678"];
+  var chatNick1to1 = {};   // target_id -> nickname (১-১, আমার দেওয়া)
+  var chatNickGroup = {};  // conversation_id -> { target_id -> nickname }
+  var chatColor1to1 = {};  // peer_id -> color (১-১, জোড়ার ভাগ করা রং)
+  function chatNicknameFor(targetId, groupId) {
+    if (!targetId) return "";
+    if (groupId) {
+      var g = chatNickGroup[groupId];
+      return (g && g[targetId]) || "";
+    }
+    return chatNick1to1[targetId] || "";
+  }
+  function chatDisplayName(p, groupId) {
+    if (!p) return "User";
+    return chatNicknameFor(p.id, groupId) || p.name || "User";
+  }
+  // ডাকনাম + (থাকলে) ভেরিফায়েড ব্যাজ — চ্যাটের ভেতরে নাম দেখাতে এটাই
+  function chatNameHtml(p, groupId) {
+    return esc(chatDisplayName(p, groupId)) + badgeHtml(p);
+  }
+  function chatColorForPeer(peerId) { return (peerId && chatColor1to1[peerId]) || null; }
+  function currentChatColor() {
+    if (state.chatGroup) return state.chatGroup.accent_color || null;
+    if (state.chatPeer) return chatColorForPeer(state.chatPeer.id);
+    return null;
+  }
+  function applyChatColor(color) {
+    var col = $("chatWindowCol");
+    if (!col) return;
+    if (color) col.style.setProperty("--chat-accent", color);
+    else col.style.removeProperty("--chat-accent");
+  }
+  // বুটে আমার সব ডাকনাম + ১-১ রং এক কুয়েরিতে আনি (best-effort — না এলে
+  // আসল নাম + ডিফল্ট নীলেই চলবে)
+  async function refreshChatCustomizations() {
+    try {
+      var nr = await sb.from("chat_nicknames").select("target_id, conversation_id, nickname").eq("setter_id", state.me.id);
+      chatNick1to1 = {}; chatNickGroup = {};
+      (nr.data || []).forEach(function (x) {
+        if (!x.nickname) return;
+        if (x.conversation_id) {
+          (chatNickGroup[x.conversation_id] = chatNickGroup[x.conversation_id] || {})[x.target_id] = x.nickname;
+        } else chatNick1to1[x.target_id] = x.nickname;
+      });
+    } catch (e) { /* ডাকনাম না এলে আসল নামেই চলবে */ }
+    try {
+      var cr = await sb.from("chat_colors").select("peer_a, peer_b, color")
+        .or("peer_a.eq." + state.me.id + ",peer_b.eq." + state.me.id);
+      chatColor1to1 = {};
+      (cr.data || []).forEach(function (x) {
+        if (!x.color) return;
+        chatColor1to1[x.peer_a === state.me.id ? x.peer_b : x.peer_a] = x.color;
+      });
+    } catch (e) { /* রং না এলে ডিফল্ট নীলেই চলবে */ }
+  }
+  // ১-১ ডাকনাম সংরক্ষণ/মোছা (ফাঁকা নাম = মোছা) — RPC set_chat_nickname
+  async function saveChatNickname() {
+    var peer = state.chatPeer;
+    if (!peer) return;
+    var name = ($("chatNickInput").value || "").trim();
+    var btn = $("chatNickSaveBtn"); btn.disabled = true;
+    try {
+      var r = await sb.rpc("set_chat_nickname", { p_target_id: peer.id, p_conversation_id: null, p_nickname: name || null });
+      if (r.error) throw r.error;
+      if (name) chatNick1to1[peer.id] = name; else delete chatNick1to1[peer.id];
+      $("chatPeerName").innerHTML = chatNameHtml(peer, null);
+      $("chatNickRemoveBtn").classList.toggle("hidden", !name);
+      renderConversations(); // তালিকায় ডাকনাম
+      toast(t(name ? "nickname_saved" : "nickname_removed"), "success");
+    } catch (e) {
+      toast("Couldn't save nickname: " + errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  }
+  // গ্রুপে এক সদস্যের ডাকনাম — ইনপুট বদলালেই সংরক্ষণ হয় (change ইভেন্ট)
+  async function saveGroupNickname(targetId, nickname) {
+    var g = state.chatGroup;
+    if (!g) return;
+    var name = (nickname || "").trim();
+    try {
+      var r = await sb.rpc("set_chat_nickname", { p_target_id: targetId, p_conversation_id: g.id, p_nickname: name || null });
+      if (r.error) throw r.error;
+      var map = chatNickGroup[g.id] = chatNickGroup[g.id] || {};
+      if (name) map[targetId] = name; else delete map[targetId];
+      loadChatMessages(true); // বাবলের উপরের নাম হালনাগাদ
+      toast(t(name ? "nickname_saved" : "nickname_removed"), "success");
+    } catch (e) {
+      toast("Couldn't save nickname: " + errMsg(e), "error");
+      renderChatGroupNickList(); // ব্যর্থ হলে ইনপুট আগের মানে ফেরে
+    }
+  }
+  // গ্রুপ সেটিংসে সদস্যদের ডাকনাম-ইনপুটের তালিকা (নিজের সারি বাদে)
+  async function renderChatGroupNickList() {
+    var g = state.chatGroup;
+    var list = $("chatGroupNickList");
+    if (!g || !list) return;
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var mr = await sb.from("conversation_members").select("user_id").eq("conversation_id", g.id).order("joined_at", { ascending: true });
+      var ids = (mr.data || []).map(function (x) { return x.user_id; }).filter(function (id) { return id !== state.me.id; });
+      var map = await fetchProfilesByIds(ids);
+      list.innerHTML = "";
+      ids.forEach(function (id) {
+        var p = map[id] || { id: id, name: "User", username: "" };
+        var row = el("div", "chat-nick-row");
+        var av = el("span"); av.innerHTML = avatarHTML(p);
+        row.appendChild(av);
+        var meta = el("span", "chat-nick-meta");
+        meta.innerHTML = "<b>" + esc(p.name || "User") + "</b>";
+        row.appendChild(meta);
+        var inp = el("input");
+        inp.type = "text"; inp.maxLength = 30; inp.autocomplete = "off";
+        inp.value = chatNicknameFor(id, g.id);
+        inp.placeholder = t("nickname_ph").replace("{name}", p.name || "User");
+        inp.setAttribute("aria-label", t("nickname_ph").replace("{name}", p.name || "User"));
+        inp.addEventListener("change", function () { saveGroupNickname(id, inp.value); });
+        row.appendChild(inp);
+        list.appendChild(row);
+      });
+    } catch (e) {
+      list.innerHTML = "";
+      toast("Couldn't load members: " + errMsg(e), "error");
+    }
+  }
+  // চ্যাটের রং সংরক্ষণ — ১-১-এ জোড়ার RPC, গ্রুপে সদস্যদের RPC (null = ডিফল্ট)
+  async function saveChatColor(color) {
+    var isGroup = !!state.chatGroup;
+    if (!state.chatPeer && !isGroup) return;
+    try {
+      var r;
+      if (isGroup) {
+        r = await sb.rpc("set_group_chat_color", { p_conversation_id: state.chatGroup.id, p_color: color });
+        if (r.error) throw r.error;
+        state.chatGroup.accent_color = color;
+      } else {
+        r = await sb.rpc("set_chat_color_1to1", { p_peer_id: state.chatPeer.id, p_color: color });
+        if (r.error) throw r.error;
+        if (color) chatColor1to1[state.chatPeer.id] = color; else delete chatColor1to1[state.chatPeer.id];
+      }
+      applyChatColor(color);
+      paintChatColorRow();
+      toast(t(color ? "color_saved" : "color_removed"), "success");
+    } catch (e) {
+      toast("Couldn't change colour: " + errMsg(e), "error");
+    }
+  }
+  function paintChatColorRow() {
+    var row = $("chatColorRow");
+    if (!row) return;
+    row.innerHTML = "";
+    var cur = currentChatColor();
+    var def = el("button", "chat-color-swatch chat-color-default" + (!cur ? " selected" : ""));
+    def.type = "button";
+    def.title = t("chat_color_default");
+    def.setAttribute("aria-label", t("chat_color_default"));
+    def.addEventListener("click", function () { saveChatColor(null); });
+    row.appendChild(def);
+    CHAT_COLORS.forEach(function (c) {
+      var b = el("button", "chat-color-swatch" + (cur === c ? " selected" : ""));
+      b.type = "button";
+      b.style.background = c;
+      b.title = c;
+      b.setAttribute("aria-label", c);
+      b.addEventListener("click", function () { saveChatColor(c); });
+      row.appendChild(b);
+    });
+  }
+  function openChatSettings() {
+    var isGroup = !!state.chatGroup;
+    if (!state.chatPeer && !isGroup) return;
+    var title = isGroup ? (state.chatGroup.name || t("group_chat")) : chatDisplayName(state.chatPeer, null);
+    $("chatSettingsTitle").textContent = title + " — " + t("chat_settings");
+    $("chatNickSection").classList.toggle("hidden", isGroup);
+    $("chatGroupNickSection").classList.toggle("hidden", !isGroup);
+    if (!isGroup) {
+      var inp = $("chatNickInput");
+      inp.value = chatNicknameFor(state.chatPeer.id, null);
+      inp.placeholder = t("nickname_ph").replace("{name}", state.chatPeer.name || "User");
+      $("chatNickRemoveBtn").classList.toggle("hidden", !chatNicknameFor(state.chatPeer.id, null));
+    } else {
+      renderChatGroupNickList();
+    }
+    paintChatColorRow();
+    $("chatSettingsModal").classList.remove("hidden");
+  }
+  function closeChatSettings() { $("chatSettingsModal").classList.add("hidden"); }
+  $("chatSettingsCloseBtn").addEventListener("click", closeChatSettings);
+  $("chatSettingsModal").addEventListener("click", function (ev) { if (ev.target === this) closeChatSettings(); });
+  $("chatSettingsBtn").addEventListener("click", openChatSettings);
+  $("chatNickSaveBtn").addEventListener("click", saveChatNickname);
+  $("chatNickRemoveBtn").addEventListener("click", function () { $("chatNickInput").value = ""; saveChatNickname(); });
+
   function openChatWith(profile, skipRoute) {
     if (isBlockedEither(profile.id)) {
       toast("You can't message this person", "error");
@@ -11556,9 +11771,10 @@
     $("chatCallBtns").classList.remove("hidden");
     $("chatPeerUsername").classList.remove("hidden");
     setAvatar("chatPeerAvatar", "chatPeerFallback", profile);
-    $("chatPeerName").innerHTML = nameHtml(profile);
+    $("chatPeerName").innerHTML = chatNameHtml(profile, null);
     $("chatPeerUsername").textContent = "@" + profile.username;
     paintChatPresence(profile);
+    applyChatColor(chatColorForPeer(profile.id));
     $("chatPeerName").style.cursor = "pointer";
     $("chatPeerName").onclick = function () { navTo("profile", profile.id); };
     loadChatMessages(true);
@@ -11583,6 +11799,7 @@
     state.chatPeer = null;
     state.chatGroup = null;
     groupSenders = {};
+    applyChatColor(null); // চ্যাট ছাড়লে রং মোছে — পরের চ্যাট নিজের রং নেয়
     $("chatCallBtns").classList.remove("hidden");
     $("chatGroupAvatar").classList.add("hidden");
     loadConversations();
@@ -11609,6 +11826,7 @@
     pres.classList.remove("online");
     pres.classList.remove("typing");
     $("chatCallBtns").classList.add("hidden"); // গ্রুপে কল নেই — কল শুধু ১-১
+    applyChatColor(g.accent_color || null);
   }
   async function openGroupChatById(gid) {
     try {
@@ -11766,8 +11984,10 @@
         var wrap = el("div", "member-row-wrap");
         var row = el("button", "member-row");
         row.type = "button";
-        row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
+        var nick = chatNicknameFor(p.id, g.id);
+        row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + chatNameHtml(p, g.id) + "</b><br>" +
           '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") +
+          (nick ? " · " + esc(p.name || "User") : "") +
           (mm.user_id === state.me.id ? " · You" : "") + "</span></span>";
         row.addEventListener("click", function () { closeGroupMembersModal(); navTo("profile", p.id); });
         wrap.appendChild(row);
@@ -12197,7 +12417,7 @@
           wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>' + esc(t("group_no_messages")) + "</h3><p>Send the first message to the group.</p></div>";
         } else {
           wrap.innerHTML = '<div class="empty-state"><div class="empty-ico">' + icon("messenger", 48) + '</div><h3>New conversation</h3><p>Send the first message to ' +
-            esc(peer.name) + ".</p></div>";
+            esc(chatDisplayName(peer, null)) + ".</p></div>";
         }
       }
       var lastDayKey = "";
@@ -12230,10 +12450,10 @@
           row.appendChild(av);
         }
         var col = el("div", "msg-bubble-col");
-        // গ্রুপে অন্যের বাবলের উপরে তার নাম দেখাই
+        // গ্রুপে অন্যের বাবলের উপরে তার নাম দেখাই (ডাকনাম থাকলে সেটাই)
         if (isGroup && !mineMsg) {
           var sn = el("div", "msg-sender-name");
-          sn.textContent = (groupSenders[m.sender_id] && groupSenders[m.sender_id].name) || "User";
+          sn.textContent = chatDisplayName(groupSenders[m.sender_id], groupId);
           col.appendChild(sn);
         }
         var bubble = el("div", "msg-bubble");
@@ -12255,7 +12475,7 @@
         if (m.parent_id && msgById[m.parent_id]) {
           var pm = msgById[m.parent_id];
           var q = el("div", "msg-quote");
-          var qName = pm.sender_id === state.me.id ? "You" : (isGroup ? ((groupSenders[pm.sender_id] && groupSenders[pm.sender_id].name) || "User") : (peer.name || "…"));
+          var qName = pm.sender_id === state.me.id ? "You" : (isGroup ? chatDisplayName(groupSenders[pm.sender_id], groupId) : chatDisplayName(peer, null));
           q.innerHTML = '<span class="msg-quote-author">' + esc(qName) + '</span><span class="msg-quote-text">' + esc(msgSnippet(pm)) + "</span>";
           bubble.insertBefore(q, bubble.firstChild);
         }
