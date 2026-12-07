@@ -1207,6 +1207,15 @@ img { max-width: 100%; }
 
 /* পোস্টে ভিডিও */
 .post-video { width: 100%; max-height: 560px; background: #000; display: block; }
+/* ভয়েস পোস্ট (v35): অডিও প্লেয়ার কার্ড */
+.post-audio-wrap {
+  display: flex; align-items: center; gap: 10px;
+  margin: 10px 14px; padding: 10px 12px;
+  background: var(--input-bg); border-radius: 12px;
+}
+.post-audio-ic { color: var(--blue); display: flex; flex: none; }
+.post-audio { flex: 1; min-width: 0; height: 40px; }
+.post-audio-dur { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 /* রিল কম্পোজার মোডালে বাছাই করা ভিডিওর প্রিভিউ */
 .reel-preview { width: 100%; max-height: 300px; border-radius: 8px; background: #000; display: block; margin-bottom: 10px; }
 
@@ -1620,6 +1629,20 @@ body.reels-open .topbar { display: none; }
 .nc-thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; max-height: none; }
 .nc-thumb-x { position: absolute; top: 4px; right: 4px; }
 .nc-preview video { width: 100%; border-radius: 10px; max-height: 380px; background: #000; display: block; }
+.nc-preview audio { width: 100%; margin-top: 4px; }
+/* ভয়েস পোস্ট (v35): কম্পোজারে রেকর্ডিং সারি */
+.nc-voice-rec-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 10px; padding: 10px 12px;
+  background: var(--input-bg); border-radius: 10px;
+  font-size: 14px; font-weight: 600;
+}
+.nc-voice-rec-row .rec-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rec-dot {
+  width: 12px; height: 12px; border-radius: 50%; flex: none;
+  background: #e41e3f; animation: rec-pulse 1s ease-in-out infinite;
+}
+@keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 .swatch-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .swatch {
   width: 38px; height: 38px; border-radius: 9px; border: 2px solid transparent;
