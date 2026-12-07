@@ -1057,6 +1057,12 @@
       pin_comment: "Pin comment", unpin_comment: "Unpin comment",
       attach_photo: "Attach photo", remove_photo: "Remove photo",
       only_images_allowed: "Only image files are allowed",
+      share_location: "Share location", location_shared: "Location shared",
+      shared_location: "Shared location", open_in_maps: "Open in Maps",
+      location_snippet: "📍 Location",
+      location_failed: "Couldn't get your location",
+      location_denied: "Location permission denied",
+      location_unsupported: "Location isn't supported in this browser",
       post_pinned: "Post pinned to your profile", post_unpinned: "Post unpinned",
       comment_pinned: "Comment pinned", comment_unpinned: "Comment unpinned",
       qr_code: "QR code", qr_title: "Profile QR code", qr_scan_hint: "Scan to visit this profile",
@@ -1373,6 +1379,12 @@
       pin_comment: "মন্তব্য পিন করুন", unpin_comment: "মন্তব্যের পিন খুলুন",
       attach_photo: "ছবি যোগ করুন", remove_photo: "ছবি সরান",
       only_images_allowed: "শুধু ছবির ফাইল দেওয়া যায়",
+      share_location: "অবস্থান শেয়ার করুন", location_shared: "অবস্থান শেয়ার করা হয়েছে",
+      shared_location: "শেয়ার করা অবস্থান", open_in_maps: "ম্যাপে খুলুন",
+      location_snippet: "📍 অবস্থান",
+      location_failed: "আপনার অবস্থান পাওয়া যায়নি",
+      location_denied: "অবস্থানের অনুমতি দেওয়া হয়নি",
+      location_unsupported: "এই ব্রাউজারে অবস্থান সমর্থিত নয়",
       post_pinned: "পোস্ট আপনার প্রোফাইলে পিন করা হয়েছে", post_unpinned: "পোস্টের পিন খোলা হয়েছে",
       comment_pinned: "মন্তব্য পিন করা হয়েছে", comment_unpinned: "মন্তব্যের পিন খোলা হয়েছে",
       qr_code: "কিউআর কোড", qr_title: "প্রোফাইলের কিউআর কোড", qr_scan_hint: "প্রোফাইলটি দেখতে স্ক্যান করুন",
@@ -3354,6 +3366,7 @@
         if (m.image_url) inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
         if (m.audio_url) inner += '<audio class="msg-audio" controls preload="metadata" src="' + esc(m.audio_url) + '"></audio>';
         if (m.video_url) inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
+        if (isLocationMsg(m)) inner += locationCardHtml(m);
         if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
         inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) + "</div>";
         bubble.innerHTML = inner;
@@ -11506,6 +11519,7 @@
     }
     if (m.audio_url) return icon("mic", 13) + " Voice message";
     if (m.video_url) return icon("videoCam", 13) + " Video";
+    if (isLocationMsg(m)) return icon("pin", 13) + " Location";
     if (m.image_url && !(m.content || "").trim()) {
       return icon("photo", 13) + " Photo";
     }
@@ -12180,6 +12194,26 @@
   // কোন মেসেজের জবাব দিচ্ছি (null = সাধারণ মেসেজ)
   var replyToMsg = null;
   // উদ্ধৃতিতে দেখানোর ছোট সারাংশ — লেখা না থাকলে মিডিয়ার ধরন
+  // লোকেশন মেসেজ (একবারের geolocation শেয়ার, batch-3 item 13): স্থানাঙ্ক
+  // messages.location_lat/location_lng-এ থাকে; কোনো লাইভ ট্র্যাকিং নয়।
+  function isLocationMsg(m) {
+    return !!(m && m.location_lat != null && m.location_lng != null);
+  }
+  function locationMapsUrl(m) {
+    return "https://www.google.com/maps?q=" +
+      encodeURIComponent(m.location_lat + "," + m.location_lng);
+  }
+  function fmtCoord(v) { return Number(v).toFixed(5); }
+  // ম্যাপ কার্ড: পিন আইকন + স্থানাঙ্ক + "Open in Maps" লিংক (নতুন ট্যাবে)।
+  // কোনো বাইরের ম্যাপ টাইল/ছবি লোড হয় না — কার্ডটা পুরো অফলাইন-নিরাপদ।
+  function locationCardHtml(m) {
+    return '<div class="msg-location">' +
+      '<span class="msg-location-ic">' + icon("pin", 22) + '</span>' +
+      '<span class="msg-location-body"><span class="msg-location-title">' + esc(t("shared_location")) + '</span>' +
+      '<span class="msg-location-coords">' + esc(fmtCoord(m.location_lat) + ", " + fmtCoord(m.location_lng)) + '</span></span>' +
+      '<a class="msg-location-link" href="' + esc(locationMapsUrl(m)) + '" target="_blank" rel="noopener">' + esc(t("open_in_maps")) + '</a>' +
+      '</div>';
+  }
   function msgSnippet(m) {
     if ((m.content || "").trim()) {
       var s = m.content.trim().replace(/\s+/g, " ");
@@ -12188,6 +12222,7 @@
     if (m.image_url) return "Photo";
     if (m.video_url) return "Video";
     if (m.audio_url) return "Voice message";
+    if (isLocationMsg(m)) return t("location_snippet");
     if (m.call_info) return "Call";
     return "Message";
   }
@@ -12405,7 +12440,7 @@
       });
       if (missingParents.length) {
         try {
-          var pr = await sb.from("messages").select("id, content, image_url, audio_url, video_url, sender_id, call_info").in("id", missingParents);
+          var pr = await sb.from("messages").select("id, content, image_url, audio_url, video_url, location_lat, location_lng, sender_id, call_info").in("id", missingParents);
           (pr.data || []).forEach(function (pm) { msgById[pm.id] = pm; });
         } catch (e) { /* মা-মেসেজ না পেলে উদ্ধৃতি ছাড়াই দেখাবে */ }
       }
@@ -12467,6 +12502,7 @@
         if (m.video_url) {
           inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
         }
+        if (isLocationMsg(m)) inner += locationCardHtml(m);
         if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
         inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
           (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
@@ -12857,6 +12893,48 @@
     } catch (e) {
       toast("Couldn't send video: " + errMsg(e), "error");
     }
+  });
+
+  // চ্যাটে একবারের লোকেশন শেয়ার (batch-3 item 13): অ্যাটাচ মেনুর Location
+  // বোতামে একবার navigator.geolocation পড়ে (getCurrentPosition — কোনো
+  // watchPosition / ধারাবাহিক ট্র্যাকিং নয়), স্থানাঙ্ক মেসেজ হিসেবে পাঠায়।
+  // মেসেজটি ম্যাপ কার্ড আকারে রেন্ডার হয়; ট্যাপে Google Maps-এ খোলে।
+  function shareChatLocation() {
+    if (!state.chatPeer && !state.chatGroup) return;
+    if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) {
+      toast(t("location_unsupported"), "error");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(async function (pos) {
+      var lat = pos && pos.coords ? pos.coords.latitude : null;
+      var lng = pos && pos.coords ? pos.coords.longitude : null;
+      if (typeof lat !== "number" || typeof lng !== "number" || isNaN(lat) || isNaN(lng) ||
+          lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        toast(t("location_failed"), "error");
+        return;
+      }
+      try {
+        var ins = await sb.from("messages").insert(chatInsertRow({
+          content: "", location_lat: lat, location_lng: lng,
+        }));
+        if (ins.error) throw ins.error;
+        clearReplyTo();
+        lastChatIds = "";
+        loadChatMessages(true);
+        loadConversations();
+        toast(t("location_shared"));
+      } catch (e) {
+        toast("Couldn't send location: " + errMsg(e), "error");
+      }
+    }, function (err) {
+      // PositionError code 1 = অনুমতি প্রত্যাখ্যান; 2/3 = পাওয়া যায়নি/সময় শেষ
+      if (err && err.code === 1) toast(t("location_denied"), "error");
+      else toast(t("location_failed"), "error");
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  }
+  $("chatLocBtn").addEventListener("click", function () {
+    $("chatAttachMenu").classList.add("hidden");
+    shareChatLocation();
   });
 
   // ---------------- ভয়েস মেসেজ (রেকর্ডিং) ----------------
