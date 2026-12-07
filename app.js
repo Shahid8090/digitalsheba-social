@@ -1125,6 +1125,21 @@
       username_invalid: "Username can only use lowercase letters, numbers, _ and . (3–24 characters)",
       username_taken: "This username is already taken",
       delete_account: "Delete account", account_deleted: "Account deleted",
+      your_data_h: "Your data",
+      download_my_data: "Download my data", download_btn: "Download",
+      download_data_desc: "Get a copy of your profile, posts, comments and friends list as a JSON file.",
+      data_downloading: "Preparing your download…",
+      data_downloaded: "Your data has been downloaded",
+      data_download_failed: "Couldn't prepare your data download",
+      delete_account_warn: "This permanently deletes your profile, posts, comments, messages, photos, stories, groups, pages and everything else tied to your account. This can't be undone.",
+      delete_account_download_first: "Want to keep a copy? Download your data first.",
+      delete_account_type_username: "To confirm, type your username:",
+      delete_account_username_mismatch: "Username didn't match — deletion cancelled",
+      delete_account_superadmin_warn: "You are a super admin — deleting your account also removes your admin access.",
+      delete_account_deleting: "Deleting your account…",
+      delete_account_done: "Your account and all your data have been deleted.",
+      delete_account_done_sub: "You will now be signed out.",
+      delete_account_failed: "Couldn't delete your account",
       account_gone: "Account no longer exists",
       account_gone_text: "This account was deleted by an admin. If you think this is a mistake, please contact the site owner.",
       admin_view_readonly: "Admin view — read only",
@@ -1447,6 +1462,21 @@
       username_invalid: "ব্যবহারকারীর নামে শুধু ছোট হাতের অক্ষর, সংখ্যা, _ ও . চলবে (৩–২৪ অক্ষর)",
       username_taken: "এই ব্যবহারকারীর নামটি ইতিমধ্যে ব্যবহৃত হয়েছে",
       delete_account: "অ্যাকাউন্ট মুছুন", account_deleted: "অ্যাকাউন্ট মোছা হয়েছে",
+      your_data_h: "আপনার ডেটা",
+      download_my_data: "আমার ডেটা ডাউনলোড করুন", download_btn: "ডাউনলোড",
+      download_data_desc: "আপনার প্রোফাইল, পোস্ট, কমেন্ট ও বন্ধুদের তালিকার একটি কপি JSON ফাইল হিসেবে নিন।",
+      data_downloading: "ডাউনলোড তৈরি হচ্ছে…",
+      data_downloaded: "আপনার ডেটা ডাউনলোড হয়েছে",
+      data_download_failed: "ডেটা ডাউনলোড তৈরি করা যায়নি",
+      delete_account_warn: "এতে আপনার প্রোফাইল, পোস্ট, কমেন্ট, মেসেজ, ছবি, স্টোরি, গ্রুপ, পেজসহ অ্যাকাউন্টের সাথে যুক্ত সবকিছু স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না।",
+      delete_account_download_first: "কপি রাখতে চান? আগে আপনার ডেটা ডাউনলোড করুন।",
+      delete_account_type_username: "নিশ্চিত করতে আপনার ব্যবহারকারীর নাম লিখুন:",
+      delete_account_username_mismatch: "ব্যবহারকারীর নাম মেলেনি — মোছা বাতিল হয়েছে",
+      delete_account_superadmin_warn: "আপনি একজন সুপার অ্যাডমিন — অ্যাকাউন্ট মুছলে আপনার অ্যাডমিন ক্ষমতাও চলে যাবে।",
+      delete_account_deleting: "আপনার অ্যাকাউন্ট মোছা হচ্ছে…",
+      delete_account_done: "আপনার অ্যাকাউন্ট ও সব ডেটা মুছে ফেলা হয়েছে।",
+      delete_account_done_sub: "এখন আপনাকে সাইন আউট করা হবে।",
+      delete_account_failed: "আপনার অ্যাকাউন্ট মোছা যায়নি",
       account_gone: "অ্যাকাউন্টটি আর নেই",
       account_gone_text: "একজন অ্যাডমিন এই অ্যাকাউন্টটি মুছে দিয়েছেন। ভুল মনে হলে অনুগ্রহ করে সাইটের মালিকের সাথে যোগাযোগ করুন।",
       admin_view_readonly: "অ্যাডমিন ভিউ — শুধু পড়ার জন্য",
@@ -4036,6 +4066,199 @@
       toast(errMsg(e), "error");
     }
   }
+
+  // ---------------- নিজের ডেটা ডাউনলোড + অ্যাকাউন্ট মোছা (batch-3 item 14, v8.21) ----
+  // ডাউনলোড: প্রোফাইল + নিজের পোস্ট + নিজের কমেন্ট + লাইক + ফলোয়িং/
+  // ফলোয়ার + বন্ধু (নামসহ) + বন্ধুত্বের অনুরোধ + মেসেজ + সেভ + ব্লক —
+  // ক্লায়েন্টেই JSON বানিয়ে ফাইল হিসেবে নামানো হয় (সার্ভার-ক্রন লাগে না)।
+  // প্রতি বিভাগে সর্বোচ্চ 1000 সারি; কাটা পড়লে JSON-এ truncated: true থাকে।
+  // একই ফাংশন সেটিংসের "Your data" কার্ড, অ্যাকাউন্ট পেজ ও মোছার মোডাল
+  // — তিন জায়গার বোতামেই চলে (অ্যাকাউন্ট পেজের আগের ইনলাইন হ্যান্ডলার
+  // এখানে একীভূত হয়েছে — দুটো আলাদা ডাউনলোড কোড রাখা হয়নি)।
+  var DATA_EXPORT_LIMIT = 1000;
+  async function downloadMyData(btn) {
+    if (!state.me) return;
+    btn = btn || $("downloadDataBtn");
+    var prevHtml = btn ? btn.innerHTML : "";
+    if (btn) { btn.disabled = true; btn.textContent = t("data_downloading"); }
+    try {
+      var me = state.me;
+      var results = await Promise.all([
+        sb.from("profiles").select("*").eq("id", me.id).maybeSingle(),
+        sb.from("posts").select("*").eq("user_id", me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
+        sb.from("comments").select("*").eq("user_id", me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
+        sb.from("likes").select("*").eq("user_id", me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
+        sb.from("follows").select("*").eq("follower_id", me.id).limit(DATA_EXPORT_LIMIT),
+        sb.from("follows").select("*").eq("following_id", me.id).limit(DATA_EXPORT_LIMIT),
+        sb.from("friend_requests").select("*").or("sender_id.eq." + me.id + ",receiver_id.eq." + me.id).limit(DATA_EXPORT_LIMIT),
+        sb.from("messages").select("*").or("sender_id.eq." + me.id + ",receiver_id.eq." + me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
+        sb.from("saves").select("*").eq("user_id", me.id).limit(DATA_EXPORT_LIMIT),
+        sb.from("blocks").select("*").eq("blocker_id", me.id).limit(DATA_EXPORT_LIMIT),
+      ]);
+      results.forEach(function (r) { if (r.error) throw r.error; });
+      var prof = results[0].data || null;
+      var posts = results[1].data || [];
+      var comments = results[2].data || [];
+      var likes = results[3].data || [];
+      var fing = results[4].data || [];
+      var fers = results[5].data || [];
+      var freqs = results[6].data || [];
+      var msgs = results[7].data || [];
+      var saves = results[8].data || [];
+      var blocks = results[9].data || [];
+      // নাম/ব্যবহারকারীর নাম একবারে রিজলভ করি (বন্ধু + ফলোয়িং + ফলোয়ার)
+      var idSet = {};
+      freqs.forEach(function (r) {
+        if (r.status !== "accepted") return;
+        idSet[r.sender_id === me.id ? r.receiver_id : r.sender_id] = true;
+      });
+      fing.forEach(function (r) { idSet[r.following_id] = true; });
+      fers.forEach(function (r) { idSet[r.follower_id] = true; });
+      var byId = {};
+      var allIds = Object.keys(idSet);
+      if (allIds.length) {
+        var prs = await sb.from("profiles").select("id, name, username, avatar_url").in("id", allIds);
+        if (prs.error) throw prs.error;
+        (prs.data || []).forEach(function (p) { byId[p.id] = p; });
+      }
+      function who(id, since) {
+        var p = byId[id] || {};
+        return { id: id, name: p.name || null, username: p.username || null, avatar_url: p.avatar_url || null, since: since || null };
+      }
+      var data = {
+        exported_at: new Date().toISOString(),
+        exported_by: { id: me.id, username: me.username || null, name: me.name || null },
+        account_email: (state.user && state.user.email) || null,
+        profile: prof,
+        posts: { count: posts.length, truncated: posts.length >= DATA_EXPORT_LIMIT, items: posts },
+        comments: { count: comments.length, truncated: comments.length >= DATA_EXPORT_LIMIT, items: comments },
+        likes: likes,
+        following: fing.map(function (r) { return who(r.following_id, r.created_at); }),
+        followers: fers.map(function (r) { return who(r.follower_id, r.created_at); }),
+        friends: freqs.filter(function (r) { return r.status === "accepted"; }).map(function (r) {
+          return who(r.sender_id === me.id ? r.receiver_id : r.sender_id, r.created_at);
+        }),
+        friend_requests: freqs,
+        messages: msgs,
+        saved_posts: saves,
+        blocked_users: blocks,
+      };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "digitalsheba-my-data-" + (me.username || "user") + "-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { /* noop */ } }, 2000);
+      toast(t("data_downloaded"), "success");
+    } catch (e) {
+      toast(t("data_download_failed") + ": " + errMsg(e), "error");
+    } finally {
+      if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
+    }
+  }
+
+  // নিজের আপলোড করা ফাইল মোছা (Storage API — আসল ফাইল মোছে)। সব আপলোড
+  // <uid>/... পথে হয় (uploadImage/uploadImageTo/uploadMediaFile), তাই
+  // uid ফোল্ডার + জানা সাবফোল্ডারগুলো তালিকা করে মুছি। best-effort:
+  // কোনো ফোল্ডার ব্যর্থ হলেও অ্যাকাউন্ট মোছা থামে না (RPC-র
+  // storage.objects সেফটি-নেট তখন URL 404 করে দেয়)।
+  var MY_STORAGE_FOLDERS = ["", "voice-posts", "videos", "voice", "chat-videos", "comment-photos", "stories", "chat"];
+  async function deleteMyStorageFiles(uid) {
+    var removed = 0, failed = 0;
+    for (var i = 0; i < MY_STORAGE_FOLDERS.length; i++) {
+      var prefix = MY_STORAGE_FOLDERS[i] ? uid + "/" + MY_STORAGE_FOLDERS[i] : uid;
+      try {
+        var listed = await sb.storage.from("media").list(prefix, { limit: 1000 });
+        if (listed.error) throw listed.error;
+        var paths = [];
+        (listed.data || []).forEach(function (f) {
+          if (!f || !f.name || f.id == null) return; // id null = সাবফোল্ডার, আলাদা করে ধরা হয়
+          paths.push(prefix + "/" + f.name);
+        });
+        for (var j = 0; j < paths.length; j += 100) {
+          var rm = await sb.storage.from("media").remove(paths.slice(j, j + 100));
+          if (rm.error) throw rm.error;
+          removed += paths.slice(j, j + 100).length;
+        }
+      } catch (e) { failed++; }
+    }
+    return { removed: removed, failed: failed };
+  }
+
+  function randomPassword() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+    var out = "";
+    try {
+      var buf = new Uint8Array(32);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+      else throw new Error("no crypto");
+      for (var i = 0; i < buf.length; i++) out += chars[buf[i] % chars.length];
+    } catch (e) {
+      for (var j = 0; j < 32; j++) out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  function openDeleteAccountModal() {
+    if (!state.me) return;
+    $("deleteAccountUsername").value = "";
+    $("deleteAccountUsername").disabled = false;
+    $("deleteAccountConfirmBtn").disabled = true;
+    $("deleteAccountError").classList.add("hidden");
+    $("deleteAccountStatus").classList.add("hidden");
+    $("deleteAccountFormWrap").classList.remove("hidden");
+    $("deleteAccountDone").classList.add("hidden");
+    $("deleteAccountAdminWarn").classList.toggle("hidden", !isSuperAdmin());
+    $("deleteAccountTypeLabel").textContent = t("delete_account_type_username") + " @" + (state.me.username || "");
+    $("deleteAccountModal").classList.remove("hidden");
+  }
+  function closeDeleteAccountModal() {
+    $("deleteAccountModal").classList.add("hidden");
+  }
+  async function confirmDeleteAccount() {
+    if (!state.me) return;
+    var typed = ($("deleteAccountUsername").value || "").trim();
+    if (typed !== state.me.username) {
+      var err = $("deleteAccountError");
+      err.textContent = t("delete_account_username_mismatch");
+      err.classList.remove("hidden");
+      return;
+    }
+    var btn = $("deleteAccountConfirmBtn");
+    var status = $("deleteAccountStatus");
+    btn.disabled = true;
+    $("deleteAccountUsername").disabled = true;
+    $("deleteAccountError").classList.add("hidden");
+    status.textContent = t("delete_account_deleting");
+    status.classList.remove("hidden");
+    try {
+      await deleteMyStorageFiles(state.me.id); // best-effort — ফাইল না মুছলেও মোছা থামে না
+      var r = await sb.rpc("delete_my_account");
+      if (r.error) throw r.error;
+      // লগইন রেকর্ড (auth.users) ক্লায়েন্ট থেকে মোছা যায় না — শুধু
+      // Supabase Dashboard থেকে যায়; পাসওয়ার্ড এলোমেলো করে দিই যাতে
+      // পুরোনো পাসওয়ার্ডে আর ঢোকা না যায়। প্রোফাইল সারি নেই বলে লগইন
+      // গেট ("Account no longer exists") এমনিতেই আটকায়।
+      try {
+        var up = await sb.auth.updateUser({ password: randomPassword() });
+        if (up.error) throw up.error;
+      } catch (e) { /* best-effort — প্রোফাইল মোছা হয়ে গেছে */ }
+      status.classList.add("hidden");
+      $("deleteAccountFormWrap").classList.add("hidden");
+      $("deleteAccountDone").classList.remove("hidden");
+    } catch (e) {
+      var err2 = $("deleteAccountError");
+      err2.textContent = t("delete_account_failed") + ": " + errMsg(e);
+      err2.classList.remove("hidden");
+      status.classList.add("hidden");
+      btn.disabled = false;
+      $("deleteAccountUsername").disabled = false;
+    }
+  }
+
   function isFriend(id) { return state.friends.has(id); }
   function friendState(otherId) {
     if (state.blockedByMe.has(otherId)) return "blocked";
@@ -6801,6 +7024,7 @@
       closeQrModal();
       closeHlPicker();
       closeHlCreate();
+      closeDeleteAccountModal();
     } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
         !$("lightbox").classList.contains("hidden")) {
       lightboxStep(ev.key === "ArrowLeft" ? -1 : 1);
@@ -13886,6 +14110,18 @@
     ev.preventDefault();
     await submitVerifyReq();
   });
+  // নিজের ডেটা ডাউনলোড + অ্যাকাউন্ট মোছা (batch-3 item 14, v8.21)
+  $("downloadDataBtn").addEventListener("click", function () { downloadMyData(this); });
+  $("deleteAccountRow").addEventListener("click", openDeleteAccountModal);
+  $("deleteAccountCloseBtn").addEventListener("click", closeDeleteAccountModal);
+  $("deleteAccountCancelBtn").addEventListener("click", closeDeleteAccountModal);
+  $("deleteAccountModal").addEventListener("click", function (ev) { if (ev.target === this) closeDeleteAccountModal(); });
+  $("deleteAccountDownloadBtn").addEventListener("click", function () { downloadMyData(this); });
+  $("deleteAccountUsername").addEventListener("input", function () {
+    $("deleteAccountConfirmBtn").disabled = (this.value || "").trim() !== (state.me && state.me.username);
+  });
+  $("deleteAccountConfirmBtn").addEventListener("click", confirmDeleteAccount);
+  $("deleteAccountSignOutBtn").addEventListener("click", function () { closeDeleteAccountModal(); doLogout(); });
   $("settingsForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
     var sBtn = this.querySelector('button[type="submit"]');
@@ -14031,55 +14267,9 @@
   }
   $("accEditBtn").addEventListener("click", function () { openEditModal(); });
 
-  // আমার ডেটা ডাউনলোড (JSON) — সম্পূর্ণ ক্লায়েন্ট-সাইড
-  $("downloadDataBtn").addEventListener("click", async function () {
-    var btn = this;
-    btn.disabled = true; btn.textContent = "Preparing…";
-    try {
-      var me = state.me.id;
-      var results = await Promise.all([
-        sb.from("profiles").select("*").eq("id", me).maybeSingle(),
-        sb.from("posts").select("*").eq("user_id", me).order("created_at", { ascending: true }),
-        sb.from("comments").select("*").eq("user_id", me).order("created_at", { ascending: true }),
-        sb.from("likes").select("*").eq("user_id", me).order("created_at", { ascending: true }),
-        sb.from("follows").select("*").eq("follower_id", me),
-        sb.from("follows").select("*").eq("following_id", me),
-        sb.from("friend_requests").select("*").or("sender_id.eq." + me + ",receiver_id.eq." + me),
-        sb.from("messages").select("*").or("sender_id.eq." + me + ",receiver_id.eq." + me)
-          .order("created_at", { ascending: true }),
-        sb.from("saves").select("*").eq("user_id", me),
-        sb.from("blocks").select("*").eq("blocker_id", me),
-      ]);
-      var data = {
-        exported_at: new Date().toISOString(),
-        account_email: (state.user && state.user.email) || null,
-        profile: results[0].data || null,
-        posts: results[1].data || [],
-        comments: results[2].data || [],
-        likes: results[3].data || [],
-        following: results[4].data || [],
-        followers: results[5].data || [],
-        friend_requests: results[6].data || [],
-        messages: results[7].data || [],
-        saved_posts: results[8].data || [],
-        blocked_users: results[9].data || [],
-      };
-      var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = "digitalsheba-my-data.json";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-      toast("Your data has been downloaded", "success");
-    } catch (e) {
-      toast("Couldn't prepare your data: " + errMsg(e), "error");
-    } finally {
-      btn.disabled = false; btn.innerHTML = icon("download", 18) + " Download my data";
-    }
-  });
+  // আমার ডেটা ডাউনলোড (JSON) — সম্পূর্ণ ক্লায়েন্ট-সাইড; একই downloadMyData
+  // সেটিংসের "Your data" কার্ড ও মোছার মোডালের বোতামেও চলে (v8.21)
+  $("downloadDataBtnAccount").addEventListener("click", function () { downloadMyData(this); });
 
   // ---------------- নিরাপত্তা: সব ডিভাইস থেকে লগআউট ----------------
   $("globalLogoutBtn").addEventListener("click", async function () {
