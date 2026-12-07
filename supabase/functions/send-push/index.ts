@@ -10,6 +10,8 @@
 // (the app's notify() already blocks creating such rows at all).
 // v8.14 (batch-3 item 7): birthday + memory push text; birthday pushes
 // deep-link to the friend's profile (actor_id is passed to pushUrl).
+// v8.22 (batch-3 item 15): event_reminder push text (detail = event title)
+// deep-links to the event page (event_id is passed to pushUrl).
 //
 // Deploy: Supabase Dashboard -> Edge Functions -> send-push (paste this file
 // as index.ts) OR `supabase functions deploy send-push`.
@@ -81,15 +83,19 @@ function notifText(n: { type: string; detail?: string | null }): string {
     if (n.detail === "6m") return "posted this 6 months ago — see your memory";
     return "posted this 1 year ago — see your memory";
   }
+  if (n.type === "event_reminder") {
+    return "has an event tomorrow: " + (n.detail || "");
+  }
   return NOTIF_TEXT[n.type] || "sent you a notification";
 }
 
-function pushUrl(n: { post_id?: string | null; type?: string; detail?: string | null; actor_id?: string | null }): string {
-  // Deep-link: a post notification opens that post, a group-request
-  // notification opens the group, a birthday opens the friend's profile,
-  // everything else opens notifications.
-  // The SW notificationclick handler navigates here.
+function pushUrl(n: { post_id?: string | null; event_id?: string | null; type?: string; detail?: string | null; actor_id?: string | null }): string {
+  // Deep-link: a post notification opens that post, an event reminder
+  // opens the event, a group-request notification opens the group, a
+  // birthday opens the friend's profile, everything else opens
+  // notifications. The SW notificationclick handler navigates here.
   if (n.post_id) return `/#post/${n.post_id}`;
+  if (n.type === "event_reminder" && n.event_id) return `/#event/${n.event_id}`;
   if (n.type === "group_request") {
     const gid = (n.detail || "").split(":")[1];
     if (gid) return `/#group/${gid}`;
@@ -183,7 +189,7 @@ Deno.serve(async (req: Request) => {
   const payload = JSON.stringify({
     title: actorName,
     body: notifText({ type: n.type as string, detail: (n.detail as string | null) ?? null }),
-    url: pushUrl({ post_id: (n.post_id as string | null) ?? null, type: n.type as string, detail: (n.detail as string | null) ?? null, actor_id: (n.actor_id as string | null) ?? null }),
+    url: pushUrl({ post_id: (n.post_id as string | null) ?? null, event_id: (n.event_id as string | null) ?? null, type: n.type as string, detail: (n.detail as string | null) ?? null, actor_id: (n.actor_id as string | null) ?? null }),
     tag: `ds-notif-${n.id}`,
     icon: "/icon-192.png",
   });
