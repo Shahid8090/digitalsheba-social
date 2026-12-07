@@ -8,6 +8,8 @@
 // type is checked (migration v24) — a type the user switched off is never
 // pushed, even if the row reached the function through a non-app insert path
 // (the app's notify() already blocks creating such rows at all).
+// v8.14 (batch-3 item 7): birthday + memory push text; birthday pushes
+// deep-link to the friend's profile (actor_id is passed to pushUrl).
 //
 // Deploy: Supabase Dashboard -> Edge Functions -> send-push (paste this file
 // as index.ts) OR `supabase functions deploy send-push`.
@@ -181,7 +183,7 @@ Deno.serve(async (req: Request) => {
   const payload = JSON.stringify({
     title: actorName,
     body: notifText({ type: n.type as string, detail: (n.detail as string | null) ?? null }),
-    url: pushUrl({ post_id: (n.post_id as string | null) ?? null, type: n.type as string, detail: (n.detail as string | null) ?? null }),
+    url: pushUrl({ post_id: (n.post_id as string | null) ?? null, type: n.type as string, detail: (n.detail as string | null) ?? null, actor_id: (n.actor_id as string | null) ?? null }),
     tag: `ds-notif-${n.id}`,
     icon: "/icon-192.png",
   });
