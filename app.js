@@ -1038,6 +1038,8 @@
       delete_post: "Delete post", view_post: "View post",
       pinned: "Pinned", pin_post: "Pin post", unpin_post: "Unpin post",
       pin_comment: "Pin comment", unpin_comment: "Unpin comment",
+      attach_photo: "Attach photo", remove_photo: "Remove photo",
+      only_images_allowed: "Only image files are allowed",
       post_pinned: "Post pinned to your profile", post_unpinned: "Post unpinned",
       comment_pinned: "Comment pinned", comment_unpinned: "Comment unpinned",
       save_draft: "Save draft", draft_saved: "Draft saved",
@@ -1319,6 +1321,8 @@
       delete_post: "পোস্ট মুছুন", view_post: "পোস্ট দেখুন",
       pinned: "পিন করা", pin_post: "পোস্ট পিন করুন", unpin_post: "পিন খুলুন",
       pin_comment: "মন্তব্য পিন করুন", unpin_comment: "মন্তব্যের পিন খুলুন",
+      attach_photo: "ছবি যোগ করুন", remove_photo: "ছবি সরান",
+      only_images_allowed: "শুধু ছবির ফাইল দেওয়া যায়",
       post_pinned: "পোস্ট আপনার প্রোফাইলে পিন করা হয়েছে", post_unpinned: "পোস্টের পিন খোলা হয়েছে",
       comment_pinned: "মন্তব্য পিন করা হয়েছে", comment_unpinned: "মন্তব্যের পিন খোলা হয়েছে",
       save_draft: "ড্রাফট সংরক্ষণ করুন", draft_saved: "ড্রাফট সংরক্ষণ করা হয়েছে",
@@ -6831,7 +6835,7 @@
     area.innerHTML = '<div class="loading-row">Loading comments…</div>';
     try {
       var r = await sb.from("comments")
-        .select("id, content, created_at, user_id, parent_id, is_edited, is_pinned, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .select("id, content, image_url, created_at, user_id, parent_id, is_edited, is_pinned, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
         .eq("post_id", postId).order("created_at", { ascending: true });
       if (r.error) throw r.error;
       var rows = r.data || [];
@@ -6965,8 +6969,12 @@
     var bubble = el("div", "comment-bubble");
     bubble.innerHTML = '<div class="c-name">' + nameHtml(author) + '</div>' +
       (c.is_pinned ? '<div class="pinned-label">' + icon("pushpin", 12) + "<span>" + esc(t("pinned")) + "</span></div>" : "") +
-      '<div class="c-text" data-c-text></div>';
+      '<div class="c-text" data-c-text></div>' +
+      (c.image_url ? '<img class="comment-image" src="' + esc(c.image_url) + '" alt="Comment photo" loading="lazy" data-lightbox="' + esc(c.image_url) + '">' : "");
     setCollapsibleText(bubble.querySelector("[data-c-text]"), c.content, 280);
+    // ছবিযুক্ত মন্তব্য: থাম্বনেইলে চাপ দিলে লাইটবক্সে বড় করে দেখায় (v8.15)
+    var cImg = bubble.querySelector("[data-lightbox]");
+    if (cImg) cImg.addEventListener("click", function () { openLightbox(cImg.getAttribute("data-lightbox")); });
     wrap.appendChild(bubble);
     var badge = el("button", "c-react-badge");
     badge.type = "button";
@@ -7069,7 +7077,7 @@
     save.type = "button";
     save.addEventListener("click", async function () {
       var text = ta.value.trim();
-      if (!text) { toast("Comment can't be empty", "error"); return; }
+      if (!text && !c.image_url) { toast("Comment can't be empty", "error"); return; }
       save.disabled = true;
       try {
         var r = await sb.from("comments").update({ content: text, is_edited: true })
@@ -7149,18 +7157,52 @@
     });
     var btn = el("button", "btn btn-primary", "Send");
     btn.type = "submit";
-    form.appendChild(av); form.appendChild(input); form.appendChild(btn);
+    // ছবিযুক্ত মন্তব্য (v8.15): একটাই ছবি — আপলোডে item 1-এর কম্প্রেশন পথ ব্যবহৃত হয়
+    var photoFile = null;
+    var photoInput = document.createElement("input");
+    photoInput.type = "file"; photoInput.accept = "image/*"; photoInput.className = "hidden";
+    photoInput.setAttribute("aria-label", "Attach photo");
+    var preview = el("div", "comment-photo-preview hidden");
+    var previewImg = el("img"); previewImg.alt = "Photo to attach";
+    var previewRemove = el("button", "comment-photo-remove");
+    previewRemove.type = "button"; previewRemove.innerHTML = icon("close", 14);
+    previewRemove.title = t("remove_photo");
+    previewRemove.setAttribute("aria-label", t("remove_photo"));
+    previewRemove.addEventListener("click", function () {
+      photoFile = null; photoInput.value = "";
+      previewImg.src = ""; preview.classList.add("hidden");
+    });
+    preview.appendChild(previewImg); preview.appendChild(previewRemove);
+    photoInput.addEventListener("change", function () {
+      var f = photoInput.files && photoInput.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { toast(t("only_images_allowed"), "error"); photoInput.value = ""; return; }
+      photoFile = f;
+      previewImg.src = URL.createObjectURL(f);
+      preview.classList.remove("hidden");
+    });
+    var attachBtn = el("button", "comment-attach-btn");
+    attachBtn.type = "button"; attachBtn.innerHTML = icon("photo", 20);
+    attachBtn.title = t("attach_photo");
+    attachBtn.setAttribute("aria-label", t("attach_photo"));
+    attachBtn.addEventListener("click", function () { photoInput.click(); });
+    form.appendChild(av); form.appendChild(input); form.appendChild(attachBtn); form.appendChild(btn);
+    wrap.appendChild(preview);
     wrap.appendChild(form);
+    wrap.appendChild(photoInput);
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       var text = input.value.trim();
-      if (!text) return;
+      if (!text && !photoFile) return;
       btn.disabled = true;
       try {
         var parentId = wrap.dataset.parentId || null;
         var parentUserId = wrap.dataset.parentUserId || null;
+        var imageUrl = null;
+        if (photoFile) imageUrl = await uploadImageTo(photoFile, "comment-photos");
         var row = { post_id: postId, user_id: state.me.id, content: text };
         if (parentId) row.parent_id = parentId;
+        if (imageUrl) row.image_url = imageUrl;
         var ins = await sb.from("comments").insert(row);
         if (ins.error) throw ins.error;
         if (postAuthorId) await notify(postAuthorId, "comment", postId);
@@ -7169,6 +7211,8 @@
         }
         await notifyMentions(text, postId, "comment");
         clearReplyTarget(wrap);
+        photoFile = null; photoInput.value = "";
+        previewImg.src = ""; preview.classList.add("hidden");
         loadComments(postId, area, card);
       } catch (e) {
         toast(errMsg(e), "error");
