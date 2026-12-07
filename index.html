@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=93">
+<link rel="stylesheet" href="styles.css?v=94">
 </head>
 <body>
 
@@ -1906,6 +1906,12 @@ try {
     <div class="modal-form">
       <p class="about-text" id="grpChatCount"></p>
     </div>
+    <div id="grpChatRenameWrap" class="hidden">
+      <div class="modal-form grp-rename-row">
+        <input type="text" id="grpChatRenameInput" maxlength="100" data-i18n-ph="group_name_ph" placeholder="Group name" aria-label="Group name">
+        <button type="button" class="btn btn-light" id="grpChatRenameBtn" data-i18n="rename_group">Rename group</button>
+      </div>
+    </div>
     <div id="grpChatMemberList"></div>
     <div id="grpChatAddWrap" class="hidden">
       <div class="modal-form">
@@ -2094,6 +2100,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=93"></script>
+<script src="app.js?v=94"></script>
 </body>
 </html>

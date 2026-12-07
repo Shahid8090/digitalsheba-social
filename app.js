@@ -1006,6 +1006,8 @@
       delete_group_confirm: "Delete this group chat? Messages will be gone for everyone.",
       group_created: "Group created", group_left: "You left the group",
       group_deleted: "Group deleted", group_not_found: "Group not found",
+      rename_group: "Rename group", group_renamed: "Group renamed",
+      made_admin: "{name} is now an admin", admin_removed: "{name} is no longer an admin",
       group_no_messages: "No messages yet", group_chat: "Group chat",
       group_privacy: "Privacy", group_public: "Public", group_private: "Private",
       group_public_opt: "Public — anyone can see and join",
@@ -1284,6 +1286,8 @@
       delete_group_confirm: "এই গ্রুপ চ্যাটটি মুছে ফেলবেন? সবার জন্য বার্তাগুলো চলে যাবে।",
       group_created: "গ্রুপ তৈরি হয়েছে", group_left: "আপনি গ্রুপ ছেড়েছেন",
       group_deleted: "গ্রুপ মুছে ফেলা হয়েছে", group_not_found: "গ্রুপ পাওয়া যায়নি",
+      rename_group: "নাম বদলান", group_renamed: "গ্রুপের নাম বদলানো হয়েছে",
+      made_admin: "{name} এখন অ্যাডমিন", admin_removed: "{name} আর অ্যাডমিন নন",
       group_no_messages: "এখনো কোনো বার্তা নেই", group_chat: "গ্রুপ চ্যাট",
       group_privacy: "গোপনীয়তা", group_public: "সর্বজনীন", group_private: "ব্যক্তিগত",
       group_public_opt: "সর্বজনীন — যে কেউ দেখতে ও যোগ দিতে পারে",
@@ -10744,6 +10748,10 @@
       list.innerHTML = "";
       $("grpChatCount").textContent = t("members_count").replace("{n}", bn(members.length));
       paintGroupHeader(); // সদস্য সংখ্যা হেডারেও হালনাগাদ
+      // নাম বদলানো — শুধু অ্যাডমিন দেখে; টাইপ করার সময় মান মুছে ফেলি না
+      $("grpChatRenameWrap").classList.toggle("hidden", g.myRole !== "admin");
+      var rInput = $("grpChatRenameInput");
+      if (g.myRole === "admin" && document.activeElement !== rInput) rInput.value = g.name || "";
       members.forEach(function (mm) {
         var p = map[mm.user_id] || { id: mm.user_id, name: "User", username: "" };
         var wrap = el("div", "member-row-wrap");
@@ -10759,6 +10767,12 @@
           var rmBtn = el("button", "btn btn-light", t("remove_member"));
           rmBtn.addEventListener("click", function () { removeGroupChatMember(mm, p, wrap, rmBtn); });
           wrap.appendChild(rmBtn);
+        }
+        // অ্যাডমিন করা/সরানো — শুধু নির্মাতা; নিজেকে বা নির্মাতাকে নয়
+        if (g.created_by === state.me.id && p.id && p.id !== state.me.id && p.id !== g.created_by) {
+          var admBtn = el("button", "btn btn-light", mm.role === "admin" ? t("remove_admin") : t("make_admin"));
+          admBtn.addEventListener("click", function () { toggleGroupChatAdmin(mm, p, admBtn); });
+          wrap.appendChild(admBtn);
         }
         list.appendChild(wrap);
       });
@@ -10790,6 +10804,46 @@
     } catch (e) {
       btn.disabled = false;
       toast("Couldn't remove: " + errMsg(e), "error");
+    }
+  }
+  // গ্রুপ চ্যাটের নাম বদলানো (শুধু অ্যাডমিন — RLS: conversations_update_admin)
+  async function renameGroupChat() {
+    var g = state.chatGroup;
+    if (!g) return;
+    var input = $("grpChatRenameInput");
+    var name = (input.value || "").trim();
+    if (!name) { toast(t("group_name_required"), "error"); return; }
+    if (name === g.name) return;
+    var btn = $("grpChatRenameBtn"); btn.disabled = true;
+    try {
+      var res = await sb.from("conversations").update({ name: name }).eq("id", g.id);
+      if (res.error) throw res.error;
+      g.name = name;
+      $("grpChatTitle").textContent = name;
+      paintGroupHeader();
+      loadConversations(); // তালিকায় নতুন নাম
+      toast(t("group_renamed"), "success");
+    } catch (e) {
+      toast("Couldn't rename: " + errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  }
+  $("grpChatRenameBtn").addEventListener("click", renameGroupChat);
+  // অ্যাডমিন করা/সরানো (শুধু নির্মাতা — RLS: conversation_members_update_creator_admin)
+  async function toggleGroupChatAdmin(mm, p, btn) {
+    var g = state.chatGroup;
+    if (!g) return;
+    var newRole = mm.role === "admin" ? "member" : "admin";
+    btn.disabled = true;
+    try {
+      var res = await sb.from("conversation_members").update({ role: newRole })
+        .eq("conversation_id", g.id).eq("user_id", p.id);
+      if (res.error) throw res.error;
+      mm.role = newRole;
+      toast(t(newRole === "admin" ? "made_admin" : "admin_removed").replace("{name}", p.name || "User"), "success");
+      loadGroupChatMembers(); // ভূমিকা ও বোতাম হালনাগাদ
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't change admin: " + errMsg(e), "error");
     }
   }
   // গ্রুপ চ্যাটে সদস্য যোগ করা (শুধু অ্যাডমিন)
