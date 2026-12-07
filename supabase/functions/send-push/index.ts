@@ -27,6 +27,7 @@ const NOTIF_TEXT: Record<string, string> = {
   like: "liked your post",
   comment: "commented on your post",
   follow: "started following you",
+  follow_request: "sent you a follow request",
   friend_request: "sent you a friend request",
   friend_accept: "accepted your friend request",
   share: "shared your post",
