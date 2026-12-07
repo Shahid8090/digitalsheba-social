@@ -365,8 +365,8 @@ async function main() {
   results.push({ tag: "feature probes (push notifications)", errors: errors.length });
 
   // ---- Notification preferences probe (batch-2 item 14) — stub returns no
-  // pref rows, so all 11 toggles must render ON (absence = on) ----
-  // (v8.6 adds group_request as the 11th type)
+  // pref rows, so all 12 toggles must render ON (absence = on) ----
+  // (v8.6 adds group_request as the 11th type; v8.9 adds follow_request as the 12th)
   try {
     window.location.hash = "#settings";
     window.dispatchEvent(new window.Event("hashchange"));
@@ -374,12 +374,14 @@ async function main() {
     const prefsList = window.document.getElementById("notifPrefsList");
     if (!prefsList) throw new Error("notifPrefsList missing");
     const toggles = [...prefsList.querySelectorAll('input[data-ntype]')];
-    if (toggles.length !== 11) throw new Error("expected 11 notif pref toggles, got " + toggles.length);
+    if (toggles.length !== 12) throw new Error("expected 12 notif pref toggles, got " + toggles.length);
     if (toggles.some((cb) => !cb.checked)) throw new Error("all pref toggles should default ON with no rows");
     const likeCb = prefsList.querySelector('input[data-ntype="like"]');
     if (!likeCb) throw new Error("like pref toggle missing");
     const groupReqCb = prefsList.querySelector('input[data-ntype="group_request"]');
     if (!groupReqCb) throw new Error("group_request pref toggle missing");
+    const followReqCb = prefsList.querySelector('input[data-ntype="follow_request"]');
+    if (!followReqCb) throw new Error("follow_request pref toggle missing");
   } catch (e) { errors.push("notif prefs probe: " + e.message); }
   results.push({ tag: "feature probes (notif prefs)", errors: errors.length });
 

@@ -770,6 +770,9 @@
     friendReqIn: {},     // আসা pending অনুরোধ: sender_id -> row
     friendReqOut: {},    // পাঠানো pending অনুরোধ: receiver_id -> row
     friendReqById: {},   // সব pending অনুরোধ: id -> row
+    followReqIn: {},     // আসা ফলো অনুরোধ (ব্যক্তিগত অ্যাকাউন্ট, v27): requester_id -> row
+    followReqOut: {},    // পাঠানো ফলো অনুরোধ: target_id -> row
+    followReqById: {},   // সব pending ফলো অনুরোধ: id -> row
     blockedByMe: new Set(), // যাদের আমি ব্লক করেছি
     blockedMe: new Set(),   // যারা আমাকে ব্লক করেছে
     savedPosts: new Set(),  // সংরক্ষিত পোস্টের id
@@ -852,7 +855,7 @@
       push_denied: "Notification permission denied",
       notif_prefs_h: "Notification preferences",
       notif_pref_like: "Likes", notif_pref_comment: "Comments",
-      notif_pref_follow: "New followers", notif_pref_friend_request: "Friend requests",
+      notif_pref_follow: "New followers", notif_pref_follow_request: "Follow requests", notif_pref_friend_request: "Friend requests",
       notif_pref_friend_accept: "Friend requests accepted", notif_pref_share: "Shares",
       notif_pref_tag: "Tags", notif_pref_mention: "Mentions",
       notif_pref_story_reaction: "Story reactions", notif_pref_call: "Missed calls",
@@ -866,6 +869,18 @@
       edit_profile: "Edit profile", email_l: "Email", name_l: "Name", bio_l: "Bio",
       bio_ph: "Write something about yourself…", save: "Save", change_password: "Change password",
       privacy_h: "Privacy", blocked_list: "Blocked list", hidden_posts: "Hidden posts", show_active: "Show active status",
+      private_account: "Private account",
+      private_account_on: "Your account is now private — only your followers can see your posts",
+      private_account_off: "Your account is now public",
+      private_profile_h: "This account is private",
+      private_profile_p: "Follow this account to see their posts and details.",
+      follow_requested: "Follow request sent",
+      follow_requested_btn: "Requested",
+      follow_req_cancelled: "Follow request cancelled",
+      follow_req_accepted: "Follow request accepted",
+      follow_req_declined: "Follow request declined",
+      follow_req_label: "Follow request",
+      follow_requests_h: "Follow requests",
       download_photo: "Download photo", photo_downloaded: "Photo downloaded", photo_opened_in_new_tab: "Photo opened in a new tab — you can save it from there",
       copy_text: "Copy text", post_text_copied: "Post text copied", copy_failed: "Couldn't copy the text",
       preferences_h: "Preferences", your_activity_h: "Your activity", help_legal_h: "Help and legal",
@@ -1080,7 +1095,7 @@
       push_denied: "নোটিফিকেশনের অনুমতি দেওয়া হয়নি",
       notif_prefs_h: "নোটিফিকেশন পছন্দ",
       notif_pref_like: "লাইক", notif_pref_comment: "কমেন্ট",
-      notif_pref_follow: "নতুন ফলোয়ার", notif_pref_friend_request: "বন্ধুত্বের অনুরোধ",
+      notif_pref_follow: "নতুন ফলোয়ার", notif_pref_follow_request: "ফলো অনুরোধ", notif_pref_friend_request: "বন্ধুত্বের অনুরোধ",
       notif_pref_friend_accept: "বন্ধুত্বের অনুরোধ গৃহীত", notif_pref_share: "শেয়ার",
       notif_pref_tag: "ট্যাগ", notif_pref_mention: "মেনশন",
       notif_pref_story_reaction: "স্টোরিতে রিঅ্যাকশন", notif_pref_call: "মিসড কল",
@@ -1094,6 +1109,18 @@
       edit_profile: "প্রোফাইল সম্পাদনা করুন", email_l: "ইমেইল", name_l: "নাম", bio_l: "বায়ো",
       bio_ph: "নিজের সম্পর্কে কিছু লিখুন…", save: "সংরক্ষণ করুন", change_password: "পাসওয়ার্ড পরিবর্তন করুন",
       privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", hidden_posts: "লুকানো পোস্ট", show_active: "সক্রিয় অবস্থা দেখান",
+      private_account: "ব্যক্তিগত অ্যাকাউন্ট",
+      private_account_on: "আপনার অ্যাকাউন্ট এখন ব্যক্তিগত — শুধু আপনার ফলোয়াররাই আপনার পোস্ট দেখতে পারবে",
+      private_account_off: "আপনার অ্যাকাউন্ট এখন সর্বজনীন",
+      private_profile_h: "এই অ্যাকাউন্টটি ব্যক্তিগত",
+      private_profile_p: "এই অ্যাকাউন্টের পোস্ট ও বিবরণ দেখতে ফলো করুন।",
+      follow_requested: "ফলো অনুরোধ পাঠানো হয়েছে",
+      follow_requested_btn: "অনুরোধ হয়েছে",
+      follow_req_cancelled: "ফলো অনুরোধ বাতিল করা হয়েছে",
+      follow_req_accepted: "ফলো অনুরোধ গৃহীত হয়েছে",
+      follow_req_declined: "ফলো অনুরোধ প্রত্যাখ্যান করা হয়েছে",
+      follow_req_label: "ফলো অনুরোধ",
+      follow_requests_h: "ফলো অনুরোধ",
       download_photo: "ছবি ডাউনলোড করুন", photo_downloaded: "ছবি ডাউনলোড হয়েছে", photo_opened_in_new_tab: "ছবি নতুন ট্যাবে খোলা হয়েছে — সেখান থেকে সংরক্ষণ করুন",
       copy_text: "লেখা কপি করুন", post_text_copied: "পোস্টের লেখা কপি হয়েছে", copy_failed: "লেখা কপি করা যায়নি",
       preferences_h: "পছন্দসমূহ", your_activity_h: "আপনার কার্যকলাপ", help_legal_h: "সাহায্য ও আইনি বিষয়",
@@ -2018,6 +2045,7 @@
     await refreshFollowing();
     await refreshMyPages();
     await refreshFriends();
+    await refreshFollowRequests(); // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, v27)
     await loadBlockSets();
     await refreshSaved();
     await refreshNotifPrefs(); // আমার নোটিফিকেশন পছন্দ (v24) — ব্যাজ/তালিকা ফিল্টারে লাগে
@@ -3446,16 +3474,53 @@
     } catch (e) { /* mention নোটিফিকেশন ঐচ্ছিক */ }
   }
 
+  // ফলো টগল — ব্যক্তিগত অ্যাকাউন্টে সরাসরি ফলো হয় না, অনুরোধ যায় (v27)।
+  // isPrivate: বাটনের data-private থেকে আসে; RLS-ও ব্যাকস্টপ হিসেবে আটকায়।
   async function toggleFollow(targetId, btn) {
     if (targetId === state.me.id) return;
     if (btn) btn.disabled = true;
+    var isPrivate = !!(btn && btn.getAttribute("data-private"));
     try {
       if (isFollowing(targetId)) {
         var d = await sb.from("follows").delete()
           .eq("follower_id", state.me.id).eq("following_id", targetId);
         if (d.error) throw d.error;
+        // অনুমোদিত অনুরোধের সারিটাও মুছি — পরে আবার অনুরোধ পাঠানো যাবে
+        try {
+          await sb.from("follow_requests").delete()
+            .eq("requester_id", state.me.id).eq("target_id", targetId);
+        } catch (e) { /* ঐচ্ছিক পরিষ্কার */ }
         state.following.delete(targetId);
+        delete state.followReqOut[targetId];
         toast("Unfollowed");
+      } else if (state.followReqOut[targetId]) {
+        var pending = state.followReqOut[targetId];
+        if (isPrivate) {
+          // অনুরোধ বাতিল
+          var c = await sb.from("follow_requests").delete().eq("id", pending.id);
+          if (c.error) throw c.error;
+          delete state.followReqOut[targetId];
+          delete state.followReqById[pending.id];
+          toast(t("follow_req_cancelled"));
+        } else {
+          // অ্যাকাউন্ট এর মধ্যে সর্বজনীন হয়ে গেছে — পুরনো অনুরোধ মুছে সরাসরি ফলো
+          await sb.from("follow_requests").delete().eq("id", pending.id);
+          delete state.followReqOut[targetId];
+          delete state.followReqById[pending.id];
+          var i2 = await sb.from("follows").insert({ follower_id: state.me.id, following_id: targetId });
+          if (i2.error) throw i2.error;
+          state.following.add(targetId);
+          await notify(targetId, "follow", null);
+          toast("Followed", "success");
+        }
+      } else if (isPrivate) {
+        var r = await sb.from("follow_requests")
+          .insert({ requester_id: state.me.id, target_id: targetId }).select().single();
+        if (r.error) throw r.error;
+        state.followReqOut[targetId] = r.data || { requester_id: state.me.id, target_id: targetId, status: "pending" };
+        if (r.data && r.data.id) state.followReqById[r.data.id] = r.data;
+        await notify(targetId, "follow_request", null);
+        toast(t("follow_requested"), "success");
       } else {
         var i = await sb.from("follows").insert({ follower_id: state.me.id, following_id: targetId });
         if (i.error) throw i.error;
@@ -3469,14 +3534,28 @@
       if (btn) btn.disabled = false;
     }
   }
+  // ফলো বাটনের লেখা — অবস্থা অনুযায়ী (Following / Requested / Follow)
+  function followLabelFor(id) {
+    if (isFollowing(id)) return icon("check", 16) + " Following";
+    if (state.followReqOut[id]) return icon("clock", 16) + " " + t("follow_requested_btn");
+    return "Follow";
+  }
   function followLabel(on) {
     return on ? icon("check", 16) + " Following" : "Follow";
   }
+  // একই ব্যবহারকারীর সব ফলো বাটন একসাথে আঁকি (প্রোফাইল + মানুষ পেজ)
+  function paintFollowButtons(id) {
+    document.querySelectorAll('[data-follow="' + id + '"]').forEach(function (x) {
+      var on = isFollowing(id) || !!state.followReqOut[id];
+      x.innerHTML = followLabelFor(id);
+      x.className = "btn " + (on ? "btn-light" : "btn-primary") + " follow-toggle";
+    });
+  }
   function followBtnHTML(profile) {
     if (profile.id === state.me.id) return "";
-    var on = isFollowing(profile.id);
+    var on = isFollowing(profile.id) || !!state.followReqOut[profile.id];
     return '<button class="btn ' + (on ? "btn-light" : "btn-primary") + ' follow-toggle" data-follow="' +
-      profile.id + '">' + followLabel(on) + "</button>";
+      profile.id + '"' + (profile.is_private ? ' data-private="1"' : "") + ">" + followLabelFor(profile.id) + "</button>";
   }
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest("[data-follow]");
@@ -3484,15 +3563,46 @@
     var id = b.getAttribute("data-follow");
     toggleFollow(id, b).then(function () {
       // সব ফলো বাটনের লেখা হালনাগাদ
-      document.querySelectorAll('[data-follow="' + id + '"]').forEach(function (x) {
-        var on = isFollowing(id);
-        x.innerHTML = followLabel(on);
-        x.className = "btn " + (on ? "btn-light" : "btn-primary") + " follow-toggle";
-      });
+      paintFollowButtons(id);
       refreshFriends(); // পারস্পরিক ফলো বদলালে বন্ধু-তালিকাও হালনাগাদ রাখি
       if (state.page === "profile" && state.profileId === id) loadProfileCounts(id);
     });
   });
+
+  // ফলো অনুরোধ গ্রহণ — approve_follow_request rpc (migration v27):
+  // মালিকের এক কলেই follows সারি বসে + অনুরোধ approved হয়
+  async function acceptFollowRequest(req) {
+    if (!req) return;
+    try {
+      var r = await sb.rpc("approve_follow_request", { p_request_id: req.id });
+      if (r.error) throw r.error;
+      if (!r.data) { toast("This request is no longer available"); }
+      else {
+        // অনুমোদনে অনুরোধকারী মালিককে ফলো করে — মালিকের following বদলায় না
+        toast(t("follow_req_accepted"), "success");
+      }
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    delete state.followReqIn[req.requester_id];
+    delete state.followReqById[req.id];
+    paintReqBadge();
+    afterFriendChange();
+  }
+  async function declineFollowRequest(req) {
+    if (!req) return;
+    try {
+      var d = await sb.from("follow_requests").delete().eq("id", req.id);
+      if (d.error) throw d.error;
+      toast(t("follow_req_declined"));
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    delete state.followReqIn[req.requester_id];
+    delete state.followReqById[req.id];
+    paintReqBadge();
+    afterFriendChange();
+  }
 
   // ---------------- বন্ধু-ব্যবস্থা (ফলো-র উপর ভিত্তি করে) ----------------
   async function refreshFriends() {
@@ -3518,8 +3628,31 @@
       state.following.forEach(function (id) {
         if (followersOfMe.has(id)) state.friends.add(id);
       });
-      paintBadge($("reqBadge"), Object.keys(state.friendReqIn).length);
+      paintReqBadge();
     } catch (e) { /* বন্ধু তালিকা ঐচ্ছিকভাবে ব্যর্থ হতে পারে */ }
+  }
+  // অনুরোধের ব্যাজ — বন্ধুত্ব + ফলো অনুরোধ দুটোই গুনি (v27)
+  function paintReqBadge() {
+    paintBadge($("reqBadge"),
+      Object.keys(state.friendReqIn).length + Object.keys(state.followReqIn).length);
+  }
+  // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, migration v27) — বুটে একবার,
+  // ফলো-সংক্রান্ত বদলের পর আবার
+  async function refreshFollowRequests() {
+    if (!state.me) return;
+    try {
+      var me = state.me.id;
+      var r = await sb.from("follow_requests").select("*")
+        .or("requester_id.eq." + me + ",target_id.eq." + me);
+      state.followReqIn = {}; state.followReqOut = {}; state.followReqById = {};
+      (r.data || []).forEach(function (fr) {
+        if (fr.status !== "pending") return;
+        state.followReqById[fr.id] = fr;
+        if (fr.target_id === me) state.followReqIn[fr.requester_id] = fr;
+        else if (fr.requester_id === me) state.followReqOut[fr.target_id] = fr;
+      });
+      paintReqBadge();
+    } catch (e) { /* ফলো অনুরোধ ঐচ্ছিকভাবে ব্যর্থ হতে পারে */ }
   }
   function isFriend(id) { return state.friends.has(id); }
   function friendState(otherId) {
@@ -3619,6 +3752,8 @@
     refreshFollowing().then(function () {
       return refreshFriends();
     }).then(function () {
+      return refreshFollowRequests();
+    }).then(function () {
       refreshBadges();
       if (state.page === "people") loadPeople($("peopleSearch").value.trim());
       else if (state.page === "notifications") loadNotifications();
@@ -3645,6 +3780,25 @@
     if (ndec) {
       var req2 = state.friendReqIn[ndec.getAttribute("data-notif-decline")];
       if (req2) guardBtn(ndec, declineFriendRequest(req2));
+      else { toast("This request is no longer available"); loadNotifications(); }
+      return;
+    }
+    // ফলো অনুরোধ (ব্যক্তিগত অ্যাকাউন্ট, v27) — অনুরোধ ট্যাব + নোটিফিকেশন
+    var fracc = ev.target.closest("[data-followreq-accept]");
+    if (fracc) { guardBtn(fracc, acceptFollowRequest(state.followReqById[fracc.getAttribute("data-followreq-accept")])); return; }
+    var frdec = ev.target.closest("[data-followreq-decline]");
+    if (frdec) { guardBtn(frdec, declineFollowRequest(state.followReqById[frdec.getAttribute("data-followreq-decline")])); return; }
+    var nfracc = ev.target.closest("[data-notif-followreq-accept]");
+    if (nfracc) {
+      var freq = state.followReqIn[nfracc.getAttribute("data-notif-followreq-accept")];
+      if (freq) guardBtn(nfracc, acceptFollowRequest(freq));
+      else { toast("This request is no longer available"); loadNotifications(); }
+      return;
+    }
+    var nfrdec = ev.target.closest("[data-notif-followreq-decline]");
+    if (nfrdec) {
+      var freq2 = state.followReqIn[nfrdec.getAttribute("data-notif-followreq-decline")];
+      if (freq2) guardBtn(nfrdec, declineFollowRequest(freq2));
       else { toast("This request is no longer available"); loadNotifications(); }
       return;
     }
@@ -3927,7 +4081,7 @@
     "id, user_id, content, image_url, video_url, created_at, visibility, shared_post_id, is_edited, " +
     "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
-    "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified ), " +
+    "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified, is_private ), " +
     "likes ( user_id, type ), comments ( id )";
 
   function normalizePost(p) {
@@ -3971,11 +4125,16 @@
     };
   }
 
-  // পোস্টটি আমি দেখতে পারি কি না — visibility + ব্লক মিলিয়ে
+  // পোস্টটি আমি দেখতে পারি কি না — visibility + ব্লক + ব্যক্তিগত অ্যাকাউন্ট মিলিয়ে
   function canViewPost(p) {
     if (!p) return false;
     if (p.user_id === state.me.id) return true;
     if (isBlockedEither(p.user_id)) return false;
+    // ব্যক্তিগত অ্যাকাউন্টের ব্যক্তিগত পোস্ট শুধু ফলোয়ার/অ্যাডমিন দেখে (v27)।
+    // গ্রুপ/পেজের পোস্টে এই নিয়ম খাটে না — সর্বজনীন গ্রুপে বা পেজে লেখক
+    // নিজে পোস্টটি সবার জন্য দিয়েছেন (RLS-ও একই নিয়মে বাঁধা)।
+    if (!p.group_id && !p.page_id && p.author && p.author.is_private &&
+        !isFollowing(p.user_id) && !isAdmin()) return false;
     // ব্যক্তিগত গ্রুপের পোস্ট শুধু সদস্যরাই দেখে (v8.6); privacy না জানা
     // থাকলে আগের আচরণই থাকে — enrichPosts পোস্টের গ্রুপের privacy জুড়ে
     // দেওয়ার আগের পথগুলো ভাঙে না (fail-open)
@@ -4284,11 +4443,13 @@
   var storyGroups = []; // [{ user, stories: [..], viewedAll }]
   var storyViewState = null; // { gi, si, timer }
 
-  // এই স্টোরিটি আমি দেখতে পারি কি না — audience + ব্লক মিলিয়ে (v8.4)
+  // এই স্টোরিটি আমি দেখতে পারি কি না — audience + ব্লক + ব্যক্তিগত অ্যাকাউন্ট (v8.4/v27)
   function canViewStory(s) {
     if (!s) return false;
     if (s.user_id === state.me.id) return true;
     if (isBlockedEither(s.user_id)) return false;
+    // ব্যক্তিগত অ্যাকাউন্টের স্টোরি শুধু ফলোয়ার/অ্যাডমিন দেখে (audience যাই হোক)
+    if (s.profiles && s.profiles.is_private && !isFollowing(s.user_id) && !isAdmin()) return false;
     var a = s.audience || "friends";
     if (a === "public") return true;
     if (a === "friends") return state.friends.has(s.user_id);
@@ -4301,7 +4462,7 @@
     try {
       var since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       var r = await sb.from("stories")
-        .select("id, user_id, image_url, audience, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .select("id, user_id, image_url, audience, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified, is_private )")
         .gt("created_at", since)
         .order("created_at", { ascending: true });
       if (r.error) throw r.error;
@@ -8236,6 +8397,10 @@
       if (r.error) throw r.error;
       if (!r.data) { toast("Profile not found", "error"); navTo("feed"); return; }
       var p = r.data;
+      // ব্যক্তিগত অ্যাকাউন্ট + ফলোয়ার নই + অ্যাডমিন নই → লক করা প্রোফাইল (v27)
+      var locked = !!p.is_private && p.id !== state.me.id && !isFollowing(p.id) && !isAdmin()
+        && !state.blockedMe.has(p.id) && !state.blockedByMe.has(p.id);
+      state.profileLocked = locked;
       var cover = $("profCover"), coverFb = $("profCoverFallback");
       if (p.cover_url) { cover.src = p.cover_url; cover.classList.remove("hidden"); coverFb.classList.add("hidden"); }
       else { cover.classList.add("hidden"); coverFb.classList.remove("hidden"); }
@@ -8252,13 +8417,21 @@
       if (p.id !== state.me.id) paintMutual(mutEl, p.id);
       $("profName").innerHTML = nameHtml(p);
       $("profUsername").textContent = "@" + p.username;
-      $("profBio").innerHTML = richTextHtml(p.bio || "");
+      // লক করা প্রোফাইলে জীবনী/নোট দেখাই না — শুধু নাম, ছবি, গণনা
+      $("profBio").classList.toggle("hidden", locked);
+      $("profBio").innerHTML = locked ? "" : richTextHtml(p.bio || "");
       // নোট বাবল
       var note = $("profNote");
-      if (p.status_note) { note.textContent = p.status_note; note.classList.remove("hidden"); }
+      if (p.status_note && !locked) { note.textContent = p.status_note; note.classList.remove("hidden"); }
       else note.classList.add("hidden");
-      renderIntro(p);
-      renderAbout(p);
+      if (locked) {
+        $("introCard").classList.add("hidden");
+        $("aboutRows").innerHTML = "";
+        $("aboutEmpty").classList.add("hidden");
+      } else {
+        renderIntro(p);
+        renderAbout(p);
+      }
       var mine = p.id === state.me.id;
       $("editProfileBtn").classList.toggle("hidden", !mine);
       $("profCoverCam").classList.toggle("hidden", !mine);
@@ -8267,11 +8440,21 @@
       $("profViewersTab").classList.toggle("hidden", !mine);
       if (!mine) logProfileView(p.id);
       renderProfileActions(p);
+      // লক করা প্রোফাইল: ট্যাব লুকিয়ে "ব্যক্তিগত অ্যাকাউন্ট" কার্ড দেখাই
+      $("profTabs").classList.toggle("hidden", locked);
+      $("profLocked").classList.toggle("hidden", !locked);
+      if (locked) {
+        ["profViewPosts", "profViewPhotos", "profViewFriends", "profViewAbout", "profViewViewers"]
+          .forEach(function (id) { $(id).classList.add("hidden"); });
+        $("profilePosts").innerHTML = "";
+        $("profilePostsEmpty").classList.add("hidden");
+      }
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       state.profileTab = "posts";
       renderProfileTab();
       await loadProfileCounts(userId);
       if (seq !== profileSeq) return; // এর মধ্যে অন্য প্রোফাইলে চলে গেছে
+      if (locked) return; // লক করা প্রোফাইলে পোস্ট/বন্ধু লোড করি না
       loadProfileFriends(userId);
       var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
       if (seq !== profileSeq) return;
@@ -8288,6 +8471,11 @@
 
   // প্রোফাইল সাব-ট্যাব (Posts / Photos / Friends / About)
   function renderProfileTab() {
+    if (state.profileLocked) {
+      ["profViewPosts", "profViewPhotos", "profViewFriends", "profViewAbout", "profViewViewers"]
+        .forEach(function (id) { $(id).classList.add("hidden"); });
+      return;
+    }
     var tab = state.profileTab || "posts";
     document.querySelectorAll("#profTabs .ptab").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-ptab-view") === tab);
@@ -8390,10 +8578,11 @@
   // প্রোফাইলের অ্যাকশন এলাকা — সম্পর্ক অনুযায়ী বাটন
   function renderProfileActions(p) {
     var b1 = $("friendBtn"), b2 = $("friendBtn2");
-    var msgBtn = $("profileMsgBtn"), blockBtn = $("blockBtn");
+    var msgBtn = $("profileMsgBtn"), blockBtn = $("blockBtn"), fb = $("profileFollowBtn");
     b1.classList.add("hidden"); b2.classList.add("hidden");
-    msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden");
+    msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden"); fb.classList.add("hidden");
     b1.onclick = null; b2.onclick = null; msgBtn.onclick = null; blockBtn.onclick = null;
+    fb.removeAttribute("data-follow"); fb.removeAttribute("data-private");
     if (p.id === state.me.id) return;
     if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
     var st = friendState(p.id);
@@ -8404,6 +8593,11 @@
       b1.onclick = function () { guardBtn(b1, unblockUser(p.id)); };
       return;
     }
+    // ফলো বাটন — প্রোফাইল থেকেই ফলো করা যায় (ব্যক্তিগত হলে অনুরোধ যায়, v27)
+    fb.classList.remove("hidden");
+    fb.setAttribute("data-follow", p.id);
+    if (p.is_private) fb.setAttribute("data-private", "1");
+    paintFollowButtons(p.id);
     blockBtn.classList.remove("hidden");
     blockBtn.onclick = function () { guardBtn(blockBtn, blockUser(p.id)); };
     msgBtn.classList.remove("hidden");
@@ -8817,16 +9011,49 @@
         if (!p || isBlockedEither(p.id)) return;
         list.appendChild(requestRow(p, req));
       });
-      var empty = reqs.length === 0;
+      // ফলো অনুরোধ (ব্যক্তিগত অ্যাকাউন্ট, v27) — একই ট্যাবে আলাদা ভাগে
+      var freqs = Object.keys(state.followReqIn).map(function (k) { return state.followReqIn[k]; });
+      freqs.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+      var fprofiles = await fetchProfilesByIds(freqs.map(function (x) { return x.requester_id; }));
+      if (freqs.length) {
+        list.appendChild(el("h3", "section-title", t("follow_requests_h")));
+        freqs.forEach(function (req) {
+          var fp = fprofiles[req.requester_id];
+          if (!fp || isBlockedEither(fp.id)) return;
+          list.appendChild(followReqRow(fp, req));
+        });
+      }
+      var empty = reqs.length === 0 && freqs.length === 0;
       $("peopleEmpty").classList.toggle("hidden", !empty);
       if (empty) {
         $("peopleEmpty").querySelector("h3").textContent = "No requests";
-        $("peopleEmpty").querySelector("p").textContent = "Friend requests you receive will appear here.";
+        $("peopleEmpty").querySelector("p").textContent = "Friend and follow requests you receive will appear here.";
       }
     } catch (e) {
       list.innerHTML = "";
       toast("Couldn't load: " + errMsg(e), "error");
     }
+  }
+  // ফলো অনুরোধের সারি — বন্ধুত্বের অনুরোধের মতো, তবে "Follow request" লেবেলসহ
+  function followReqRow(p, req) {
+    var row = el("div", "person-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var info = el("button", "person-info");
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      '<div class="p-bio">' + esc(t("follow_req_label")) + " · " + esc(timeAgo(req.created_at)) + "</div>" +
+      '<div class="p-mutual hidden"></div>';
+    info.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(info);
+    paintMutual(info.querySelector(".p-mutual"), p.id);
+    var acts = el("div", "person-actions");
+    var conf = el("button", "btn btn-primary", "Confirm");
+    conf.setAttribute("data-followreq-accept", req.id);
+    var del = el("button", "btn btn-light", "Delete");
+    del.setAttribute("data-followreq-decline", req.id);
+    acts.appendChild(conf); acts.appendChild(del);
+    row.appendChild(acts);
+    return row;
   }
   function requestRow(p, req) {
     var row = el("div", "person-row");
@@ -9044,7 +9271,7 @@
   }
 
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
-  var NOTIF_TYPES = ["like", "comment", "follow", "friend_request", "friend_accept",
+  var NOTIF_TYPES = ["like", "comment", "follow", "follow_request", "friend_request", "friend_accept",
     "share", "tag", "mention", "story_reaction", "call", "group_request"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
@@ -9063,6 +9290,7 @@
     like: "liked your post",
     comment: "commented on your post",
     follow: "started following you",
+    follow_request: "sent you a follow request",
     friend_request: "sent you a friend request",
     friend_accept: "accepted your friend request",
     share: "shared your post",
@@ -9163,6 +9391,16 @@
         dec.setAttribute("data-notif-decline", n.actor_id);
         acts.appendChild(acc); acts.appendChild(dec);
         row.querySelector(".notif-text").appendChild(acts);
+      }
+      // ফলো অনুরোধ হলে ইনলাইন গ্রহণ/মুছুন বাটন (v27)
+      if (n.type === "follow_request" && state.followReqIn[n.actor_id]) {
+        var facts = el("div", "req-actions");
+        var facc = el("button", "btn btn-primary", "Accept");
+        facc.setAttribute("data-notif-followreq-accept", n.actor_id);
+        var fdec = el("button", "btn btn-light", "Delete");
+        fdec.setAttribute("data-notif-followreq-decline", n.actor_id);
+        facts.appendChild(facc); facts.appendChild(fdec);
+        row.querySelector(".notif-text").appendChild(facts);
       }
       list.appendChild(row);
     }
@@ -11269,6 +11507,8 @@
     $("setBio").value = state.me.bio || "";
     $("setEmail").textContent = (state.user && state.user.email) || "";
     $("showActiveToggle").checked = state.me.show_active !== false;
+    var pt = $("privateToggle");
+    if (pt) pt.checked = !!state.me.is_private;
     var dt = $("darkToggle");
     if (dt) dt.checked = document.documentElement.getAttribute("data-theme") === "dark";
     $("setBlockCount").textContent = bn(state.blockedByMe.size);
@@ -11349,6 +11589,23 @@
       var cb = row.querySelector('input[type="checkbox"]');
       if (cb) cb.click();
     });
+  });
+  // ব্যক্তিগত অ্যাকাউন্ট টগল (migration v27) — চালু করলে শুধু ফলোয়াররা
+  // পোস্ট/বিবরণ দেখে; নতুন ফলো করতে অনুরোধ লাগে। বর্তমান ফলোয়াররা থাকে।
+  $("privateToggle").addEventListener("change", async function () {
+    var on = this.checked;
+    this.disabled = true;
+    try {
+      var up = await sb.from("profiles").update({ is_private: on })
+        .eq("id", state.me.id).select().single();
+      if (up.error) throw up.error;
+      state.me = up.data;
+      toast(on ? t("private_account_on") : t("private_account_off"), "success");
+    } catch (e) {
+      this.checked = !on;
+      toast(errMsg(e), "error");
+    }
+    this.disabled = false;
   });
   // সক্রিয় অবস্থা টগল — বন্ধ করলে last_seen মুছে যায়
   $("showActiveToggle").addEventListener("change", async function () {
