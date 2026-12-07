@@ -895,6 +895,7 @@
       verification_request_h: "Request verification",
       notif_pref_verification: "Verification decisions",
       notif_pref_birthday: "Birthdays", notif_pref_memory: "Memories",
+      notif_pref_event_reminder: "Event reminders",
       audit_verification_reject: "Rejected verification request",
       private_profile_h: "This account is private",
       private_profile_p: "Follow this account to see their posts and details.",
@@ -1232,6 +1233,7 @@
       verification_request_h: "যাচাইয়ের অনুরোধ",
       notif_pref_verification: "যাচাইয়ের সিদ্ধান্ত",
       notif_pref_birthday: "জন্মদিন", notif_pref_memory: "স্মৃতি",
+      notif_pref_event_reminder: "ইভেন্টের মনে করিয়ে দেওয়া",
       audit_verification_reject: "যাচাইয়ের অনুরোধ প্রত্যাখ্যান",
       private_profile_h: "এই অ্যাকাউন্টটি ব্যক্তিগত",
       private_profile_p: "এই অ্যাকাউন্টের পোস্ট ও বিবরণ দেখতে ফলো করুন।",
@@ -4888,9 +4890,10 @@
     } catch (e) { /* ফ্লিপ ঐচ্ছিক — ফিডের query-time ফিল্টারই আসল গেট */ }
   }
 
-  // জন্মদিন + স্মৃতি নোটিফিকেশন (migration v32, batch-3 item 7) — বুটে
-  // একবার চলে (enterApp, refreshNotifPrefs-এর পরে)। দুটোই best-effort:
-  // ব্যর্থ হলে অ্যাপ চলতেই থাকে, পরের লগইনে আবার চেষ্টা হয়।
+  // জন্মদিন + স্মৃতি + ইভেন্ট রিমাইন্ডার নোটিফিকেশন (migration v32, batch-3
+  // item 7; event_reminder migration v39, item 15) — বুটে একবার চলে
+  // (enterApp, refreshNotifPrefs-এর পরে)। সবগুলোই best-effort: ব্যর্থ হলে
+  // অ্যাপ চলতেই থাকে, পরের লগইনে আবার চেষ্টা হয়।
   // (a) বন্ধুর জন্মদিন আজ: বন্ধুর dob-র মাস+দিন আজকের সাথে মিললে
   //     create_daily_notification('birthday', friend) ডাকি — ফাংশনটি
   //     বন্ধুত্ব/জন্মদিন/পছন্দ/ডিডাপ (আজ একবার) সার্ভার-পাশে যাচাই করে।
@@ -4899,6 +4902,12 @@
   //     create_daily_notification('memory', me, post, '1y'/'6m') ডাকি।
   //     পেজ/গ্রুপের পোস্ট স্মৃতি নয়; একই দিনে একাধিক পোস্ট থাকলে
   //     সবচেয়ে পুরনোটিই স্মৃতি হয়। ডিডাপ ফাংশনেই হয় (আজ একবার)।
+  // (c) ইভেন্ট রিমাইন্ডার: আগামীকাল শুরু হওয়া ইভেন্টে Going/Interested
+  //     RSVP থাকলে create_event_reminder(event) ডাকি — ফাংশনটি RSVP/
+  //     আগামীকাল/পছন্দ/ডিডাপ (আজ একবার, প্রতি ইভেন্টে) সার্ভার-পাশে
+  //     যাচাই করে। ক্লায়েন্টে আগামীকালের উইন্ডো লোকাল তারিখে বের করি;
+  //     সার্ভার ঢাকা তারিখে যাচাই করে, তাই সীমানায় গরমিল হলে ফাংশনটি
+  //     শুধু false ফেরায় — ভুল নোটিফিকেশন বসে না।
   // সীমা: ব্যবহারকারী সারাদিন লগইন না করলে সেদিনের নোটিফিকেশন আসে না
   // (পরের লগইনে "আজ" বদলে যায়); দীর্ঘ সেশনে দিন পেরিয়ে গেলেও আবার
   // চলে না — পরের বুটে হয়। এটা নোটিফিকেশন স্প্যাম ঠেকানোর দাম।
@@ -4942,6 +4951,25 @@
               await sb.rpc("create_daily_notification",
                 { p_type: "memory", p_actor_id: state.me.id, p_post_id: r.data[0].id, p_detail: windows[w].detail });
             } catch (e) { /* স্মৃতির ব্যর্থতা জন্মদিনকে থামায় না */ }
+          }
+        }
+      }
+      if (notifTypeOn("event_reminder")) {
+        var tomorrowDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        var tStart = new Date(tomorrowDay.getFullYear(), tomorrowDay.getMonth(), tomorrowDay.getDate()).toISOString();
+        var tEnd = new Date(tomorrowDay.getFullYear(), tomorrowDay.getMonth(), tomorrowDay.getDate() + 1).toISOString();
+        var rr = await sb.from("event_rsvps").select("event_id").eq("user_id", state.me.id)
+          .in("status", ["going", "interested"]);
+        var evIds = (rr.data || []).map(function (r) { return r.event_id; });
+        if (!rr.error && evIds.length) {
+          var er = await sb.from("events").select("id").in("id", evIds)
+            .gte("starts_at", tStart).lt("starts_at", tEnd);
+          if (!er.error) {
+            for (var ei = 0; ei < (er.data || []).length; ei++) {
+              try {
+                await sb.rpc("create_event_reminder", { p_event_id: er.data[ei].id });
+              } catch (e) { /* এক ইভেন্টের ব্যর্থতা অন্যদের থামায় না */ }
+            }
           }
         }
       }
@@ -11310,7 +11338,7 @@
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
   var NOTIF_TYPES = ["like", "comment", "follow", "follow_request", "friend_request", "friend_accept",
     "share", "tag", "mention", "story_reaction", "call", "group_request", "verification",
-    "birthday", "memory"];
+    "birthday", "memory", "event_reminder"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
   async function refreshNotifPrefs() {
@@ -11378,6 +11406,11 @@
       if (n.detail === "6m") return "posted this 6 months ago — see your memory";
       return "posted this 1 year ago — see your memory";
     }
+    if (n.type === "event_reminder") {
+      // detail: ইভেন্টের শিরোনাম — actor ইভেন্টের নির্মাতা, ক্লিকে
+      // ইভেন্ট পেজ খোলে (renderNotifications-এর event_id শাখা)
+      return "has an event tomorrow: " + (n.detail || "");
+    }
     return NOTIF_TEXT[n.type] || "activity";
   }
   // নোটিফিকেশন ফিল্টার (All / Unread) — লোড-সময়ের স্ন্যাপশট থেকে ফিল্টার করি,
@@ -11425,6 +11458,7 @@
       row.addEventListener("click", function (ev) {
         if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
         if (n.post_id) navTo("post", n.post_id);
+        else if (n.event_id) navTo("event", n.event_id);
         else if (n.type === "call") navTo("messages");
         else if (n.type === "group_request") {
           // detail: "request:<group-id>" / "approved:<group-id>"
