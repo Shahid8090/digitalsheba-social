@@ -34,6 +34,7 @@ const NOTIF_TEXT: Record<string, string> = {
   tag: "tagged you in a post",
   mention: "mentioned you in a post",
   story_reaction: "reacted to your story",
+  verification: "reviewed your verification request",
 };
 
 function notifText(n: { type: string; detail?: string | null }): string {
@@ -66,6 +67,12 @@ function notifText(n: { type: string; detail?: string | null }): string {
     const gd = (n.detail || "").split(":");
     if (gd[0] === "approved") return "approved your request to join the group";
     return "requested to join your group";
+  }
+  if (n.type === "verification") {
+    // detail: "approved" / "rejected" (the admin's decision)
+    if (n.detail === "approved") return "approved your verification request";
+    if (n.detail === "rejected") return "rejected your verification request";
+    return "reviewed your verification request";
   }
   return NOTIF_TEXT[n.type] || "sent you a notification";
 }
