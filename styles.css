@@ -1421,6 +1421,47 @@ body.reels-open .topbar { display: none; }
 /* অডিও কলে নাম+টাইমার অবতারের ঠিক নিচে (ভিডিওতে উপরে ওভারলে থাকে) */
 .call-active.audio-call .call-active-info { position: static; margin-top: 16px; text-shadow: none; pointer-events: auto; }
 
+/* ==================== গ্রুপ কল (v8.25) ==================== */
+.gcall-overlay { background: linear-gradient(160deg, #1c2b4a, #0b1220); }
+.gcall-active { justify-content: flex-start; padding-top: 18px; }
+.gcall-top { text-align: center; margin-bottom: 14px; }
+.gcall-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  width: 100%; max-width: 560px; flex: 1; align-content: center;
+  padding: 0 16px 96px; box-sizing: border-box;
+}
+.gcall-tile {
+  position: relative; aspect-ratio: 4 / 3; background: #0a0f1a;
+  border-radius: 14px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.gcall-tile-video { display: block; }
+.gcall-tile video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; background: #000;
+}
+.gcall-tile.local video { transform: scaleX(-1); }
+.gcall-tile-avatar {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--blue); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 700;
+}
+.gcall-tile-name {
+  position: absolute; left: 10px; bottom: 8px; z-index: 2;
+  font-size: 13px; font-weight: 600; color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  max-width: calc(100% - 20px); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.gcall-tile-muted {
+  position: absolute; right: 8px; top: 8px; z-index: 2;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+
 /* ==================== v4.2: অডিট ফিক্স ==================== */
 /* লিংক করা লেখা + See more */
 .text-link { color: var(--blue); text-decoration: none; overflow-wrap: anywhere; }

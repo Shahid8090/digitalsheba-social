@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=105">
+<link rel="stylesheet" href="styles.css?v=106">
 </head>
 <body>
 
@@ -2319,6 +2319,46 @@ try {
 
 </div>
 
+<!-- ===================== গ্রুপ কল UI (মেশ, সর্বোচ্চ ৪ জন — v8.25) ===================== -->
+<div id="gcallOverlay" class="call-overlay gcall-overlay hidden">
+
+  <!-- আসা গ্রুপ কল -->
+  <div id="gcallIncoming" class="call-screen hidden">
+    <div class="call-avatar-wrap call-pulse">
+      <span id="gcallIncAvatar" class="avatar-fallback group-avatar">G</span>
+    </div>
+    <div class="call-name" id="gcallIncGroup">…</div>
+    <div class="call-status" id="gcallIncFrom">…</div>
+    <div class="call-status" id="gcallIncStatus">Incoming group call…</div>
+    <div class="call-btn-row">
+      <div class="call-btn-col">
+        <button type="button" class="call-round-btn call-decline" id="gcallDeclineBtn" title="Decline" aria-label="Decline"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.73 9.18 6.18 7.5 12 7.5s9.27 1.68 11.71 4.17c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg></button>
+        <span data-i18n="decline">Decline</span>
+      </div>
+      <div class="call-btn-col">
+        <button type="button" class="call-round-btn call-accept" id="gcallAcceptBtn" title="Join" aria-label="Join"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24 11.4 11.4 0 0 0 3.57.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg></button>
+        <span data-i18n="join_call">Join</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- চলমান গ্রুপ কল -->
+  <div id="gcallActive" class="call-screen gcall-active hidden">
+    <div class="gcall-top">
+      <div class="call-name" id="gcallActiveName">…</div>
+      <div class="call-status" id="gcallStatus">Waiting for others…</div>
+    </div>
+    <div class="gcall-grid" id="gcallGrid"></div>
+    <div class="call-controls">
+      <button type="button" class="call-ctl-btn" id="gcallMuteBtn" title="Mute" aria-label="Mute microphone"></button>
+      <button type="button" class="call-ctl-btn" id="gcallCamBtn" title="Camera on/off" aria-label="Toggle camera"></button>
+      <button type="button" class="call-ctl-btn" id="gcallSwitchBtn" title="Switch camera" aria-label="Switch camera"></button>
+      <button type="button" class="call-ctl-btn call-ctl-end" id="gcallEndBtn" title="Leave call" aria-label="Leave call"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.996.996 0 0 1 0-1.41C2.73 9.18 6.18 7.5 12 7.5s9.27 1.68 11.71 4.17c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg></button>
+    </div>
+  </div>
+
+</div>
+
 <!-- ===================== স্টোরি ভিউয়ার ===================== -->
 <div id="storyViewer" class="story-viewer hidden">
   <div class="story-segments" id="storySegments"></div>
@@ -2398,6 +2438,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=105"></script>
+<script src="app.js?v=106"></script>
 </body>
 </html>

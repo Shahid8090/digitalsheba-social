@@ -1116,6 +1116,16 @@
       chat_color_hint: "Everyone in this chat sees the same colour.",
       color_saved: "Chat colour updated", color_removed: "Chat colour reset to default",
       group_no_messages: "No messages yet", group_chat: "Group chat",
+      group_call: "Group call", group_call_incoming: "Incoming group call",
+      group_call_from: "{name} started a group call", join_call: "Join",
+      waiting_for_others: "Waiting for others…",
+      group_call_full: "Group call is full (max 4 people)",
+      group_call_no_members: "No one else is in this group",
+      group_call_no_answer: "No one joined the call",
+      group_call_failed: "Couldn't start the group call",
+      group_call_busy: "You're already in a call",
+      in_call_count: "{n} in the call", you_name: "You",
+      leave_call: "Leave",
       group_privacy: "Privacy", group_public: "Public", group_private: "Private",
       group_public_opt: "Public — anyone can see and join",
       group_private_opt: "Private — only members can see posts; joining needs admin approval",
@@ -1541,6 +1551,16 @@
       chat_color_hint: "এই চ্যাটের সবাই একই রং দেখে।",
       color_saved: "চ্যাটের রং বদলানো হয়েছে", color_removed: "চ্যাটের রং ডিফল্টে ফিরেছে",
       group_no_messages: "এখনো কোনো বার্তা নেই", group_chat: "গ্রুপ চ্যাট",
+      group_call: "গ্রুপ কল", group_call_incoming: "গ্রুপ কল আসছে",
+      group_call_from: "{name} গ্রুপ কল শুরু করেছে", join_call: "যোগ দিন",
+      waiting_for_others: "অন্যদের জন্য অপেক্ষা করছি…",
+      group_call_full: "গ্রুপ কল পূর্ণ (সর্বোচ্চ ৪ জন)",
+      group_call_no_members: "এই গ্রুপে আর কেউ নেই",
+      group_call_no_answer: "কেউ কলে যোগ দেয়নি",
+      group_call_failed: "গ্রুপ কল শুরু করা যায়নি",
+      group_call_busy: "আপনি ইতিমধ্যে একটি কলে আছেন",
+      in_call_count: "কলে {n} জন", you_name: "আপনি",
+      leave_call: "ছেড়ে যান",
       group_privacy: "গোপনীয়তা", group_public: "সর্বজনীন", group_private: "ব্যক্তিগত",
       group_public_opt: "সর্বজনীন — যে কেউ দেখতে ও যোগ দিতে পারে",
       group_private_opt: "ব্যক্তিগত — শুধু সদস্যরা পোস্ট দেখতে পারে; যোগ দিতে অ্যাডমিনের অনুমোদন লাগে",
@@ -13236,7 +13256,7 @@
     pres.classList.remove("hidden");
     pres.classList.remove("online");
     pres.classList.remove("typing");
-    $("chatCallBtns").classList.add("hidden"); // গ্রুপে কল নেই — কল শুধু ১-১
+    $("chatCallBtns").classList.remove("hidden"); // গ্রুপ কল আছে (v8.25) — বোতাম ১-১ ও গ্রুপ দুই জায়গাতেই চলে
     applyChatColor(g.accent_color || null);
   }
   async function openGroupChatById(gid) {
@@ -14593,6 +14613,13 @@
             handleCallEvent(evName, (msg && msg.payload) || {});
           });
         });
+    // গ্রুপ কলের আমন্ত্রণ/উত্তরও একই ইনবক্সে আসে (v8.25)
+    ["gcall-invite", "gcall-busy", "gcall-decline"]
+      .forEach(function (evName) {
+        ch.on("broadcast", { event: evName }, function (msg) {
+          handleGroupCallInboxEvent(evName, (msg && msg.payload) || {});
+        });
+      });
       ch.subscribe();
       callInbox = ch;
     } catch (e) { /* কল না চললেও বাকি অ্যাপ চলবে */ }
@@ -14780,17 +14807,22 @@
       try { sendToPeer("end", { callId: call.id }); } catch (e) { /* noop */ }
       cleanupCall();
     }
+    if (gcall) {
+      try { sendToGroup("leave", { callId: gcall.id, from: { id: state.me ? state.me.id : null } }); } catch (e) { /* noop */ }
+      cleanupGroupCall();
+    }
     unsubscribeCallInbox();
   }
   window.addEventListener("beforeunload", function () {
     if (call) { try { sendToPeer("end", { callId: call.id }); } catch (e) { /* noop */ } }
+    if (gcall) { try { sendToGroup("leave", { callId: gcall.id, from: { id: state.me ? state.me.id : null } }); } catch (e) { /* noop */ } }
   });
 
   // ---- যাওয়া কল ----
   async function startCall(kind) {
     var peer = state.chatPeer;
     if (!peer || !state.me) return;
-    if (call) { toast("You're already in a call", "error"); return; }
+    if (call || gcall) { toast("You're already in a call", "error"); return; }
     if (isBlockedEither(peer.id)) { toast("You can't call this person", "error"); return; }
     var stream;
     try {
@@ -14836,7 +14868,7 @@
     var from = payload && payload.from;
     if (!from || !from.id || !payload.callId) return;
     if (isBlockedEither(from.id)) return;
-    if (call) { sendBusyReply(from.id, payload.callId); return; }
+    if (call || gcall) { sendBusyReply(from.id, payload.callId); return; }
     var c = freshCallState();
     c.id = payload.callId;
     c.kind = payload.kind === "video" ? "video" : "audio";
@@ -15090,9 +15122,13 @@
     }
   }
 
-  // ---- কল কন্ট্রোল ----
-  $("callAudioBtn").addEventListener("click", function () { startCall("audio"); });
-  $("callVideoBtn").addEventListener("click", function () { startCall("video"); });
+  // ---- কল কন্ট্রোল (১-১ ও গ্রুপ — গ্রুপ খোলা থাকলে গ্রুপ কল শুরু হয়, v8.25) ----
+  function startCallOrGroup(kind) {
+    if (state.chatGroup) startGroupCall(kind);
+    else startCall(kind);
+  }
+  $("callAudioBtn").addEventListener("click", function () { startCallOrGroup("audio"); });
+  $("callVideoBtn").addEventListener("click", function () { startCallOrGroup("video"); });
   $("callAcceptBtn").addEventListener("click", function () { acceptCall(); });
   $("callDeclineBtn").addEventListener("click", function () { declineCall(); });
   $("callOutEndBtn").addEventListener("click", function () { endCallFromControl(); });
@@ -15140,6 +15176,592 @@
       c.localStream.addTrack(newTrack);
       newTrack.enabled = !c.camOff;
       $("localVideo").srcObject = c.localStream;
+      c.facingMode = next;
+    } catch (e) {
+      toast("Couldn't switch camera", "error");
+    }
+  });
+
+  // ---------------- গ্রুপ কল (মেশ WebRTC, সর্বোচ্চ ৪ জন — batch-3 item 18, v8.25) ----------------
+  // সিগন্যালিং ১-১ কলের মতোই Realtime broadcast: আমন্ত্রণ যায় প্রত্যেক
+  // সদস্যের ব্যক্তিগত "calls-<id>" ইনবক্সে (gcall-invite); কলের ভেতরের সব
+  // সিগন্যালিং যায় "gcall-<conversationId>" গ্রুপ চ্যানেলে। মেশ: প্রতি
+  // জোড়ায় একটি RTCPeerConnection; ছোট user id-র দিক offer করে (glare নেই)।
+  // ICE: শুধু Google STUN — কোনো TURN নেই (১-১ কলের মতোই সীমা)। কোনো
+  // ডেটাবেস পরিবর্তন নেই — কলের অবস্থা পুরোপুরি ক্ষণস্থায়ী (ephemeral)।
+  var gcall = null;        // সক্রিয় গ্রুপ কলের সব অবস্থা একটাই অবজেক্টে
+  var GCALL_MAX_PEERS = 4; // নিজেসহ সর্বোচ্চ ৪ জন
+  var GCALL_ALONE_MS = 15000; // আমন্ত্রিত যোগ দেওয়ার পর ১৫ সেকেন্ডে কেউ না এলে নিজে থেকে বেরিয়ে যায়
+
+  function freshGroupCallState() {
+    return {
+      id: null, kind: "audio", role: "caller", state: "active",
+      conversationId: null, groupName: "", peer: null,
+      localStream: null, peers: {}, peerOrder: [],
+      channel: null, channelReady: false, sendQueue: [],
+      ringTimer: null, aloneTimer: null, timerInt: null,
+      connectedAt: null, everConnected: false,
+      muted: false, camOff: false, facingMode: "user",
+    };
+  }
+  function gcallPeerCount() {
+    return gcall ? Object.keys(gcall.peers).length + 1 : 0;
+  }
+  // সদস্যের ইনবক্সে একটা ইভেন্ট পাঠাই (অস্থায়ী চ্যানেল — sendBusyReply-এর ধাঁচে)
+  function sendGroupCallToUser(userId, event, payload) {
+    if (!userId) return;
+    try {
+      var ch = sb.channel("calls-" + userId);
+      ch.subscribe(function (status) {
+        if (status === "SUBSCRIBED") {
+          try { ch.send({ type: "broadcast", event: event, payload: payload }); } catch (e) { /* noop */ }
+          setTimeout(function () { try { sb.removeChannel(ch); } catch (e) { /* noop */ } }, 1500);
+        }
+      });
+    } catch (e) { /* noop */ }
+  }
+
+  // ---- UI ----
+  function showGroupCallScreen(which) {
+    $("gcallOverlay").classList.toggle("hidden", !which);
+    $("gcallIncoming").classList.toggle("hidden", which !== "incoming");
+    $("gcallActive").classList.toggle("hidden", which !== "active");
+  }
+  function paintGroupCallStatus() {
+    if (!gcall) return;
+    var s = $("gcallStatus");
+    var n = gcallPeerCount();
+    if (gcall.connectedAt) s.textContent = fmtCallDuration((Date.now() - gcall.connectedAt) / 1000) + " · " + t("in_call_count").replace("{n}", bn(n));
+    else s.textContent = t("waiting_for_others");
+  }
+  function paintGroupCallControls() {
+    if (!gcall) return;
+    $("gcallMuteBtn").innerHTML = icon(gcall.muted ? "micOff" : "mic", 24);
+    $("gcallMuteBtn").classList.toggle("off", !!gcall.muted);
+    $("gcallCamBtn").innerHTML = icon(gcall.camOff ? "videoOff" : "videoCam", 24);
+    $("gcallCamBtn").classList.toggle("off", !!gcall.camOff);
+    $("gcallSwitchBtn").innerHTML = icon("switchCam", 24);
+    var isVideo = gcall.kind === "video";
+    $("gcallCamBtn").classList.toggle("hidden", !isVideo);
+    $("gcallSwitchBtn").classList.toggle("hidden", !isVideo);
+  }
+  function gcallTileHtml(id, nameHtml, isLocal) {
+    return '<div class="gcall-tile' + (isLocal ? " local" : "") + '" data-gcall-tile="' + esc(id) + '">' +
+      '<video class="gcall-tile-video hidden" autoplay playsinline' + (isLocal ? " muted" : "") + '></video>' +
+      '<div class="gcall-tile-avatar">' + esc((nameHtml || "?").replace(/<[^>]*>/g, "").trim().charAt(0).toUpperCase() || "?") + "</div>" +
+      '<div class="gcall-tile-name">' + nameHtml + "</div>" +
+      '<div class="gcall-tile-muted hidden">' + icon("micOff", 15) + "</div>" +
+      "</div>";
+  }
+  // টাইল গ্রিড নতুন করে আঁকি; ভিডিও এলিমেন্ট নতুন হওয়ায় srcObject আবার বসাই
+  function paintGroupCallTiles() {
+    var grid = $("gcallGrid");
+    if (!grid || !gcall) return;
+    var c = gcall;
+    var isVideo = c.kind === "video";
+    var html = gcallTileHtml("me", esc(t("you_name")), true);
+    c.peerOrder.forEach(function (id) {
+      var p = c.peers[id];
+      if (p) html += gcallTileHtml(id, nameHtml(p.profile || { name: "User" }), false);
+    });
+    grid.innerHTML = html;
+    var lv = grid.querySelector('[data-gcall-tile="me"] video');
+    if (lv && c.localStream) {
+      try { lv.srcObject = c.localStream; } catch (e) { /* noop */ }
+      lv.classList.toggle("hidden", !isVideo || c.camOff);
+      grid.querySelector('[data-gcall-tile="me"] .gcall-tile-avatar').classList.toggle("hidden", isVideo && !c.camOff);
+      grid.querySelector('[data-gcall-tile="me"] .gcall-tile-muted').classList.toggle("hidden", !c.muted);
+    }
+    c.peerOrder.forEach(function (id) {
+      var p = c.peers[id];
+      if (!p) return;
+      var tile = grid.querySelector('[data-gcall-tile="' + id + '"]');
+      if (!tile) return;
+      var v = tile.querySelector("video");
+      var showVideo = isVideo && !p.camOff && !!p.stream;
+      if (v && p.stream) { try { v.srcObject = p.stream; } catch (e) { /* noop */ } }
+      if (v) v.classList.toggle("hidden", !showVideo);
+      tile.querySelector(".gcall-tile-avatar").classList.toggle("hidden", showVideo);
+      tile.querySelector(".gcall-tile-muted").classList.toggle("hidden", !p.muted);
+    });
+    var nameEl = $("gcallActiveName");
+    if (nameEl) nameEl.textContent = c.groupName || t("group_chat");
+    paintGroupCallStatus();
+  }
+
+  // ---- গ্রুপ চ্যানেল ----
+  function joinGroupCallChannel() {
+    var c = gcall;
+    if (!c) return;
+    try {
+      var ch = sb.channel("gcall-" + c.conversationId, { config: { broadcast: { self: false } } });
+      ["join", "here", "offer", "answer", "ice", "state", "leave", "full"].forEach(function (evName) {
+        ch.on("broadcast", { event: "gcall-" + evName }, function (msg) {
+          handleGroupCallChannelEvent(evName, (msg && msg.payload) || {});
+        });
+      });
+      c.channel = ch;
+      ch.subscribe(function (status) {
+        if (status === "SUBSCRIBED" && gcall === c) {
+          c.channelReady = true;
+          var q = c.sendQueue || [];
+          c.sendQueue = [];
+          q.forEach(function (m) { try { ch.send(m); } catch (e) { /* noop */ } });
+        }
+      });
+    } catch (e) { /* চ্যানেল না হলে কল তাতে আটকায় না — আমন্ত্রণ আগেই গেছে */ }
+  }
+  function sendToGroup(event, payload) {
+    if (!gcall) return;
+    var c = gcall;
+    var msg = { type: "broadcast", event: "gcall-" + event, payload: payload };
+    if (c.channelReady && c.channel) { try { c.channel.send(msg); } catch (e) { /* noop */ } }
+    else c.sendQueue.push(msg);
+  }
+
+  // ---- শুরু করা কল ----
+  async function startGroupCall(kind) {
+    var g = state.chatGroup;
+    if (!g || !state.me) return;
+    if (call || gcall) { toast(t("group_call_busy"), "error"); return; }
+    var members = g.members;
+    if (!members) {
+      try {
+        var mr = await sb.from("conversation_members").select("user_id").eq("conversation_id", g.id);
+        members = mr.data || [];
+      } catch (e) { members = []; }
+    }
+    var others = members.filter(function (m) { return m.user_id !== state.me.id; });
+    if (!others.length) { toast(t("group_call_no_members"), "error"); return; }
+    var stream;
+    try {
+      stream = await getCallMedia(kind);
+    } catch (e) {
+      toast(kind === "video"
+        ? "Couldn't access camera/microphone — check permissions"
+        : "Couldn't access microphone — check permissions", "error");
+      return;
+    }
+    if (call || gcall) { // ইতিমধ্যে আরেকটা কল শুরু হয়ে গেলে এই মিডিয়া ছেড়ে দিই
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      return;
+    }
+    var c = freshGroupCallState();
+    c.id = uuid();
+    c.kind = kind;
+    c.role = "caller";
+    c.state = "active";
+    c.conversationId = g.id;
+    c.groupName = g.name || t("group_chat");
+    c.localStream = stream;
+    gcall = c;
+    showGroupCallScreen("active");
+    paintGroupCallTiles();
+    paintGroupCallControls();
+    joinGroupCallChannel();
+    others.forEach(function (m) {
+      sendGroupCallToUser(m.user_id, "gcall-invite", {
+        callId: c.id, kind: kind, groupId: g.id, groupName: c.groupName, from: myMiniProfile(),
+      });
+    });
+  }
+
+  // ---- আসা কল ----
+  function onGroupCallInvite(payload) {
+    var from = payload && payload.from;
+    if (!from || !from.id || !payload.callId || !payload.groupId) return;
+    if (call || gcall) {
+      sendGroupCallToUser(from.id, "gcall-busy", { callId: payload.callId });
+      return;
+    }
+    var c = freshGroupCallState();
+    c.id = payload.callId;
+    c.kind = payload.kind === "video" ? "video" : "audio";
+    c.role = "callee";
+    c.state = "incoming";
+    c.conversationId = payload.groupId;
+    c.groupName = payload.groupName || t("group_chat");
+    c.peer = from;
+    gcall = c;
+    $("gcallIncAvatar").textContent = (c.groupName || "G").trim().charAt(0).toUpperCase();
+    $("gcallIncGroup").textContent = c.groupName;
+    $("gcallIncFrom").textContent = t("group_call_from").replace("{name}", from.name || "");
+    $("gcallIncStatus").textContent = t("group_call_incoming") + " · " + (c.kind === "video" ? "Video" : "Audio");
+    showGroupCallScreen("incoming");
+    startRingtone();
+    c.ringTimer = setTimeout(function () {
+      // ৩০ সেকেন্ডে উত্তর না দিলে নিজে থেকে বন্ধ — লগ কলারই লিখবে
+      if (gcall && gcall === c && c.state === "incoming") cleanupGroupCall();
+    }, 30000);
+  }
+  async function acceptGroupCall() {
+    if (!gcall || gcall.state !== "incoming") return;
+    var c = gcall;
+    stopRingtone();
+    if (c.ringTimer) { clearTimeout(c.ringTimer); c.ringTimer = null; }
+    c.state = "connecting"; // ডাবল-ট্যাপে দ্বিতীয়বার accept ঢোকা রোধ
+    var stream;
+    try {
+      stream = await getCallMedia(c.kind);
+    } catch (e) {
+      toast("Couldn't access camera/microphone — check permissions", "error");
+      if (gcall === c) cleanupGroupCall();
+      return;
+    }
+    if (gcall !== c) { // অপেক্ষা করতে করতে কল শেষ হয়ে গেছে
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+      return;
+    }
+    c.localStream = stream;
+    c.state = "active";
+    showGroupCallScreen("active");
+    paintGroupCallTiles();
+    paintGroupCallControls();
+    joinGroupCallChannel();
+    sendToGroup("join", { callId: c.id, from: myMiniProfile() });
+    // কলার চ্যানেলে না থাকলে (ইতিমধ্যে বেরিয়ে গেছে) ১৫ সেকেন্ড পর নিজে থেকে বেরিয়ে যাই
+    c.aloneTimer = setTimeout(function () {
+      if (gcall === c && Object.keys(c.peers).length === 0) {
+        toast(t("group_call_no_answer"), "error");
+        leaveGroupCall();
+      }
+    }, GCALL_ALONE_MS);
+  }
+  function declineGroupCall() {
+    if (!gcall || gcall.state !== "incoming") return;
+    var c = gcall;
+    sendGroupCallToUser(c.peer.id, "gcall-decline", { callId: c.id });
+    cleanupGroupCall();
+  }
+
+  // ---- বেরিয়ে যাওয়া / পরিষ্কার ----
+  function leaveGroupCall() {
+    if (!gcall) return;
+    var c = gcall;
+    try { sendToGroup("leave", { callId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
+    // লগ শুধু কলারই লেখে (ডুপ্লিকেট এড়াতে) — গ্রুপ চ্যাটে সিস্টেম সারি হিসেবে দেখায়
+    if (c.role === "caller") {
+      if (c.everConnected && c.connectedAt) logGroupCallMessage(c.conversationId, c.kind, "ended " + fmtCallDuration((Date.now() - c.connectedAt) / 1000));
+      else if (!c.everConnected) logGroupCallMessage(c.conversationId, c.kind, "missed");
+    }
+    cleanupGroupCall();
+  }
+  function cleanupGroupCall() {
+    stopRingtone();
+    if (!gcall) { showGroupCallScreen(null); return; }
+    var c = gcall;
+    gcall = null;
+    if (c.ringTimer) clearTimeout(c.ringTimer);
+    if (c.aloneTimer) clearTimeout(c.aloneTimer);
+    if (c.timerInt) clearInterval(c.timerInt);
+    Object.keys(c.peers).forEach(function (id) { gcallClosePeer(c, id); });
+    if (c.channel) { try { sb.removeChannel(c.channel); } catch (e) { /* noop */ } }
+    if (c.localStream) {
+      c.localStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+    }
+    var grid = $("gcallGrid");
+    if (grid) grid.innerHTML = ""; // বেরিয়ে গেলে পুরোনো টাইল না থাকে
+    showGroupCallScreen(null);
+  }
+  async function logGroupCallMessage(conversationId, kind, outcome) {
+    try {
+      var ins = await sb.from("messages").insert({
+        sender_id: state.me.id, conversation_id: conversationId, content: "",
+        call_info: kind + ":" + outcome,
+      });
+      if (ins.error) throw ins.error;
+      if (state.chatGroup && state.chatGroup.id === conversationId) {
+        lastChatIds = "";
+        loadChatMessages(true);
+      }
+      loadConversations();
+    } catch (e) { /* রেকর্ড না লেখা গেলে কল তাতে আটকায় না */ }
+  }
+
+  // ---- পিয়ার ব্যবস্থাপনা (মেশ) ----
+  function gcallAddPeer(profile) {
+    var c = gcall;
+    if (!c || !profile || !profile.id || profile.id === state.me.id) return null;
+    if (!c.peers[profile.id]) {
+      c.peers[profile.id] = {
+        profile: profile, pc: null, stream: null,
+        muted: false, camOff: false, connected: false, iceQueue: [],
+      };
+      c.peerOrder.push(profile.id);
+    } else {
+      c.peers[profile.id].profile = profile;
+    }
+    paintGroupCallTiles();
+    return c.peers[profile.id];
+  }
+  function gcallRemovePeer(peerId) {
+    var c = gcall;
+    if (!c || !c.peers[peerId]) return;
+    gcallClosePeer(c, peerId);
+    delete c.peers[peerId];
+    c.peerOrder = c.peerOrder.filter(function (id) { return id !== peerId; });
+    paintGroupCallTiles();
+  }
+  function gcallClosePeer(c, peerId) {
+    var p = c.peers[peerId];
+    if (!p) return;
+    if (p.pc) {
+      try {
+        p.pc.onicecandidate = null; p.pc.ontrack = null;
+        p.pc.oniceconnectionstatechange = null; p.pc.close();
+      } catch (e) { /* noop */ }
+      p.pc = null;
+    }
+    p.stream = null;
+  }
+  function onGroupCallPeerConnected() {
+    if (!gcall) return;
+    gcall.everConnected = true;
+    if (!gcall.connectedAt) {
+      gcall.connectedAt = Date.now();
+      if (gcall.timerInt) clearInterval(gcall.timerInt);
+      gcall.timerInt = setInterval(paintGroupCallStatus, 500);
+    }
+    paintGroupCallStatus();
+  }
+  // মেশে ভিডিও বিটরেট কম রাখি (১-১-এ ২.৫ Mbps; ৩ জন পিয়ারে মোট বোঝা কমাতে ১ Mbps)
+  function gcallCapVideoBitrate(pc) {
+    if (!gcall || !pc || gcall.kind !== "video") return;
+    try {
+      pc.getSenders().forEach(function (sender) {
+        if (!sender.track || sender.track.kind !== "video" || !sender.setParameters) return;
+        var params = sender.getParameters() || {};
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = 1000000;
+        var pr = sender.setParameters(params);
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      });
+    } catch (e) { /* noop */ }
+  }
+  function gcallCreatePeerConnection(peerId) {
+    var c = gcall;
+    if (!c) return null;
+    var peer = c.peers[peerId];
+    if (!peer) return null;
+    var pc;
+    try {
+      pc = new RTCPeerConnection({ iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+      ] });
+    } catch (e) { return null; }
+    peer.pc = pc;
+    if (c.localStream) {
+      c.localStream.getTracks().forEach(function (t) { pc.addTrack(t, c.localStream); });
+    }
+    pc.onicecandidate = function (e) {
+      if (e.candidate && gcall === c) {
+        sendToGroup("ice", { callId: c.id, from: { id: state.me.id }, to: peerId, candidate: e.candidate.toJSON() });
+      }
+    };
+    pc.ontrack = function (e) {
+      if (gcall !== c) return;
+      var p = c.peers[peerId];
+      if (!p) return;
+      if (e.streams && e.streams[0]) p.stream = e.streams[0];
+      else if (typeof MediaStream !== "undefined") {
+        if (!p.stream) p.stream = new MediaStream();
+        p.stream.addTrack(e.track);
+      }
+      paintGroupCallTiles();
+    };
+    pc.oniceconnectionstatechange = function () {
+      if (gcall !== c) return;
+      var p = c.peers[peerId];
+      if (!p) return;
+      var s = pc.iceConnectionState;
+      if (s === "connected" || s === "completed") {
+        p.connected = true;
+        onGroupCallPeerConnected();
+        gcallCapVideoBitrate(pc);
+      } else if (s === "disconnected" || s === "failed" || s === "closed") {
+        p.connected = false;
+        paintGroupCallStatus();
+      }
+    };
+    return pc;
+  }
+  function gcallFlushIce(peer) {
+    if (!gcall || !peer.pc) return;
+    var q = peer.iceQueue || [];
+    peer.iceQueue = [];
+    q.forEach(function (cand) {
+      try {
+        var pr = peer.pc.addIceCandidate(new RTCIceCandidate(cand));
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      } catch (e) { /* noop */ }
+    });
+  }
+  async function gcallMakeOffer(peerId) {
+    var c = gcall;
+    if (!c) return;
+    var peer = c.peers[peerId];
+    if (!peer || peer.pc) return; // ইতিমধ্যে offer চলছে/হয়েছে — দ্বিতীয় offer নয়
+    var pc = gcallCreatePeerConnection(peerId);
+    if (!pc) return;
+    try {
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      if (gcall !== c || !c.peers[peerId]) return;
+      sendToGroup("offer", { callId: c.id, from: { id: state.me.id }, to: peerId, sdp: { type: offer.type, sdp: offer.sdp } });
+    } catch (e) { /* সংযোগ ব্যর্থ হলে ICE টাইমআউট পথ পরিষ্কার করবে */ }
+  }
+  async function gcallHandleOffer(payload) {
+    var c = gcall;
+    if (!c || !payload.from || !payload.sdp) return;
+    var peer = gcallAddPeer(payload.from); // join/here আগেই আসার কথা; না এলে এখানেই টাইল যোগ হয়
+    if (!peer) return;
+    if (!peer.pc) gcallCreatePeerConnection(payload.from.id);
+    if (!peer.pc) return;
+    try {
+      await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      gcallFlushIce(peer);
+      var answer = await peer.pc.createAnswer();
+      await peer.pc.setLocalDescription(answer);
+      if (gcall !== c || !c.peers[payload.from.id]) return;
+      sendToGroup("answer", { callId: c.id, from: { id: state.me.id }, to: payload.from.id, sdp: { type: answer.type, sdp: answer.sdp } });
+    } catch (e) { /* noop */ }
+  }
+  async function gcallHandleAnswer(payload) {
+    var c = gcall;
+    if (!c || !payload.from || !payload.sdp) return;
+    var peer = c.peers[payload.from.id];
+    if (!peer || !peer.pc) return;
+    try {
+      await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      gcallFlushIce(peer);
+    } catch (e) { /* noop */ }
+  }
+  function gcallHandleIce(payload) {
+    var c = gcall;
+    if (!c || !payload.from || !payload.candidate) return;
+    var peer = c.peers[payload.from.id];
+    if (!peer) return;
+    if (peer.pc && peer.pc.remoteDescription) {
+      try {
+        var pr = peer.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      } catch (e) { /* noop */ }
+    } else {
+      peer.iceQueue.push(payload.candidate);
+    }
+  }
+
+  // ---- ইনবক্স ইভেন্ট (আমন্ত্রণ/ব্যস্ত/প্রত্যাখ্যান) ----
+  function handleGroupCallInboxEvent(event, payload) {
+    if (!state.me) return;
+    if (event === "gcall-invite") { onGroupCallInvite(payload); return; }
+    // gcall-busy / gcall-decline: কলার উত্তর ট্র্যাক করে না — কে যোগ দিল
+    // সেটাই সত্য; আমন্ত্রিত না এলে কলার শুধু অপেক্ষার পর্দাই দেখে।
+  }
+  // ---- গ্রুপ চ্যানেলের ইভেন্ট বণ্টন ----
+  function handleGroupCallChannelEvent(event, payload) {
+    var c = gcall;
+    if (!c || !payload || payload.callId !== c.id) return;
+    if (event === "join") {
+      var from = payload.from;
+      if (!from || !from.id || from.id === state.me.id) return;
+      if (gcallPeerCount() >= GCALL_MAX_PEERS && !c.peers[from.id]) {
+        sendToGroup("full", { callId: c.id, to: from.id });
+        return;
+      }
+      gcallAddPeer(from);
+      sendToGroup("here", { callId: c.id, from: myMiniProfile() });
+      if (state.me.id < from.id) gcallMakeOffer(from.id);
+      if (c.aloneTimer) { clearTimeout(c.aloneTimer); c.aloneTimer = null; }
+    } else if (event === "here") {
+      var hereFrom = payload.from;
+      if (!hereFrom || !hereFrom.id || hereFrom.id === state.me.id) return;
+      if (!c.peers[hereFrom.id]) {
+        if (gcallPeerCount() >= GCALL_MAX_PEERS) return; // পূর্ণ — টাইল যোগ নয়, offer নয়
+        gcallAddPeer(hereFrom);
+      }
+      if (state.me.id < hereFrom.id) gcallMakeOffer(hereFrom.id);
+      if (c.aloneTimer) { clearTimeout(c.aloneTimer); c.aloneTimer = null; }
+    } else if (event === "leave") {
+      if (payload.from && payload.from.id && payload.from.id !== state.me.id) gcallRemovePeer(payload.from.id);
+    } else if (event === "full") {
+      if (payload.to === state.me.id) {
+        toast(t("group_call_full"), "error");
+        leaveGroupCall();
+      }
+    } else if (event === "state") {
+      var sp = payload.from;
+      if (sp && sp.id && c.peers[sp.id]) {
+        c.peers[sp.id].muted = !!payload.muted;
+        c.peers[sp.id].camOff = !!payload.camOff;
+        paintGroupCallTiles();
+      }
+    } else if (event === "offer") {
+      if (payload.to === state.me.id) gcallHandleOffer(payload);
+    } else if (event === "answer") {
+      if (payload.to === state.me.id) gcallHandleAnswer(payload);
+    } else if (event === "ice") {
+      if (payload.to === state.me.id) gcallHandleIce(payload);
+    }
+  }
+
+  // ---- গ্রুপ কল কন্ট্রোল ----
+  function gcallSendState() {
+    if (!gcall) return;
+    sendToGroup("state", { callId: gcall.id, from: { id: state.me.id }, muted: gcall.muted, camOff: gcall.camOff });
+  }
+  $("gcallAcceptBtn").addEventListener("click", function () { acceptGroupCall(); });
+  $("gcallDeclineBtn").addEventListener("click", function () { declineGroupCall(); });
+  $("gcallEndBtn").addEventListener("click", function () { leaveGroupCall(); });
+  $("gcallMuteBtn").addEventListener("click", function () {
+    if (!gcall || !gcall.localStream) return;
+    gcall.muted = !gcall.muted;
+    gcall.localStream.getAudioTracks().forEach(function (t) { t.enabled = !gcall.muted; });
+    gcallSendState();
+    paintGroupCallControls();
+    paintGroupCallTiles();
+  });
+  $("gcallCamBtn").addEventListener("click", function () {
+    if (!gcall || !gcall.localStream) return;
+    gcall.camOff = !gcall.camOff;
+    gcall.localStream.getVideoTracks().forEach(function (t) { t.enabled = !gcall.camOff; });
+    gcallSendState();
+    paintGroupCallControls();
+    paintGroupCallTiles();
+  });
+  $("gcallSwitchBtn").addEventListener("click", async function () {
+    if (!gcall || gcall.kind !== "video" || !gcall.localStream) return;
+    var c = gcall;
+    var next = c.facingMode === "user" ? "environment" : "user";
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30 },
+          facingMode: next,
+        },
+      });
+      if (gcall !== c) {
+        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+        return;
+      }
+      var newTrack = stream.getVideoTracks()[0];
+      if (!newTrack) {
+        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+        return;
+      }
+      Object.keys(c.peers).forEach(function (id) {
+        var pc = c.peers[id].pc;
+        if (!pc) return;
+        pc.getSenders().forEach(function (s) { if (s.track && s.track.kind === "video" && s.replaceTrack) s.replaceTrack(newTrack); });
+      });
+      var old = c.localStream.getVideoTracks()[0];
+      if (old) { c.localStream.removeTrack(old); try { old.stop(); } catch (e) { /* noop */ } }
+      c.localStream.addTrack(newTrack);
+      newTrack.enabled = !c.camOff;
+      paintGroupCallTiles();
       c.facingMode = next;
     } catch (e) {
       toast("Couldn't switch camera", "error");
