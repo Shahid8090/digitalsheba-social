@@ -1119,6 +1119,13 @@
       delete_event_confirm: "Delete this event? This can't be undone.",
       event_created_by: "Created by {name}",
       back_to_events: "Back to Events",
+      calendar: "Calendar",
+      cal_prev_month: "Previous month",
+      cal_next_month: "Next month",
+      cal_nothing: "Nothing on this day",
+      cal_my_rsvp: "Your RSVP: {status}",
+      wd_sun: "Sun", wd_mon: "Mon", wd_tue: "Tue", wd_wed: "Wed",
+      wd_thu: "Thu", wd_fri: "Fri", wd_sat: "Sat",
       chat_filter_all: "All", chat_filter_unread: "Unread",
       new_group: "New group", create_group: "Create group",
       group_name_ph: "Group name", group_name_required: "Enter a group name",
@@ -1619,6 +1626,13 @@
       delete_event_confirm: "এই ইভেন্টটি মুছবেন? এটি আর ফেরানো যাবে না।",
       event_created_by: "{name} তৈরি করেছেন",
       back_to_events: "ইভেন্টে ফিরে যান",
+      calendar: "ক্যালেন্ডার",
+      cal_prev_month: "আগের মাস",
+      cal_next_month: "পরের মাস",
+      cal_nothing: "এই দিনে কিছু নেই",
+      cal_my_rsvp: "আপনার সাড়া: {status}",
+      wd_sun: "রবি", wd_mon: "সোম", wd_tue: "মঙ্গল", wd_wed: "বুধ",
+      wd_thu: "বৃহ", wd_fri: "শুক্র", wd_sat: "শনি",
       chat_filter_all: "সব", chat_filter_unread: "অপঠিত",
       new_group: "নতুন গ্রুপ", create_group: "গ্রুপ তৈরি করুন",
       group_name_ph: "গ্রুপের নাম", group_name_required: "গ্রুপের নাম লিখুন",
@@ -3825,7 +3839,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox", "rooms", "room", "friendship"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox", "rooms", "room", "friendship", "calendar"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -3900,6 +3914,13 @@
     else if (page === "explore") loadExplore();
     else if (page === "events") loadEvents();
     else if (page === "event") loadEvent(param);
+    else if (page === "calendar") {
+      // ক্যালেন্ডারে ঢুকলে সবসময় চলতি মাস থেকে শুরু (মাস-ঘোরানো পেজের ভেতরেই হয়)
+      var nCal = new Date();
+      calYear = nCal.getFullYear(); calMonth = nCal.getMonth();
+      calSelected = new Date(nCal.getFullYear(), nCal.getMonth(), nCal.getDate());
+      loadCalendar();
+    }
     else if (page === "pages") loadPages();
     else if (page === "page") loadPage(param);
     else if (page === "ludo") loadLudoLobby();
@@ -7410,6 +7431,202 @@
     } catch (e) {
       toast(errMsg(e), "error");
     } finally { btn.disabled = false; }
+  });
+
+  // ---------------- ক্যালেন্ডার (batch-3 item 23, v8.30) ----------------
+  // মাসের গ্রিড: সাইটের সব ইভেন্ট (আমার RSVP-সহ) + বন্ধুদের জন্মদিন।
+  // কোনো দিনে ট্যাপ করলে নিচে সেই দিনের আইটেমগুলো লিংকসহ দেখাই।
+  // নতুন টেবিল/মাইগ্রেশন লাগে না — events + event_rsvps + profiles.dob
+  // আগেই আছে (events_select_all / event_rsvps_select_all, v16)।
+  var calendarSeq = 0;
+  var calYear = null, calMonth = null;   // দেখানো মাস (0-based)
+  var calSelected = null;                // বাছাই করা দিন (লোকাল মধ্যরাত)
+  var calData = null;                    // { eventsByDay, rsvpsByEvent, myRsvp, birthdaysByDay, creators }
+  var CAL_WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+  function calMonthTitle(y, m) { return MONTH_NAMES[m] + " " + bn(y); }
+  // dob-র জন্মদিন দেখানো বছরে কোন তারিখে পড়ে — ২৯ ফেব্রুয়ারি অধিবর্ষ
+  // না হলে ১ মার্চে গড়ায় (nextBirthday-এর নিয়মের মতোই)।
+  function calBirthdayInYear(dobStr, year) {
+    var b = parseDateOnly(dobStr);
+    if (!b) return null;
+    return { date: new Date(year, b.getMonth(), b.getDate()), age: year - b.getFullYear() };
+  }
+  function calDateOnly(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  async function loadCalendar() {
+    var seq = ++calendarSeq;
+    if (calYear === null) {
+      var n0 = new Date();
+      calYear = n0.getFullYear(); calMonth = n0.getMonth();
+      calSelected = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate());
+    }
+    $("calLoading").classList.remove("hidden");
+    $("calGrid").innerHTML = "";
+    $("calDayDetail").classList.add("hidden");
+    try {
+      var startISO = new Date(calYear, calMonth, 1).toISOString();
+      var endISO = new Date(calYear, calMonth + 1, 1).toISOString();
+      var r = await sb.from("events").select("id, title, description, location, starts_at, ends_at, cover_url, created_by, created_at")
+        .gte("starts_at", startISO).lt("starts_at", endISO)
+        .order("starts_at", { ascending: true }).limit(500);
+      if (r.error) throw r.error;
+      var events = r.data || [];
+      var ids = events.map(function (e) { return e.id; });
+      var rsvps = [];
+      if (ids.length) {
+        var rr = await sb.from("event_rsvps").select("event_id, user_id, status").in("event_id", ids);
+        if (!rr.error) rsvps = rr.data || [];
+      }
+      var creators = await fetchProfilesByIds(events.map(function (e) { return e.created_by; }));
+      // এই মাসে বন্ধুদের জন্মদিন (blocked বাদ; dob ছাড়া কেউ বাদ)
+      var bdays = [];
+      try {
+        var fids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
+        var fprofs = await fetchProfilesByIds(fids);
+        fids.forEach(function (id) {
+          var p = fprofs[id];
+          if (!p || !p.dob) return;
+          var bd = calBirthdayInYear(p.dob, calYear);
+          if (bd && bd.date.getMonth() === calMonth) bdays.push({ p: p, date: bd.date, age: bd.age });
+        });
+      } catch (e) { /* জন্মদিন ঐচ্ছিক — ইভেন্ট তবুও দেখাই */ }
+      if (seq !== calendarSeq) return;
+      var eventsByDay = {}, rsvpsByEvent = {}, myRsvp = {};
+      events.forEach(function (e) {
+        var day = new Date(e.starts_at).getDate();
+        (eventsByDay[day] = eventsByDay[day] || []).push(e);
+      });
+      rsvps.forEach(function (x) {
+        (rsvpsByEvent[x.event_id] = rsvpsByEvent[x.event_id] || []).push(x);
+        if (x.user_id === state.me.id) myRsvp[x.event_id] = x.status;
+      });
+      var birthdaysByDay = {};
+      bdays.forEach(function (b) {
+        var day = b.date.getDate();
+        (birthdaysByDay[day] = birthdaysByDay[day] || []).push(b);
+      });
+      Object.keys(birthdaysByDay).forEach(function (day) {
+        birthdaysByDay[day].sort(function (a, b) { return (a.p.name || "").localeCompare(b.p.name || ""); });
+      });
+      calData = { eventsByDay: eventsByDay, rsvpsByEvent: rsvpsByEvent, myRsvp: myRsvp, birthdaysByDay: birthdaysByDay, creators: creators };
+      $("calLoading").classList.add("hidden");
+      paintCalendar();
+    } catch (e) {
+      $("calLoading").classList.add("hidden");
+      toast("Couldn't load calendar: " + errMsg(e), "error");
+    }
+  }
+
+  function paintCalendar() {
+    var now = new Date();
+    $("calMonthTitle").textContent = calMonthTitle(calYear, calMonth);
+    var head = $("calWeekHead");
+    head.innerHTML = "";
+    CAL_WEEKDAYS.forEach(function (k) {
+      head.appendChild(el("div", "cal-wd", t("wd_" + k)));
+    });
+    var grid = $("calGrid");
+    grid.innerHTML = "";
+    var firstDow = new Date(calYear, calMonth, 1).getDay();
+    var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    var i, day;
+    for (i = 0; i < firstDow; i++) grid.appendChild(el("div", "cal-cell cal-blank"));
+    for (day = 1; day <= daysInMonth; day++) {
+      (function (d) {
+        var cell = el("button", "cal-cell");
+        cell.type = "button";
+        cell.setAttribute("data-cal-day", d);
+        var isToday = calYear === now.getFullYear() && calMonth === now.getMonth() && d === now.getDate();
+        var isSel = calSelected && calSelected.getFullYear() === calYear && calSelected.getMonth() === calMonth && calSelected.getDate() === d;
+        if (isToday) cell.classList.add("cal-today");
+        if (isSel) cell.classList.add("cal-selected");
+        cell.appendChild(el("span", "cal-num", bn(d)));
+        var dots = el("span", "cal-dots");
+        var hasEv = calData && calData.eventsByDay[d] && calData.eventsByDay[d].length;
+        var hasBd = calData && calData.birthdaysByDay[d] && calData.birthdaysByDay[d].length;
+        if (hasEv) dots.appendChild(el("span", "cal-dot cal-dot-event"));
+        if (hasBd) dots.appendChild(el("span", "cal-dot cal-dot-bday"));
+        cell.appendChild(dots);
+        cell.addEventListener("click", function () {
+          calSelected = new Date(calYear, calMonth, d);
+          paintCalendar();
+        });
+        grid.appendChild(cell);
+      })(day);
+    }
+    paintCalDay();
+  }
+
+  function calBirthdayRow(p, age) {
+    var row = el("div", "person-row birthday-row");
+    var av = el("span"); av.innerHTML = avatarWithDot(p);
+    row.appendChild(av);
+    var infoEl = el("button", "person-info");
+    infoEl.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+      '<div class="p-bio">' + esc(t("turns").replace("{n}", bn(age))) + "</div>";
+    infoEl.addEventListener("click", function () { navTo("profile", p.id); });
+    row.appendChild(infoEl);
+    var acts = el("div", "person-actions");
+    var wishBtn = el("button", "btn btn-light", t("wish"));
+    wishBtn.addEventListener("click", function () { openChatWith(p); });
+    acts.appendChild(wishBtn);
+    row.appendChild(acts);
+    return row;
+  }
+
+  function paintCalDay() {
+    var detail = $("calDayDetail");
+    if (!calSelected) { detail.classList.add("hidden"); return; }
+    var day = calSelected.getDate();
+    var sameMonth = calSelected.getFullYear() === calYear && calSelected.getMonth() === calMonth;
+    var evs = (sameMonth && calData) ? (calData.eventsByDay[day] || []) : [];
+    var bds = (sameMonth && calData) ? (calData.birthdaysByDay[day] || []) : [];
+    var now = new Date();
+    var isToday = calSelected.getFullYear() === now.getFullYear() && calSelected.getMonth() === now.getMonth() && day === now.getDate();
+    $("calDayTitle").textContent = fmtFullDate(calDateOnly(calSelected)) + (isToday ? " · " + t("today") : "");
+    var eList = $("calDayEvents");
+    eList.innerHTML = "";
+    evs.forEach(function (ev) {
+      var row = renderEventRow(ev, eventRsvpCounts(calData.rsvpsByEvent[ev.id]), calData.creators[ev.created_by]);
+      var st = calData.myRsvp[ev.id];
+      if (st) {
+        var meta = row.querySelector(".event-row-meta");
+        if (meta) {
+          meta.appendChild(document.createElement("br"));
+          meta.appendChild(el("span", "cal-rsvp-badge cal-rsvp-" + st,
+            t("cal_my_rsvp").replace("{status}", t("rsvp_" + st))));
+        }
+      }
+      eList.appendChild(row);
+    });
+    var bList = $("calDayBirthdays");
+    bList.innerHTML = "";
+    bds.forEach(function (b) { bList.appendChild(calBirthdayRow(b.p, b.age)); });
+    $("calDayEventsTitle").textContent = t("events") + " (" + bn(evs.length) + ")";
+    $("calDayBirthdaysTitle").textContent = t("birthdays") + " (" + bn(bds.length) + ")";
+    $("calDayEventsTitle").classList.toggle("hidden", evs.length === 0);
+    $("calDayBirthdaysTitle").classList.toggle("hidden", bds.length === 0);
+    $("calDayEmpty").classList.toggle("hidden", evs.length > 0 || bds.length > 0);
+    detail.classList.remove("hidden");
+  }
+
+  function calShiftMonth(delta) {
+    var m = calMonth + delta, y = calYear;
+    while (m < 0) { m += 12; y--; }
+    while (m > 11) { m -= 12; y++; }
+    calYear = y; calMonth = m; calSelected = null;
+    loadCalendar();
+  }
+  $("calPrevBtn").addEventListener("click", function () { calShiftMonth(-1); });
+  $("calNextBtn").addEventListener("click", function () { calShiftMonth(1); });
+  $("calTodayBtn").addEventListener("click", function () {
+    var n = new Date();
+    calYear = n.getFullYear(); calMonth = n.getMonth();
+    calSelected = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    loadCalendar();
   });
 
   // ---------------- লুডু (batch-3 item 16, v8.23) ----------------

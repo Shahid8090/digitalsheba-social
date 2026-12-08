@@ -1544,6 +1544,30 @@ body.reels-open .topbar { display: none; }
   font-size: 15px; font-weight: 400; border: 1px solid var(--divider); border-radius: 6px; background: var(--card); color: var(--text); }
 #eventCreateForm input:focus, #eventCreateForm textarea:focus, #eventEditForm input:focus, #eventEditForm textarea:focus { outline: 2px solid var(--blue); border-color: transparent; }
 #eventCreateForm textarea, #eventEditForm textarea { resize: vertical; }
+
+/* ---------- ক্যালেন্ডার (batch-3 item 23, v8.30) ---------- */
+.cal-card { padding: 12px; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.cal-nav-btn { flex: none; width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; }
+.cal-month-title { margin: 0; font-size: 17px; text-align: center; flex: 1; }
+.cal-week-head, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: 12.5px; font-weight: 700; color: var(--text-2); padding: 4px 0; }
+.cal-cell { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--text); cursor: pointer; padding: 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; font-family: inherit; }
+.cal-cell:hover { background: var(--hover); }
+.cal-blank { border-color: transparent; background: transparent; cursor: default; }
+.cal-blank:hover { background: transparent; }
+.cal-num { font-size: 14px; font-weight: 600; }
+.cal-today .cal-num { background: var(--blue); color: #fff; border-radius: 50%; width: 24px; height: 24px;
+  display: inline-flex; align-items: center; justify-content: center; }
+.cal-selected { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.cal-dots { display: flex; gap: 3px; margin-top: auto; }
+.cal-dot { width: 7px; height: 7px; border-radius: 50%; }
+.cal-dot-event { background: var(--blue); }
+.cal-dot-bday { background: #e91e63; }
+.cal-rsvp-badge { display: inline-block; margin-top: 2px; font-size: 12.5px; font-weight: 700; color: var(--green); }
+.cal-rsvp-not_going { color: var(--text-2); }
 /* @/# অটোকমপ্লিট ড্রপডাউন (body-তে fixed — মডাল/ফর্মের উপরে ভাসে) */
 .mention-suggest { position: fixed; z-index: 200; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-lg); max-height: 240px; overflow-y: auto; min-width: 220px; padding: 4px; }
 .mention-suggest-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; background: none; border: 0; border-radius: 6px; text-align: left; color: var(--text); font-size: 14px; }
