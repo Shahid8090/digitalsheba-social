@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=106">
+<link rel="stylesheet" href="styles.css?v=107">
 </head>
 <body>
 
@@ -789,6 +789,7 @@ try {
           <button class="menu-item" data-nav="groups"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/></svg></span><span data-i18n="groups">Groups</span></button>
           <button class="menu-item" data-nav="events"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9.5h18M8 2.8v3.7M16 2.8v3.7"/></svg></span><span data-i18n="events">Events</span></button>
           <button class="menu-item" data-nav="ludo"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></span><span data-i18n="ludo">Ludo</span></button>
+          <button class="menu-item" data-nav="rooms"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15z"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V21"/></svg></span><span data-i18n="audio_rooms">Audio rooms</span></button>
           <button class="menu-item" data-nav="pages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/></svg></span><span data-i18n="pages">Pages</span></button>
           <button class="menu-item" data-nav="saved"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><span data-i18n="saved_posts">Saved posts</span></button>
           <button class="menu-item" id="draftsMenuBtn"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg></span><span data-i18n="drafts_scheduled">Drafts &amp; scheduled</span></button>
@@ -1541,6 +1542,67 @@ try {
           </div>
         </div>
       </section>
+
+      <!-- লাইভ অডিও রুম (batch-3 item 19, v8.26) — হোস্ট + স্পিকাররা বলেন, বাকিরা শোনেন -->
+      <section id="page-rooms" class="page hidden">
+        <div class="card notif-head">
+          <h3 data-i18n="audio_rooms">Audio rooms</h3>
+          <button class="btn btn-primary" id="roomsCreateBtn" data-i18n="create_room">Create room</button>
+        </div>
+        <p class="about-text" data-i18n="audio_rooms_tagline">Live audio rooms — hosts and speakers talk, everyone else listens in.</p>
+        <div id="roomsList"></div>
+        <div id="roomsEmpty" class="empty-state hidden">
+          <p data-i18n="no_live_rooms">No live rooms — start one!</p>
+        </div>
+        <div id="roomsLoading" class="loading-row">Loading…</div>
+      </section>
+
+      <section id="page-room" class="page hidden">
+        <button class="btn btn-ghost back-btn" data-nav="rooms"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> <span data-i18n="audio_rooms">Audio rooms</span></button>
+        <div id="roomLoading" class="loading-row">Loading…</div>
+        <div id="roomEmpty" class="empty-state hidden">
+          <h3 id="roomEmptyText">This audio room no longer exists</h3>
+          <p class="help-actions"><button class="btn btn-primary" data-nav="rooms" data-i18n="audio_rooms">Audio rooms</button></p>
+        </div>
+        <div id="roomView" class="hidden">
+          <div class="card room-head">
+            <div class="room-head-top">
+              <span class="room-live-badge" data-i18n="live_now">LIVE</span>
+              <h3 id="roomTitle" class="room-title"></h3>
+            </div>
+            <div id="roomHostLine" class="room-sub"></div>
+            <div id="roomCounts" class="room-sub"></div>
+          </div>
+          <h3 class="section-title" data-i18n="speakers_label">Speakers</h3>
+          <div id="roomSpeakers" class="room-speakers"></div>
+          <h3 class="section-title" data-i18n="listeners_label">Listeners</h3>
+          <div id="roomListeners" class="room-listeners"></div>
+          <div class="card room-controls">
+            <button type="button" class="call-ctl-btn" id="roomMuteBtn" title="Mute" aria-label="Mute microphone"></button>
+            <span id="roomStatusLine" class="room-status"></span>
+            <button class="btn btn-light" id="roomLeaveBtn" data-i18n="leave_room">Leave room</button>
+            <button class="btn btn-danger hidden" id="roomEndBtn" data-i18n="end_room">End room</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="roomCreateModal" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3 data-i18n="audio_rooms">Audio rooms</h3>
+            <button class="icon-btn" id="roomCreateClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          </div>
+          <div class="modal-form">
+            <label><span data-i18n="room_title_ph">Room title…</span>
+              <input type="text" id="roomTitleInput" maxlength="80" data-i18n-ph="room_title_ph" placeholder="Room title…">
+            </label>
+            <div class="modal-actions">
+              <button class="btn btn-light" id="roomCreateCancel" type="button" data-i18n="cancel">Cancel</button>
+              <button class="btn btn-primary" id="roomCreateSubmit" type="button" data-i18n="create_room">Create room</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- বেনামে প্রশ্ন (NGL-ধাঁচে; batch-3 item 17, v8.24) — লগইন ছাড়াও খোলে -->
       <section id="page-ask" class="page hidden">
@@ -2438,6 +2500,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=106"></script>
+<script src="app.js?v=107"></script>
 </body>
 </html>

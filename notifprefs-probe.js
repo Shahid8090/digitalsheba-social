@@ -255,8 +255,8 @@ function mutualTexts(doc, scope) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=106 cache-buster in index.html", html.indexOf("styles.css?v=106") !== -1 && html.indexOf("app.js?v=106") !== -1);
-  check("sw.js CACHE_VERSION v106 + SHELL ?v=106", swSrc.indexOf('CACHE_VERSION = "v106"') !== -1 && swSrc.indexOf("styles.css?v=106") !== -1 && swSrc.indexOf("app.js?v=106") !== -1);
+  check("?v=107 cache-buster in index.html", html.indexOf("styles.css?v=107") !== -1 && html.indexOf("app.js?v=107") !== -1);
+  check("sw.js CACHE_VERSION v107 + SHELL ?v=107", swSrc.indexOf('CACHE_VERSION = "v107"') !== -1 && swSrc.indexOf("styles.css?v=107") !== -1 && swSrc.indexOf("app.js?v=107") !== -1);
   check("settings markup: notifPrefsList", html.indexOf("notifPrefsList") !== -1 && html.indexOf('data-i18n="notif_prefs_h"') !== -1);
   check("app.js has notif prefs code",
     appSrc.indexOf("NOTIF_TYPES") !== -1 && appSrc.indexOf("notif_type_enabled") !== -1 &&

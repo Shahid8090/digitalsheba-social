@@ -973,6 +973,30 @@
       cancel_game: "Cancel room",
       confirm_leave_game: "Leave this game? Your tokens will be removed.",
       confirm_cancel_room: "Cancel this room?",
+      audio_rooms: "Audio rooms",
+      audio_rooms_tagline: "Live audio rooms — hosts and speakers talk, everyone else listens in.",
+      room_title_ph: "Room title…",
+      room_title_required: "Give the room a title",
+      no_live_rooms: "No live rooms — start one!",
+      live_now: "LIVE",
+      speakers_label: "Speakers",
+      listeners_label: "Listeners",
+      listening_label: "Listening",
+      host_label: "Host",
+      speaker_label: "Speaker",
+      promote_to_speaker: "Make speaker",
+      demote_to_listener: "Move to listeners",
+      end_room: "End room",
+      leave_room: "Leave room",
+      room_ended: "This room has ended",
+      room_not_found: "This audio room no longer exists",
+      room_speakers_full: "Already 8 speakers in this room",
+      you_are_listening: "You're listening — the host can make you a speaker",
+      you_are_speaking: "You're speaking",
+      room_joined: "Joined the room",
+      room_left: "Left the room",
+      confirm_end_room: "End this room for everyone?",
+      cancel: "Cancel",
       game_cancelled: "Room cancelled",
       left_game: "You left the game",
       ludo_invite: "invited you to play Ludo",
@@ -1408,6 +1432,30 @@
       cancel_game: "রুম বাতিল করুন",
       confirm_leave_game: "এই গেম ছেড়ে যাবেন? আপনার গুটিগুলো সরে যাবে।",
       confirm_cancel_room: "এই রুম বাতিল করবেন?",
+      audio_rooms: "অডিও রুম",
+      audio_rooms_tagline: "লাইভ অডিও রুম — হোস্ট আর স্পিকাররা কথা বলেন, বাকিরা শোনেন।",
+      room_title_ph: "রুমের নাম…",
+      room_title_required: "রুমের একটা নাম দিন",
+      no_live_rooms: "কোনো লাইভ রুম নেই — একটা শুরু করুন!",
+      live_now: "লাইভ",
+      speakers_label: "স্পিকার",
+      listeners_label: "শ্রোতা",
+      listening_label: "শুনছেন",
+      host_label: "হোস্ট",
+      speaker_label: "স্পিকার",
+      promote_to_speaker: "স্পিকার করুন",
+      demote_to_listener: "শ্রোতায় পাঠান",
+      end_room: "রুম শেষ করুন",
+      leave_room: "রুম ছাড়ুন",
+      room_ended: "এই রুম শেষ হয়ে গেছে",
+      room_not_found: "এই অডিও রুম আর নেই",
+      room_speakers_full: "এই রুমে ইতিমধ্যে ৮ জন স্পিকার আছেন",
+      you_are_listening: "আপনি শুনছেন — হোস্ট আপনাকে স্পিকার করতে পারবেন",
+      you_are_speaking: "আপনি বলছেন",
+      room_joined: "রুমে যোগ দিয়েছেন",
+      room_left: "রুম ছেড়েছেন",
+      confirm_end_room: "সবার জন্য এই রুম শেষ করবেন?",
+      cancel: "বাতিল",
       game_cancelled: "রুম বাতিল হয়েছে",
       left_game: "আপনি গেম ছেড়েছেন",
       ludo_invite: "লুডু খেলতে আমন্ত্রণ জানিয়েছে",
@@ -3695,7 +3743,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox", "rooms", "room"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -3720,6 +3768,10 @@
     state.page = page;
     // লুডু গেম ছাড়লে লাইভ চ্যানেল + পোলিং থামাই (আবার ঢুকলে নতুন করে শুরু)
     if (page !== "ludogame") stopLudoLive();
+    // অডিও রুম ছাড়লে রুম থেকে বেরিয়ে যাই (উপস্থিতি-ভিত্তিক — Clubhouse-ধাঁচে)
+    if (page !== "room") leaveRoom({ silent: true });
+    // রুমের তালিকা ছাড়লে তালিকার লাইভ চ্যানেল + পোলিং থামাই
+    if (page !== "rooms") stopRoomsListLive();
     if (page !== "reels") pauseAllReels();
     // রিলস পেজে থাকলে টপবার লুকিয়ে পুরো স্ক্রিন রিলের (Instagram-ধাঁচে);
     // পেজ ছাড়লেই body ক্লাস সরিয়ে ফেলি
@@ -3772,6 +3824,8 @@
     else if (page === "ludogame") loadLudoGame(param);
     else if (page === "ask") loadAskPage(param);
     else if (page === "askinbox") loadAskInbox();
+    else if (page === "rooms") loadRoomsLobby();
+    else if (page === "room") loadRoom(param);
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -3799,6 +3853,7 @@
     if (page === "event") return param ? "event/" + param : "events";
     if (page === "page") return param ? "page/" + param : "pages";
     if (page === "ludogame") return param ? "ludogame/" + param : "ludo";
+    if (page === "room") return param ? "room/" + param : "rooms";
     if (page === "ask") return param ? "ask/" + param : "feed";
     if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
@@ -14822,7 +14877,7 @@
   async function startCall(kind) {
     var peer = state.chatPeer;
     if (!peer || !state.me) return;
-    if (call || gcall) { toast("You're already in a call", "error"); return; }
+    if (call || gcall || room) { toast("You're already in a call", "error"); return; }
     if (isBlockedEither(peer.id)) { toast("You can't call this person", "error"); return; }
     var stream;
     try {
@@ -14868,7 +14923,7 @@
     var from = payload && payload.from;
     if (!from || !from.id || !payload.callId) return;
     if (isBlockedEither(from.id)) return;
-    if (call || gcall) { sendBusyReply(from.id, payload.callId); return; }
+    if (call || gcall || room) { sendBusyReply(from.id, payload.callId); return; }
     var c = freshCallState();
     c.id = payload.callId;
     c.kind = payload.kind === "video" ? "video" : "audio";
@@ -15323,7 +15378,7 @@
   async function startGroupCall(kind) {
     var g = state.chatGroup;
     if (!g || !state.me) return;
-    if (call || gcall) { toast(t("group_call_busy"), "error"); return; }
+    if (call || gcall || room) { toast(t("group_call_busy"), "error"); return; }
     var members = g.members;
     if (!members) {
       try {
@@ -15342,7 +15397,7 @@
         : "Couldn't access microphone — check permissions", "error");
       return;
     }
-    if (call || gcall) { // ইতিমধ্যে আরেকটা কল শুরু হয়ে গেলে এই মিডিয়া ছেড়ে দিই
+    if (call || gcall || room) { // ইতিমধ্যে আরেকটা কল শুরু হয়ে গেলে এই মিডিয়া ছেড়ে দিই
       stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
       return;
     }
@@ -15370,7 +15425,7 @@
   function onGroupCallInvite(payload) {
     var from = payload && payload.from;
     if (!from || !from.id || !payload.callId || !payload.groupId) return;
-    if (call || gcall) {
+    if (call || gcall || room) {
       sendGroupCallToUser(from.id, "gcall-busy", { callId: payload.callId });
       return;
     }
@@ -15767,6 +15822,787 @@
       toast("Couldn't switch camera", "error");
     }
   });
+
+  // ---------------- লাইভ অডিও রুম (batch-3 item 19, v8.26) ----------------
+  // হোস্ট + সর্বোচ্চ ৮ জন স্পিকার কথা বলেন, বাকিরা শোনেন। উপস্থিতি
+  // audio_rooms + audio_room_participants টেবিলে (migration v42) — যোগদান/
+  // ভূমিকা/শেষ করা SERVER-যাচাইসহ RPC-তে। অডিও গ্রুপ কলের ধাঁচে WebRTC
+  // মেশে চলে ("room-<id>" চ্যানেল, অডিও-শুধু, ছোট user id offer করে)।
+  // শ্রোতারাও মেশে থাকে (পিয়ার সংযোগ আছে, মাইক ট্র্যাক নেই) — তাই
+  // স্পিকার হলে সঙ্গে সঙ্গে তাঁদের অডিও পৌঁছায়। হোস্ট চলে গেলে রুম শেষ
+  // হয় (উপস্থিতি-ভিত্তিক — লাইভ রুমের হোস্ট ছাড়া অস্তিত্ব নেই)।
+  var room = null;               // সক্রিয় রুমের সব অবস্থা একটাই অবজেক্টে
+  var ROOM_MAX_SPEAKERS = 8;     // হোস্টসহ সর্বোচ্চ ৮ জন স্পিকার
+  var ROOM_POLL_MS = 4000;       // তালিকা/রোস্টার পোলিং (Realtime-এর ব্যাকআপ)
+  var roomSeq = 0;               // লোড রেস থেকে বাঁচতে ক্রমিক
+  var roomListChannel = null;    // তালিকার Realtime চ্যানেল
+  var roomListTimer = null;      // তালিকার পোলিং
+  var roomProfiles = {};         // রুমের অংশগ্রহণকারীদের প্রোফাইল (id → profile)
+
+  function freshRoomState() {
+    return {
+      id: null, title: "", hostId: null, role: "listener",
+      localStream: null, peers: {}, peerOrder: [],
+      roster: [], // [{user_id, role, joined_at}] — DB-ই সত্য
+      channel: null, channelReady: false, sendQueue: [],
+      dbChannel: null, pollTimer: null, speakTimer: null,
+      audioCtx: null, analysers: {},
+      muted: false, connectedAt: null, everConnected: false,
+    };
+  }
+  function roomProfileOf(uid) {
+    return roomProfiles[uid] || { id: uid, name: "User", username: "", avatar_url: null };
+  }
+  function roomRoleOf(uid) {
+    if (!room) return null;
+    for (var i = 0; i < room.roster.length; i++) {
+      if (room.roster[i].user_id === uid) return room.roster[i].role;
+    }
+    return null;
+  }
+  function roomSpeakerCount() {
+    if (!room) return 0;
+    var n = 0;
+    room.roster.forEach(function (p) { if (p.role === "host" || p.role === "speaker") n++; });
+    return n;
+  }
+  function roomIsSpeaker() {
+    return !!room && (room.role === "host" || room.role === "speaker");
+  }
+
+  // ---- রুমের তালিকা ----
+  function stopRoomsListLive() {
+    if (roomListTimer) { clearInterval(roomListTimer); roomListTimer = null; }
+    if (roomListChannel) {
+      try { sb.removeChannel(roomListChannel); } catch (e) { /* noop */ }
+      roomListChannel = null;
+    }
+  }
+  function startRoomsListLive() {
+    stopRoomsListLive();
+    try {
+      roomListChannel = sb.channel("rooms-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "audio_rooms" },
+          function () { if (state.page === "rooms") loadRoomsLobby(); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "audio_room_participants" },
+          function () { if (state.page === "rooms") loadRoomsLobby(); })
+        .subscribe();
+    } catch (e) { /* Realtime না চললেও পোলিং আছে */ }
+    roomListTimer = setInterval(function () {
+      if (state.page === "rooms") loadRoomsLobby();
+    }, ROOM_POLL_MS + 1000);
+  }
+  async function loadRoomsLobby() {
+    var seq = ++roomSeq;
+    var list = $("roomsList");
+    list.innerHTML = "";
+    $("roomsEmpty").classList.add("hidden");
+    $("roomsLoading").classList.remove("hidden");
+    try {
+      var r = await sb.from("audio_rooms").select("*").eq("status", "live")
+        .order("created_at", { ascending: false }).limit(50);
+      if (r.error) throw r.error;
+      var rooms = r.data || [];
+      var ids = [];
+      rooms.forEach(function (rm) { ids.push(rm.host_id); });
+      var parts = [];
+      if (rooms.length) {
+        var pr = await sb.from("audio_room_participants").select("room_id, user_id, role")
+          .in("room_id", rooms.map(function (rm) { return rm.id; }));
+        if (!pr.error) parts = pr.data || [];
+        parts.forEach(function (p) { ids.push(p.user_id); });
+      }
+      var profiles = await fetchProfilesByIds(ids);
+      if (seq !== roomSeq) return;
+      var counts = {};
+      parts.forEach(function (p) {
+        counts[p.room_id] = counts[p.room_id] || { speakers: 0, listeners: 0 };
+        if (p.role === "host" || p.role === "speaker") counts[p.room_id].speakers++;
+        else counts[p.room_id].listeners++;
+      });
+      var mine = {};
+      parts.forEach(function (p) { if (p.user_id === state.me.id) mine[p.room_id] = true; });
+      $("roomsLoading").classList.add("hidden");
+      rooms.forEach(function (rm) {
+        list.appendChild(roomLobbyRow(rm, profiles[rm.host_id], counts[rm.id] || { speakers: 0, listeners: 0 }, !!mine[rm.id]));
+      });
+      $("roomsEmpty").classList.toggle("hidden", rooms.length > 0);
+      startRoomsListLive();
+    } catch (e) {
+      $("roomsLoading").classList.add("hidden");
+      toast("Couldn't load audio rooms: " + errMsg(e), "error");
+    }
+  }
+  function roomLobbyRow(rm, host, counts, mine) {
+    var row = el("div", "room-row");
+    row.innerHTML =
+      '<span class="room-live-badge">' + esc(t("live_now")) + "</span>" +
+      '<span class="room-info"><b>' + esc(rm.title || "") + "</b><br>" +
+      '<span class="room-sub">' + nameHtml(host || { name: "User" }) + " · " +
+      bn(counts.speakers) + " " + esc(t("speakers_label")) + " · " +
+      bn(counts.listeners) + " " + esc(t("listeners_label")) + "</span></span>";
+    var btn = el("button", "btn " + (mine ? "btn-light" : "btn-primary"), t(mine ? "open_game" : "join_game"));
+    btn.addEventListener("click", function () { navTo("room", rm.id); });
+    row.appendChild(btn);
+    return row;
+  }
+  // রুম তৈরি — মোডাল থেকে নাম নিয়ে সারি বানাই, তারপর নিজে host হিসেবে ঢুকি
+  function openRoomCreateModal() {
+    $("roomTitleInput").value = "";
+    $("roomCreateModal").classList.remove("hidden");
+    setTimeout(function () { try { $("roomTitleInput").focus(); } catch (e) { /* noop */ } }, 50);
+  }
+  function closeRoomCreateModal() { $("roomCreateModal").classList.add("hidden"); }
+  $("roomsCreateBtn").addEventListener("click", function () { openRoomCreateModal(); });
+  $("roomCreateClose").addEventListener("click", function () { closeRoomCreateModal(); });
+  $("roomCreateCancel").addEventListener("click", function () { closeRoomCreateModal(); });
+  $("roomCreateModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeRoomCreateModal();
+  });
+  $("roomTitleInput").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") { ev.preventDefault(); $("roomCreateSubmit").click(); }
+  });
+  $("roomCreateSubmit").addEventListener("click", async function () {
+    var title = $("roomTitleInput").value.trim();
+    if (!title) { toast(t("room_title_required"), "error"); return; }
+    if (call || gcall) { toast(t("group_call_busy"), "error"); return; }
+    var btn = this; btn.disabled = true;
+    try {
+      var ins = await sb.from("audio_rooms").insert({
+        host_id: state.me.id, title: title.slice(0, 80), status: "live",
+      }).select("*").single();
+      if (ins.error) throw ins.error;
+      if (!ins.data || !ins.data.id) throw new Error("Room was not created");
+      closeRoomCreateModal();
+      toast(t("room_created"));
+      navTo("room", ins.data.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  // ---- রুমে ঢোকা ----
+  async function loadRoom(rid) {
+    // অন্য রুমে থাকলে আগেরটা ছাড়ি (হোস্ট হলে সেটা শেষ হয়)
+    if (room && room.id !== rid) leaveRoom({ silent: true });
+    var seq = ++roomSeq;
+    $("roomLoading").classList.remove("hidden");
+    $("roomEmpty").classList.add("hidden");
+    $("roomView").classList.add("hidden");
+    if (!rid) { navTo("rooms"); return; }
+    if (call || gcall) { toast(t("group_call_busy"), "error"); navTo("rooms"); return; }
+    try {
+      var r = await sb.from("audio_rooms").select("*").eq("id", rid).maybeSingle();
+      if (r.error) throw r.error;
+      if (seq !== roomSeq || state.page !== "room") return;
+      if (!r.data) {
+        $("roomLoading").classList.add("hidden");
+        $("roomEmptyText").textContent = t("room_not_found");
+        $("roomEmpty").classList.remove("hidden");
+        return;
+      }
+      if (r.data.status !== "live") {
+        $("roomLoading").classList.add("hidden");
+        $("roomEmptyText").textContent = t("room_ended");
+        $("roomEmpty").classList.remove("hidden");
+        return;
+      }
+      var j = await sb.rpc("room_join", { p_room_id: rid });
+      if (j.error) throw j.error;
+      if (!j.data || j.data.ok !== true) {
+        if (j.data && j.data.error === "room_ended") toast(t("room_ended"), "error");
+        else toast(t("room_not_found"), "error");
+        navTo("rooms");
+        return;
+      }
+      if (seq !== roomSeq || state.page !== "room") return;
+      var c = freshRoomState();
+      c.id = rid;
+      c.title = r.data.title || "";
+      c.hostId = r.data.host_id;
+      c.role = j.data.role || "listener";
+      room = c;
+      // স্পিকার/হোস্ট হলে মাইক নিই; না পেলেও রুমে থাকি (শ্রোতা হিসেবে)
+      if (roomIsSpeaker()) {
+        try {
+          c.localStream = await getCallMedia("audio");
+        } catch (e) {
+          toast("Couldn't access microphone — check permissions", "error");
+        }
+        if (seq !== roomSeq || state.page !== "room" || room !== c) {
+          if (c.localStream) c.localStream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e2) { /* noop */ } });
+          return;
+        }
+      }
+      await roomReloadRoster(rid, seq);
+      if (seq !== roomSeq || state.page !== "room" || room !== c) return;
+      $("roomLoading").classList.add("hidden");
+      $("roomView").classList.remove("hidden");
+      paintRoom();
+      joinRoomChannel();
+      startRoomLive(rid);
+      roomSendToChannel("join", { roomId: rid, from: myMiniProfile(), role: c.role });
+      toast(t("room_joined"));
+    } catch (e) {
+      $("roomLoading").classList.add("hidden");
+      $("roomEmptyText").textContent = t("room_not_found");
+      $("roomEmpty").classList.remove("hidden");
+      toast(errMsg(e), "error");
+    }
+  }
+  // রোস্টার DB থেকে তাজা করি — ভূমিকা/যোগদান/প্রস্থানের একমাত্র সত্য
+  async function roomReloadRoster(rid, seq) {
+    if (!room || room.id !== rid) return;
+    try {
+      var pr = await sb.from("audio_room_participants").select("room_id, user_id, role, joined_at")
+        .eq("room_id", rid).order("joined_at", { ascending: true });
+      if (pr.error) throw pr.error;
+      if (seq !== undefined && seq !== roomSeq) return;
+      if (!room || room.id !== rid) return;
+      room.roster = pr.data || [];
+      var ids = room.roster.map(function (p) { return p.user_id; });
+      roomProfiles = await fetchProfilesByIds(ids);
+      if (!room || room.id !== rid) return;
+      // রোস্টারে নেই এমন পিয়ার (ট্যাব বন্ধ করে চলে গেছে) পরিষ্কার করি
+      Object.keys(room.peers).forEach(function (pid) {
+        if (roomRoleOf(pid) === null) roomRemovePeer(pid);
+      });
+      paintRoom();
+    } catch (e) { /* পোলিং ব্যর্থ হলে চুপচাপ পরের বার চেষ্টা */ }
+  }
+  function startRoomLive(rid) {
+    if (!room || room.id !== rid) return;
+    try {
+      room.dbChannel = sb.channel("roomdb-" + rid)
+        .on("postgres_changes",
+          { event: "*", schema: "public", table: "audio_room_participants", filter: "room_id=eq." + rid },
+          function () { roomReloadRoster(rid); })
+        .on("postgres_changes",
+          { event: "UPDATE", schema: "public", table: "audio_rooms", filter: "id=eq." + rid },
+          function () { roomReloadRoster(rid); })
+        .subscribe();
+    } catch (e) { /* Realtime না চললেও পোলিং আছে */ }
+    room.pollTimer = setInterval(function () {
+      if (room && room.id === rid && state.page === "room") roomReloadRoster(rid);
+    }, ROOM_POLL_MS);
+    room.speakTimer = setInterval(roomSpeakingTick, 400);
+  }
+  function stopRoomLive() {
+    if (!room) return;
+    if (room.pollTimer) { clearInterval(room.pollTimer); room.pollTimer = null; }
+    if (room.speakTimer) { clearInterval(room.speakTimer); room.speakTimer = null; }
+    if (room.dbChannel) {
+      try { sb.removeChannel(room.dbChannel); } catch (e) { /* noop */ }
+      room.dbChannel = null;
+    }
+  }
+
+  // ---- রুমের ভিউ আঁকা ----
+  function roomTileHtml(id, profile, role, isLocal) {
+    var roleKey = role === "host" ? "host_label" : "speaker_label";
+    return '<div class="room-tile' + (isLocal ? " local" : "") + '" data-room-tile="' + esc(id) + '">' +
+      '<audio class="room-remote-audio hidden" autoplay playsinline></audio>' +
+      '<div class="room-tile-avatar">' + esc((profile.name || "?").trim().charAt(0).toUpperCase() || "?") + "</div>" +
+      '<div class="room-tile-name">' + nameHtml(profile) + "</div>" +
+      '<div class="room-tile-role">' + esc(t(roleKey)) + "</div>" +
+      '<div class="room-tile-muted hidden">' + icon("micOff", 15) + "</div>" +
+      "</div>";
+  }
+  function paintRoom() {
+    if (!room) return;
+    var c = room;
+    var host = roomProfileOf(c.hostId);
+    $("roomTitle").textContent = c.title || "";
+    $("roomHostLine").innerHTML = esc(t("host_label")) + ": " + nameHtml(host);
+    var sp = roomSpeakerCount();
+    var li = Math.max(0, c.roster.length - sp);
+    $("roomCounts").textContent = bn(sp) + " " + t("speakers_label") + " · " + bn(li) + " " + t("listeners_label");
+    // স্পিকার গ্রিড: হোস্ট/স্পিকাররা যোগদানের ক্রমে (আমি প্রথমে)
+    var speakers = c.roster.filter(function (p) { return p.role === "host" || p.role === "speaker"; });
+    speakers.sort(function (a, b) {
+      if (a.user_id === state.me.id) return -1;
+      if (b.user_id === state.me.id) return 1;
+      return new Date(a.joined_at) - new Date(b.joined_at);
+    });
+    var grid = $("roomSpeakers");
+    var html = "";
+    speakers.forEach(function (p) {
+      html += roomTileHtml(p.user_id, roomProfileOf(p.user_id), p.role, p.user_id === state.me.id);
+    });
+    grid.innerHTML = html;
+    // দূরের স্পিকারের অডিও তাঁর টাইলের <audio>-তে বসাই
+    speakers.forEach(function (p) {
+      if (p.user_id === state.me.id) return;
+      var peer = c.peers[p.user_id];
+      var tile = grid.querySelector('[data-room-tile="' + p.user_id + '"]');
+      if (!tile) return;
+      var au = tile.querySelector("audio");
+      if (au && peer && peer.stream) {
+        try { au.srcObject = peer.stream; } catch (e) { /* noop */ }
+        au.classList.remove("hidden");
+      }
+      tile.querySelector(".room-tile-muted").classList.toggle("hidden", !(peer && peer.muted));
+    });
+    var myTile = grid.querySelector('[data-room-tile="' + state.me.id + '"]');
+    if (myTile) myTile.querySelector(".room-tile-muted").classList.toggle("hidden", !c.muted);
+    // শ্রোতা তালিকা: হোস্টের জন্য প্রত্যেকের পাশে Promote বোতাম
+    var listeners = c.roster.filter(function (p) { return p.role === "listener"; });
+    var llist = $("roomListeners");
+    llist.innerHTML = "";
+    listeners.forEach(function (p) {
+      var prof = roomProfileOf(p.user_id);
+      var row = el("div", "room-listener-row");
+      row.innerHTML = avatarHTML(prof) +
+        '<span class="room-listener-info"><b>' + nameHtml(prof) + "</b><br>" +
+        '<span class="room-sub">' + esc(t("listening_label")) + "</span></span>";
+      if (c.hostId === state.me.id) {
+        var pb = el("button", "btn btn-light", t("promote_to_speaker"));
+        pb.addEventListener("click", function () { roomPromote(p.user_id); });
+        row.appendChild(pb);
+      }
+      llist.appendChild(row);
+    });
+    // হোস্ট নিজের স্পিকার টাইলে Demote বোতাম দেখেন না — নিজের ভূমিকা বদলায় না
+    var amHost = c.hostId === state.me.id;
+    speakers.forEach(function (p) {
+      if (!amHost || p.user_id === state.me.id || p.role === "host") return;
+      var tile = grid.querySelector('[data-room-tile="' + p.user_id + '"]');
+      if (!tile) return;
+      var db = el("button", "btn btn-light room-demote-btn", t("demote_to_listener"));
+      db.addEventListener("click", function () { roomDemote(p.user_id); });
+      tile.appendChild(db);
+    });
+    paintRoomControls();
+  }
+  function paintRoomControls() {
+    if (!room) return;
+    var c = room;
+    var sp = roomIsSpeaker();
+    var mb = $("roomMuteBtn");
+    mb.disabled = !sp || !c.localStream;
+    mb.innerHTML = icon(c.muted ? "micOff" : "mic", 24);
+    mb.classList.toggle("off", !!c.muted);
+    mb.classList.toggle("hidden", !sp);
+    $("roomStatusLine").textContent = sp
+      ? (c.localStream ? t("you_are_speaking") : t("you_are_listening"))
+      : t("you_are_listening");
+    var amHost = c.hostId === state.me.id;
+    $("roomEndBtn").classList.toggle("hidden", !amHost);
+    $("roomLeaveBtn").classList.toggle("hidden", amHost);
+  }
+  $("roomMuteBtn").addEventListener("click", function () {
+    if (!room || !roomIsSpeaker() || !room.localStream) return;
+    room.muted = !room.muted;
+    room.localStream.getAudioTracks().forEach(function (tr) { tr.enabled = !room.muted; });
+    roomSendToChannel("state", { roomId: room.id, from: { id: state.me.id }, muted: room.muted });
+    paintRoom();
+  });
+  $("roomLeaveBtn").addEventListener("click", function () {
+    leaveRoom({});
+    toast(t("room_left"));
+    navTo("rooms");
+  });
+  $("roomEndBtn").addEventListener("click", function () {
+    if (!room) return;
+    if (!confirm(t("confirm_end_room"))) return;
+    endRoom();
+  });
+
+  // ---- কথা বলার ইঙ্গিত (AnalyserNode — না থাকলে চুপচাপ বাদ) ----
+  function roomEnsureAnalyser(id, stream) {
+    try {
+      if (!stream || !stream.getAudioTracks || !stream.getAudioTracks().length) return null;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!room.audioCtx) room.audioCtx = new AC();
+      if (!room.audioCtx.createAnalyser || !room.audioCtx.createMediaStreamSource) return null;
+      var src = room.audioCtx.createMediaStreamSource(stream);
+      var an = room.audioCtx.createAnalyser();
+      an.fftSize = 512;
+      src.connect(an);
+      return an;
+    } catch (e) { return null; }
+  }
+  function roomSpeakingTick() {
+    if (!room) return;
+    try {
+      var ids = ["me"].concat(room.peerOrder);
+      ids.forEach(function (id) {
+        var tile = document.querySelector('[data-room-tile="' + (id === "me" ? state.me.id : id) + '"]');
+        if (!tile) return;
+        var stream = id === "me" ? room.localStream : (room.peers[id] && room.peers[id].stream);
+        if (!stream) { tile.classList.remove("speaking"); return; }
+        var an = room.analysers[id];
+        if (!an) {
+          an = roomEnsureAnalyser(id, stream);
+          if (!an) return;
+          room.analysers[id] = an;
+        }
+        var buf = new Uint8Array(an.fftSize || 512);
+        an.getByteTimeDomainData(buf);
+        var sum = 0;
+        for (var i = 0; i < buf.length; i++) { var d = buf[i] - 128; sum += d * d; }
+        var rms = Math.sqrt(sum / buf.length);
+        tile.classList.toggle("speaking", rms > 8);
+      });
+    } catch (e) { /* ইঙ্গিত না চললে রুম তাতে আটকায় না */ }
+  }
+
+  // ---- রুমের মেশ (অডিও-শুধু) ----
+  function joinRoomChannel() {
+    var c = room;
+    if (!c) return;
+    try {
+      var ch = sb.channel("room-" + c.id, { config: { broadcast: { self: false } } });
+      ["join", "here", "offer", "answer", "ice", "state", "leave", "promote", "demote", "ended"].forEach(function (evName) {
+        ch.on("broadcast", { event: "room-" + evName }, function (msg) {
+          handleRoomChannelEvent(evName, (msg && msg.payload) || {});
+        });
+      });
+      c.channel = ch;
+      ch.subscribe(function (status) {
+        if (status === "SUBSCRIBED" && room === c) {
+          c.channelReady = true;
+          var q = c.sendQueue || [];
+          c.sendQueue = [];
+          q.forEach(function (m) { try { ch.send(m); } catch (e) { /* noop */ } });
+        }
+      });
+    } catch (e) { /* চ্যানেল না হলে রুম তাতে আটকায় না — রোস্টার DB থেকেই আসে */ }
+  }
+  function roomSendToChannel(event, payload) {
+    if (!room) return;
+    var c = room;
+    var msg = { type: "broadcast", event: "room-" + event, payload: payload };
+    if (c.channelReady && c.channel) { try { c.channel.send(msg); } catch (e) { /* noop */ } }
+    else c.sendQueue.push(msg);
+  }
+  function roomAddPeer(profile) {
+    var c = room;
+    if (!c || !profile || !profile.id || profile.id === state.me.id) return null;
+    if (!c.peers[profile.id]) {
+      c.peers[profile.id] = {
+        profile: profile, pc: null, stream: null,
+        muted: false, connected: false, iceQueue: [],
+      };
+      c.peerOrder.push(profile.id);
+    } else {
+      c.peers[profile.id].profile = profile;
+    }
+    return c.peers[profile.id];
+  }
+  function roomRemovePeer(peerId) {
+    var c = room;
+    if (!c || !c.peers[peerId]) return;
+    roomClosePeer(c, peerId);
+    delete c.peers[peerId];
+    c.peerOrder = c.peerOrder.filter(function (id) { return id !== peerId; });
+    if (c.analysers[peerId]) delete c.analysers[peerId];
+  }
+  function roomClosePeer(c, peerId) {
+    var p = c.peers[peerId];
+    if (!p) return;
+    if (p.pc) {
+      try {
+        p.pc.onicecandidate = null; p.pc.ontrack = null;
+        p.pc.oniceconnectionstatechange = null; p.pc.close();
+      } catch (e) { /* noop */ }
+      p.pc = null;
+    }
+    p.stream = null;
+  }
+  function roomCreatePeerConnection(peerId) {
+    var c = room;
+    if (!c) return null;
+    var peer = c.peers[peerId];
+    if (!peer) return null;
+    var pc;
+    try {
+      pc = new RTCPeerConnection({ iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+      ] });
+    } catch (e) { return null; }
+    peer.pc = pc;
+    // স্পিকার হলে নিজের মাইক ট্র্যাক যোগ করি; শ্রোতার কোনো ট্র্যাক নেই
+    if (c.localStream) {
+      c.localStream.getAudioTracks().forEach(function (tr) {
+        try { pc.addTrack(tr, c.localStream); } catch (e) { /* noop */ }
+      });
+    }
+    pc.onicecandidate = function (e) {
+      if (e.candidate && room === c) {
+        roomSendToChannel("ice", { roomId: c.id, from: { id: state.me.id }, to: peerId, candidate: e.candidate.toJSON() });
+      }
+    };
+    pc.ontrack = function (e) {
+      if (room !== c) return;
+      var p = c.peers[peerId];
+      if (!p) return;
+      if (e.streams && e.streams[0]) p.stream = e.streams[0];
+      else if (typeof MediaStream !== "undefined") {
+        if (!p.stream) p.stream = new MediaStream();
+        p.stream.addTrack(e.track);
+      }
+      paintRoom();
+    };
+    pc.oniceconnectionstatechange = function () {
+      if (room !== c) return;
+      var p = c.peers[peerId];
+      if (!p) return;
+      var s = pc.iceConnectionState;
+      if (s === "connected" || s === "completed") {
+        p.connected = true;
+        c.everConnected = true;
+        if (!c.connectedAt) c.connectedAt = Date.now();
+      } else if (s === "disconnected" || s === "failed" || s === "closed") {
+        p.connected = false;
+      }
+    };
+    return pc;
+  }
+  function roomFlushIce(peer) {
+    if (!room || !peer.pc) return;
+    var q = peer.iceQueue || [];
+    peer.iceQueue = [];
+    q.forEach(function (cand) {
+      try {
+        var pr = peer.pc.addIceCandidate(new RTCIceCandidate(cand));
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      } catch (e) { /* noop */ }
+    });
+  }
+  async function roomMakeOffer(peerId, renegotiate) {
+    var c = room;
+    if (!c) return;
+    var peer = c.peers[peerId];
+    if (!peer) return;
+    if (peer.pc && !renegotiate) return; // ইতিমধ্যে offer চলছে/হয়েছে
+    var pc = peer.pc || roomCreatePeerConnection(peerId);
+    if (!pc) return;
+    try {
+      var offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      if (room !== c || !c.peers[peerId]) return;
+      roomSendToChannel("offer", { roomId: c.id, from: { id: state.me.id }, to: peerId, sdp: { type: offer.type, sdp: offer.sdp } });
+    } catch (e) { /* সংযোগ ব্যর্থ হলে ICE টাইমআউট পথ পরিষ্কার করবে */ }
+  }
+  async function roomHandleOffer(payload) {
+    var c = room;
+    if (!c || !payload.from || !payload.sdp) return;
+    var peer = roomAddPeer(payload.from);
+    if (!peer) return;
+    if (!peer.pc) roomCreatePeerConnection(payload.from.id);
+    if (!peer.pc) return;
+    try {
+      await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      roomFlushIce(peer);
+      var answer = await peer.pc.createAnswer();
+      await peer.pc.setLocalDescription(answer);
+      if (room !== c || !c.peers[payload.from.id]) return;
+      roomSendToChannel("answer", { roomId: c.id, from: { id: state.me.id }, to: payload.from.id, sdp: { type: answer.type, sdp: answer.sdp } });
+    } catch (e) { /* noop */ }
+  }
+  async function roomHandleAnswer(payload) {
+    var c = room;
+    if (!c || !payload.from || !payload.sdp) return;
+    var peer = c.peers[payload.from.id];
+    if (!peer || !peer.pc) return;
+    try {
+      await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      roomFlushIce(peer);
+    } catch (e) { /* noop */ }
+  }
+  function roomHandleIce(payload) {
+    var c = room;
+    if (!c || !payload.from || !payload.candidate) return;
+    var peer = c.peers[payload.from.id];
+    if (!peer) return;
+    if (peer.pc && peer.pc.remoteDescription) {
+      try {
+        var pr = peer.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        if (pr && pr.catch) pr.catch(function () { /* noop */ });
+      } catch (e) { /* noop */ }
+    } else {
+      peer.iceQueue.push(payload.candidate);
+    }
+  }
+  function handleRoomChannelEvent(event, payload) {
+    var c = room;
+    if (!c || !payload || payload.roomId !== c.id) return;
+    if (event === "join" || event === "here") {
+      var from = payload.from;
+      if (!from || !from.id || from.id === state.me.id) return;
+      roomAddPeer(from);
+      if (event === "join") {
+        roomSendToChannel("here", { roomId: c.id, from: myMiniProfile(), role: c.role });
+      }
+      if (state.me.id < from.id) roomMakeOffer(from.id, false);
+    } else if (event === "leave") {
+      if (payload.from && payload.from.id && payload.from.id !== state.me.id) {
+        roomRemovePeer(payload.from.id);
+        c.roster = c.roster.filter(function (p) { return p.user_id !== payload.from.id; });
+        paintRoom();
+      }
+    } else if (event === "state") {
+      var sp = payload.from;
+      if (sp && sp.id && c.peers[sp.id]) {
+        c.peers[sp.id].muted = !!payload.muted;
+        paintRoom();
+      }
+    } else if (event === "promote" || event === "demote") {
+      var targetId = payload.to;
+      if (!targetId) return;
+      var newRole = event === "promote" ? "speaker" : "listener";
+      c.roster.forEach(function (p) { if (p.user_id === targetId) p.role = newRole; });
+      if (targetId === state.me.id) {
+        if (event === "promote") becomeRoomSpeaker();
+        else becomeRoomListener();
+      }
+      paintRoom();
+    } else if (event === "ended") {
+      if (payload.from && payload.from.id === state.me.id) return;
+      toast(t("room_ended"));
+      cleanupRoom();
+      navTo("rooms");
+    } else if (event === "offer") {
+      if (payload.to === state.me.id) roomHandleOffer(payload);
+    } else if (event === "answer") {
+      if (payload.to === state.me.id) roomHandleAnswer(payload);
+    } else if (event === "ice") {
+      if (payload.to === state.me.id) roomHandleIce(payload);
+    }
+  }
+
+  // ---- স্পিকার হওয়া / শ্রোতা হওয়া ----
+  async function becomeRoomSpeaker() {
+    var c = room;
+    if (!c) return;
+    var stream;
+    try {
+      stream = await getCallMedia("audio");
+    } catch (e) {
+      toast("Couldn't access microphone — check permissions", "error");
+      return;
+    }
+    if (room !== c) {
+      stream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e2) { /* noop */ } });
+      return;
+    }
+    c.localStream = stream;
+    c.role = "speaker";
+    c.muted = false;
+    // প্রত্যেক পিয়ারের সংযোগে মাইক ট্র্যাক যোগ করে নতুন করে offer করি
+    Object.keys(c.peers).forEach(function (pid) {
+      var pc = c.peers[pid].pc;
+      if (!pc) return;
+      c.localStream.getAudioTracks().forEach(function (tr) {
+        try { pc.addTrack(tr, c.localStream); } catch (e) { /* noop */ }
+      });
+    });
+    Object.keys(c.peers).forEach(function (pid) { roomMakeOffer(pid, true); });
+    roomSendToChannel("state", { roomId: c.id, from: { id: state.me.id }, muted: false });
+    paintRoom();
+  }
+  function becomeRoomListener() {
+    var c = room;
+    if (!c) return;
+    if (c.localStream) {
+      c.localStream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e) { /* noop */ } });
+      c.localStream = null;
+    }
+    c.role = "listener";
+    c.muted = false;
+    // প্রত্যেক সংযোগ থেকে অডিও sender সরিয়ে নতুন করে offer করি
+    Object.keys(c.peers).forEach(function (pid) {
+      var pc = c.peers[pid].pc;
+      if (!pc) return;
+      try {
+        pc.getSenders().forEach(function (s) {
+          if (s.track && s.track.kind === "audio" && pc.removeTrack) pc.removeTrack(s);
+        });
+      } catch (e) { /* noop */ }
+    });
+    Object.keys(c.peers).forEach(function (pid) { roomMakeOffer(pid, true); });
+    roomSendToChannel("state", { roomId: c.id, from: { id: state.me.id }, muted: false });
+    paintRoom();
+  }
+  // ---- হোস্টের নিয়ন্ত্রণ ----
+  async function roomPromote(userId) {
+    if (!room) return;
+    if (roomSpeakerCount() >= ROOM_MAX_SPEAKERS) { toast(t("room_speakers_full"), "error"); return; }
+    try {
+      var r = await sb.rpc("room_set_role", { p_room_id: room.id, p_user_id: userId, p_role: "speaker" });
+      if (r.error) throw r.error;
+      if (!r.data || r.data.ok !== true) {
+        if (r.data && r.data.error === "speakers_full") toast(t("room_speakers_full"), "error");
+        else toast(errMsg(r.data && r.data.error ? new Error(r.data.error) : new Error("Failed")), "error");
+        return;
+      }
+      roomSendToChannel("promote", { roomId: room.id, from: { id: state.me.id }, to: userId });
+      roomReloadRoster(room.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function roomDemote(userId) {
+    if (!room) return;
+    try {
+      var r = await sb.rpc("room_set_role", { p_room_id: room.id, p_user_id: userId, p_role: "listener" });
+      if (r.error) throw r.error;
+      if (!r.data || r.data.ok !== true) { toast(t("room_not_found"), "error"); return; }
+      roomSendToChannel("demote", { roomId: room.id, from: { id: state.me.id }, to: userId });
+      roomReloadRoster(room.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+
+  // ---- রুম ছাড়া / শেষ করা / পরিষ্কার ----
+  function leaveRoom(opts) {
+    opts = opts || {};
+    if (!room) return;
+    var c = room;
+    try { roomSendToChannel("leave", { roomId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
+    if (c.role === "host" || c.hostId === state.me.id) {
+      // হোস্ট চলে গেলে রুম শেষ — সবাইকে জানাই, তারপর DB-তে শেষ করি
+      try { roomSendToChannel("ended", { roomId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
+      try { sb.rpc("room_end", { p_room_id: c.id }); } catch (e) { /* noop */ }
+    } else {
+      // PostgREST বিল্ডার অলস (lazy) — .then() না লাগালে মুছে ফেলার
+      // অনুরোধ আদৌ যায় না, তাই এখানে স্পষ্ট করে চালাই
+      try {
+        var del = sb.from("audio_room_participants").delete()
+          .eq("room_id", c.id).eq("user_id", state.me.id);
+        if (del && typeof del.then === "function") del.then(function () {}, function () {});
+      } catch (e) { /* noop */ }
+    }
+    cleanupRoom();
+  }
+  function endRoom() {
+    if (!room) return;
+    var c = room;
+    try { roomSendToChannel("ended", { roomId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
+    try { sb.rpc("room_end", { p_room_id: c.id }); } catch (e) { /* noop */ }
+    cleanupRoom();
+    toast(t("room_ended"));
+    navTo("rooms");
+  }
+  function cleanupRoom() {
+    stopRoomLive();
+    if (!room) return;
+    var c = room;
+    room = null;
+    roomSeq++;
+    Object.keys(c.peers).forEach(function (id) { roomClosePeer(c, id); });
+    if (c.channel) { try { sb.removeChannel(c.channel); } catch (e) { /* noop */ } }
+    if (c.localStream) {
+      c.localStream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e) { /* noop */ } });
+    }
+    if (c.audioCtx) {
+      try { c.audioCtx.close(); } catch (e) { /* noop */ }
+    }
+  }
 
   // ---------------- সেটিংস ----------------
   function fillSettings() {
