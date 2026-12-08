@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=103">
+<link rel="stylesheet" href="styles.css?v=104">
 </head>
 <body>
 
@@ -782,6 +782,7 @@ try {
           <button class="menu-item" data-nav="watch"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="13.5" rx="2.5"/><path d="m10.5 9.3 4.8 2.7-4.8 2.7z"/><path d="M9 21.5h6"/></svg></span><span data-i18n="watch">Watch</span></button>
           <button class="menu-item" data-nav="groups"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/></svg></span><span data-i18n="groups">Groups</span></button>
           <button class="menu-item" data-nav="events"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M3 9.5h18M8 2.8v3.7M16 2.8v3.7"/></svg></span><span data-i18n="events">Events</span></button>
+          <button class="menu-item" data-nav="ludo"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></span><span data-i18n="ludo">Ludo</span></button>
           <button class="menu-item" data-nav="pages"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6z"/></svg></span><span data-i18n="pages">Pages</span></button>
           <button class="menu-item" data-nav="saved"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v15l-6-3.6L6 20V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><span data-i18n="saved_posts">Saved posts</span></button>
           <button class="menu-item" id="draftsMenuBtn"><span class="menu-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg></span><span data-i18n="drafts_scheduled">Drafts &amp; scheduled</span></button>
@@ -1452,6 +1453,86 @@ try {
           <p data-i18n="event_no_rsvp">No one has responded yet.</p>
         </div>
         <div id="eventLoading" class="loading-row">Loading…</div>
+      </section>
+
+      <!-- লুডু লবি (batch-3 item 16, v8.23) — রুম তৈরি, খোলা রুম, আমার গেম -->
+      <section id="page-ludo" class="page hidden">
+        <div class="card notif-head">
+          <h3 data-i18n="ludo">Ludo</h3>
+          <button class="btn btn-primary" id="ludoCreateBtn" data-i18n="create_room">Create room</button>
+        </div>
+        <p class="about-text" data-i18n="ludo_tagline">Play Ludo with your friends — roll a 6 to bring a token out, capture opponents, and bring all 4 tokens home first.</p>
+        <p class="about-text ludo-rules" data-i18n="ludo_rules_short">Roll a 6 to leave base · 6, capture or reaching home gives another roll · Three 6s in a row loses the turn · Safe squares can't be captured</p>
+        <div class="card ludo-create-card">
+          <label><span data-i18n="ludo_players">Players</span>
+            <select id="ludoMaxPlayers">
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+            </select>
+          </label>
+        </div>
+        <h3 class="section-title" data-i18n="open_rooms">Open rooms</h3>
+        <div id="ludoOpenList"></div>
+        <div id="ludoOpenEmpty" class="empty-state hidden">
+          <p data-i18n="no_open_rooms">No open rooms — create one!</p>
+        </div>
+        <h3 class="section-title" data-i18n="my_games">My games</h3>
+        <div id="ludoMyList"></div>
+        <div id="ludoMyEmpty" class="empty-state hidden">
+          <p data-i18n="no_my_games">You have no games yet.</p>
+        </div>
+        <div id="ludoLoading" class="loading-row">Loading…</div>
+      </section>
+
+      <!-- একক লুডু গেম (batch-3 item 16, v8.23) — বোর্ড, ছক্কা, অপেক্ষার রুম -->
+      <section id="page-ludogame" class="page hidden">
+        <button class="btn btn-ghost back-btn" data-nav="ludo"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg> <span data-i18n="ludo">Ludo</span></button>
+        <div id="ludoGameLoading" class="loading-row">Loading…</div>
+        <div id="ludoGameEmpty" class="empty-state hidden">
+          <h3 data-i18n="game_not_found">This Ludo room no longer exists</h3>
+        </div>
+        <div id="ludoGameView" class="hidden">
+          <div class="card ludo-status-card">
+            <div id="ludoStatusText" class="ludo-status"></div>
+            <div class="ludo-dice-row">
+              <div id="ludoDice" class="ludo-dice" data-dice="1"></div>
+              <button class="btn btn-primary" id="ludoRollBtn" data-i18n="roll_dice">Roll dice</button>
+            </div>
+            <div id="ludoPlayersRow" class="ludo-players"></div>
+          </div>
+          <div id="ludoBoardWrap" class="ludo-board-wrap">
+            <div id="ludoBoard" class="ludo-board"></div>
+            <div id="ludoTokens" class="ludo-tokens"></div>
+          </div>
+          <div id="ludoHint" class="ludo-hint"></div>
+          <div class="card hidden" id="ludoWaitingCard">
+            <h3 class="section-title" data-i18n="waiting_for_players">Waiting for players…</h3>
+            <div id="ludoWaitingList"></div>
+            <div class="ludo-invite-row">
+              <select id="ludoInviteSelect"></select>
+              <button class="btn btn-light" id="ludoInviteBtn" data-i18n="invite_friends">Invite friends</button>
+            </div>
+            <p class="help-actions">
+              <button class="btn btn-primary hidden" id="ludoJoinRoomBtn" data-i18n="join_game">Join</button>
+              <button class="btn btn-primary hidden" id="ludoStartBtn" data-i18n="start_game">Start game</button>
+              <button class="btn btn-light" id="ludoLeaveBtn" data-i18n="leave_game">Leave game</button>
+              <button class="btn btn-light hidden" id="ludoCancelBtn" data-i18n="cancel_game">Cancel room</button>
+            </p>
+          </div>
+          <div class="card hidden" id="ludoPlayingCard">
+            <p class="help-actions">
+              <button class="btn btn-light" id="ludoPlayingLeaveBtn" data-i18n="leave_game">Leave game</button>
+            </p>
+          </div>
+          <div class="card hidden" id="ludoOverCard">
+            <h3 id="ludoOverTitle"></h3>
+            <p class="help-actions">
+              <button class="btn btn-primary" id="ludoRematchBtn" data-i18n="rematch">Rematch</button>
+              <button class="btn btn-light" id="ludoOverLeaveBtn" data-i18n="leave_game">Leave game</button>
+            </p>
+          </div>
+        </div>
       </section>
 
       <!-- নতুন পোস্ট — ফুল-স্ক্রিন কম্পোজার (FB-ধাঁচের) -->
@@ -2254,6 +2335,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=103"></script>
+<script src="app.js?v=104"></script>
 </body>
 </html>

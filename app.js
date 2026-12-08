@@ -513,6 +513,7 @@
     pin: '<path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/>',
     pushpin: '<path d="M9 3.5h6l-.8 6.2 2.8 2.8v1.5H7v-1.5l2.8-2.8L9 3.5z"/><path d="M12 14v6.5"/>',
     qrcode: '<path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v2h2V3h-2zm4 0v2h2v2h-2v-2h-2V3h2zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-2v2h2v-2h-2zm2 0h2v2h-2v-2zm2 2v2h2v-2h-2zm-2 2h2v2h-2v-2zm2 2v2h2v-2h-2z"/>',
+    dice: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM7.5 18c-.83 0-1.5-.67-1.5-1.5S6.67 15 7.5 15s1.5.67 1.5 1.5S8.33 18 7.5 18zm0-9C6.67 9 6 8.33 6 7.5S6.67 6 7.5 6 9 6.67 9 7.5 8.33 9 7.5 9zm4.5 4.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4.5 4.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm0-9c-.83 0-1.5-.67-1.5-1.5S15.67 6 16.5 6s1.5.67 1.5 1.5S17.33 9 16.5 9z"/>',
     play: '<path d="M8 5.3v13.4L18.5 12z"/>',
     film: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.3h18M7.6 4.5 6.1 9.3M12.6 4.5 11.1 9.3M17.6 4.5 16.1 9.3"/><path d="m10.3 12.8 4.7 2.9-4.7 2.9z"/>',
     groups: '<circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19.4c.7-3 2.8-4.6 5.7-4.6s5 1.6 5.7 4.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M16.4 14.9c2.4.5 4 1.9 4.6 4.1"/>',
@@ -896,6 +897,59 @@
       notif_pref_verification: "Verification decisions",
       notif_pref_birthday: "Birthdays", notif_pref_memory: "Memories",
       notif_pref_event_reminder: "Event reminders",
+      notif_pref_ludo_invite: "Ludo invites",
+      ludo: "Ludo",
+      ludo_tagline: "Play Ludo with your friends — roll a 6 to bring a token out, capture opponents, and bring all 4 tokens home first.",
+      ludo_rules_short: "Roll a 6 to leave base · 6, capture or reaching home gives another roll · Three 6s in a row loses the turn · Safe squares can't be captured",
+      create_room: "Create room",
+      ludo_players: "Players",
+      open_rooms: "Open rooms",
+      my_games: "My games",
+      no_open_rooms: "No open rooms — create one!",
+      no_my_games: "You have no games yet.",
+      join_game: "Join",
+      open_game: "Open",
+      waiting_for_players: "Waiting for players…",
+      start_game: "Start game",
+      game_started: "Game started — Red rolls first!",
+      players_needed: "Need at least 2 players to start",
+      room_created: "Room created — invite your friends!",
+      joined_game: "Joined the game!",
+      game_full: "This room is full",
+      already_joined: "You're already in this game",
+      invite_friends: "Invite friends",
+      invite_sent: "Invite sent",
+      no_friends_to_invite: "No friends to invite right now",
+      your_turn: "Your turn — roll the dice",
+      turn_suffix: "'s turn",
+      roll_dice: "Roll dice",
+      roll_again: "Roll again",
+      choose_token: "Choose a token to move",
+      no_moves: "No possible move — turn passes",
+      need_six: "You need a 6 to bring a token out",
+      rolled_six: "Rolled a 6 — roll again!",
+      token_captured: "Captured a token — roll again!",
+      token_home: "A token reached home!",
+      three_sixes: "Three 6s in a row — turn lost",
+      game_over: "Game over",
+      you_win: "You win!",
+      wins_game: "wins the game!",
+      rematch: "Rematch",
+      leave_game: "Leave game",
+      cancel_game: "Cancel room",
+      confirm_leave_game: "Leave this game? Your tokens will be removed.",
+      confirm_cancel_room: "Cancel this room?",
+      game_cancelled: "Room cancelled",
+      left_game: "You left the game",
+      ludo_invite: "invited you to play Ludo",
+      host_label: "Host",
+      waiting_label: "Waiting",
+      playing_label: "Playing",
+      finished_label: "Finished",
+      tokens_home: "home",
+      game_not_found: "This Ludo room no longer exists",
+      game_changed: "The game changed — reloading",
+      ludo_move_failed: "Couldn't make that move — try again",
       audit_verification_reject: "Rejected verification request",
       private_profile_h: "This account is private",
       private_profile_p: "Follow this account to see their posts and details.",
@@ -1234,6 +1288,59 @@
       notif_pref_verification: "যাচাইয়ের সিদ্ধান্ত",
       notif_pref_birthday: "জন্মদিন", notif_pref_memory: "স্মৃতি",
       notif_pref_event_reminder: "ইভেন্টের মনে করিয়ে দেওয়া",
+      notif_pref_ludo_invite: "লুডু আমন্ত্রণ",
+      ludo: "লুডু",
+      ludo_tagline: "বন্ধুদের সাথে লুডু খেলুন — ৬ পড়লে গুটি বের হয়, প্রতিপক্ষের গুটি খেলে ফেলা যায়, আর ৪ গুটি সবার আগে ঘরে পৌঁছালেই জয়।",
+      ludo_rules_short: "বের হতে ৬ লাগে · ৬, গুটি খেলে ফেলা বা ঘরে পৌঁছালে আবার চাল · পরপর তিনবার ৬ পড়লে চাল বাতিল · নিরাপদ ঘরে গুটি খাওয়া যায় না",
+      create_room: "রুম তৈরি করুন",
+      ludo_players: "খেলোয়াড়",
+      open_rooms: "খোলা রুম",
+      my_games: "আমার গেম",
+      no_open_rooms: "কোনো খোলা রুম নেই — একটা তৈরি করুন!",
+      no_my_games: "আপনার এখনো কোনো গেম নেই।",
+      join_game: "যোগ দিন",
+      open_game: "খুলুন",
+      waiting_for_players: "খেলোয়াড়দের অপেক্ষায়…",
+      start_game: "গেম শুরু করুন",
+      game_started: "গেম শুরু — প্রথমে লালের চাল!",
+      players_needed: "শুরু করতে কমপক্ষে ২ জন খেলোয়াড় লাগবে",
+      room_created: "রুম তৈরি হয়েছে — বন্ধুদের আমন্ত্রণ জানান!",
+      joined_game: "গেমে যোগ দিয়েছেন!",
+      game_full: "এই রুম ভরা",
+      already_joined: "আপনি ইতিমধ্যে এই গেমে আছেন",
+      invite_friends: "বন্ধুদের আমন্ত্রণ জানান",
+      invite_sent: "আমন্ত্রণ পাঠানো হয়েছে",
+      no_friends_to_invite: "এই মুহূর্তে আমন্ত্রণ জানানোর মতো বন্ধু নেই",
+      your_turn: "আপনার চাল — ছক্কা ফেলুন",
+      turn_suffix: " এর চাল",
+      roll_dice: "ছক্কা ফেলুন",
+      roll_again: "আবার ফেলুন",
+      choose_token: "সরাতে একটি গুটি বেছে নিন",
+      no_moves: "কোনো চাল সম্ভব নয় — চাল চলে গেল",
+      need_six: "গুটি বের করতে ৬ লাগবে",
+      rolled_six: "৬ পড়েছে — আবার ফেলুন!",
+      token_captured: "প্রতিপক্ষের গুটি খেলেন — আবার ফেলুন!",
+      token_home: "একটি গুটি ঘরে পৌঁছেছে!",
+      three_sixes: "পরপর তিনবার ৬ — চাল হারালেন",
+      game_over: "গেম শেষ",
+      you_win: "আপনি জিতেছেন!",
+      wins_game: "গেম জিতেছে!",
+      rematch: "আবার খেলুন",
+      leave_game: "গেম ছাড়ুন",
+      cancel_game: "রুম বাতিল করুন",
+      confirm_leave_game: "এই গেম ছেড়ে যাবেন? আপনার গুটিগুলো সরে যাবে।",
+      confirm_cancel_room: "এই রুম বাতিল করবেন?",
+      game_cancelled: "রুম বাতিল হয়েছে",
+      left_game: "আপনি গেম ছেড়েছেন",
+      ludo_invite: "লুডু খেলতে আমন্ত্রণ জানিয়েছে",
+      host_label: "হোস্ট",
+      waiting_label: "অপেক্ষা",
+      playing_label: "চলছে",
+      finished_label: "শেষ",
+      tokens_home: "ঘরে",
+      game_not_found: "এই লুডু রুম আর নেই",
+      game_changed: "গেম বদলে গেছে — আবার লোড হচ্ছে",
+      ludo_move_failed: "চাল দেওয়া যায়নি — আবার চেষ্টা করুন",
       audit_verification_reject: "যাচাইয়ের অনুরোধ প্রত্যাখ্যান",
       private_profile_h: "এই অ্যাকাউন্টটি ব্যক্তিগত",
       private_profile_p: "এই অ্যাকাউন্টের পোস্ট ও বিবরণ দেখতে ফলো করুন।",
@@ -3497,7 +3604,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -3520,6 +3627,8 @@
       param = undefined;
     }
     state.page = page;
+    // লুডু গেম ছাড়লে লাইভ চ্যানেল + পোলিং থামাই (আবার ঢুকলে নতুন করে শুরু)
+    if (page !== "ludogame") stopLudoLive();
     if (page !== "reels") pauseAllReels();
     // রিলস পেজে থাকলে টপবার লুকিয়ে পুরো স্ক্রিন রিলের (Instagram-ধাঁচে);
     // পেজ ছাড়লেই body ক্লাস সরিয়ে ফেলি
@@ -3568,6 +3677,8 @@
     else if (page === "event") loadEvent(param);
     else if (page === "pages") loadPages();
     else if (page === "page") loadPage(param);
+    else if (page === "ludo") loadLudoLobby();
+    else if (page === "ludogame") loadLudoGame(param);
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -3594,6 +3705,7 @@
     if (page === "group") return param ? "group/" + param : "groups";
     if (page === "event") return param ? "event/" + param : "events";
     if (page === "page") return param ? "page/" + param : "pages";
+    if (page === "ludogame") return param ? "ludogame/" + param : "ludo";
     if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
     if (page === "people") {
@@ -6375,6 +6487,727 @@
     } catch (e) {
       toast(errMsg(e), "error");
     } finally { btn.disabled = false; }
+  });
+
+  // ---------------- লুডু (batch-3 item 16, v8.23) ----------------
+  // ২–৪ জনের টার্ন-ভিত্তিক অনলাইন লুডু। গেমের পুরো অবস্থা ludo_games.state-এ
+  // (migration v40): players [{user_id, color}], tokens {color: [p×4]},
+  // turn, phase roll|move|over, dice, sixes, winner, moves।
+  // টোকেনের অবস্থান p: -1 = ঘাঁটিতে, 0..50 = মূল পথে (শুরুর ঘর থেকে),
+  // 51..55 = ঘরের পথে, 56 = ঘরে। নিয়ম: ৬ ছাড়া বের হওয়া যায় না; ৬ /
+  // খেলে ফেলা / ঘরে পৌঁছালে আবার চাল; পরপর তিনবার ৬ পড়লে চাল বাতিল;
+  // ৮টি নিরাপদ ঘরে (৪ শুরুর ঘর + ৪ তারা) গুটি খাওয়া যায় না; ঘরে ঢুকতে
+  // হুবহু চাল লাগে; ৪ গুটি ঘরে পৌঁছালেই জয়। চাল ক্লায়েন্ট-যাচাই
+  // (casual-trust, বন্ধুদের খেলা) — join/start/leave সার্ভার-যাচাইসহ
+  // RPC-তে (migration v40)। বোর্ড লাইভ: Realtime UPDATE + ৪ সেকেন্ড
+  // পোলিং ফলব্যাক (চ্যাটের মতো)।
+  var LUDO_COLORS = ["red", "green", "yellow", "blue"];
+  // ৫২ ঘরের মূল পথ — [row, col] (১৫×১৫ বোর্ড), লালের শুরুর ঘর (৬,১)
+  // থেকে ঘড়ির কাঁটায়। শুরুর ঘর: red 0, green 13, yellow 26, blue 39।
+  var LUDO_TRACK = [
+    [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
+    [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
+    [0, 7],
+    [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8],
+    [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14],
+    [7, 14],
+    [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9],
+    [9, 8], [10, 8], [11, 8], [12, 8], [13, 8],
+    [14, 8], [14, 7], [14, 6],
+    [13, 6], [12, 6], [11, 6], [10, 6], [9, 6],
+    [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0],
+    [7, 0],
+    [6, 0],
+  ];
+  // নিরাপদ ঘর (ট্র্যাক index): ৪টি শুরুর ঘর + ৪টি তারা (২,৬) (৬,১২)
+  // (১২,৮) (৮,২)।
+  var LUDO_SAFE = { 0: true, 8: true, 13: true, 21: true, 26: true, 34: true, 39: true, 47: true };
+  var LUDO_START = { red: 0, green: 13, yellow: 26, blue: 39 };
+  // ঘরের পথ (৫ ঘর): কেন্দ্রের দিকে — প্রবেশের ঘর থেকে শুরু।
+  var LUDO_HOME_STRETCH = {
+    red: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
+    green: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+    yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+    blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
+  };
+  // ঘাঁটির ৪টি গুটির জায়গা (৬×৬ ঘরের ভেতরে)।
+  var LUDO_BASE = {
+    red: [[1.5, 1.5], [1.5, 3.5], [3.5, 1.5], [3.5, 3.5]],
+    green: [[1.5, 10.5], [1.5, 12.5], [3.5, 10.5], [3.5, 12.5]],
+    yellow: [[10.5, 10.5], [10.5, 12.5], [12.5, 10.5], [12.5, 12.5]],
+    blue: [[10.5, 1.5], [10.5, 3.5], [12.5, 1.5], [12.5, 3.5]],
+  };
+  var LUDO_HOME_AREA = {
+    red: { left: 0, top: 0 }, green: { left: 60, top: 0 },
+    yellow: { left: 60, top: 60 }, blue: { left: 0, top: 60 },
+  };
+  var LUDO_DICE_PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  // রঙের পূর্ণ ক্লাস-নাম (audit-এ গতিশীল "ludo-*-" + color লেখা ধরা পড়ে,
+  // তাই পুরো নাম ম্যাপে রাখি)।
+  var LUDO_COLOR_CLS = {
+    red: { dot: "ludo-dot-red", cell: "ludo-cell-red", home: "ludo-home-red", token: "ludo-token-red" },
+    green: { dot: "ludo-dot-green", cell: "ludo-cell-green", home: "ludo-home-green", token: "ludo-token-green" },
+    yellow: { dot: "ludo-dot-yellow", cell: "ludo-cell-yellow", home: "ludo-home-yellow", token: "ludo-token-yellow" },
+    blue: { dot: "ludo-dot-blue", cell: "ludo-cell-blue", home: "ludo-home-blue", token: "ludo-token-blue" },
+  };
+
+  var ludoSeq = 0, ludoGame = null, ludoGameId = null;
+  var ludoChannel = null, ludoTimer = null, ludoAutoTimer = null, ludoAutoKey = "";
+  var ludoInvited = {};
+  var ludoProfiles = {};
+
+  function ludoTokenCell(color, p, idx) {
+    if (p === -1) return LUDO_BASE[color][idx];
+    if (p >= 0 && p <= 50) return LUDO_TRACK[(LUDO_START[color] + p) % 52];
+    if (p >= 51 && p <= 55) return LUDO_HOME_STRETCH[color][p - 51];
+    return [7, 7]; // ঘরে (কেন্দ্র)
+  }
+  function ludoLegalMoves(st, color, dice) {
+    var toks = (st.tokens && st.tokens[color]) || [];
+    var moves = [];
+    for (var i = 0; i < toks.length; i++) {
+      var p = toks[i];
+      if (p === 56) continue;
+      if (p === -1) { if (dice === 6) moves.push(i); continue; }
+      if (p + dice <= 56) moves.push(i);
+    }
+    return moves;
+  }
+  function ludoNextColor(st, afterColor) {
+    var players = st.players || [];
+    if (!players.length) return null;
+    var idx = -1;
+    for (var i = 0; i < players.length; i++) if (players[i].color === afterColor) idx = i;
+    var next = players[(idx + 1) % players.length];
+    return next && next.color;
+  }
+  // একটা চাল প্রয়োগ করি — নতুন state + ঘটনার তালিকা ফেরে (pure, কোনো IO নয়)।
+  function ludoApplyMove(st, color, tokenIdx, dice) {
+    var ns = JSON.parse(JSON.stringify(st));
+    var toks = ns.tokens[color];
+    var from = toks[tokenIdx];
+    var to = from === -1 ? 0 : from + dice;
+    toks[tokenIdx] = to;
+    var events = [];
+    var extra = false;
+    if (dice === 6) extra = true;
+    if (to >= 0 && to <= 50) {
+      var trackIdx = (LUDO_START[color] + to) % 52;
+      if (!LUDO_SAFE[trackIdx]) {
+        Object.keys(ns.tokens).forEach(function (c) {
+          if (c === color) return;
+          var captured = false;
+          ns.tokens[c] = ns.tokens[c].map(function (p) {
+            if (p >= 0 && p <= 50 && (LUDO_START[c] + p) % 52 === trackIdx) { captured = true; return -1; }
+            return p;
+          });
+          if (captured) events.push("capture");
+        });
+        if (events.indexOf("capture") !== -1) extra = true;
+      }
+    }
+    if (to === 56) { events.push("home"); extra = true; }
+    var won = toks.every(function (p) { return p === 56; });
+    if (won) {
+      ns.phase = "over"; ns.winner = color; events.push("win");
+    } else if (extra) {
+      ns.phase = "roll";
+    } else {
+      ns.sixes = 0;
+      ns.turn = ludoNextColor(ns, color);
+      ns.phase = "roll";
+    }
+    ns.dice = dice;
+    ns.moves = (ns.moves || 0) + 1;
+    return { state: ns, events: events };
+  }
+  function ludoMyColor(game) {
+    if (!game || !game.state) return null;
+    var me = (game.state.players || []).filter(function (p) { return p.user_id === state.me.id; })[0];
+    return me ? (me.color || null) : null;
+  }
+  function ludoIsPlayer(game) {
+    return !!ludoMyColor(game) || (game && game.host_id === state.me.id);
+  }
+  function ludoPlayerProfile(pid) { return ludoProfiles[pid] || { id: pid, name: "User", username: "", avatar_url: null }; }
+  function ludoColorDot(color) {
+    // অপেক্ষার রুমে এখনো রং বসেনি — তখন ধূসর ডট (undefined-এ ভাঙবে না)
+    var cls = (color && LUDO_COLOR_CLS[color]) ? LUDO_COLOR_CLS[color].dot : null;
+    return cls ? '<span class="ludo-dot ' + cls + '"></span>' : '<span class="ludo-dot"></span>';
+  }
+  // state লিখি — updated_at মিলিয়ে (অন্য কেউ আগে লিখে থাকলে ০ সারি ফেরে)।
+  // সফল হলে নতুন সারি, সংঘাত হলে null।
+  async function ludoSaveState(game, newState, extra) {
+    var payload = { state: newState, updated_at: new Date().toISOString() };
+    if (extra) Object.assign(payload, extra);
+    var r = await sb.from("ludo_games").update(payload)
+      .eq("id", game.id).eq("updated_at", game.updated_at).select("*");
+    if (r.error) throw r.error;
+    if (!r.data || !r.data.length) return null;
+    return r.data[0];
+  }
+
+  // ---------------- লুডু লবি ----------------
+  async function loadLudoLobby() {
+    var seq = ++ludoSeq;
+    var openList = $("ludoOpenList"), myList = $("ludoMyList");
+    openList.innerHTML = ""; myList.innerHTML = "";
+    $("ludoOpenEmpty").classList.add("hidden");
+    $("ludoMyEmpty").classList.add("hidden");
+    $("ludoLoading").classList.remove("hidden");
+    try {
+      var r = await sb.from("ludo_games").select("*")
+        .order("updated_at", { ascending: false }).limit(50);
+      if (r.error) throw r.error;
+      var games = r.data || [];
+      var ids = [];
+      games.forEach(function (g) {
+        ids.push(g.host_id);
+        (g.state.players || []).forEach(function (p) { ids.push(p.user_id); });
+      });
+      ludoProfiles = await fetchProfilesByIds(ids);
+      if (seq !== ludoSeq) return;
+      var openGames = games.filter(function (g) { return g.status === "waiting"; });
+      var myGames = games.filter(function (g) {
+        return g.host_id === state.me.id ||
+          (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
+      });
+      myGames.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+      openGames.forEach(function (g) { openList.appendChild(ludoLobbyRow(g)); });
+      myGames.forEach(function (g) { myList.appendChild(ludoLobbyRow(g)); });
+      $("ludoLoading").classList.add("hidden");
+      $("ludoOpenEmpty").classList.toggle("hidden", openGames.length > 0);
+      $("ludoMyEmpty").classList.toggle("hidden", myGames.length > 0);
+    } catch (e) {
+      $("ludoLoading").classList.add("hidden");
+      toast("Couldn't load Ludo rooms: " + errMsg(e), "error");
+    }
+  }
+  function ludoLobbyRow(g) {
+    var host = ludoPlayerProfile(g.host_id);
+    var n = (g.state.players || []).length;
+    var mine = g.host_id === state.me.id ||
+      (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
+    var statusKey = g.status === "waiting" ? "waiting_label" :
+      (g.status === "playing" ? "playing_label" : "finished_label");
+    var row = el("div", "ludo-room-row");
+    var names = (g.state.players || []).map(function (p) { return esc(ludoPlayerProfile(p.user_id).name); }).join(", ");
+    row.innerHTML =
+      avatarHTML(host) +
+      '<span class="ludo-room-info"><b>' + nameHtml(host) + "</b> · " + esc(t(statusKey)) +
+      "<br><span class=\"ludo-room-sub\">" + n + "/" + g.max_players + " · " + (names || esc(t("waiting_for_players"))) + "</span></span>";
+    var btn = el("button", "btn " + (mine ? "btn-light" : "btn-primary"), t(mine ? "open_game" : "join_game"));
+    btn.addEventListener("click", function () {
+      if (mine) navTo("ludogame", g.id);
+      else ludoJoinGame(g.id);
+    });
+    row.appendChild(btn);
+    return row;
+  }
+  $("ludoCreateBtn").addEventListener("click", async function () {
+    var maxPlayers = parseInt($("ludoMaxPlayers").value, 10) || 4;
+    var btn = this; btn.disabled = true;
+    try {
+      var ins = await sb.from("ludo_games").insert({
+        host_id: state.me.id, status: "waiting", max_players: maxPlayers,
+      }).select("*").single();
+      if (ins.error) throw ins.error;
+      if (!ins.data || !ins.data.id) throw new Error("Room was not created");
+      // হোস্ট নিজেই প্রথম খেলোয়াড় (insert-এ players খালি রাখতে হয় —
+      // RLS তাই চায়; join RPC-তে নিজেকে যোগ করি)।
+      try { await sb.rpc("ludo_join_game", { p_game_id: ins.data.id }); } catch (e) { /* রুমে গিয়ে Join চাপা যায় */ }
+      toast(t("room_created"));
+      navTo("ludogame", ins.data.id);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+  async function ludoJoinGame(gid) {
+    try {
+      var r = await sb.rpc("ludo_join_game", { p_game_id: gid });
+      if (r.error) throw r.error;
+      if (!r.data || r.data.ok !== true) {
+        if (r.data && r.data.error === "game_full") toast(t("game_full"), "error");
+        else if (r.data && r.data.error === "already_joined") navTo("ludogame", gid);
+        else if (r.data && r.data.error === "game_not_waiting") toast(t("game_full"), "error");
+        else toast(t("ludo_move_failed"), "error");
+        return;
+      }
+      toast(t("joined_game"));
+      navTo("ludogame", gid);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+
+  // ---------------- লুডু গেম ভিউ ----------------
+  function stopLudoChannel() {
+    if (ludoTimer) { clearInterval(ludoTimer); ludoTimer = null; }
+    if (ludoChannel) {
+      try { sb.removeChannel(ludoChannel); } catch (e) { /* noop */ }
+      ludoChannel = null;
+    }
+  }
+  function stopLudoLive() {
+    stopLudoChannel();
+    if (ludoAutoTimer) { clearTimeout(ludoAutoTimer); ludoAutoTimer = null; }
+    ludoAutoKey = "";
+    ludoGame = null; ludoGameId = null;
+  }
+  function startLudoLive(gid) {
+    // শুধু চ্যানেল/পোলিং থামাই — ludoGame এখানে মুছলে (stopLudoLive-এর
+    // মতো) গেমের সব হ্যান্ডলার null দেখত।
+    stopLudoChannel();
+    ludoGameId = gid;
+    try {
+      ludoChannel = sb.channel("ludo-" + gid)
+        .on("postgres_changes",
+          { event: "UPDATE", schema: "public", table: "ludo_games", filter: "id=eq." + gid },
+          function () { ludoReloadGame(gid); })
+        .subscribe();
+    } catch (e) { /* Realtime না চললেও পোলিং আছে */ }
+    ludoTimer = setInterval(function () {
+      if (state.page === "ludogame" && ludoGameId === gid) ludoReloadGame(gid);
+    }, 4000);
+  }
+  async function ludoReloadGame(gid) {
+    try {
+      var r = await sb.from("ludo_games").select("*").eq("id", gid).maybeSingle();
+      if (r.error) throw r.error;
+      if (!r.data) { ludoGame = null; paintLudoGame(); return; }
+      var sig = JSON.stringify(r.data.state) + "|" + r.data.status;
+      if (ludoGame && JSON.stringify(ludoGame.state) + "|" + ludoGame.status === sig) return;
+      ludoGame = r.data;
+      paintLudoGame();
+    } catch (e) { /* পোলিং ব্যর্থ হলে চুপচাপ পরের বার চেষ্টা */ }
+  }
+  async function loadLudoGame(gid) {
+    var seq = ++ludoSeq;
+    stopLudoLive();
+    ludoInvited = {};
+    $("ludoGameLoading").classList.remove("hidden");
+    $("ludoGameEmpty").classList.add("hidden");
+    $("ludoGameView").classList.add("hidden");
+    if (!gid) { navTo("ludo"); return; }
+    try {
+      var r = await sb.from("ludo_games").select("*").eq("id", gid).maybeSingle();
+      if (r.error) throw r.error;
+      if (seq !== ludoSeq) return;
+      if (!r.data) {
+        $("ludoGameLoading").classList.add("hidden");
+        $("ludoGameEmpty").classList.remove("hidden");
+        return;
+      }
+      ludoGame = r.data;
+      var ids = [r.data.host_id];
+      (r.data.state.players || []).forEach(function (p) { ids.push(p.user_id); });
+      ludoProfiles = await fetchProfilesByIds(ids);
+      if (seq !== ludoSeq) return;
+      $("ludoGameLoading").classList.add("hidden");
+      $("ludoGameView").classList.remove("hidden");
+      buildLudoBoard();
+      paintLudoGame();
+      startLudoLive(gid);
+    } catch (e) {
+      $("ludoGameLoading").classList.add("hidden");
+      $("ludoGameEmpty").classList.remove("hidden");
+      toast("Couldn't load the game: " + errMsg(e), "error");
+    }
+  }
+  // ১৫×১৫ বোর্ড: ঘরের এলাকা, পথের ঘর, ঘরের পথ, কেন্দ্র (স্থির — একবারই আঁকি)।
+  function buildLudoBoard() {
+    var board = $("ludoBoard");
+    board.innerHTML = "";
+    var pos = function (r, c) {
+      return "left:" + (c * 100 / 15) + "%;top:" + (r * 100 / 15) + "%;";
+    };
+    LUDO_COLORS.forEach(function (color) {
+      var area = LUDO_HOME_AREA[color];
+      var home = document.createElement("div");
+      home.className = "ludo-home " + LUDO_COLOR_CLS[color].home;
+      home.style.cssText = "left:" + area.left + "%;top:" + area.top + "%;";
+      var inner = document.createElement("div");
+      inner.className = "ludo-home-inner";
+      LUDO_BASE[color].forEach(function () {
+        var spot = document.createElement("span");
+        spot.className = "ludo-base-spot";
+        inner.appendChild(spot);
+      });
+      home.appendChild(inner);
+      board.appendChild(home);
+    });
+    LUDO_TRACK.forEach(function (cell, i) {
+      var d = document.createElement("div");
+      var cls = "ludo-cell";
+      if (LUDO_START.red === i) cls += " " + LUDO_COLOR_CLS.red.cell;
+      else if (LUDO_START.green === i) cls += " " + LUDO_COLOR_CLS.green.cell;
+      else if (LUDO_START.yellow === i) cls += " " + LUDO_COLOR_CLS.yellow.cell;
+      else if (LUDO_START.blue === i) cls += " " + LUDO_COLOR_CLS.blue.cell;
+      if (LUDO_SAFE[i]) cls += " ludo-cell-safe";
+      d.className = cls;
+      d.style.cssText = pos(cell[0], cell[1]);
+      board.appendChild(d);
+    });
+    Object.keys(LUDO_HOME_STRETCH).forEach(function (color) {
+      LUDO_HOME_STRETCH[color].forEach(function (cell) {
+        var d = document.createElement("div");
+        d.className = "ludo-cell " + LUDO_COLOR_CLS[color].cell;
+        d.style.cssText = pos(cell[0], cell[1]);
+        board.appendChild(d);
+      });
+    });
+    var center = document.createElement("div");
+    center.className = "ludo-center";
+    center.style.cssText = pos(6, 6) + "width:" + (3 * 100 / 15) + "%;height:" + (3 * 100 / 15) + "%;";
+    board.appendChild(center);
+    $("ludoTokens").innerHTML = "";
+  }
+  function paintLudoGame() {
+    var g = ludoGame;
+    if (!g) return;
+    var st = g.state || {};
+    var players = st.players || [];
+    var myColor = ludoMyColor(g);
+    var isHost = g.host_id === state.me.id;
+    // স্ট্যাটাস + ছক্কা + খেলোয়াড়ের চিপ
+    var statusEl = $("ludoStatusText");
+    var rollBtn = $("ludoRollBtn");
+    var hintEl = $("ludoHint");
+    if (g.status === "waiting") {
+      statusEl.innerHTML = esc(t("waiting_for_players")) + " <b>" + players.length + "/" + g.max_players + "</b>";
+      rollBtn.disabled = true;
+      hintEl.textContent = "";
+    } else if (g.status === "finished" || st.phase === "over") {
+      var wColor = st.winner;
+      var wPlayer = players.filter(function (p) { return p.color === wColor; })[0];
+      var wName = wPlayer ? ludoPlayerProfile(wPlayer.user_id).name : "";
+      var iWon = wPlayer && wPlayer.user_id === state.me.id;
+      statusEl.innerHTML = "<b>" + esc(t("game_over")) + "</b> — " +
+        (iWon ? esc(t("you_win")) : esc(wName) + " " + esc(t("wins_game")));
+      rollBtn.disabled = true;
+      hintEl.textContent = "";
+    } else {
+      var turnPlayer = players.filter(function (p) { return p.color === st.turn; })[0];
+      var turnName = turnPlayer ? ludoPlayerProfile(turnPlayer.user_id).name : "";
+      var myTurn = st.turn === myColor;
+      statusEl.innerHTML = ludoColorDot(st.turn) + " <b>" +
+        (myTurn ? esc(t("your_turn")) : esc(turnName) + esc(t("turn_suffix"))) + "</b>";
+      rollBtn.disabled = !myTurn || st.phase !== "roll";
+      rollBtn.textContent = t(st.phase === "move" ? "choose_token" : "roll_dice");
+      if (myTurn && st.phase === "move") hintEl.textContent = t("choose_token");
+      else if (myTurn) hintEl.textContent = "";
+      else hintEl.textContent = "";
+    }
+    paintLudoDice(st.dice);
+    // খেলোয়াড়ের চিপ: রং + নাম + ঘরে পৌঁছানো গুটির সংখ্যা
+    var prow = $("ludoPlayersRow");
+    prow.innerHTML = "";
+    players.forEach(function (p) {
+      var prof = ludoPlayerProfile(p.user_id);
+      var toks = (st.tokens && st.tokens[p.color]) || [];
+      var homeCount = toks.filter(function (x) { return x === 56; }).length;
+      var chip = el("span", "ludo-player-chip" + (st.turn === p.color && g.status === "playing" ? " ludo-turn-chip" : ""));
+      chip.innerHTML = ludoColorDot(p.color) + "<span>" + esc(prof.name) + "</span>" +
+        '<span class="ludo-home-count">' + homeCount + "/4 " + esc(t("tokens_home")) + "</span>" +
+        (p.user_id === state.me.id ? ' <span class="ludo-you">(you)</span>' : "") +
+        (p.user_id === g.host_id ? ' <span class="ludo-you">' + esc(t("host_label")) + "</span>" : "");
+      prow.appendChild(chip);
+    });
+    // কার্ডগুলো: অপেক্ষা / খেলা চলছে / শেষ
+    $("ludoWaitingCard").classList.toggle("hidden", g.status !== "waiting");
+    $("ludoPlayingCard").classList.toggle("hidden", g.status !== "playing");
+    $("ludoOverCard").classList.toggle("hidden", !(g.status === "finished" || st.phase === "over"));
+    if (g.status === "waiting") paintLudoWaiting();
+    if (g.status === "finished" || st.phase === "over") {
+      var wColor2 = st.winner;
+      var wPlayer2 = players.filter(function (p) { return p.color === wColor2; })[0];
+      var wName2 = wPlayer2 ? ludoPlayerProfile(wPlayer2.user_id).name : "";
+      var iWon2 = wPlayer2 && wPlayer2.user_id === state.me.id;
+      $("ludoOverTitle").textContent = iWon2 ? t("you_win") : (wName2 + " " + t("wins_game"));
+    }
+    paintLudoTokens();
+    // একটাই বৈধ চাল থাকলে নিজে থেকেই চালাই (৫০০ মিলিসেকেন্ড পর — চালটা
+    // দেখা যায়); একাধিক হলে খেলোয়াড় বেছে নেয়।
+    if (g.status === "playing" && st.phase === "move" && st.turn === myColor && st.dice) {
+      var legal = ludoLegalMoves(st, myColor, st.dice);
+      var key = g.id + ":" + (st.moves || 0);
+      if (legal.length === 1 && ludoAutoKey !== key) {
+        ludoAutoKey = key;
+        if (ludoAutoTimer) clearTimeout(ludoAutoTimer);
+        ludoAutoTimer = setTimeout(function () {
+          if (ludoGame && ludoGame.id === g.id && ludoGame.state.phase === "move" &&
+              ludoGame.state.turn === myColor && ludoGame.state.dice === st.dice) {
+            doLudoMove(legal[0]);
+          }
+        }, 500);
+      }
+    }
+  }
+  function paintLudoDice(v) {
+    var dice = $("ludoDice");
+    var val = (v && v >= 1 && v <= 6) ? v : 1;
+    dice.setAttribute("data-dice", String(val));
+    var pips = LUDO_DICE_PIPS[val];
+    var html = "";
+    for (var i = 0; i < 9; i++) {
+      html += '<span class="ludo-pip' + (pips.indexOf(i) !== -1 ? " on" : "") + '"></span>';
+    }
+    dice.innerHTML = html;
+  }
+  function paintLudoTokens() {
+    var g = ludoGame;
+    if (!g) return;
+    var st = g.state || {};
+    var layer = $("ludoTokens");
+    layer.innerHTML = "";
+    var myColor = ludoMyColor(g);
+    var movable = [];
+    if (g.status === "playing" && st.phase === "move" && st.turn === myColor && st.dice) {
+      movable = ludoLegalMoves(st, myColor, st.dice);
+    }
+    // এক ঘরে একাধিক গুটি থাকলে ছোট অফসেটে ছড়িয়ে দিই
+    var groups = {};
+    Object.keys(st.tokens || {}).forEach(function (color) {
+      (st.tokens[color] || []).forEach(function (p, idx) {
+        var cell = ludoTokenCell(color, p, idx);
+        var key = cell[0] + "," + cell[1];
+        (groups[key] = groups[key] || []).push({ color: color, idx: idx, cell: cell });
+      });
+    });
+    var offs = [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24], [0, -0.3], [0, 0.3], [-0.3, 0], [0.3, 0]];
+    Object.keys(groups).forEach(function (key) {
+      groups[key].forEach(function (tk, n) {
+        var off = groups[key].length > 1 ? offs[Math.min(n, offs.length - 1)] : [0, 0];
+        var cellW = 100 / 15;
+        var left = (tk.cell[1] + 0.5 + off[0]) * cellW;
+        var top = (tk.cell[0] + 0.5 + off[1]) * cellW;
+        var tok = document.createElement("div");
+        var isMovable = tk.color === myColor && movable.indexOf(tk.idx) !== -1;
+        tok.className = "ludo-token " + LUDO_COLOR_CLS[tk.color].token + (isMovable ? " ludo-token-movable" : "");
+        tok.style.cssText = "left:" + left.toFixed(2) + "%;top:" + top.toFixed(2) + "%;";
+        tok.setAttribute("data-color", tk.color);
+        tok.setAttribute("data-idx", String(tk.idx));
+        layer.appendChild(tok);
+      });
+    });
+  }
+  $("ludoTokens").addEventListener("click", function (ev) {
+    var tok = ev.target.closest(".ludo-token-movable");
+    if (!tok) return;
+    doLudoMove(parseInt(tok.getAttribute("data-idx"), 10));
+  });
+  $("ludoRollBtn").addEventListener("click", function () { ludoRollDice(); });
+  async function ludoRollDice() {
+    var g = ludoGame;
+    if (!g || g.status !== "playing") return;
+    var st = g.state;
+    var myColor = ludoMyColor(g);
+    if (!myColor || st.turn !== myColor || st.phase !== "roll") return;
+    var dice = 1 + Math.floor(Math.random() * 6);
+    var ns = JSON.parse(JSON.stringify(st));
+    ns.dice = dice;
+    var sixes = (st.sixes || 0);
+    if (dice === 6) {
+      sixes = sixes + 1;
+      if (sixes >= 3) {
+        // পরপর তিনবার ৬ — চাল বাতিল, পরের জনের চাল
+        ns.sixes = 0;
+        ns.turn = ludoNextColor(ns, myColor);
+        ns.phase = "roll";
+        try {
+          var saved3 = await ludoSaveState(g, ns);
+          if (!saved3) { toast(t("game_changed")); ludoReloadGame(g.id); return; }
+          ludoGame = saved3;
+          toast(t("three_sixes"));
+          paintLudoGame();
+        } catch (e) { toast(errMsg(e), "error"); }
+        return;
+      }
+      ns.sixes = sixes;
+      ns.phase = "move";
+    } else {
+      ns.sixes = 0;
+      ns.phase = "move";
+    }
+    var moves = ludoLegalMoves(ns, myColor, dice);
+    if (!moves.length) {
+      // কোনো বৈধ চাল নেই — চাল পরের জনের
+      ns.turn = ludoNextColor(ns, myColor);
+      ns.phase = "roll";
+      ns.sixes = 0;
+      var allInBase = ((ns.tokens[myColor] || []).every(function (p) { return p === -1; }));
+      try {
+        var saved0 = await ludoSaveState(g, ns);
+        if (!saved0) { toast(t("game_changed")); ludoReloadGame(g.id); return; }
+        ludoGame = saved0;
+        toast(allInBase ? t("need_six") : t("no_moves"));
+        paintLudoGame();
+      } catch (e) { toast(errMsg(e), "error"); }
+      return;
+    }
+    try {
+      var saved = await ludoSaveState(g, ns);
+      if (!saved) { toast(t("game_changed")); ludoReloadGame(g.id); return; }
+      ludoGame = saved;
+      if (dice === 6) toast(t("rolled_six"));
+      paintLudoGame();
+    } catch (e) { toast(errMsg(e), "error"); }
+  }
+  async function doLudoMove(tokenIdx) {
+    var g = ludoGame;
+    if (!g || g.status !== "playing") return;
+    var st = g.state;
+    var myColor = ludoMyColor(g);
+    if (!myColor || st.turn !== myColor || st.phase !== "move" || !st.dice) return;
+    var legal = ludoLegalMoves(st, myColor, st.dice);
+    if (legal.indexOf(tokenIdx) === -1) return;
+    var res = ludoApplyMove(st, myColor, tokenIdx, st.dice);
+    var extra = null;
+    if (res.events.indexOf("win") !== -1) {
+      var winnerEntry = (res.state.players || []).filter(function (p) { return p.color === myColor; })[0];
+      extra = {
+        status: "finished",
+        winner_id: winnerEntry ? winnerEntry.user_id : state.me.id,
+        finished_at: new Date().toISOString(),
+      };
+    }
+    try {
+      var saved = await ludoSaveState(g, res.state, extra);
+      if (!saved) { toast(t("game_changed")); ludoReloadGame(g.id); return; }
+      ludoGame = saved;
+      if (res.events.indexOf("capture") !== -1) toast(t("token_captured"));
+      else if (res.events.indexOf("home") !== -1) toast(t("token_home"));
+      else if (res.events.indexOf("win") !== -1) toast(t("you_win"));
+      else if (st.dice === 6) toast(t("rolled_six"));
+      paintLudoGame();
+    } catch (e) { toast(t("ludo_move_failed"), "error"); }
+  }
+  // ---------------- অপেক্ষার রুম: আমন্ত্রণ / শুরু / ছাড়া ----------------
+  function paintLudoWaiting() {
+    var g = ludoGame;
+    if (!g) return;
+    var isHost = g.host_id === state.me.id;
+    var list = $("ludoWaitingList");
+    list.innerHTML = "";
+    (g.state.players || []).forEach(function (p) {
+      var prof = ludoPlayerProfile(p.user_id);
+      var row = el("div", "ludo-wait-row");
+      row.innerHTML = avatarHTML(prof) + "<span><b>" + nameHtml(prof) + "</b>" +
+        (p.user_id === g.host_id ? " · " + esc(t("host_label")) : "") +
+        (p.user_id === state.me.id ? " · (you)" : "") + "</span>";
+      list.appendChild(row);
+    });
+    // আমন্ত্রণের তালিকা: বন্ধুরা, যারা এখনো খেলায় নেই
+    var sel = $("ludoInviteSelect");
+    sel.innerHTML = "";
+    var inGame = {};
+    (g.state.players || []).forEach(function (p) { inGame[p.user_id] = true; });
+    var friendIds = Array.from(state.friends || []).filter(function (fid) {
+      return !inGame[fid] && !ludoInvited[fid] && !isBlockedEither(fid);
+    });
+    if (friendIds.length) {
+      fetchProfilesByIds(friendIds).then(function (map) {
+        if (!ludoGame || ludoGame.id !== g.id) return;
+        friendIds.forEach(function (fid) {
+          var p = map[fid];
+          if (!p) return;
+          var opt = document.createElement("option");
+          opt.value = fid;
+          opt.textContent = p.name + " (@" + (p.username || "") + ")";
+          sel.appendChild(opt);
+        });
+      });
+    }
+    $("ludoInviteBtn").disabled = friendIds.length === 0;
+    $("ludoStartBtn").classList.toggle("hidden", !isHost);
+    $("ludoStartBtn").disabled = (g.state.players || []).length < 2;
+    // খেলায় না থাকলে Join দেখাই (নোটিফিকেশন দিয়ে ঢুকলে কাজে আসে);
+    // খেলায় না থাকলে Leave-এর মানে নেই।
+    var amPlayer = (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
+    $("ludoJoinRoomBtn").classList.toggle("hidden", amPlayer);
+    $("ludoLeaveBtn").classList.toggle("hidden", isHost || !amPlayer);
+    $("ludoCancelBtn").classList.toggle("hidden", !isHost);
+  }
+  $("ludoInviteBtn").addEventListener("click", async function () {
+    var g = ludoGame;
+    if (!g) return;
+    var fid = $("ludoInviteSelect").value;
+    if (!fid) { toast(t("no_friends_to_invite"), "error"); return; }
+    try {
+      await notify(fid, "ludo_invite", null, "ludo:" + g.id);
+      ludoInvited[fid] = true;
+      toast(t("invite_sent"));
+      paintLudoWaiting();
+    } catch (e) { toast(errMsg(e), "error"); }
+  });
+  $("ludoJoinRoomBtn").addEventListener("click", async function () {
+    var g = ludoGame;
+    if (!g) return;
+    await ludoJoinGame(g.id);
+  });
+  $("ludoStartBtn").addEventListener("click", async function () {
+    var g = ludoGame;
+    if (!g) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var r = await sb.rpc("ludo_start_game", { p_game_id: g.id });
+      if (r.error) throw r.error;
+      if (!r.data || r.data.ok !== true) {
+        if (r.data && r.data.error === "need_two_players") toast(t("players_needed"), "error");
+        else toast(t("ludo_move_failed"), "error");
+        return;
+      }
+      toast(t("game_started"));
+      ludoReloadGame(g.id);
+    } catch (e) { toast(errMsg(e), "error"); }
+    finally { btn.disabled = false; }
+  });
+  $("ludoLeaveBtn").addEventListener("click", async function () { ludoLeaveCurrent(false); });
+  $("ludoPlayingLeaveBtn").addEventListener("click", async function () { ludoLeaveCurrent(false); });
+  $("ludoCancelBtn").addEventListener("click", async function () { ludoLeaveCurrent(true); });
+  $("ludoOverLeaveBtn").addEventListener("click", function () { navTo("ludo"); });
+  async function ludoLeaveCurrent(isCancel) {
+    var g = ludoGame;
+    if (!g) { navTo("ludo"); return; }
+    if (isCancel) {
+      if (!confirm(t("confirm_cancel_room"))) return;
+      try {
+        var del = await sb.from("ludo_games").delete().eq("id", g.id);
+        if (del.error) throw del.error;
+        toast(t("game_cancelled"));
+        navTo("ludo");
+      } catch (e) { toast(errMsg(e), "error"); }
+      return;
+    }
+    if (g.status === "playing" && !confirm(t("confirm_leave_game"))) return;
+    try {
+      var r = await sb.rpc("ludo_leave_game", { p_game_id: g.id });
+      if (r.error) throw r.error;
+      toast(t("left_game"));
+      navTo("ludo");
+    } catch (e) { toast(errMsg(e), "error"); }
+  }
+  $("ludoRematchBtn").addEventListener("click", async function () {
+    var g = ludoGame;
+    if (!g) return;
+    var btn = this; btn.disabled = true;
+    try {
+      var others = (g.state.players || [])
+        .map(function (p) { return p.user_id; })
+        .filter(function (uid) { return uid !== state.me.id; });
+      var ins = await sb.from("ludo_games").insert({
+        host_id: state.me.id, status: "waiting", max_players: g.max_players,
+      }).select("*").single();
+      if (ins.error) throw ins.error;
+      if (!ins.data || !ins.data.id) throw new Error("Room was not created");
+      try { await sb.rpc("ludo_join_game", { p_game_id: ins.data.id }); } catch (e) { /* রুমে গিয়ে Join চাপা যায় */ }
+      for (var i = 0; i < others.length; i++) {
+        try { await notify(others[i], "ludo_invite", null, "ludo:" + ins.data.id); } catch (e) { /* best-effort */ }
+      }
+      toast(t("room_created"));
+      navTo("ludogame", ins.data.id);
+    } catch (e) { toast(errMsg(e), "error"); }
+    finally { btn.disabled = false; }
   });
 
   async function loadSinglePost(postId) {
@@ -11338,7 +12171,7 @@
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
   var NOTIF_TYPES = ["like", "comment", "follow", "follow_request", "friend_request", "friend_accept",
     "share", "tag", "mention", "story_reaction", "call", "group_request", "verification",
-    "birthday", "memory", "event_reminder"];
+    "birthday", "memory", "event_reminder", "ludo_invite"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
   async function refreshNotifPrefs() {
@@ -11362,6 +12195,7 @@
     share: "shared your post",
     tag: "tagged you in a post",
     mention: "mentioned you in a post",
+    ludo_invite: "invited you to play Ludo",
     story_reaction: "reacted to your story",
     verification: "reviewed your verification request",
     birthday: "has a birthday today",
@@ -11459,6 +12293,12 @@
         if (ev.target.closest(".req-actions")) return; // বাটনে ক্লিক হলে নেভিগেশন নয়
         if (n.post_id) navTo("post", n.post_id);
         else if (n.event_id) navTo("event", n.event_id);
+        else if (n.type === "ludo_invite") {
+          // detail: "ludo:<game-id>" — ক্লিকে গেমের রুম খোলে
+          var lgid = (n.detail || "").split(":")[1];
+          if (lgid) navTo("ludogame", lgid);
+          else navTo("ludo");
+        }
         else if (n.type === "call") navTo("messages");
         else if (n.type === "group_request") {
           // detail: "request:<group-id>" / "approved:<group-id>"

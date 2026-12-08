@@ -365,10 +365,10 @@ async function main() {
   results.push({ tag: "feature probes (push notifications)", errors: errors.length });
 
   // ---- Notification preferences probe (batch-2 item 14) — stub returns no
-  // pref rows, so all 16 toggles must render ON (absence = on) ----
+  // pref rows, so all 17 toggles must render ON (absence = on) ----
   // (v8.6 adds group_request as the 11th type; v8.9 adds follow_request as the 12th;
   //  v8.10 adds verification as the 13th; v8.14 adds birthday + memory as the 14th/15th;
-  //  v8.22 adds event_reminder as the 16th)
+  //  v8.22 adds event_reminder as the 16th; v8.23 adds ludo_invite as the 17th)
   try {
     window.location.hash = "#settings";
     window.dispatchEvent(new window.Event("hashchange"));
@@ -376,7 +376,7 @@ async function main() {
     const prefsList = window.document.getElementById("notifPrefsList");
     if (!prefsList) throw new Error("notifPrefsList missing");
     const toggles = [...prefsList.querySelectorAll('input[data-ntype]')];
-    if (toggles.length !== 16) throw new Error("expected 16 notif pref toggles, got " + toggles.length);
+    if (toggles.length !== 17) throw new Error("expected 17 notif pref toggles, got " + toggles.length);
     if (toggles.some((cb) => !cb.checked)) throw new Error("all pref toggles should default ON with no rows");
     const likeCb = prefsList.querySelector('input[data-ntype="like"]');
     if (!likeCb) throw new Error("like pref toggle missing");
