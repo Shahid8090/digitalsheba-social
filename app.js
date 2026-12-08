@@ -623,13 +623,24 @@
     span.textContent = t;
     span.classList.toggle("hidden", !t);
   }
+  // ভিউ-সংখ্যা (v46): শুধু লেখক নিজে দেখে, ভিউ থাকলেই — অন্যের
+  // পোস্টে span-টা খালি ও লুকানো থাকে
+  function paintViewStat(p, span) {
+    if (!span) return;
+    var mine = state.me && p.user_id === state.me.id;
+    var show = !!mine && (p.viewCount || 0) > 0;
+    span.innerHTML = show ? icon("eye", 14) + " " + esc(bn(p.viewCount)) + " " + esc(t("post_views")) : "";
+    span.classList.toggle("hidden", !show);
+  }
   function refreshStatsVisibility(card) {
     if (!card) return;
     var rs = card.querySelector("[data-react-stat]");
     var cs = card.querySelector("[data-counts]");
+    var vs = card.querySelector("[data-view-stat]");
     var stats = card.querySelector("[data-stats]");
     if (!stats) return;
-    var any = (rs && !rs.classList.contains("hidden")) || (cs && !cs.classList.contains("hidden"));
+    var any = (rs && !rs.classList.contains("hidden")) || (cs && !cs.classList.contains("hidden")) ||
+      (vs && !vs.classList.contains("hidden"));
     stats.classList.toggle("hidden", !any);
   }
 
@@ -1082,6 +1093,7 @@
       hashtag_empty_p: "Be the first to post with this hashtag.",
       viewers_tab: "Viewers",
       viewers_summary: "{v} views · {p} people",
+      post_views: "views",
       explore: "Explore",
       explore_sub: "Trending posts from the last 7 days",
       explore_photos: "Trending photos",
@@ -1589,6 +1601,7 @@
       hashtag_empty_p: "এই হ্যাশট্যাগ দিয়ে প্রথম পোস্ট করুন।",
       viewers_tab: "দর্শক",
       viewers_summary: "{v}টি ভিউ · {p} জন",
+      post_views: "ভিউ",
       explore: "এক্সপ্লোর",
       explore_sub: "গত ৭ দিনের জনপ্রিয় পোস্ট",
       explore_photos: "জনপ্রিয় ছবি",
@@ -5119,6 +5132,9 @@
       likedByMe: !!mine,
       commentCount: (p.comments || []).length,
       shareCount: 0,
+      // পোস্ট ভিউ (v46): enrichPosts post_view_counts RPC থেকে ভরে —
+      // শুধু নিজের পোস্টের সংখ্যাই আসে, অন্যেরটা ০-ই থাকে
+      viewCount: 0,
       shared: null,
     };
   }
@@ -5167,6 +5183,23 @@
       });
       posts.forEach(function (p) { p.shareCount = counts[p.id] || 0; });
     } catch (e) { /* শেয়ার-সংখ্যা ঐচ্ছিক */ }
+    // ভিউ-সংখ্যা (v46): শুধু নিজের পোস্টের — post_view_counts RPC
+    // সার্ভারেই গোনে (PostgREST-এর ১০০০-সারির ক্যাপ এড়াতে সারি আনে না);
+    // শূন্য-ভিউ পোস্টের সারি আসে না, সেটা ০-ই থাকে
+    if (state.me) {
+      var myIds = [];
+      posts.forEach(function (p) {
+        if (p.user_id === state.me.id && myIds.indexOf(p.id) === -1) myIds.push(p.id);
+      });
+      if (myIds.length) {
+        try {
+          var vc = await sb.rpc("post_view_counts", { p_post_ids: myIds });
+          var vmap = {};
+          (vc.data || []).forEach(function (r) { vmap[r.post_id] = +r.view_count || 0; });
+          posts.forEach(function (p) { if (vmap[p.id] != null) p.viewCount = vmap[p.id]; });
+        } catch (e) { /* ভিউ-সংখ্যা ঐচ্ছিক */ }
+      }
+    }
     var sharedIds = [];
     posts.forEach(function (p) {
       if (p.shared_post_id && sharedIds.indexOf(p.shared_post_id) === -1) sharedIds.push(p.shared_post_id);
@@ -8575,6 +8608,8 @@
     card.setAttribute("data-post-id", p.id);
     card._post = p;
     var mine = p.user_id === state.me.id;
+    // পোস্ট-কার্ড রেন্ডার হলেই ভিউ লিখি (v46; নিজের পোস্ট বাদ — logPostView-এই ছাঁকা হয়)
+    logPostView(p);
     // পেজের পোস্ট: লেখক হিসেবে পেজই দেখায় (প্রোফাইল নয়) — FB-ধাঁচে
     var isPagePost = !!p.page;
     var canDeletePagePost = !!(p.page_id && state.myPageAdminIds && state.myPageAdminIds.has(p.page_id));
@@ -8803,8 +8838,11 @@
     var counts = el("span", "post-counts");
     counts.setAttribute("data-counts", "");
     paintCounts(p, counts);
-    stats.appendChild(reactStat); stats.appendChild(counts);
-    stats.classList.toggle("hidden", p.likeCount === 0 && !countsText(p));
+    var viewStat = el("span", "post-view-stat");
+    viewStat.setAttribute("data-view-stat", "");
+    paintViewStat(p, viewStat);
+    stats.appendChild(reactStat); stats.appendChild(viewStat); stats.appendChild(counts);
+    stats.classList.toggle("hidden", p.likeCount === 0 && !countsText(p) && !(mine && p.viewCount > 0));
     card.appendChild(stats);
 
     var actions = el("div", "post-actions");
@@ -12924,6 +12962,27 @@
         viewed_at: now.toISOString()
       }, { onConflict: "viewer_id,profile_id,view_day" });
     } catch (e) { /* ভিউ লেখা ঐচ্ছিক — প্রোফাইল লোড আটকায় না */ }
+  }
+
+  // অন্যের পোস্ট দেখলে ভিউ লিখি (v46) — fire-and-forget, দিনে একবারই
+  // (view_day ইউনিক; একই দিনে আবার দেখলে শুধু viewed_at তাজা হয়)।
+  // ভিউ = পোস্ট-কার্ড রেন্ডার হওয়া (ফিড/প্রোফাইল/একক পোস্ট) — স্ক্রল না
+  // করলেও কার্ড তৈরি হলেই গোনা হয়; নিজের পোস্ট ও ব্লক করা জনের পোস্টে
+  // লেখা হয় না। শেয়ার-এমবেড (sharedEmbedHtml) postCard নয়, তাই সেখানে
+  // ভিউ লেখা হয় না — আসল পোস্টের কার্ডেই লেখা হয়।
+  async function logPostView(p) {
+    try {
+      if (!state.me || !p || !p.id) return;
+      if (p.user_id === state.me.id) return;
+      if (isBlockedEither(p.user_id)) return;
+      var now = new Date();
+      await sb.from("post_views").upsert({
+        viewer_id: state.me.id,
+        post_id: p.id,
+        view_day: now.toISOString().slice(0, 10),
+        viewed_at: now.toISOString()
+      }, { onConflict: "viewer_id,post_id,view_day" });
+    } catch (e) { /* ভিউ লেখা ঐচ্ছিক — পোস্ট রেন্ডার আটকায় না */ }
   }
 
   // নিজের প্রোফাইলের দর্শক — শুধু মালিক দেখে (RLS-ও একই নিয়মে বাঁধা)

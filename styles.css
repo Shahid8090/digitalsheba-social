@@ -752,6 +752,9 @@ img { max-width: 100%; }
 }
 .react-icons .reaction-emoji:first-child { margin-left: 0; }
 .post-counts { color: var(--text-2); font-size: 14px; }
+/* v8.31 পোস্ট ভিউ-সংখ্যা — শুধু লেখকের কার্ডে দেখায় (চোখ + সংখ্যা) */
+.post-view-stat { color: var(--text-2); font-size: 14px; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.post-view-stat svg { vertical-align: -2px; }
 .post-action.reacted { font-weight: 700; }
 /* v5.2 audit fix (overnight 01:45): reactors rows need flex so the emoji is
    pushed right (margin-left:auto) and name/@username stack like .person-info. */
