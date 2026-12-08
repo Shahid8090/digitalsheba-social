@@ -12,6 +12,8 @@
 // deep-link to the friend's profile (actor_id is passed to pushUrl).
 // v8.22 (batch-3 item 15): event_reminder push text (detail = event title)
 // deep-links to the event page (event_id is passed to pushUrl).
+// v8.23 (batch-3 item 16): ludo_invite push text (detail = "ludo:<game-id>")
+// deep-links to the game room (/#ludogame/<id>).
 //
 // Deploy: Supabase Dashboard -> Edge Functions -> send-push (paste this file
 // as index.ts) OR `supabase functions deploy send-push`.
@@ -40,6 +42,7 @@ const NOTIF_TEXT: Record<string, string> = {
   story_reaction: "reacted to your story",
   verification: "reviewed your verification request",
   birthday: "has a birthday today",
+  ludo_invite: "invited you to play Ludo",
 };
 
 function notifText(n: { type: string; detail?: string | null }): string {
@@ -96,6 +99,12 @@ function pushUrl(n: { post_id?: string | null; event_id?: string | null; type?: 
   // notifications. The SW notificationclick handler navigates here.
   if (n.post_id) return `/#post/${n.post_id}`;
   if (n.type === "event_reminder" && n.event_id) return `/#event/${n.event_id}`;
+  if (n.type === "ludo_invite") {
+    // detail: "ludo:<game-id>" — ক্লিকে গেমের রুম খোলে
+    const gid = (n.detail || "").split(":")[1];
+    if (gid) return `/#ludogame/${gid}`;
+    return "/#ludo";
+  }
   if (n.type === "group_request") {
     const gid = (n.detail || "").split(":")[1];
     if (gid) return `/#group/${gid}`;
