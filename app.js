@@ -1207,6 +1207,9 @@
       location_failed: "Couldn't get your location",
       location_denied: "Location permission denied",
       location_unsupported: "Location isn't supported in this browser",
+      stickers: "Stickers", sticker_snippet: "Sticker",
+      sticker_pack_faces: "Faces", sticker_pack_hearts: "Hearts", sticker_pack_fun: "Fun",
+      sticker_failed: "Couldn't send sticker",
       post_pinned: "Post pinned to your profile", post_unpinned: "Post unpinned",
       comment_pinned: "Comment pinned", comment_unpinned: "Comment unpinned",
       qr_code: "QR code", qr_title: "Profile QR code", qr_scan_hint: "Scan to visit this profile",
@@ -1717,6 +1720,9 @@
       location_failed: "আপনার অবস্থান পাওয়া যায়নি",
       location_denied: "অবস্থানের অনুমতি দেওয়া হয়নি",
       location_unsupported: "এই ব্রাউজারে অবস্থান সমর্থিত নয়",
+      stickers: "স্টিকার", sticker_snippet: "স্টিকার",
+      sticker_pack_faces: "মুখ", sticker_pack_hearts: "ভালোবাসা", sticker_pack_fun: "মজা",
+      sticker_failed: "স্টিকার পাঠানো যায়নি",
       post_pinned: "পোস্ট আপনার প্রোফাইলে পিন করা হয়েছে", post_unpinned: "পোস্টের পিন খোলা হয়েছে",
       comment_pinned: "মন্তব্য পিন করা হয়েছে", comment_unpinned: "মন্তব্যের পিন খোলা হয়েছে",
       qr_code: "কিউআর কোড", qr_title: "প্রোফাইলের কিউআর কোড", qr_scan_hint: "প্রোফাইলটি দেখতে স্ক্যান করুন",
@@ -3760,6 +3766,7 @@
         if (m.audio_url) inner += '<audio class="msg-audio" controls preload="metadata" src="' + esc(m.audio_url) + '"></audio>';
         if (m.video_url) inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
         if (isLocationMsg(m)) inner += locationCardHtml(m);
+        if (isStickerMsg(m)) inner += '<span class="msg-sticker">' + esc(stickerGlyph(m)) + "</span>";
         if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
         inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) + "</div>";
         bubble.innerHTML = inner;
@@ -14260,6 +14267,7 @@
     if (m.audio_url) return icon("mic", 13) + " Voice message";
     if (m.video_url) return icon("videoCam", 13) + " Video";
     if (isLocationMsg(m)) return icon("pin", 13) + " Location";
+    if (isStickerMsg(m)) return icon("smile", 13) + " " + t("sticker_snippet");
     if (m.image_url && !(m.content || "").trim()) {
       return icon("photo", 13) + " Photo";
     }
@@ -14966,6 +14974,7 @@
     if (m.video_url) return "Video";
     if (m.audio_url) return "Voice message";
     if (isLocationMsg(m)) return t("location_snippet");
+    if (isStickerMsg(m)) return t("sticker_snippet");
     if (m.call_info) return "Call";
     return "Message";
   }
@@ -14998,10 +15007,12 @@
     var rows = wrap.querySelectorAll(".msg-row, .msg-call-wrap");
     var shown = 0;
     rows.forEach(function (row) {
-      // শুধু বাবলের লেখা (বা কল-সারির লেখা) মেলাই — "..." মেনুর Reply/Delete নয়
+      // শুধু বাবলের লেখা (বা কল-সারির লেখা) মেলাই — "..." মেনুর Reply/Delete নয়;
+      // স্টিকার সারিতে বাবল নেই, তাই তার বড় গ্লিফটাই খোঁজার উপাদান।
+      var bub = row.querySelector(".msg-bubble") || row.querySelector(".msg-sticker");
       var hay = row.classList.contains("msg-call-wrap")
         ? row.textContent
-        : ((row.querySelector(".msg-bubble") || {}).textContent || "");
+        : ((bub || {}).textContent || "");
       var match = !q || hay.toLowerCase().indexOf(q) !== -1;
       row.classList.toggle("hidden", !match);
       if (match) shown++;
@@ -15183,7 +15194,7 @@
       });
       if (missingParents.length) {
         try {
-          var pr = await sb.from("messages").select("id, content, image_url, audio_url, video_url, location_lat, location_lng, sender_id, call_info").in("id", missingParents);
+          var pr = await sb.from("messages").select("id, content, image_url, audio_url, video_url, location_lat, location_lng, sticker_id, sender_id, call_info").in("id", missingParents);
           (pr.data || []).forEach(function (pm) { msgById[pm.id] = pm; });
         } catch (e) { /* মা-মেসেজ না পেলে উদ্ধৃতি ছাড়াই দেখাবে */ }
       }
@@ -15234,29 +15245,46 @@
           sn.textContent = chatDisplayName(groupSenders[m.sender_id], groupId);
           col.appendChild(sn);
         }
-        var bubble = el("div", "msg-bubble");
-        var inner = "";
-        if (m.image_url) {
-          inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
+        // স্টিকার (batch-3 item 26) — বাবল নয়: বড় গ্লিফ + নিচে ছোট সময়।
+        // কোট/রিঅ্যাকশন/লং-প্রেস/মেনু সাধারণ মেসেজের মতোই চলে।
+        var bubble = null;
+        var stkEl = null;
+        if (isStickerMsg(m)) {
+          stkEl = el("div", "msg-sticker");
+          stkEl.textContent = stickerGlyph(m);
+          var stkFound = stickerFor(m.sticker_id);
+          if (stkFound) stkEl.title = stkFound.item.label;
+          col.appendChild(stkEl);
+          var stkTime = el("div", "msg-sticker-time");
+          stkTime.textContent = clockTime(m.created_at) + (mineMsg && m.is_read ? " · Seen" : "");
+          col.appendChild(stkTime);
+          bubble = stkEl;
+        } else {
+          bubble = el("div", "msg-bubble");
+          var inner = "";
+          if (m.image_url) {
+            inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
+          }
+          if (m.audio_url) {
+            inner += '<audio class="msg-audio" controls preload="metadata" src="' + esc(m.audio_url) + '"></audio>';
+          }
+          if (m.video_url) {
+            inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
+          }
+          if (isLocationMsg(m)) inner += locationCardHtml(m);
+          if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
+          inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
+            (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
+          bubble.innerHTML = inner;
         }
-        if (m.audio_url) {
-          inner += '<audio class="msg-audio" controls preload="metadata" src="' + esc(m.audio_url) + '"></audio>';
-        }
-        if (m.video_url) {
-          inner += '<video class="msg-video" controls playsinline preload="metadata" src="' + esc(m.video_url) + '"></video>';
-        }
-        if (isLocationMsg(m)) inner += locationCardHtml(m);
-        if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
-        inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
-          (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
-        bubble.innerHTML = inner;
         // রিপ্লাই হলে বাবলের উপরে উদ্ধৃতি (quote) দেখাই
         if (m.parent_id && msgById[m.parent_id]) {
           var pm = msgById[m.parent_id];
           var q = el("div", "msg-quote");
           var qName = pm.sender_id === state.me.id ? "You" : (isGroup ? chatDisplayName(groupSenders[pm.sender_id], groupId) : chatDisplayName(peer, null));
           q.innerHTML = '<span class="msg-quote-author">' + esc(qName) + '</span><span class="msg-quote-text">' + esc(msgSnippet(pm)) + "</span>";
-          bubble.insertBefore(q, bubble.firstChild);
+          if (stkEl) col.insertBefore(q, stkEl);
+          else bubble.insertBefore(q, bubble.firstChild);
         }
         var msgImg = bubble.querySelector(".msg-image");
         if (msgImg) msgImg.addEventListener("click", function () { openLightbox(m.image_url); });
@@ -15615,8 +15643,9 @@
   });
   document.addEventListener("click", function (ev) {
     var menu = $("chatAttachMenu");
-    if (!menu || menu.classList.contains("hidden")) return;
-    if (!ev.target.closest(".chat-attach-wrap")) menu.classList.add("hidden");
+    if (menu && !menu.classList.contains("hidden") && !ev.target.closest(".chat-attach-wrap")) menu.classList.add("hidden");
+    var sp = $("stickerPicker");
+    if (sp && !sp.classList.contains("hidden") && !ev.target.closest(".chat-attach-wrap")) closeStickerPicker();
   });
 
   // লেখা থাকলে Send, না থাকলে মাইক বাটন
@@ -15695,6 +15724,130 @@
     $("chatAttachMenu").classList.add("hidden");
     shareChatLocation();
   });
+
+  // ---------------- চ্যাট স্টিকার (batch-3 item 26, v8.33) ----------------
+  // স্টিকারগুলো অ্যাপের ভেতরেই ডেটা — বড় গ্লিফ, কোনো বাইরের স্টিকার API,
+  // ছবি বা স্টোরেজ ফাইল নয়। মেসেজে শুধু sticker_id ("<pack>:<id>") যায়
+  // (migration-v48); গ্লিফটা রেন্ডারের সময় এই তালিকা থেকে মেলে। অচেনা
+  // sticker_id এলে 🙂 ফলব্যাক দেখায় — কখনো ভাঙা/ফাঁকা মেসেজ হয় না।
+  var STICKER_PACKS = [
+    { id: "faces", nameKey: "sticker_pack_faces", items: [
+      { id: "laugh", glyph: "😂", label: "Laughing" },
+      { id: "love", glyph: "😍", label: "In love" },
+      { id: "cry", glyph: "😭", label: "Crying" },
+      { id: "angry", glyph: "😡", label: "Angry" },
+      { id: "cool", glyph: "😎", label: "Cool" },
+      { id: "think", glyph: "🤔", label: "Thinking" },
+      { id: "sleep", glyph: "😴", label: "Sleepy" },
+      { id: "party", glyph: "🥳", label: "Partying" },
+      { id: "silly", glyph: "😜", label: "Silly" },
+      { id: "starstruck", glyph: "🤩", label: "Starstruck" },
+      { id: "angel", glyph: "😇", label: "Angel" },
+      { id: "mindblown", glyph: "🤯", label: "Mind blown" },
+    ] },
+    { id: "hearts", nameKey: "sticker_pack_hearts", items: [
+      { id: "heart", glyph: "❤️", label: "Heart" },
+      { id: "two_hearts", glyph: "💕", label: "Two hearts" },
+      { id: "sparkling", glyph: "💖", label: "Sparkling heart" },
+      { id: "kiss", glyph: "😘", label: "Kiss" },
+      { id: "arrow", glyph: "💘", label: "Heart with arrow" },
+      { id: "gift_heart", glyph: "💝", label: "Heart gift" },
+      { id: "growing", glyph: "💗", label: "Growing heart" },
+      { id: "beating", glyph: "💓", label: "Beating heart" },
+      { id: "revolving", glyph: "💞", label: "Revolving hearts" },
+      { id: "letter", glyph: "💌", label: "Love letter" },
+      { id: "decoration", glyph: "💟", label: "Heart decoration" },
+      { id: "hands", glyph: "🫶", label: "Heart hands" },
+    ] },
+    { id: "fun", nameKey: "sticker_pack_fun", items: [
+      { id: "popper", glyph: "🎉", label: "Party popper" },
+      { id: "confetti", glyph: "🎊", label: "Confetti" },
+      { id: "fire", glyph: "🔥", label: "Fire" },
+      { id: "hundred", glyph: "💯", label: "100 points" },
+      { id: "clap", glyph: "👏", label: "Clapping" },
+      { id: "cheer", glyph: "🙌", label: "Cheering" },
+      { id: "thumbs_up", glyph: "👍", label: "Thumbs up" },
+      { id: "balloon", glyph: "🎈", label: "Balloon" },
+      { id: "sparkles", glyph: "✨", label: "Sparkles" },
+      { id: "star", glyph: "⭐", label: "Star" },
+      { id: "pizza", glyph: "🍕", label: "Pizza" },
+      { id: "gift", glyph: "🎁", label: "Gift" },
+    ] },
+  ];
+  function stickerFor(stickerId) {
+    if (!stickerId || typeof stickerId !== "string") return null;
+    var parts = stickerId.split(":");
+    if (parts.length !== 2) return null;
+    var pack = null;
+    STICKER_PACKS.forEach(function (p) { if (p.id === parts[0]) pack = p; });
+    if (!pack) return null;
+    var item = null;
+    pack.items.forEach(function (it) { if (it.id === parts[1]) item = it; });
+    return item ? { pack: pack, item: item } : null;
+  }
+  function isStickerMsg(m) { return !!(m && m.sticker_id); }
+  function stickerGlyph(m) {
+    var found = stickerFor(m && m.sticker_id);
+    return found ? found.item.glyph : "🙂";
+  }
+  var stickerPackId = STICKER_PACKS[0].id;
+  function paintStickerPicker() {
+    var grid = $("stickerGrid");
+    if (!grid) return;
+    var pack = null;
+    STICKER_PACKS.forEach(function (p) { if (p.id === stickerPackId) pack = p; });
+    if (!pack) { pack = STICKER_PACKS[0]; stickerPackId = pack.id; }
+    var tabs = document.querySelectorAll("#stickerPicker .sticker-pack-tab");
+    tabs.forEach(function (tab) {
+      tab.classList.toggle("active", tab.getAttribute("data-pack") === pack.id);
+    });
+    grid.innerHTML = "";
+    pack.items.forEach(function (it) {
+      var btn = el("button", "sticker-item");
+      btn.type = "button";
+      btn.textContent = it.glyph;
+      btn.title = it.label;
+      btn.setAttribute("aria-label", it.label);
+      btn.setAttribute("data-sticker", pack.id + ":" + it.id);
+      btn.addEventListener("click", function () { sendSticker(pack.id + ":" + it.id); });
+      grid.appendChild(btn);
+    });
+  }
+  function openStickerPicker() {
+    $("chatAttachMenu").classList.add("hidden");
+    paintStickerPicker();
+    $("stickerPicker").classList.remove("hidden");
+  }
+  function closeStickerPicker() {
+    var p = $("stickerPicker");
+    if (p) p.classList.add("hidden");
+  }
+  $("chatStickerBtn").addEventListener("click", function () {
+    if ($("stickerPicker").classList.contains("hidden")) openStickerPicker();
+    else closeStickerPicker();
+  });
+  document.querySelectorAll("#stickerPicker .sticker-pack-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      stickerPackId = tab.getAttribute("data-pack");
+      paintStickerPicker();
+    });
+  });
+  async function sendSticker(stickerId) {
+    if (!stickerFor(stickerId) || (!state.chatPeer && !state.chatGroup)) return;
+    closeStickerPicker();
+    try {
+      var ins = await sb.from("messages").insert(chatInsertRow({
+        content: "", sticker_id: stickerId,
+      }));
+      if (ins.error) throw ins.error;
+      clearReplyTo();
+      lastChatIds = "";
+      loadChatMessages(true);
+      loadConversations();
+    } catch (e) {
+      toast(t("sticker_failed") + ": " + errMsg(e), "error");
+    }
+  }
 
   // ---------------- ভয়েস মেসেজ (রেকর্ডিং) ----------------
   var voiceRec = null; // { recorder, stream, chunks, mime, timer, startedAt }

@@ -1132,6 +1132,9 @@ img { max-width: 100%; }
 .msg-location-coords { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .msg-location-link { color: var(--blue); font-weight: 700; font-size: 14px; white-space: nowrap; text-decoration: none; }
 .msg-location-link:hover { text-decoration: underline; }
+/* চ্যাট স্টিকার (batch-3 item 26) — বাবল নয়, বড় গ্লিফ + ছোট সময় */
+.msg-sticker { font-size: 64px; line-height: 1.15; display: block; }
+.msg-sticker-time { font-size: 11px; color: var(--text-2); margin-top: 2px; }
 button.attach-menu-item { background: transparent; border: 0; font: inherit; text-align: left; }
 .msg-menu { position: relative; align-self: center; flex: none; }
 .msg-menu-btn {
@@ -1145,9 +1148,9 @@ button.attach-menu-item { background: transparent; border: 0; font: inherit; tex
 
 /* ---------- চ্যাট রিপ্লাই (quoted reply) ---------- */
 .msg-quote { border-left: 3px solid var(--blue); background: rgba(0,0,0,.07); border-radius: 8px; padding: 5px 9px; margin-bottom: 5px; font-size: 12.5px; line-height: 1.3; }
-.msg-row.mine .msg-quote { background: rgba(255,255,255,.22); border-left-color: rgba(255,255,255,.75); }
+.msg-row.mine .msg-bubble .msg-quote { background: rgba(255,255,255,.22); border-left-color: rgba(255,255,255,.75); }
 .msg-quote-author { display: block; font-weight: 700; color: var(--blue); font-size: 12px; }
-.msg-row.mine .msg-quote-author { color: #fff; }
+.msg-row.mine .msg-bubble .msg-quote-author { color: #fff; }
 .msg-quote-text { display: block; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
 .chat-reply-bar { display: flex; align-items: center; gap: 8px; background: var(--card); border-top: 1px solid var(--line); padding: 8px 12px; }
 .chat-reply-bar .reply-bar-ico { color: var(--blue); flex: none; display: inline-flex; }
@@ -1367,6 +1370,24 @@ body.reels-open .topbar { display: none; }
 }
 .attach-menu-item:hover { background: var(--hover); }
 .attach-menu-item svg { color: var(--blue); }
+/* স্টিকার পিকার — অ্যাটাচ বোতামের উপরে ভাসে, অ্যাটাচ মেনুর মতোই */
+.sticker-picker {
+  position: absolute; bottom: 52px; left: 0; z-index: 40; width: 300px; max-width: 82vw;
+  background: var(--card); border-radius: 12px; box-shadow: var(--shadow-lg);
+  border: 1px solid var(--line); padding: 10px; box-sizing: border-box;
+}
+.sticker-pack-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.sticker-pack-tab {
+  flex: 1; border: 1px solid var(--line); background: transparent; color: var(--text-2);
+  font: inherit; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 6px 0; cursor: pointer;
+}
+.sticker-pack-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sticker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.sticker-item {
+  font-size: 38px; line-height: 1; padding: 7px 0; background: transparent;
+  border: 0; border-radius: 10px; cursor: pointer; text-align: center;
+}
+.sticker-item:hover { background: var(--hover); }
 .voice-rec-bar {
   display: flex; align-items: center; gap: 10px;
   padding: 10px; border-top: 1px solid var(--line); background: var(--card);

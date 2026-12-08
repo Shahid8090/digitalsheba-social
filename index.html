@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=113">
+<link rel="stylesheet" href="styles.css?v=114">
 </head>
 <body>
 
@@ -595,6 +595,18 @@ try {
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.3S5.2 15.7 5.2 10a6.8 6.8 0 0 1 13.6 0c0 5.7-6.8 11.3-6.8 11.3z"/><circle cx="12" cy="10" r="2.5"/></svg>
                     <span>Location</span>
                   </button>
+                  <button type="button" class="attach-menu-item" id="chatStickerBtn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M8.3 14.2s1.3 2 3.7 2 3.7-2 3.7-2"/><circle cx="9" cy="9.6" r="1.05" fill="currentColor" stroke="none"/><circle cx="15" cy="9.6" r="1.05" fill="currentColor" stroke="none"/></svg>
+                    <span>Sticker</span>
+                  </button>
+                </div>
+                <div class="sticker-picker hidden" id="stickerPicker">
+                  <div class="sticker-pack-tabs">
+                    <button type="button" class="sticker-pack-tab active" data-pack="faces">Faces</button>
+                    <button type="button" class="sticker-pack-tab" data-pack="hearts">Hearts</button>
+                    <button type="button" class="sticker-pack-tab" data-pack="fun">Fun</button>
+                  </div>
+                  <div class="sticker-grid" id="stickerGrid"></div>
                 </div>
               </div>
               <input type="text" id="chatInput" placeholder="Type a message…" autocomplete="off">
@@ -2689,6 +2701,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=113"></script>
+<script src="app.js?v=114"></script>
 </body>
 </html>
