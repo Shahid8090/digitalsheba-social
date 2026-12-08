@@ -1248,6 +1248,30 @@
       confirm_delete_highlight: "Delete this highlight? The stories themselves will stay.",
       highlight_empty: "No stories in this highlight",
       highlight_full: "This highlight already has 100 stories",
+      albums: "Albums", all_photos: "All photos", new_album: "New album",
+      create_album: "Create album", album_title: "Album title",
+      album_title_ph: "Album title…", album_desc: "Description",
+      album_desc_ph: "What's in this album? (optional)",
+      album_privacy: "Who can see this album",
+      album_created: "Album created", album_updated: "Album updated",
+      album_deleted: "Album deleted", delete_album: "Delete album",
+      edit_album: "Edit album", album_photos: "Photos",
+      add_photos: "Add photos", my_photos: "My photos",
+      upload_photos: "Upload photos", photos_selected: "{n} photos selected",
+      album_empty: "No albums yet — create your first one",
+      album_no_photos: "No photos in this album yet",
+      no_photos_yet: "No photos yet — upload some or post photos first",
+      select_photos: "Choose photos to add",
+      album_title_required: "Give the album a title",
+      photos_added_to_album: "Photos added to album",
+      photo_added_to_album: "Photo added to album",
+      already_in_album: "That photo is already in this album",
+      set_as_cover: "Set as cover", cover_updated: "Album cover updated",
+      remove_from_album: "Remove from album",
+      removed_from_album: "Removed from album",
+      confirm_delete_album: "Delete this album? The photos themselves will stay.",
+      album_full: "This album already has 200 photos",
+      photos_count: "{n} photos",
       edit_user: "Edit user", edit_btn: "Edit",
       username_l: "Username", city_l: "City", work_l: "Work",
       education_l: "Education", website_l: "Website", cancel_btn: "Cancel",
@@ -1714,6 +1738,30 @@
       confirm_delete_highlight: "এই হাইলাইটটি মুছবেন? স্টোরিগুলো থেকে যাবে।",
       highlight_empty: "এই হাইলাইটে কোনো স্টোরি নেই",
       highlight_full: "এই হাইলাইটে ১০০টি স্টোরি হয়ে গেছে",
+      albums: "অ্যালবাম", all_photos: "সব ছবি", new_album: "নতুন অ্যালবাম",
+      create_album: "অ্যালবাম তৈরি করুন", album_title: "অ্যালবামের নাম",
+      album_title_ph: "অ্যালবামের নাম…", album_desc: "বিবরণ",
+      album_desc_ph: "এই অ্যালবামে কী আছে? (ঐচ্ছিক)",
+      album_privacy: "কে এই অ্যালবাম দেখতে পারবে",
+      album_created: "অ্যালবাম তৈরি হয়েছে", album_updated: "অ্যালবাম হালনাগাদ হয়েছে",
+      album_deleted: "অ্যালবাম মোছা হয়েছে", delete_album: "অ্যালবাম মুছুন",
+      edit_album: "অ্যালবাম সম্পাদনা", album_photos: "ছবি",
+      add_photos: "ছবি যোগ করুন", my_photos: "আমার ছবি",
+      upload_photos: "ছবি আপলোড করুন", photos_selected: "{n}টি ছবি বাছা হয়েছে",
+      album_empty: "এখনো কোনো অ্যালবাম নেই — প্রথমটি তৈরি করুন",
+      album_no_photos: "এই অ্যালবামে এখনো কোনো ছবি নেই",
+      no_photos_yet: "এখনো কোনো ছবি নেই — কিছু আপলোড করুন বা ছবিসহ পোস্ট দিন",
+      select_photos: "যোগ করার ছবি বেছে নিন",
+      album_title_required: "অ্যালবামের একটি নাম দিন",
+      photos_added_to_album: "ছবি অ্যালবামে যোগ হয়েছে",
+      photo_added_to_album: "ছবি অ্যালবামে যোগ হয়েছে",
+      already_in_album: "এই ছবিটি ওই অ্যালবামে আগেই আছে",
+      set_as_cover: "কভার করুন", cover_updated: "অ্যালবামের কভার বদলানো হয়েছে",
+      remove_from_album: "অ্যালবাম থেকে সরান",
+      removed_from_album: "অ্যালবাম থেকে সরানো হয়েছে",
+      confirm_delete_album: "এই অ্যালবামটি মুছবেন? ছবিগুলো থেকে যাবে।",
+      album_full: "এই অ্যালবামে ২০০টি ছবি হয়ে গেছে",
+      photos_count: "{n}টি ছবি",
       edit_user: "ব্যবহারকারী সম্পাদনা", edit_btn: "সম্পাদনা",
       username_l: "ব্যবহারকারীর নাম", city_l: "শহর", work_l: "কাজ",
       education_l: "শিক্ষা", website_l: "ওয়েবসাইট", cancel_btn: "বাতিল",
@@ -4455,7 +4503,7 @@
   // uid ফোল্ডার + জানা সাবফোল্ডারগুলো তালিকা করে মুছি। best-effort:
   // কোনো ফোল্ডার ব্যর্থ হলেও অ্যাকাউন্ট মোছা থামে না (RPC-র
   // storage.objects সেফটি-নেট তখন URL 404 করে দেয়)।
-  var MY_STORAGE_FOLDERS = ["", "voice-posts", "videos", "voice", "chat-videos", "comment-photos", "stories", "chat"];
+  var MY_STORAGE_FOLDERS = ["", "voice-posts", "videos", "voice", "chat-videos", "comment-photos", "stories", "chat", "albums"];
   async function deleteMyStorageFiles(uid) {
     var removed = 0, failed = 0;
     for (var i = 0; i < MY_STORAGE_FOLDERS.length; i++) {
@@ -6497,6 +6545,467 @@
   $("hlCreateModal").addEventListener("click", function (ev) { if (ev.target === this) closeHlCreate(); });
   $("hlCreateForm").addEventListener("submit", submitHlCreate);
 
+  // ---------------- ছবির অ্যালবাম (batch-3 item 21, v8.28) ----------------
+  // প্রোফাইলের Photos ট্যাবে অ্যালবাম: নিজের আপলোড করা ছবি + নিজের পোস্টের
+  // ছবি একসাথে সাজানো যায়; প্রতিটি অ্যালবামের নিজস্ব privacy
+  // public/friends/only_me। হাইলাইটের (v34) মতোই ডিজাইন: albums +
+  // album_items টেবিল, RLS-এ privacy-গেট, ক্লায়েন্টে canViewAlbum
+  // দ্বিতীয় স্তর। অ্যালবাম মুছলে ছবির মূল পোস্ট থেকে যায় (album_items
+  // শুধু image_url-র স্ন্যাপশট ধরে রাখে, post_id SET NULL হয়)।
+  var ALBUM_MAX_ITEMS = 200;
+  var ALBUM_MAX_TITLE = 60;
+  var ALBUM_MAX_DESC = 200;
+
+  // এই প্রোফাইলের অ্যালবাম আমি দেখতে পারি কি না — ব্যক্তিগত অ্যাকাউন্ট +
+  // ব্লক (v27-এর লক করা প্রোফাইলের নিয়মেরই আয়না, হাইলাইটের মতো)
+  function canViewAlbumsOf(owner) {
+    if (!owner) return false;
+    if (owner.id === state.me.id) return true;
+    if (isBlockedEither(owner.id)) return false;
+    if (owner.is_private && !isFollowing(owner.id) && !isAdmin()) return false;
+    return true;
+  }
+  // একটি অ্যালবাম আমি দেখতে পারি কি না — অ্যালবামের নিজস্ব privacy
+  function canViewAlbum(a, owner) {
+    if (!a || !owner) return false;
+    if (owner.id === state.me.id) return true;
+    if (isBlockedEither(owner.id)) return false;
+    if (owner.is_private && !isFollowing(owner.id) && !isAdmin()) return false;
+    var pr = a.privacy || "public";
+    if (pr === "public") return true;
+    if (pr === "friends") return state.friends.has(owner.id);
+    return false; // only_me
+  }
+  function albumCover(a) {
+    return (a && (a.cover_url || (a.items && a.items[0] && a.items[0].image_url))) || null;
+  }
+  // এক ব্যবহারকারীর অ্যালবাম + সব আইটেম (সৃষ্টির ক্রমে) একসাথে আনি
+  async function fetchAlbums(userId) {
+    var ar = await sb.from("albums")
+      .select("id, user_id, title, description, privacy, cover_url, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true });
+    if (ar.error) throw ar.error;
+    var list = ar.data || [];
+    var itemsByAlbum = {};
+    if (list.length) {
+      var ir = await sb.from("album_items")
+        .select("id, album_id, post_id, image_url, position, created_at")
+        .in("album_id", list.map(function (a) { return a.id; }))
+        .order("created_at", { ascending: true });
+      if (ir.error) throw ir.error;
+      (ir.data || []).forEach(function (it) {
+        (itemsByAlbum[it.album_id] = itemsByAlbum[it.album_id] || []).push(it);
+      });
+    }
+    return list.map(function (a) {
+      return { id: a.id, user_id: a.user_id, title: a.title, description: a.description || "",
+        privacy: a.privacy || "public", cover_url: a.cover_url || null,
+        created_at: a.created_at, items: itemsByAlbum[a.id] || [] };
+    });
+  }
+  // প্রোফাইলের Photos ট্যাবে অ্যালবাম গ্রিড লোড করি (লক করা প্রোফাইলে নয়)
+  async function loadAlbums(userId, owner) {
+    var wrap = $("profileAlbumsWrap");
+    if (!wrap || !state.me) return;
+    var grid = $("profileAlbums");
+    grid.innerHTML = "";
+    wrap.classList.add("hidden");
+    state.profileAlbums = [];
+    state.profileAlbumsOwner = owner || null;
+    if (!canViewAlbumsOf(owner)) return;
+    var seq = profileSeq;
+    try {
+      var list = await fetchAlbums(userId);
+      if (seq !== profileSeq) return; // এর মধ্যে অন্য প্রোফাইলে চলে গেছে
+      state.profileAlbums = list;
+      renderAlbumsSection(owner);
+    } catch (e) {
+      // অ্যালবাম লোড না হলেও প্রোফাইল চলবে
+      state.profileAlbums = [];
+    }
+  }
+  function renderAlbumsSection(owner) {
+    var wrap = $("profileAlbumsWrap");
+    var grid = $("profileAlbums");
+    if (!wrap || !grid) return;
+    grid.innerHTML = "";
+    var mine = owner && owner.id === state.me.id;
+    var list = (state.profileAlbums || []).filter(function (a) { return canViewAlbum(a, owner); });
+    $("albumNewBtn").classList.toggle("hidden", !mine);
+    if (!list.length && !mine) { wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    $("profileAlbumsEmpty").classList.toggle("hidden", list.length > 0);
+    list.forEach(function (a) {
+      var cover = albumCover(a);
+      var card = el("button", "album-card");
+      card.type = "button";
+      card.setAttribute("aria-label", a.title);
+      card.innerHTML =
+        '<span class="album-cover">' +
+          (cover
+            ? '<img src="' + esc(cover) + '" alt="" loading="lazy">'
+            : '<span class="album-cover-fallback">' + esc((a.title || "?").trim().charAt(0).toUpperCase()) + "</span>") +
+        "</span>" +
+        '<span class="album-meta">' +
+          '<span class="album-title">' + esc(a.title) + "</span>" +
+          '<span class="album-sub">' + icon(audienceIconName(a.privacy), 12) + " " +
+            esc(t("photos_count").replace("{n}", bn((a.items || []).length))) + "</span>" +
+        "</span>";
+      card.addEventListener("click", function () { openAlbumViewer(a, owner); });
+      grid.appendChild(card);
+    });
+  }
+
+  // অ্যালবাম ভিউয়ার — মোডাল + ছবির গ্রিড; ছবিতে ক্লিক করলে লাইটবক্স
+  var albumViewState = null; // { album, owner }
+  function openAlbumViewer(album, owner) {
+    var a = (state.profileAlbums || []).find(function (x) { return x.id === album.id; }) || album;
+    albumViewState = { album: a, owner: owner || null };
+    paintAlbumViewer();
+    $("albumModal").classList.remove("hidden");
+  }
+  function closeAlbumViewer() {
+    $("albumModal").classList.add("hidden");
+    albumViewState = null;
+  }
+  function paintAlbumViewer() {
+    if (!albumViewState) return;
+    var a = albumViewState.album;
+    var owner = albumViewState.owner;
+    var mine = owner && owner.id === state.me.id;
+    $("albumViewTitle").textContent = a.title;
+    $("albumViewMeta").innerHTML = icon(audienceIconName(a.privacy), 14) + " " +
+      esc(t("photos_count").replace("{n}", bn((a.items || []).length)));
+    var desc = $("albumViewDesc");
+    desc.textContent = a.description || "";
+    desc.classList.toggle("hidden", !a.description);
+    var grid = $("albumViewGrid");
+    grid.innerHTML = "";
+    (a.items || []).forEach(function (it, idx) {
+      var tile = el("div", "album-view-item");
+      var img = el("img");
+      img.src = it.image_url; img.alt = "Photo"; img.loading = "lazy";
+      img.addEventListener("click", function () {
+        openLightbox((a.items || []).map(function (x) { return x.image_url; }), idx);
+      });
+      tile.appendChild(img);
+      if (mine) {
+        var cov = el("button", "album-item-btn album-item-cover" + (albumCover(a) === it.image_url ? " active" : ""));
+        cov.type = "button";
+        cov.title = t("set_as_cover");
+        cov.textContent = "★";
+        cov.addEventListener("click", function (ev) { ev.stopPropagation(); guardBtn(cov, setAlbumCover(a.id, it.image_url)); });
+        tile.appendChild(cov);
+        var rm = el("button", "album-item-btn album-item-remove");
+        rm.type = "button";
+        rm.title = t("remove_from_album");
+        rm.textContent = "×";
+        rm.addEventListener("click", function (ev) { ev.stopPropagation(); guardBtn(rm, removeAlbumItem(it.id, a.id)); });
+        tile.appendChild(rm);
+      }
+      grid.appendChild(tile);
+    });
+    $("albumViewEmpty").classList.toggle("hidden", (a.items || []).length > 0);
+    $("albumViewActions").classList.toggle("hidden", !mine);
+  }
+  // অ্যালবাম থেকে এক ছবি সরাই; কভার সরালে পরের ছবি কভার হয়
+  async function removeAlbumItem(itemId, albumId) {
+    try {
+      var d = await sb.from("album_items").delete().eq("id", itemId);
+      if (d.error) throw d.error;
+      var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
+      if (a) {
+        var wasCover = a.cover_url && a.items.some(function (x) { return x.id === itemId && x.image_url === a.cover_url; });
+        a.items = (a.items || []).filter(function (x) { return x.id !== itemId; });
+        if (wasCover) {
+          a.cover_url = a.items.length ? a.items[0].image_url : null;
+          try { await sb.from("albums").update({ cover_url: a.cover_url }).eq("id", albumId); } catch (e2) { /* ঐচ্ছিক */ }
+        }
+      }
+      toast(t("removed_from_album"), "success");
+      if (albumViewState && albumViewState.album.id === albumId) paintAlbumViewer();
+      renderAlbumsSection(state.profileAlbumsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function setAlbumCover(albumId, url) {
+    try {
+      var u = await sb.from("albums").update({ cover_url: url }).eq("id", albumId);
+      if (u.error) throw u.error;
+      var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
+      if (a) a.cover_url = url;
+      toast(t("cover_updated"), "success");
+      if (albumViewState && albumViewState.album.id === albumId) paintAlbumViewer();
+      renderAlbumsSection(state.profileAlbumsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  }
+  async function deleteAlbum(albumId, silent) {
+    if (!silent && !confirm(t("confirm_delete_album"))) return false;
+    try {
+      var d = await sb.from("albums").delete().eq("id", albumId);
+      if (d.error) throw d.error;
+      state.profileAlbums = (state.profileAlbums || []).filter(function (x) { return x.id !== albumId; });
+      if (albumViewState && albumViewState.album.id === albumId) closeAlbumViewer();
+      if (!silent) toast(t("album_deleted"), "success");
+      renderAlbumsSection(state.profileAlbumsOwner);
+      return true;
+    } catch (e) {
+      toast(errMsg(e), "error");
+      return false;
+    }
+  }
+
+  // নিজের পোস্টের সব ছবি (প্রথম ছবি + post_images) — অ্যালবামে যোগ করার
+  // সময় বাছাই তালিকা; URL দিয়ে ডিডাপ করি (একই ছবি একাধিক পোস্টে
+  // থাকলে একবারই দেখাই), প্রথম দেখা পোস্টের id রাখি
+  async function fetchMyPhotos() {
+    var out = [];
+    var seen = {};
+    try {
+      var pr = await sb.from("posts")
+        .select("id, image_url")
+        .eq("user_id", state.me.id)
+        .not("image_url", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (pr.error) throw pr.error;
+      var rows = pr.data || [];
+      rows.forEach(function (p) {
+        if (p.image_url && !seen[p.image_url]) { seen[p.image_url] = true; out.push({ url: p.image_url, postId: p.id }); }
+      });
+      if (rows.length) {
+        var ir = await sb.from("post_images")
+          .select("post_id, image_url")
+          .in("post_id", rows.map(function (p) { return p.id; }))
+          .order("position", { ascending: true });
+        if (!ir.error) {
+          (ir.data || []).forEach(function (im) {
+            if (im.image_url && !seen[im.image_url]) { seen[im.image_url] = true; out.push({ url: im.image_url, postId: im.post_id }); }
+          });
+        }
+      }
+    } catch (e) { /* ছবি তালিকা ঐচ্ছিক — আপলোড পথ তো আছেই */ }
+    return out;
+  }
+  // বাছাই তালিকা আঁকি: আমার ছবিগুলো চেকবক্সসহ; existingUrls-এ থাকা ছবি
+  // আগেই বাছা + অক্ষম থাকে (একই ছবি দুবার যোগ হয় না)
+  async function paintAlbumPicker(listEl, emptyEl, existingUrls) {
+    listEl.innerHTML = "";
+    if (emptyEl) emptyEl.classList.add("hidden");
+    listEl.innerHTML = '<div class="loading-row">Loading…</div>';
+    var photos = await fetchMyPhotos();
+    listEl.innerHTML = "";
+    if (!photos.length) { if (emptyEl) emptyEl.classList.remove("hidden"); return; }
+    var existing = existingUrls || {};
+    photos.forEach(function (ph) {
+      var lab = el("label", "album-pick-row");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = ph.url;
+      cb._photo = ph;
+      if (existing[ph.url]) { cb.checked = true; cb.disabled = true; }
+      lab.appendChild(cb);
+      var img = el("img", "album-pick-thumb");
+      img.src = ph.url; img.alt = "";
+      lab.appendChild(img);
+      listEl.appendChild(lab);
+    });
+  }
+  function albumPickedPhotos(listEl) {
+    return Array.prototype.slice.call(
+      listEl.querySelectorAll("input[type=checkbox]:checked:not(:disabled)")
+    ).map(function (cb) { return cb._photo; }).filter(Boolean);
+  }
+  // আপলোড-ইনপুটের ফাইলগুলো albums ফোল্ডারে তুলি (item 1-এর কম্প্রেশন পথ)
+  async function albumUploadFiles(inputEl) {
+    var files = inputEl && inputEl.files ? Array.prototype.slice.call(inputEl.files) : [];
+    var out = [];
+    for (var i = 0; i < files.length; i++) {
+      var url = await uploadImageTo(files[i], "albums");
+      if (url) out.push({ url: url, postId: null });
+    }
+    return out;
+  }
+  function albumUploadCountLabel(inputEl, countEl) {
+    var n = inputEl && inputEl.files ? inputEl.files.length : 0;
+    if (countEl) countEl.textContent = n ? t("photos_selected").replace("{n}", bn(n)) : "";
+  }
+  function albumMergePhotos(picked, uploaded) {
+    var seen = {};
+    return picked.concat(uploaded).filter(function (ph) {
+      if (!ph || !ph.url || seen[ph.url]) return false;
+      seen[ph.url] = true; return true;
+    });
+  }
+
+  // নতুন অ্যালবাম তৈরি — নাম + বিবরণ + privacy + শুরুর ছবি
+  async function openAlbumCreate() {
+    var title = $("albumCreateTitle");
+    if (title) title.value = "";
+    var desc = $("albumCreateDesc");
+    if (desc) desc.value = "";
+    var priv = $("albumCreatePrivacy");
+    if (priv) priv.value = "public";
+    var up = $("albumCreateUpload");
+    if (up) up.value = "";
+    albumUploadCountLabel(up, $("albumCreateUploadCount"));
+    $("albumCreateModal").classList.remove("hidden");
+    await paintAlbumPicker($("albumCreatePhotos"), $("albumCreateEmpty"), {});
+  }
+  function closeAlbumCreate() { $("albumCreateModal").classList.add("hidden"); }
+  async function submitAlbumCreate(ev) {
+    ev.preventDefault();
+    var title = ($("albumCreateTitle").value || "").trim();
+    if (!title) { toast(t("album_title_required"), "error"); return; }
+    var desc = ($("albumCreateDesc").value || "").trim();
+    var privacy = $("albumCreatePrivacy").value || "public";
+    var btn = $("albumCreateSubmit");
+    btn.disabled = true;
+    try {
+      var photos = albumMergePhotos(
+        albumPickedPhotos($("albumCreatePhotos")),
+        await albumUploadFiles($("albumCreateUpload"))
+      ).slice(0, ALBUM_MAX_ITEMS);
+      var cr = await sb.from("albums").insert({
+        user_id: state.me.id, title: title, description: desc || null,
+        privacy: privacy, cover_url: photos.length ? photos[0].url : null,
+      }).select("id").single();
+      if (cr.error) throw cr.error;
+      var aid = cr.data && cr.data.id;
+      if (!aid) throw new Error("no id");
+      for (var i = 0; i < photos.length; i++) {
+        var ins = await sb.from("album_items").insert({
+          album_id: aid, post_id: photos[i].postId || null,
+          image_url: photos[i].url, position: i,
+        });
+        if (ins.error) throw ins.error;
+      }
+      toast(t("album_created"), "success");
+      closeAlbumCreate();
+      if (state.profileId) await loadAlbums(state.profileId, state.profileAlbumsOwner);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    btn.disabled = false;
+  }
+
+  // বিদ্যমান অ্যালবামে ছবি যোগ করা — আমার পোস্টের ছবি + নতুন আপলোড
+  var albumAddState = null; // { albumId }
+  async function openAlbumAdd(album) {
+    albumAddState = { albumId: album.id };
+    var up = $("albumAddUpload");
+    if (up) up.value = "";
+    albumUploadCountLabel(up, $("albumAddUploadCount"));
+    $("albumAddModal").classList.remove("hidden");
+    var a = (state.profileAlbums || []).find(function (x) { return x.id === album.id; }) || album;
+    var existing = {};
+    (a.items || []).forEach(function (it) { existing[it.image_url] = true; });
+    await paintAlbumPicker($("albumAddPhotos"), $("albumAddEmpty"), existing);
+  }
+  function closeAlbumAdd() { $("albumAddModal").classList.add("hidden"); albumAddState = null; }
+  async function submitAlbumAdd(ev) {
+    ev.preventDefault();
+    if (!albumAddState) return;
+    var albumId = albumAddState.albumId;
+    var btn = $("albumAddSubmit");
+    btn.disabled = true;
+    try {
+      var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
+      var existing = {};
+      (a && a.items || []).forEach(function (it) { existing[it.image_url] = true; });
+      var photos = albumMergePhotos(
+        albumPickedPhotos($("albumAddPhotos")),
+        await albumUploadFiles($("albumAddUpload"))
+      ).filter(function (ph) { return !existing[ph.url]; });
+      if (!photos.length) { toast(t("select_photos"), "error"); btn.disabled = false; return; }
+      var room = ALBUM_MAX_ITEMS - (a ? a.items.length : 0);
+      if (room <= 0) { toast(t("album_full"), "error"); btn.disabled = false; return; }
+      photos = photos.slice(0, room);
+      var base = a ? a.items.length : 0;
+      for (var i = 0; i < photos.length; i++) {
+        var ins = await sb.from("album_items").insert({
+          album_id: albumId, post_id: photos[i].postId || null,
+          image_url: photos[i].url, position: base + i,
+        });
+        if (ins.error) {
+          // unique-constraint: একই ছবি দুবার — বাকিগুলো চালিয়ে যাই
+          if (String(ins.error.message || "").indexOf("album_items_one_photo") === -1) throw ins.error;
+        }
+      }
+      toast(t("photos_added_to_album"), "success");
+      closeAlbumAdd();
+      if (state.profileId) await loadAlbums(state.profileId, state.profileAlbumsOwner);
+      if (albumViewState && albumViewState.album.id === albumId) {
+        var na = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
+        if (na) { albumViewState.album = na; paintAlbumViewer(); }
+      }
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    btn.disabled = false;
+  }
+
+  // অ্যালবাম সম্পাদনা — নাম / বিবরণ / privacy
+  var albumEditState = null; // { albumId }
+  function openAlbumEdit(album) {
+    albumEditState = { albumId: album.id };
+    $("albumEditTitle").value = album.title || "";
+    $("albumEditDesc").value = album.description || "";
+    $("albumEditPrivacy").value = album.privacy || "public";
+    $("albumEditModal").classList.remove("hidden");
+  }
+  function closeAlbumEdit() { $("albumEditModal").classList.add("hidden"); albumEditState = null; }
+  async function submitAlbumEdit(ev) {
+    ev.preventDefault();
+    if (!albumEditState) return;
+    var title = ($("albumEditTitle").value || "").trim();
+    if (!title) { toast(t("album_title_required"), "error"); return; }
+    var desc = ($("albumEditDesc").value || "").trim();
+    var privacy = $("albumEditPrivacy").value || "public";
+    var albumId = albumEditState.albumId;
+    var btn = $("albumEditSubmit");
+    btn.disabled = true;
+    try {
+      var u = await sb.from("albums").update({ title: title, description: desc || null, privacy: privacy }).eq("id", albumId);
+      if (u.error) throw u.error;
+      var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
+      if (a) { a.title = title; a.description = desc; a.privacy = privacy; }
+      toast(t("album_updated"), "success");
+      closeAlbumEdit();
+      renderAlbumsSection(state.profileAlbumsOwner);
+      if (albumViewState && albumViewState.album.id === albumId) {
+        albumViewState.album = a || albumViewState.album;
+        paintAlbumViewer();
+      }
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    btn.disabled = false;
+  }
+  $("albumNewBtn").addEventListener("click", openAlbumCreate);
+  $("albumCreateClose").addEventListener("click", closeAlbumCreate);
+  $("albumCreateModal").addEventListener("click", function (ev) { if (ev.target === this) closeAlbumCreate(); });
+  $("albumCreateForm").addEventListener("submit", submitAlbumCreate);
+  $("albumCreateUploadBtn").addEventListener("click", function () { $("albumCreateUpload").click(); });
+  $("albumCreateUpload").addEventListener("change", function () { albumUploadCountLabel(this, $("albumCreateUploadCount")); });
+  $("albumViewClose").addEventListener("click", closeAlbumViewer);
+  $("albumModal").addEventListener("click", function (ev) { if (ev.target === this) closeAlbumViewer(); });
+  $("albumViewAddBtn").addEventListener("click", function () { if (albumViewState) openAlbumAdd(albumViewState.album); });
+  $("albumViewEditBtn").addEventListener("click", function () { if (albumViewState) openAlbumEdit(albumViewState.album); });
+  $("albumViewDeleteBtn").addEventListener("click", function () { if (albumViewState) guardBtn(this, deleteAlbum(albumViewState.album.id)); });
+  $("albumAddClose").addEventListener("click", closeAlbumAdd);
+  $("albumAddModal").addEventListener("click", function (ev) { if (ev.target === this) closeAlbumAdd(); });
+  $("albumAddForm").addEventListener("submit", submitAlbumAdd);
+  $("albumAddUploadBtn").addEventListener("click", function () { $("albumAddUpload").click(); });
+  $("albumAddUpload").addEventListener("change", function () { albumUploadCountLabel(this, $("albumAddUploadCount")); });
+  $("albumEditClose").addEventListener("click", closeAlbumEdit);
+  $("albumEditModal").addEventListener("click", function (ev) { if (ev.target === this) closeAlbumEdit(); });
+  $("albumEditForm").addEventListener("submit", submitAlbumEdit);
+
   // ---------------- হ্যাশট্যাগ পেজ ----------------
   // #tag-ওয়ালা পোস্ট দেখাই — ট্যাগ মিলাই ক্লায়েন্টে (কন্টেন্ট থেকে ট্যাগ
   // বের করে), তাই কোনো নতুন টেবিল/কলাম লাগে না। হ্যাশ থেকে আসা ট্যাগ
@@ -8287,6 +8796,10 @@
       closeQrModal();
       closeHlPicker();
       closeHlCreate();
+      closeAlbumViewer();
+      closeAlbumCreate();
+      closeAlbumAdd();
+      closeAlbumEdit();
       closeDeleteAccountModal();
     } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
         !$("lightbox").classList.contains("hidden")) {
@@ -11394,6 +11907,9 @@
         // লক করা প্রোফাইলে হাইলাইটও দেখাই না (v8.17)
         $("profHighlights").classList.add("hidden");
         $("profHighlights").innerHTML = "";
+        // লক করা প্রোফাইলে অ্যালবামও দেখাই না (v8.28)
+        $("profileAlbumsWrap").classList.add("hidden");
+        $("profileAlbums").innerHTML = "";
       }
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       state.profileTab = "posts";
@@ -11403,6 +11919,7 @@
       if (locked) return; // লক করা প্রোফাইলে পোস্ট/বন্ধু লোড করি না
       loadProfileFriends(userId);
       loadHighlights(userId, p); // হাইলাইট বাবল (v8.17)
+      loadAlbums(userId, p); // অ্যালবাম গ্রিড (v8.28)
       var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
       // পিন করা পোস্ট সবার উপরে, বাকিগুলো নতুন থেকে পুরনো (v8.11)
       posts.sort(function (a, b) {

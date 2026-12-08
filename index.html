@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=108">
+<link rel="stylesheet" href="styles.css?v=109">
 </head>
 <body>
 
@@ -429,6 +429,15 @@ try {
         <!-- Photos ভিউ -->
         <div id="profViewPhotos" class="hidden">
           <h3 class="section-title">Photos</h3>
+          <div id="profileAlbumsWrap" class="hidden">
+            <div class="albums-head">
+              <h3 class="section-title" data-i18n="albums">Albums</h3>
+              <button class="btn btn-light hidden" id="albumNewBtn" type="button">+ <span data-i18n="new_album">New album</span></button>
+            </div>
+            <div id="profileAlbums" class="album-grid"></div>
+            <p id="profileAlbumsEmpty" class="empty-state hidden" data-i18n="album_empty">No albums yet — create your first one</p>
+          </div>
+          <h3 class="section-title" data-i18n="all_photos">All photos</h3>
           <div id="profilePhotos" class="gallery-grid"></div>
           <div id="profilePhotosEmpty" class="empty-state hidden">
             <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></div>
@@ -2474,6 +2483,113 @@ try {
   </div>
 </div>
 
+<!-- ===================== ছবির অ্যালবাম তৈরি (v8.28) ===================== -->
+<div id="albumCreateModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="create_album">Create album</h3>
+      <button class="icon-btn" id="albumCreateClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="albumCreateForm" class="modal-form">
+      <label><span data-i18n="album_title">Album title</span>
+        <input type="text" id="albumCreateTitle" maxlength="60" required data-i18n-ph="album_title_ph" placeholder="Album title…">
+      </label>
+      <label><span data-i18n="album_desc">Description</span>
+        <input type="text" id="albumCreateDesc" maxlength="200" data-i18n-ph="album_desc_ph" placeholder="What's in this album? (optional)">
+      </label>
+      <label><span data-i18n="album_privacy">Who can see this album</span>
+        <select id="albumCreatePrivacy">
+          <option value="public">Public</option>
+          <option value="friends">Friends</option>
+          <option value="only_me">Only me</option>
+        </select>
+      </label>
+      <p class="modal-section" data-i18n="add_photos">Add photos</p>
+      <div class="album-upload-row">
+        <button type="button" class="btn btn-light" id="albumCreateUploadBtn" data-i18n="upload_photos">Upload photos</button>
+        <input type="file" id="albumCreateUpload" accept="image/*" multiple class="hidden">
+        <span id="albumCreateUploadCount" class="album-upload-count"></span>
+      </div>
+      <p class="modal-section" data-i18n="my_photos">My photos</p>
+      <div id="albumCreatePhotos" class="album-picker-list"></div>
+      <p id="albumCreateEmpty" class="empty-state hidden" data-i18n="no_photos_yet">No photos yet — upload some or post photos first</p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="albumCreateSubmit" type="submit" data-i18n="create_album">Create album</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== অ্যালবাম ভিউয়ার (v8.28) ===================== -->
+<div id="albumModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="albumViewTitle"></h3>
+      <button class="icon-btn" id="albumViewClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p id="albumViewMeta" class="album-view-meta"></p>
+    <p id="albumViewDesc" class="album-view-desc hidden"></p>
+    <div id="albumViewGrid" class="album-view-grid"></div>
+    <p id="albumViewEmpty" class="empty-state hidden" data-i18n="album_no_photos">No photos in this album yet</p>
+    <div class="modal-actions hidden" id="albumViewActions">
+      <button class="btn btn-light" id="albumViewAddBtn" type="button" data-i18n="add_photos">Add photos</button>
+      <button class="btn btn-light" id="albumViewEditBtn" type="button" data-i18n="edit_album">Edit album</button>
+      <button class="btn btn-danger" id="albumViewDeleteBtn" type="button" data-i18n="delete_album">Delete album</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== অ্যালবামে ছবি যোগ (v8.28) ===================== -->
+<div id="albumAddModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="add_photos">Add photos</h3>
+      <button class="icon-btn" id="albumAddClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="albumAddForm" class="modal-form">
+      <div class="album-upload-row">
+        <button type="button" class="btn btn-light" id="albumAddUploadBtn" data-i18n="upload_photos">Upload photos</button>
+        <input type="file" id="albumAddUpload" accept="image/*" multiple class="hidden">
+        <span id="albumAddUploadCount" class="album-upload-count"></span>
+      </div>
+      <p class="modal-section" data-i18n="my_photos">My photos</p>
+      <div id="albumAddPhotos" class="album-picker-list"></div>
+      <p id="albumAddEmpty" class="empty-state hidden" data-i18n="no_photos_yet">No photos yet — upload some or post photos first</p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="albumAddSubmit" type="submit" data-i18n="add_photos">Add photos</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== অ্যালবাম সম্পাদনা (v8.28) ===================== -->
+<div id="albumEditModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="edit_album">Edit album</h3>
+      <button class="icon-btn" id="albumEditClose" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="albumEditForm" class="modal-form">
+      <label><span data-i18n="album_title">Album title</span>
+        <input type="text" id="albumEditTitle" maxlength="60" required data-i18n-ph="album_title_ph" placeholder="Album title…">
+      </label>
+      <label><span data-i18n="album_desc">Description</span>
+        <input type="text" id="albumEditDesc" maxlength="200" data-i18n-ph="album_desc_ph" placeholder="What's in this album? (optional)">
+      </label>
+      <label><span data-i18n="album_privacy">Who can see this album</span>
+        <select id="albumEditPrivacy">
+          <option value="public">Public</option>
+          <option value="friends">Friends</option>
+          <option value="only_me">Only me</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="albumEditSubmit" type="submit" data-i18n="edit_album">Edit album</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ===================== স্টোরি কম্পোজার (v8.4) ===================== -->
 <div id="storyComposerModal" class="modal hidden">
   <div class="modal-card">
@@ -2506,6 +2622,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=108"></script>
+<script src="app.js?v=109"></script>
 </body>
 </html>
