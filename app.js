@@ -1073,6 +1073,19 @@
       delete_page_confirm: "Delete the page \"{name}\"? Its posts, followers and admins will also be removed. This can't be undone.",
       page_no_posts: "No posts on this page yet",
       page_no_photos: "No photos on this page yet",
+      insights: "Insights",
+      page_insights: "Page insights",
+      insights_total_followers: "Total followers",
+      insights_new_this_week: "New this week",
+      insights_total_views: "Total views",
+      insights_total_likes: "Total likes",
+      insights_followers_week: "Followers gained per week",
+      insights_top_posts: "Top posts",
+      insights_no_followers: "No followers yet",
+      insights_no_posts: "No posts yet",
+      insights_loading: "Loading insights…",
+      insights_failed: "Couldn't load insights",
+      insights_likes_label: "likes",
       total_pages: "Total pages",
       birthdays: "Birthdays", today: "Today", tomorrow: "Tomorrow",
       turns: "Turns {n}", in_days: "in {n} days", wish: "Wish",
@@ -1586,6 +1599,19 @@
       delete_page_confirm: "\"{name}\" পেজটি মুছে ফেলবেন? এর পোস্ট, ফলোয়ার ও অ্যাডমিনরাও মুছে যাবে। এটি আর ফেরানো যাবে না।",
       page_no_posts: "এই পেজে এখনো কোনো পোস্ট নেই",
       page_no_photos: "এই পেজে এখনো কোনো ছবি নেই",
+      insights: "ইনসাইটস",
+      page_insights: "পেজ ইনসাইটস",
+      insights_total_followers: "মোট ফলোয়ার",
+      insights_new_this_week: "এই সপ্তাহে নতুন",
+      insights_total_views: "মোট ভিউ",
+      insights_total_likes: "মোট লাইক",
+      insights_followers_week: "প্রতি সপ্তাহে নতুন ফলোয়ার",
+      insights_top_posts: "সেরা পোস্ট",
+      insights_no_followers: "এখনো কোনো ফলোয়ার নেই",
+      insights_no_posts: "এখনো কোনো পোস্ট নেই",
+      insights_loading: "ইনসাইটস লোড হচ্ছে…",
+      insights_failed: "ইনসাইটস লোড করা যায়নি",
+      insights_likes_label: "লাইক",
       total_pages: "মোট পেজ",
       birthdays: "জন্মদিন", today: "আজ", tomorrow: "আগামীকাল",
       turns: "{n} বছর পূর্ণ হবে", in_days: "{n} দিন পর", wish: "শুভেচ্ছা",
@@ -11629,10 +11655,159 @@
     $("pageViewPosts").classList.toggle("hidden", tab !== "posts");
     $("pageViewPhotos").classList.toggle("hidden", tab !== "photos");
     $("pageViewAbout").classList.toggle("hidden", tab !== "about");
+    $("pageViewInsights").classList.toggle("hidden", tab !== "insights");
+    // ইনসাইটস ট্যাব খুললেই ডেটা তুলি (অ্যাডমিন ছাড়া ট্যাবটি লুকানো থাকে,
+    // তবু রক্ষণশীলভাবে ভেতরেও পরীক্ষা করি)
+    if (tab === "insights") loadPageInsights();
   }
   document.querySelectorAll("#pageTabs [data-ptab-view]").forEach(function (b) {
     b.addEventListener("click", function () { setPageTab(b.getAttribute("data-ptab-view")); });
   });
+
+  // ---- পেজ ইনসাইটস (v49, batch-3 item 27) ---------------------------------
+  // সব সংখ্যা আসল সারি থেকেই: ফলোয়ার page_followers.created_at থেকে,
+  // ভিউ page_post_view_counts RPC থেকে (v49), লাইক normalizePost-এর
+  // likeCount থেকে (likes-এর select পলিসি using(true))। কোনো অনুমান বা
+  // নমুনা-সংখ্যা নেই — সারি না থাকলে ০-ই দেখায়।
+  var INSIGHTS_WEEKS = 8;
+  var pageInsightsSeq = 0;
+
+  // সপ্তাহের বাকেট: created_at সারি → শেষ Nটি ৭-দিনের বাকেট (আজ শেষ,
+  // স্থানীয় তারিখে — ক্যালেন্ডারের মতোই)। লেবেল বাকেটের প্রথম দিন।
+  function insightsWeekBuckets(rows, weeks) {
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var buckets = [];
+    for (var i = weeks - 1; i >= 0; i--) {
+      var start = todayStart - i * 7 * 86400000;
+      var d = new Date(start);
+      buckets.push({ start: start, label: d.getDate() + " " + MONTH_NAMES[d.getMonth()], count: 0 });
+    }
+    (rows || []).forEach(function (r) {
+      var t = new Date(r.created_at).getTime();
+      if (isNaN(t)) return;
+      var idx = Math.floor((todayStart - t) / (7 * 86400000));
+      if (idx < 0) idx = 0; // আজকের (বা ভবিষ্যতের ঘড়ি-গরমিলের) সারি চলতি সপ্তাহেই
+      if (idx < weeks) buckets[weeks - 1 - idx].count++;
+    });
+    return buckets;
+  }
+
+  // ফলোয়ার-বৃদ্ধির উল্লম্ব বার চার্ট (ইনলাইন SVG — কোনো বাইরের লাইব্রেরি নয়)
+  function insightsFollowersSvg(buckets) {
+    var W = 560, H = 190, PAD_B = 24, PAD_T = 26, GAP = 8;
+    var max = 0;
+    buckets.forEach(function (b) { if (b.count > max) max = b.count; });
+    var bw = (W - GAP * (buckets.length - 1)) / buckets.length;
+    var h = "";
+    buckets.forEach(function (b, i) {
+      var x = i * (bw + GAP);
+      var bh = max ? Math.max(2, Math.round((b.count / max) * (H - PAD_T - PAD_B))) : 0;
+      var y = H - PAD_B - bh;
+      h += '<rect class="ins-bar" x="' + x.toFixed(1) + '" y="' + y + '" width="' + bw.toFixed(1) + '" height="' + bh + '" rx="3"/>';
+      h += '<text class="ins-chart-num" x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 6) + '">' + bn(b.count) + "</text>";
+      h += '<text class="ins-chart-label" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '">' + esc(b.label) + "</text>";
+    });
+    return '<svg class="ins-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(t("insights_followers_week")) + '">' + h + "</svg>";
+  }
+
+  // সেরা পোস্টের সারির সংক্ষিপ্ত বিবরণ: লেখা (৪৮ অক্ষর) বা মাধ্যমের ধরন
+  function postInsightsSnippet(p) {
+    var s = (p.content || "").replace(/\s+/g, " ").trim();
+    if (s) return s.length > 48 ? s.slice(0, 48) + "…" : s;
+    if (p.image_url) return "Photo post";
+    if (p.video_url) return "Video post";
+    if (p.audio_url) return t("voice_post");
+    return "Post";
+  }
+
+  // সেরা পোস্টের এক সারি: বিবরণ + ভিউ/লাইক সংখ্যা + দুটি অনুভূমিক SVG বার
+  // (নীল = ভিউ, সবুজ = লাইক); ক্লিক করলে পোস্টটি খোলে
+  function insightsTopPostRow(p, max) {
+    var btn = el("button", "ins-post-row");
+    btn.type = "button";
+    var vw = max ? Math.max(p.insViews ? 4 : 0, Math.round((p.insViews / max) * 100)) : 0;
+    var lw = max ? Math.max((p.likeCount || 0) ? 4 : 0, Math.round(((p.likeCount || 0) / max) * 100)) : 0;
+    btn.innerHTML =
+      '<span class="ins-post-snippet">' + esc(postInsightsSnippet(p)) + "</span>" +
+      '<span class="ins-post-counts">' + bn(p.insViews) + " " + esc(t("post_views")) + " · " + bn(p.likeCount || 0) + " " + esc(t("insights_likes_label")) + "</span>" +
+      '<svg class="ins-post-bars" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true">' +
+      '<rect class="ins-bar" x="0" y="1" width="' + vw + '" height="5" rx="2.5"/>' +
+      '<rect class="ins-bar-likes" x="0" y="10" width="' + lw + '" height="5" rx="2.5"/></svg>';
+    btn.addEventListener("click", function () { navTo("post", p.id); });
+    return btn;
+  }
+
+  // ইনসাইটস তোলা + আঁকা (অ্যাডমিন-শুধু; ট্যাব খুললেই চলে)
+  async function loadPageInsights() {
+    var seq = ++pageInsightsSeq;
+    if (!currentPage || !isPageAdmin(currentPage.id)) return;
+    var wrap = $("pageViewInsights");
+    if (!wrap) return;
+    $("pgInsLoading").classList.remove("hidden");
+    $("pgInsBody").classList.add("hidden");
+    try {
+      // ফলোয়ার: created_at সারি (select পলিসি using(true) — v20);
+      // ১০০০-সারির ক্যাপ আছে, তাই মোট ফলোয়ারও এই তালিকার দৈর্ঘ্যই
+      var fr = await sb.from("page_followers").select("created_at").eq("page_id", currentPage.id).limit(1000);
+      if (fr.error) throw fr.error;
+      var followers = fr.data || [];
+      var buckets = insightsWeekBuckets(followers, INSIGHTS_WEEKS);
+      var newWeek = buckets.length ? buckets[buckets.length - 1].count : 0;
+      // ভিউ: পেজের সব পোস্টের সংখ্যা এক RPC-তে (v49 — অন্য অ্যাডমিনের
+      // পোস্টের ভিউও দেয়, কারণ কলকারী পেজ-অ্যাডমিন)
+      var vc = await sb.rpc("page_post_view_counts", { p_page_id: currentPage.id });
+      if (vc.error) throw vc.error;
+      var vmap = {};
+      (vc.data || []).forEach(function (r) { vmap[r.post_id] = +r.view_count || 0; });
+      // মোট ভিউ/লাইক: পেজ ভিউয়ে লোড হওয়া পোস্টগুলো (সর্বশেষ ৫০টি)
+      var posts = (currentPagePosts || []).slice();
+      var totalViews = 0, totalLikes = 0;
+      posts.forEach(function (p) {
+        p.insViews = vmap[p.id] || 0;
+        totalViews += p.insViews;
+        totalLikes += p.likeCount || 0;
+      });
+      if (seq !== pageInsightsSeq) return;
+      // সারাংশ কার্ড
+      $("pgInsFollowers").textContent = bn(followers.length);
+      $("pgInsNewWeek").textContent = bn(newWeek);
+      $("pgInsViews").textContent = bn(totalViews);
+      $("pgInsLikes").textContent = bn(totalLikes);
+      // ফলোয়ার চার্ট
+      var chartWrap = $("pgInsFollowersChart");
+      if (followers.length) {
+        chartWrap.innerHTML = insightsFollowersSvg(buckets);
+        $("pgInsFollowersEmpty").classList.add("hidden");
+      } else {
+        chartWrap.innerHTML = "";
+        $("pgInsFollowersEmpty").classList.remove("hidden");
+      }
+      // সেরা পোস্ট (ভিউ অনুযায়ী, সর্বোচ্চ ১০)
+      var top = posts.slice().sort(function (a, b) {
+        return (b.insViews - a.insViews) || ((b.likeCount || 0) - (a.likeCount || 0));
+      }).slice(0, 10);
+      var list = $("pgInsTopPosts");
+      list.innerHTML = "";
+      if (!top.length) {
+        $("pgInsTopEmpty").classList.remove("hidden");
+      } else {
+        $("pgInsTopEmpty").classList.add("hidden");
+        var max = 0;
+        top.forEach(function (p) {
+          if (p.insViews > max) max = p.insViews;
+          if ((p.likeCount || 0) > max) max = p.likeCount || 0;
+        });
+        top.forEach(function (p) { list.appendChild(insightsTopPostRow(p, max)); });
+      }
+      $("pgInsLoading").classList.add("hidden");
+      $("pgInsBody").classList.remove("hidden");
+    } catch (e) {
+      if (seq !== pageInsightsSeq) return;
+      $("pgInsLoading").classList.add("hidden");
+      toast(t("insights_failed") + ": " + errMsg(e), "error");
+    }
+  }
 
   async function loadPage(pid) {
     var seq = ++pageSeq;
@@ -11660,6 +11835,9 @@
       if (seq !== pageSeq) return;
       var iAmAdmin = isPageAdmin(pid);
       var iAmCreator = pg.created_by === state.me.id;
+      // ইনসাইটস ট্যাব শুধু অ্যাডমিনের; অন্য পেজে গেলে চলমান লোড বাতিল
+      pageInsightsSeq++;
+      $("pageInsightsTabBtn").classList.toggle("hidden", !iAmAdmin);
       // হেডার: কভার + অবতার + নাম + বিভাগ + সংখ্যা
       var cover = $("pageCover");
       if (pg.cover_url) {

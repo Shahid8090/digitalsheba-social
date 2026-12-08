@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=114">
+<link rel="stylesheet" href="styles.css?v=115">
 </head>
 <body>
 
@@ -1326,6 +1326,7 @@ try {
             <button class="ptab active" data-ptab-view="posts" type="button">Posts</button>
             <button class="ptab" data-ptab-view="photos" type="button">Photos</button>
             <button class="ptab" data-ptab-view="about" type="button">About</button>
+            <button class="ptab hidden" id="pageInsightsTabBtn" data-ptab-view="insights" type="button" data-i18n="insights">Insights</button>
           </div>
         </div>
 
@@ -1367,6 +1368,30 @@ try {
                 <button type="button" class="btn btn-light" id="pageAddAdminBtn" data-i18n="add_admin">Make admin</button>
               </div>
               <p class="about-text hidden" id="pageAddAdminEmpty" data-i18n="no_followers_to_add">No followers to make admin yet</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="pageViewInsights" class="hidden">
+          <div id="pgInsLoading" class="empty-state">
+            <h3 data-i18n="insights_loading">Loading insights…</h3>
+          </div>
+          <div id="pgInsBody" class="hidden">
+            <div class="ins-stats">
+              <div class="card ins-stat"><span class="ins-stat-num" id="pgInsFollowers">0</span><span class="ins-stat-label" data-i18n="insights_total_followers">Total followers</span></div>
+              <div class="card ins-stat"><span class="ins-stat-num" id="pgInsNewWeek">0</span><span class="ins-stat-label" data-i18n="insights_new_this_week">New this week</span></div>
+              <div class="card ins-stat"><span class="ins-stat-num" id="pgInsViews">0</span><span class="ins-stat-label" data-i18n="insights_total_views">Total views</span></div>
+              <div class="card ins-stat"><span class="ins-stat-num" id="pgInsLikes">0</span><span class="ins-stat-label" data-i18n="insights_total_likes">Total likes</span></div>
+            </div>
+            <div class="card ins-card">
+              <h3 class="section-title" data-i18n="insights_followers_week">Followers gained per week</h3>
+              <div id="pgInsFollowersChart"></div>
+              <div id="pgInsFollowersEmpty" class="empty-state hidden"><p data-i18n="insights_no_followers">No followers yet</p></div>
+            </div>
+            <div class="card ins-card">
+              <h3 class="section-title" data-i18n="insights_top_posts">Top posts</h3>
+              <div id="pgInsTopPosts"></div>
+              <div id="pgInsTopEmpty" class="empty-state hidden"><p data-i18n="insights_no_posts">No posts yet</p></div>
             </div>
           </div>
         </div>
@@ -2701,6 +2726,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=114"></script>
+<script src="app.js?v=115"></script>
 </body>
 </html>
