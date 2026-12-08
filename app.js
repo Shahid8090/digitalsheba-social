@@ -898,6 +898,40 @@
       notif_pref_birthday: "Birthdays", notif_pref_memory: "Memories",
       notif_pref_event_reminder: "Event reminders",
       notif_pref_ludo_invite: "Ludo invites",
+      ask_anonymous: "Anonymous questions",
+      ask_inbox: "Anonymous questions",
+      ask_title: "Ask anonymously",
+      ask_sub: "Your name won't be shown.",
+      ask_placeholder: "Ask something…",
+      ask_send: "Send",
+      ask_sent: "Question sent anonymously!",
+      ask_again: "Ask another",
+      ask_off: "This person has turned off anonymous questions.",
+      ask_not_found: "Profile not found",
+      ask_empty: "Write a question first",
+      ask_too_long: "Question is too long (max 500 characters)",
+      ask_failed: "Couldn't send the question",
+      ask_cooldown: "Wait a moment before sending another",
+      ask_your_link: "This is your anonymous link — share it anywhere:",
+      ask_copy_link: "Copy link",
+      ask_link_copied: "Link copied",
+      ask_login_btn: "Log in",
+      ask_q_label: "Anonymous question",
+      ask_no_questions: "No anonymous questions yet — share your link and they'll show up here.",
+      ask_answer_ph: "Write your answer…",
+      ask_post_answer: "Post answer",
+      ask_answered: "Answered",
+      ask_view_post: "View post",
+      ask_delete: "Delete",
+      ask_confirm_delete: "Delete this question?",
+      ask_answer_posted: "Answer posted!",
+      ask_answer_failed: "Couldn't post the answer",
+      ask_answer_empty: "Write an answer first",
+      ask_answer_too_long: "Answer is too long (max 1000 characters)",
+      ask_deleted: "Question deleted",
+      ask_login: "Log in to see your anonymous questions",
+      ask_enabled_on: "Anonymous questions on",
+      ask_enabled_off: "Anonymous questions off",
       ludo: "Ludo",
       ludo_tagline: "Play Ludo with your friends — roll a 6 to bring a token out, capture opponents, and bring all 4 tokens home first.",
       ludo_rules_short: "Roll a 6 to leave base · 6, capture or reaching home gives another roll · Three 6s in a row loses the turn · Safe squares can't be captured",
@@ -1289,6 +1323,40 @@
       notif_pref_birthday: "জন্মদিন", notif_pref_memory: "স্মৃতি",
       notif_pref_event_reminder: "ইভেন্টের মনে করিয়ে দেওয়া",
       notif_pref_ludo_invite: "লুডু আমন্ত্রণ",
+      ask_anonymous: "বেনামে প্রশ্ন",
+      ask_inbox: "বেনামে প্রশ্ন",
+      ask_title: "বেনামে প্রশ্ন করুন",
+      ask_sub: "আপনার নাম দেখানো হবে না।",
+      ask_placeholder: "কিছু জিজ্ঞাসা করুন…",
+      ask_send: "পাঠান",
+      ask_sent: "প্রশ্নটি বেনামে পাঠানো হয়েছে!",
+      ask_again: "আরেকটি প্রশ্ন করুন",
+      ask_off: "এই ব্যক্তি বেনামে প্রশ্ন বন্ধ করে দিয়েছেন।",
+      ask_not_found: "প্রোফাইল পাওয়া যায়নি",
+      ask_empty: "আগে একটি প্রশ্ন লিখুন",
+      ask_too_long: "প্রশ্নটি অনেক বড় (সর্বোচ্চ ৫০০ অক্ষর)",
+      ask_failed: "প্রশ্নটি পাঠানো যায়নি",
+      ask_cooldown: "আরেকটি পাঠানোর আগে একটু অপেক্ষা করুন",
+      ask_your_link: "এটি আপনার বেনামে প্রশ্নের লিংক — যেকোনো জায়গায় শেয়ার করুন:",
+      ask_copy_link: "লিংক কপি করুন",
+      ask_link_copied: "লিংক কপি হয়েছে",
+      ask_login_btn: "লগ ইন করুন",
+      ask_q_label: "বেনামে প্রশ্ন",
+      ask_no_questions: "এখনো কোনো বেনামে প্রশ্ন আসেনি — আপনার লিংক শেয়ার করুন, এখানে দেখাবে।",
+      ask_answer_ph: "আপনার উত্তর লিখুন…",
+      ask_post_answer: "উত্তর পোস্ট করুন",
+      ask_answered: "উত্তর দেওয়া হয়েছে",
+      ask_view_post: "পোস্ট দেখুন",
+      ask_delete: "মুছুন",
+      ask_confirm_delete: "এই প্রশ্নটি মুছে ফেলবেন?",
+      ask_answer_posted: "উত্তর পোস্ট হয়েছে!",
+      ask_answer_failed: "উত্তর পোস্ট করা যায়নি",
+      ask_answer_empty: "আগে একটি উত্তর লিখুন",
+      ask_answer_too_long: "উত্তরটি অনেক বড় (সর্বোচ্চ ১০০০ অক্ষর)",
+      ask_deleted: "প্রশ্নটি মোছা হয়েছে",
+      ask_login: "বেনামে প্রশ্ন দেখতে লগ ইন করুন",
+      ask_enabled_on: "বেনামে প্রশ্ন চালু হয়েছে",
+      ask_enabled_off: "বেনামে প্রশ্ন বন্ধ হয়েছে",
       ludo: "লুডু",
       ludo_tagline: "বন্ধুদের সাথে লুডু খেলুন — ৬ পড়লে গুটি বের হয়, প্রতিপক্ষের গুটি খেলে ফেলা যায়, আর ৪ গুটি সবার আগে ঘরে পৌঁছালেই জয়।",
       ludo_rules_short: "বের হতে ৬ লাগে · ৬, গুটি খেলে ফেলা বা ঘরে পৌঁছালে আবার চাল · পরপর তিনবার ৬ পড়লে চাল বাতিল · নিরাপদ ঘরে গুটি খাওয়া যায় না",
@@ -2329,6 +2397,7 @@
 
   async function enterApp(user) {
     userInitiatedLogout = false;
+    document.body.classList.remove("guest-ask"); // অতিথি ask পেজ থেকে লগইন করলে ক্রোম ফেরত
     state.user = user;
     try {
       state.me = await ensureProfile(user);
@@ -2352,6 +2421,7 @@
     await refreshFriends();
     await refreshFollowRequests(); // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, v27)
     await refreshMyVerifReq(); // আমার pending যাচাই-অনুরোধ (v28)
+    await refreshAskBadge(); // উত্তর না দেওয়া বেনামে প্রশ্নের ব্যাজ (v41)
     await refreshChatCustomizations(); // ডাকনাম + চ্যাটের রং (v36, batch-3 item 12)
     await publishDueScheduled(); // সময় পার হওয়া নির্ধারিত পোস্ট প্রকাশ করি (v30)
     await loadBlockSets();
@@ -2406,6 +2476,7 @@
     teardownCallOnExit();
     document.body.classList.remove("chat-open");
     document.body.classList.remove("reels-open");
+    document.body.classList.remove("guest-ask");
     stopChatViewportFit();
     stopChat();
     if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
@@ -3604,7 +3675,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -3679,6 +3750,8 @@
     else if (page === "page") loadPage(param);
     else if (page === "ludo") loadLudoLobby();
     else if (page === "ludogame") loadLudoGame(param);
+    else if (page === "ask") loadAskPage(param);
+    else if (page === "askinbox") loadAskInbox();
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -3706,6 +3779,7 @@
     if (page === "event") return param ? "event/" + param : "events";
     if (page === "page") return param ? "page/" + param : "pages";
     if (page === "ludogame") return param ? "ludogame/" + param : "ludo";
+    if (page === "ask") return param ? "ask/" + param : "feed";
     if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
     if (page === "people") {
@@ -3767,6 +3841,7 @@
     lastRoute = routeStr;
     if (!state.me) {
       if (r.page === "legal") showGuestLegal(r.param);
+      else if (r.page === "ask") showGuestAsk(r.param);
       else pendingRoute = r;
       return;
     }
@@ -3778,6 +3853,18 @@
   // লগইন ছাড়া আইনি পেজ (অথ স্ক্রিনের ফুটার লিংক থেকে)
   function showGuestLegal(param) {
     navTo("legal", param || "terms", true);
+    $("authView").classList.add("hidden");
+    $("bootLoader").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+  }
+
+  // লগইন ছাড়া বেনামে প্রশ্নের পেজ (শেয়ার করা #ask/<username> লিংক থেকে,
+  // batch-3 item 17, v8.24) — showGuestLegal-এর মতোই: অথ স্ক্রিন লুকিয়ে
+  // শুধু ask পেজ দেখাই; টপবার/সাইডবার/নিচের বার লুকাতে body-তে guest-ask
+  // ক্লাস বসাই (styles.css) — অতিথি যেন অ্যাপের ভেতরে ঢুকতে না পারে।
+  function showGuestAsk(param) {
+    document.body.classList.add("guest-ask");
+    navTo("ask", param, true);
     $("authView").classList.add("hidden");
     $("bootLoader").classList.add("hidden");
     $("appView").classList.remove("hidden");
@@ -4801,6 +4888,7 @@
     "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified, is_private ), " +
+    "anon_questions!posts_anon_question_id_fkey ( id, question ), " +
     "likes ( user_id, type ), comments ( id )";
 
   function normalizePost(p) {
@@ -4823,6 +4911,10 @@
       shared_post_id: p.shared_post_id || null,
       is_edited: !!p.is_edited,
       is_pinned: !!p.is_pinned,
+      // বেনামে প্রশ্নের উত্তর (v41): প্রশ্ন মুছে গেলে join null হয় —
+      // তখন পোস্টটি সাধারণ উত্তর-পোস্ট হিসেবেই থাকে
+      anon_question: (p.anon_questions && p.anon_questions.question)
+        ? { id: p.anon_questions.id, question: p.anon_questions.question } : null,
       // নির্ধারিত পোস্ট (v30): status 'scheduled' + scheduled_at
       status: p.status || "published",
       scheduled_at: p.scheduled_at || null,
@@ -7273,6 +7365,7 @@
       '<button type="button" class="shared-embed-head">' + avatarHTML(oa) +
       '<span><span class="post-author-name">' + nameHtml(oa) + "</span><br>" +
       '<span class="post-sub">' + esc(timeAgo(orig.created_at)) + " · " + icon(audienceIconName(orig.visibility), 12) + "</span></span></button>";
+    if (orig.anon_question) inner += '<div class="qa-card"><div class="qa-q-label">' + icon("help", 14) + "<span>" + esc(t("ask_q_label")) + '</span></div><div class="qa-q-text">' + esc(orig.anon_question.question || "") + "</div></div>";
     if (orig.content) inner += '<div class="post-content">' + richTextHtml(orig.content) + "</div>";
     if (orig.image_url) inner += '<img class="post-image" src="' + esc(orig.image_url) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(orig.image_url) + '">';
     if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '" controls preload="metadata" playsinline></video>';
@@ -7556,6 +7649,15 @@
       pinLabel.setAttribute("data-pinned-label", "");
       pinLabel.innerHTML = icon("pushpin", 14) + "<span>" + esc(t("pinned")) + "</span>";
       card.appendChild(pinLabel);
+    }
+
+    // বেনামে প্রশ্নের উত্তর পোস্ট (v8.24) — উপরে প্রশ্নের কার্ড, নিচে উত্তর
+    if (p.anon_question) {
+      var qa = el("div", "qa-card");
+      qa.setAttribute("data-qa-card", "");
+      qa.innerHTML = '<div class="qa-q-label">' + icon("help", 14) + "<span>" + esc(t("ask_q_label")) + "</span></div>" +
+        '<div class="qa-q-text">' + esc(p.anon_question.question || "") + "</div>";
+      card.appendChild(qa);
     }
 
     if (p.content && p.bg_color && !p.image_url && !p.video_url && !p.audio_url) {
@@ -11130,17 +11232,31 @@
     var b1 = $("friendBtn"), b2 = $("friendBtn2");
     var msgBtn = $("profileMsgBtn"), blockBtn = $("blockBtn"), fb = $("profileFollowBtn");
     var qrBtn = $("qrBtn");
+    var askBtn = $("profileAskBtn"), askInboxBtn = $("profileAskInboxBtn");
     b1.classList.add("hidden"); b2.classList.add("hidden");
     msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden"); fb.classList.add("hidden");
     qrBtn.classList.add("hidden");
+    askBtn.classList.add("hidden"); askInboxBtn.classList.add("hidden");
     b1.onclick = null; b2.onclick = null; msgBtn.onclick = null; blockBtn.onclick = null;
     qrBtn.onclick = null;
+    askBtn.onclick = null; askInboxBtn.onclick = null;
     fb.removeAttribute("data-follow"); fb.removeAttribute("data-private");
     // QR বাটন — নিজের ও অন্যের প্রোফাইল দুটোতেই (লক করা প্রোফাইলেও)
     qrBtn.classList.remove("hidden");
     qrBtn.onclick = function () { openQrModal(p); };
-    if (p.id === state.me.id) return;
+    // নিজের প্রোফাইলে বেনামে প্রশ্নের ইনবক্স (v8.24)
+    if (p.id === state.me.id) {
+      askInboxBtn.classList.remove("hidden");
+      askInboxBtn.onclick = function () { navTo("askinbox"); };
+      return;
+    }
     if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
+    // বেনামে প্রশ্ন (v8.24) — তিনি বন্ধ করলে বাটন দেখাই না; লক করা
+    // প্রোফাইলেও প্রশ্ন পাঠানো যায় (পোস্ট দেখা যায় না, প্রশ্ন যায়)
+    if (p.ask_enabled !== false) {
+      askBtn.classList.remove("hidden");
+      askBtn.onclick = function () { navTo("ask", p.username); };
+    }
     var st = friendState(p.id);
     if (st === "blocked") {
       b1.innerHTML = "Unblock";
@@ -11530,6 +11646,189 @@
   $("qrDownloadBtn").addEventListener("click", qrDownload);
   $("qrShareBtn").addEventListener("click", function () { qrShare(); });
   $("qrCopyBtn").addEventListener("click", qrCopyLink);
+
+  // ---------------- বেনামে প্রশ্ন (NGL-ধাঁচে; batch-3 item 17, v8.24) ----------------
+  // #ask/<username> — লগইন ছাড়াও খোলা যায় (showGuestAsk); প্রশ্নকারী কে,
+  // তা কোথাও সংরক্ষিত হয় না — insert-এ শুধু target_id + question যায়।
+  // মালিকের ইনবক্স #askinbox; উত্তর দিলে answer_anon_question RPC পোস্ট
+  // তৈরি করে + প্রশ্নে উত্তর বসায় (এক লেনদেনে); Q&A কার্ড postCard-এ
+  // আঁকা হয় (anon_question join, POST_SELECT)।
+  var askTarget = null;      // খোলা ask পেজের প্রোফাইল সারি
+  var askCooldownUntil = 0;  // একটানা পাঠানো ঠেকাতে: সফল পাঠানোর পর ১৫ সেকেন্ড
+  function askLink(username) {
+    return location.origin + location.pathname + "#ask/" + username;
+  }
+  function paintAskCount() {
+    $("askCount").textContent = (($("askInput").value || "").length) + "/500";
+  }
+  function showAskState(which) {
+    // which: "loading" | "main" | "off" | "notfound"
+    $("askLoading").classList.toggle("hidden", which !== "loading");
+    $("askMain").classList.toggle("hidden", which !== "main");
+    $("askOffWrap").classList.toggle("hidden", which !== "off");
+    $("askNotFoundWrap").classList.toggle("hidden", which !== "notfound");
+  }
+  async function loadAskPage(param) {
+    var uname = String(param || "").replace(/^@/, "").toLowerCase();
+    askTarget = null;
+    $("askLoginBtn").classList.toggle("hidden", !!state.me);
+    showAskState("loading");
+    if (!uname) { showAskState("notfound"); return; }
+    try {
+      // profiles_select_all using (true) — অতিথিও পড়তে পারে
+      var r = await sb.from("profiles").select("id, name, username, avatar_url, verified, ask_enabled").eq("username", uname).maybeSingle();
+      if (r.error) throw r.error;
+      if (!r.data) { showAskState("notfound"); return; }
+      askTarget = r.data;
+      if (askTarget.ask_enabled === false) { showAskState("off"); return; }
+      setAvatar("askAvatar", "askAvatarFallback", askTarget);
+      $("askName").innerHTML = nameHtml(askTarget);
+      $("askUsername").textContent = "@" + (askTarget.username || "");
+      var mine = !!(state.me && askTarget.id === state.me.id);
+      $("askOwnWrap").classList.toggle("hidden", !mine);
+      if (mine) $("askOwnLink").textContent = askLink(askTarget.username);
+      $("askFormWrap").classList.remove("hidden");
+      $("askSentWrap").classList.add("hidden");
+      $("askInput").value = "";
+      paintAskCount();
+      showAskState("main");
+    } catch (e) {
+      toast(errMsg(e), "error");
+      showAskState("notfound");
+    }
+  }
+  async function sendAskQuestion() {
+    if (!askTarget) return;
+    var q = ($("askInput").value || "").trim();
+    if (!q) { toast(t("ask_empty"), "error"); return; }
+    if (q.length > 500) { toast(t("ask_too_long"), "error"); return; }
+    if (Date.now() < askCooldownUntil) { toast(t("ask_cooldown"), "error"); return; }
+    var btn = $("askSendBtn");
+    btn.disabled = true;
+    try {
+      // RLS-ই ask_enabled + দৈর্ঘ্য যাচাই করে (migration v41) — বন্ধ
+      // থাকলে এখানে error আসে, প্রশ্ন যায় না
+      var ins = await sb.from("anon_questions").insert({ target_id: askTarget.id, question: q });
+      if (ins.error) throw ins.error;
+      askCooldownUntil = Date.now() + 15000;
+      $("askFormWrap").classList.add("hidden");
+      $("askSentWrap").classList.remove("hidden");
+      toast(t("ask_sent"), "success");
+    } catch (e) {
+      toast(t("ask_failed") + ": " + errMsg(e), "error");
+    }
+    btn.disabled = false;
+  }
+  function askInboxRow(q) {
+    var row = el("div", "card ask-row");
+    row.setAttribute("data-ask-id", q.id);
+    var head = '<div class="qa-q-label">' + icon("help", 14) + "<span>" + esc(t("ask_q_label")) + " · " + esc(timeAgo(q.created_at)) + "</span></div>" +
+      '<div class="qa-q-text">' + esc(q.question || "") + "</div>";
+    if (q.answer) {
+      row.innerHTML = head +
+        '<div class="ask-a"><div class="ask-a-label">' + esc(t("ask_answered")) + "</div><div>" + esc(q.answer) + "</div></div>" +
+        '<div class="ask-actions">' +
+        (q.post_id ? '<button type="button" class="btn btn-light ask-view-post">' + esc(t("ask_view_post")) + "</button>" : "") +
+        '<button type="button" class="btn btn-light ask-del">' + esc(t("ask_delete")) + "</button></div>";
+    } else {
+      row.innerHTML = head +
+        '<textarea class="ask-answer-input" rows="3" placeholder="' + esc(t("ask_answer_ph")) + '"></textarea>' +
+        '<div class="ask-actions"><button type="button" class="btn btn-primary ask-answer-btn">' + esc(t("ask_post_answer")) + '</button>' +
+        '<button type="button" class="btn btn-light ask-del">' + esc(t("ask_delete")) + "</button></div>";
+    }
+    row.querySelector(".ask-del").addEventListener("click", function () { deleteAskQuestion(q.id, row); });
+    var vp = row.querySelector(".ask-view-post");
+    if (vp) vp.addEventListener("click", function () { navTo("post", q.post_id); });
+    var ansBtn = row.querySelector(".ask-answer-btn");
+    if (ansBtn) ansBtn.addEventListener("click", function () {
+      answerAskQuestion(q, row.querySelector(".ask-answer-input").value, ansBtn);
+    });
+    return row;
+  }
+  async function loadAskInbox() {
+    if (!state.me) return; // অতিথি এখানে আসতে পারে না (রাউটার pendingRoute-এ রাখে)
+    var list = $("askInboxList");
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    $("askInboxEmpty").classList.add("hidden");
+    try {
+      var r = await sb.from("anon_questions").select("id, question, answer, answered_at, post_id, created_at").eq("target_id", state.me.id).order("created_at", { ascending: false }).limit(100);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      list.innerHTML = "";
+      $("askInboxEmpty").classList.toggle("hidden", rows.length > 0);
+      rows.forEach(function (q) { list.appendChild(askInboxRow(q)); });
+    } catch (e) {
+      list.innerHTML = "";
+      toast(errMsg(e), "error");
+    }
+  }
+  async function answerAskQuestion(q, answer, btn) {
+    var a = String(answer || "").trim();
+    if (!a) { toast(t("ask_answer_empty"), "error"); return; }
+    if (a.length > 1000) { toast(t("ask_answer_too_long"), "error"); return; }
+    btn.disabled = true;
+    try {
+      var res = await sb.rpc("answer_anon_question", { p_question_id: q.id, p_answer: a });
+      if (res.error) throw res.error;
+      var d = res.data || {};
+      if (!d.ok) throw new Error(d.error || "answer_failed");
+      toast(t("ask_answer_posted"), "success");
+      await loadAskInbox();
+      refreshAskBadge();
+    } catch (e) {
+      toast(t("ask_answer_failed") + ": " + errMsg(e), "error");
+      btn.disabled = false;
+    }
+  }
+  async function deleteAskQuestion(id, row) {
+    if (!confirm(t("ask_confirm_delete"))) return;
+    try {
+      var d = await sb.from("anon_questions").delete().eq("id", id);
+      if (d.error) throw d.error;
+      if (row) row.remove();
+      toast(t("ask_deleted"), "success");
+      refreshAskBadge();
+      if (!$("askInboxList").children.length) $("askInboxEmpty").classList.remove("hidden");
+    } catch (e) { toast(errMsg(e), "error"); }
+  }
+  // মেনু ব্যাজ: উত্তর না দেওয়া প্রশ্নের সংখ্যা (best-effort)
+  async function refreshAskBadge() {
+    var badge = $("askInboxBadge");
+    if (!badge || !state.me) return;
+    try {
+      var r = await sb.from("anon_questions").select("id", { count: "exact", head: true }).eq("target_id", state.me.id).is("answer", null);
+      paintBadge(badge, r.count || 0);
+    } catch (e) { /* ব্যাজ ঐচ্ছিক */ }
+  }
+  $("askInput").addEventListener("input", paintAskCount);
+  $("askSendBtn").addEventListener("click", function () { sendAskQuestion(); });
+  $("askAgainBtn").addEventListener("click", function () {
+    $("askSentWrap").classList.add("hidden");
+    $("askFormWrap").classList.remove("hidden");
+    $("askInput").value = "";
+    paintAskCount();
+    $("askInput").focus();
+  });
+  $("askCopyLinkBtn").addEventListener("click", function () {
+    if (!askTarget) return;
+    var url = askLink(askTarget.username);
+    function done() { toast(t("ask_link_copied"), "success"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
+    else { fallbackCopy(url); done(); }
+  });
+  $("askInboxLinkBtn").addEventListener("click", function () { navTo("askinbox"); });
+  function askBackToAuth() {
+    document.body.classList.remove("guest-ask");
+    $("appView").classList.add("hidden");
+    $("authView").classList.remove("hidden");
+    lastRoute = "";
+  }
+  $("askBackBtn").addEventListener("click", function () {
+    if (!state.me) { askBackToAuth(); return; }
+    if (askTarget) navTo("profile", askTarget.id);
+    else navTo("feed");
+  });
+  $("askLoginBtn").addEventListener("click", askBackToAuth);
 
   async function loadProfileCounts(userId) {
     try {
@@ -14856,6 +15155,8 @@
     $("showActiveToggle").checked = state.me.show_active !== false;
     var pt = $("privateToggle");
     if (pt) pt.checked = !!state.me.is_private;
+    var at = $("askToggle");
+    if (at) at.checked = state.me.ask_enabled !== false;
     var dt = $("darkToggle");
     if (dt) dt.checked = document.documentElement.getAttribute("data-theme") === "dark";
     $("setBlockCount").textContent = bn(state.blockedByMe.size);
@@ -14949,6 +15250,23 @@
       if (up.error) throw up.error;
       state.me = up.data;
       toast(on ? t("private_account_on") : t("private_account_off"), "success");
+    } catch (e) {
+      this.checked = !on;
+      toast(errMsg(e), "error");
+    }
+    this.disabled = false;
+  });
+  // বেনামে প্রশ্ন টগল (migration v41) — বন্ধ করলে #ask পেজে আর প্রশ্ন আসে না
+  // (INSERT পলিসিই আটকায়); আগের প্রশ্ন/উত্তর থেকে যায়
+  $("askToggle").addEventListener("change", async function () {
+    var on = this.checked;
+    this.disabled = true;
+    try {
+      var up = await sb.from("profiles").update({ ask_enabled: on })
+        .eq("id", state.me.id).select().single();
+      if (up.error) throw up.error;
+      state.me = up.data;
+      toast(on ? t("ask_enabled_on") : t("ask_enabled_off"), "success");
     } catch (e) {
       this.checked = !on;
       toast(errMsg(e), "error");
@@ -15217,6 +15535,9 @@
         if (r && r.page === "legal") {
           lastRoute = currentHashRoute();
           showGuestLegal(r.param);
+        } else if (r && r.page === "ask") {
+          lastRoute = currentHashRoute();
+          showGuestAsk(r.param);
         } else {
           if (r) pendingRoute = r; // লগইনের পর এই ভিউতেই যাবে
           $("authView").classList.remove("hidden");
