@@ -883,6 +883,8 @@
       edit_profile: "Edit profile", email_l: "Email", name_l: "Name", bio_l: "Bio",
       bio_ph: "Write something about yourself…", save: "Save", change_password: "Change password",
       privacy_h: "Privacy", blocked_list: "Blocked list", hidden_posts: "Hidden posts", show_active: "Show active status",
+      read_receipts: "Read receipts", read_receipts_on: "Read receipts turned on",
+      read_receipts_off: "Read receipts turned off — people won't see when you've read their messages",
       private_account: "Private account",
       private_account_on: "Your account is now private — only your followers can see your posts",
       private_account_off: "Your account is now public",
@@ -1391,6 +1393,8 @@
       edit_profile: "প্রোফাইল সম্পাদনা করুন", email_l: "ইমেইল", name_l: "নাম", bio_l: "বায়ো",
       bio_ph: "নিজের সম্পর্কে কিছু লিখুন…", save: "সংরক্ষণ করুন", change_password: "পাসওয়ার্ড পরিবর্তন করুন",
       privacy_h: "গোপনীয়তা", blocked_list: "ব্লক করা তালিকা", hidden_posts: "লুকানো পোস্ট", show_active: "সক্রিয় অবস্থা দেখান",
+      read_receipts: "রিড রিসিট", read_receipts_on: "রিড রিসিট চালু হয়েছে",
+      read_receipts_off: "রিড রিসিট বন্ধ — আপনার মেসেজ পড়েছেন কিনা আর কেউ দেখবে না",
       private_account: "ব্যক্তিগত অ্যাকাউন্ট",
       private_account_on: "আপনার অ্যাকাউন্ট এখন ব্যক্তিগত — শুধু আপনার ফলোয়াররাই আপনার পোস্ট দেখতে পারবে",
       private_account_off: "আপনার অ্যাকাউন্ট এখন সর্বজনীন",
@@ -2592,6 +2596,7 @@
     if (state.me.is_banned) { showGate("banned"); return; }
     if (state.siteSettings.maintenance === "on" && !isAdmin()) { showGate("maintenance"); return; }
     paintMe();
+    loadLocalReads(); // রিসিট-বন্ধ অবস্থায় এই ডিভাইসে পড়া চিহ্ন (v47)
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
     await refreshMyPages();
@@ -2662,6 +2667,7 @@
     state.user = null; state.me = null; state.following = new Set();
     state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    localRead1to1 = {}; localReadGroup = {}; // এই ডিভাইসের পড়া-চিহ্ন মুছি (v47)
     $("onboardView").classList.add("hidden");
     $("appView").classList.add("hidden");
     $("authView").classList.remove("hidden");
@@ -13976,8 +13982,23 @@
       var off = NOTIF_TYPES.filter(function (ty) { return !notifTypeOn(ty); });
       if (off.length) nq = nq.not("type", "in", "(" + off.join(",") + ")");
       var n = await nq;
-      var m = await sb.from("messages").select("id", { count: "exact", head: true })
-        .eq("receiver_id", state.me.id).eq("is_read", false);
+      // রিসিট বন্ধ + স্থানীয় পড়া আছে: সারি এনে এই ডিভাইসে পড়াগুলো বাদ দিয়ে
+      // গুনি (head-count কুয়েরিতে প্রতি-পিয়ার সময় ফিল্টার করা যায় না)।
+      // ১০০০ সারির ক্যাপ: এর বেশি অপঠিত থাকলে গণনা সেখানেই থামে (লগে নোট)।
+      var m;
+      if (state.me.hide_read_receipts && Object.keys(localRead1to1).length) {
+        var mr = await sb.from("messages").select("id,sender_id,created_at")
+          .eq("receiver_id", state.me.id).eq("is_read", false).limit(1000);
+        var cnt = 0;
+        (mr.data || []).forEach(function (x) {
+          var lr = localRead1to1[x.sender_id];
+          if (!lr || new Date(x.created_at) > new Date(lr)) cnt++;
+        });
+        m = { count: cnt };
+      } else {
+        m = await sb.from("messages").select("id", { count: "exact", head: true })
+          .eq("receiver_id", state.me.id).eq("is_read", false);
+      }
       paintBadge($("notifBadge"), n.count || 0);
       paintBadge($("notifBadgeB"), n.count || 0);
       paintBadge($("msgBadge"), (m.count || 0) + groupUnreadTotal);
@@ -13992,6 +14013,40 @@
   var myGroupIds = new Set();
   var myGroupReads = {};
   var groupUnreadTotal = 0;
+  // রিড রিসিট বন্ধ থাকলে (v47) নিজের পড়া শুধু এই ডিভাইসে মনে রাখি
+  // (localStorage, ব্যবহারকারী-ভিত্তিক কী) — সার্ভারে is_read / last_read_at
+  // লেখা হয় না, তাই প্রেরক "Seen" দেখে না, কিন্তু আমার ব্যাজ ঠিকমতো
+  // পরিষ্কার হয়। localStorage-এ থাকায় রিলোডের পরেও ব্যাজ আটকায় না।
+  var localRead1to1 = {}; // peerId -> iso (শেষ পড়া মেসেজের created_at)
+  var localReadGroup = {}; // groupId -> iso (শেষ পড়া মেসেজের created_at)
+  function localReadsKey() { return "ds_local_reads_" + (state.me ? state.me.id : "anon"); }
+  function loadLocalReads() {
+    localRead1to1 = {}; localReadGroup = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(localReadsKey()) || "{}");
+      if (raw && raw.p) localRead1to1 = raw.p;
+      if (raw && raw.g) localReadGroup = raw.g;
+    } catch (e) { /* noop */ }
+  }
+  function saveLocalReads() {
+    try { localStorage.setItem(localReadsKey(), JSON.stringify({ p: localRead1to1, g: localReadGroup })); } catch (e) { /* noop */ }
+  }
+  function markLocalRead1to1(peerId, iso) {
+    if (!peerId || !iso) return;
+    if (!localRead1to1[peerId] || iso > localRead1to1[peerId]) { localRead1to1[peerId] = iso; saveLocalReads(); }
+  }
+  function markLocalReadGroup(gid, iso) {
+    if (!gid || !iso) return;
+    if (!localReadGroup[gid] || iso > localReadGroup[gid]) { localReadGroup[gid] = iso; saveLocalReads(); }
+  }
+  // গ্রুপের কার্যকর পড়ার সময়: সার্ভারের last_read_at আর এই ডিভাইসের
+  // স্থানীয় চিহ্ন — যেটা নতুন সেটাই ধরি (রিসিট বন্ধ থাকলে সার্ভারেরটা
+  // পুরনো থাকে, স্থানীয়টাই ব্যাজ পরিষ্কার রাখে)।
+  function effectiveGroupRead(gid) {
+    var db = myGroupReads[gid], lc = localReadGroup[gid];
+    if (db && lc) return db > lc ? db : lc;
+    return db || lc || null;
+  }
   async function refreshGroupUnread() {
     if (!state.me) return;
     try {
@@ -14006,7 +14061,7 @@
       var ids = Array.from(myGroupIds);
       var earliest = null;
       ids.forEach(function (id) {
-        var lr = myGroupReads[id];
+        var lr = effectiveGroupRead(id);
         if (lr && (!earliest || lr < earliest)) earliest = lr;
       });
       var q = sb.from("messages").select("conversation_id, sender_id, created_at")
@@ -14015,7 +14070,7 @@
       var gm = await q;
       var total = 0;
       (gm.data || []).forEach(function (x) {
-        var lr = myGroupReads[x.conversation_id];
+        var lr = effectiveGroupRead(x.conversation_id);
         if (!lr || new Date(x.created_at) > new Date(lr)) total++;
       });
       // মোট বদলালে পরের refreshBadges কলে ব্যাজে যোগ হবে (এই কলটি তখনো
@@ -14045,7 +14100,9 @@
         if (m.conversation_id) return; // সুরক্ষা: গ্রুপ মেসেজ ১-১ তালিকায় নয়
         var peerId = m.sender_id === state.me.id ? m.receiver_id : m.sender_id;
         if (!byPeer[peerId]) byPeer[peerId] = { peerId: peerId, last: m, unread: 0 };
-        if (m.receiver_id === state.me.id && !m.is_read) byPeer[peerId].unread++;
+        // রিসিট বন্ধ থাকলে এই ডিভাইসে পড়া মেসেজ অপঠিত গুনি না (v47)
+        var lr1 = m.receiver_id === state.me.id ? localRead1to1[m.sender_id] : null;
+        if (m.receiver_id === state.me.id && !m.is_read && (!lr1 || new Date(m.created_at) > new Date(lr1))) byPeer[peerId].unread++;
       });
       var peerIds = Object.keys(byPeer);
       var profiles = {};
@@ -14079,7 +14136,7 @@
         var byGroup = {};
         (gm.data || []).forEach(function (m) {
           var g = byGroup[m.conversation_id] || (byGroup[m.conversation_id] = { last: m, unread: 0 });
-          var lr = myGroupReads[m.conversation_id];
+          var lr = effectiveGroupRead(m.conversation_id);
           if (m.sender_id !== state.me.id && (!lr || new Date(m.created_at) > new Date(lr))) g.unread++;
         });
         var senderIds = [];
@@ -14094,7 +14151,7 @@
           var g = byGroup[x.conversation_id];
           entries.push({
             groupId: x.conversation_id, group: c, myRole: x.role,
-            myLastRead: x.last_read_at,
+            myLastRead: effectiveGroupRead(x.conversation_id),
             last: g ? g.last : null, unread: g ? g.unread : 0,
             sortAt: g ? g.last.created_at : c.created_at,
           });
@@ -14537,7 +14594,10 @@
       var conv = cr.data;
       conv.members = members;
       conv.myRole = mine.role || "member";
-      conv.myLastRead = mine.last_read_at;
+      // সার্ভারের last_read_at + এই ডিভাইসের স্থানীয় চিহ্ন — নতুনটাই ধরি
+      // (রিসিট বন্ধ থাকলে সার্ভারেরটা পুরনো থাকে; মেমরির নতুন মান হারাই না)
+      if (!myGroupReads[gid] || (mine.last_read_at && mine.last_read_at > myGroupReads[gid])) myGroupReads[gid] = mine.last_read_at;
+      conv.myLastRead = effectiveGroupRead(gid);
       openGroupChat(conv);
     } catch (e) {
       toast("Couldn't open group: " + errMsg(e), "error");
@@ -15262,16 +15322,32 @@
           state.chatGroup.myLastRead = nowIso;
           myGroupReads[state.chatGroup.id] = nowIso;
           groupUnreadTotal = Math.max(0, groupUnreadTotal - gUnread.length);
-          sb.from("conversation_members").update({ last_read_at: nowIso })
-            .eq("conversation_id", state.chatGroup.id).eq("user_id", state.me.id).then(function () { /* fire-and-forget */ });
+          if (state.me.hide_read_receipts) {
+            // রিসিট বন্ধ: সার্ভারে last_read_at লিখি না — শুধু এই ডিভাইসে
+            // মনে রাখি (সার্ভারের সময় ব্যবহার করি, ডিভাইসের ঘড়ি নয়)
+            var gLatest = null;
+            gUnread.forEach(function (m) { if (!gLatest || m.created_at > gLatest) gLatest = m.created_at; });
+            markLocalReadGroup(state.chatGroup.id, gLatest);
+          } else {
+            sb.from("conversation_members").update({ last_read_at: nowIso })
+              .eq("conversation_id", state.chatGroup.id).eq("user_id", state.me.id).then(function () { /* fire-and-forget */ });
+          }
           refreshBadges();
         }
       } else {
         // পাওয়া মেসেজ পড়া হিসেবে চিহ্নিত
         var unread = msgs.filter(function (m) { return m.receiver_id === state.me.id && !m.is_read; });
         if (unread.length) {
-          await sb.from("messages").update({ is_read: true })
-            .eq("receiver_id", state.me.id).eq("sender_id", peer.id).eq("is_read", false);
+          if (state.me.hide_read_receipts) {
+            // রিসিট বন্ধ: সার্ভারে is_read লিখি না — প্রেরক "Seen" দেখবে না।
+            // শুধু এই ডিভাইসে মনে রাখি (সার্ভারের সময় ব্যবহার করি)।
+            var latest = null;
+            unread.forEach(function (m) { if (!latest || m.created_at > latest) latest = m.created_at; });
+            markLocalRead1to1(peer.id, latest);
+          } else {
+            await sb.from("messages").update({ is_read: true })
+              .eq("receiver_id", state.me.id).eq("sender_id", peer.id).eq("is_read", false);
+          }
           refreshBadges();
         }
       }
@@ -17822,6 +17898,7 @@
     $("setBio").value = state.me.bio || "";
     $("setEmail").textContent = (state.user && state.user.email) || "";
     $("showActiveToggle").checked = state.me.show_active !== false;
+    $("readReceiptsToggle").checked = state.me.hide_read_receipts !== true;
     var pt = $("privateToggle");
     if (pt) pt.checked = !!state.me.is_private;
     var at = $("askToggle");
@@ -17954,6 +18031,23 @@
       state.me = up.data;
       if (on) touchPresence();
       toast(on ? "Active status turned on" : "Active status turned off", "success");
+    } catch (e) {
+      this.checked = !on;
+      toast(errMsg(e), "error");
+    }
+    this.disabled = false;
+  });
+  // রিড রিসিট টগল (v47) — বন্ধ করলে আমার পড়া আর প্রেরককে জানানো হয় না
+  // (is_read / last_read_at লেখা হয় না); চালু করলে আগের আচরণ ফেরে।
+  $("readReceiptsToggle").addEventListener("change", async function () {
+    var on = this.checked;
+    this.disabled = true;
+    try {
+      var up = await sb.from("profiles").update({ hide_read_receipts: !on })
+        .eq("id", state.me.id).select().single();
+      if (up.error) throw up.error;
+      state.me = up.data;
+      toast(on ? t("read_receipts_on") : t("read_receipts_off"), "success");
     } catch (e) {
       this.checked = !on;
       toast(errMsg(e), "error");
