@@ -1030,6 +1030,41 @@ img { max-width: 100%; }
 .story-reply-input:focus { background: rgba(255,255,255,0.26); }
 /* স্টোরি কম্পোজার প্রিভিউ (v8.4) */
 .story-composer-preview { width: 100%; max-height: 300px; object-fit: contain; border-radius: 8px; background: #000; margin-bottom: 12px; }
+/* স্টোরি পোল — কম্পোজার (v8.27) */
+.story-poll-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.story-poll-toggle input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--blue); flex: none; }
+.story-poll-fields { display: flex; flex-direction: column; gap: 8px; }
+.story-poll-fields input[type="text"] { width: 100%; }
+.story-poll-options { display: flex; flex-direction: column; gap: 6px; }
+.story-poll-opt-row { display: flex; gap: 6px; align-items: center; }
+.story-poll-opt-row input[type="text"] { flex: 1; min-width: 0; }
+.story-poll-opt-remove {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--card); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer;
+}
+.story-poll-opt-remove:hover { background: var(--input-bg); color: var(--text); }
+/* স্টোরি পোল — ভিউয়ার কার্ড (v8.27) */
+.story-poll {
+  width: 100%; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 14px; padding: 12px; backdrop-filter: blur(4px);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.story-poll-q { font-weight: 700; color: #fff; text-align: left; }
+.story-poll-opt {
+  display: block; width: 100%; text-align: left; color: #fff; font-size: 14px;
+  background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 99px; padding: 8px 12px; cursor: pointer;
+}
+.story-poll-opt:hover:not(:disabled) { background: rgba(255,255,255,0.28); }
+.story-poll-opt:disabled { opacity: 0.6; cursor: default; }
+.story-poll-result { display: flex; align-items: center; gap: 8px; }
+.story-poll-bar { flex: 1; min-width: 0; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.22); overflow: hidden; }
+.story-poll-fill { display: block; height: 100%; background: #fff; border-radius: 99px; }
+.story-poll-result.mine .story-poll-fill { background: var(--green, #31a24c); }
+.story-poll-opt-text { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.story-poll-pct { font-weight: 700; color: #fff; flex: none; }
+.story-poll-mine { font-size: 12px; opacity: 0.85; color: #fff; flex: none; }
+.story-poll-total { font-size: 12px; opacity: 0.85; color: #fff; text-align: left; }
 
 /* ---------- v3: লাইটবক্স ---------- */
 .lightbox {

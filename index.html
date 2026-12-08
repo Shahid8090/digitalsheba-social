@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=107">
+<link rel="stylesheet" href="styles.css?v=108">
 </head>
 <body>
 
@@ -2490,6 +2490,12 @@ try {
           <option value="only_me">Only me</option>
         </select>
       </label>
+      <label class="story-poll-toggle"><input type="checkbox" id="storyPollToggle"> <span data-i18n="add_poll">Add a poll</span></label>
+      <div id="storyPollFields" class="story-poll-fields hidden">
+        <input type="text" id="storyPollQuestion" maxlength="140" data-i18n-ph="poll_question_ph" placeholder="Ask something…">
+        <div id="storyPollOptions" class="story-poll-options"></div>
+        <button type="button" class="btn btn-light" id="storyPollAddOption" data-i18n="poll_add_option">Add option</button>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-light" id="storyComposerCancel">Cancel</button>
         <button type="submit" class="btn btn-primary" id="storyComposerPost">Post story</button>
@@ -2500,6 +2506,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=107"></script>
+<script src="app.js?v=108"></script>
 </body>
 </html>

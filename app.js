@@ -1229,6 +1229,13 @@
       story_post: "Post story", story_composer_title: "Your story",
       story_reply_ph: "Reply to story…", story_reply_sent: "Reply sent",
       story_seen_by: "Seen by {n}", story_reacted: "reacted to your story",
+      add_poll: "Add a poll", poll_question_ph: "Ask something…",
+      poll_option_ph: "Option {n}", poll_add_option: "Add option",
+      remove_option: "Remove option",
+      poll_question_required: "Add a question for your poll",
+      poll_need_options: "Add at least 2 options",
+      poll_voted: "You already voted", poll_your_vote: "Your vote",
+      poll_votes: "{n} votes", poll_vote_failed: "Couldn't save your vote",
       highlights: "Highlights", new_highlight: "New", highlight_title_ph: "Highlight title…",
       create_highlight: "Create highlight", add_to_highlight: "Add to highlight",
       new_highlight_title: "New highlight", create_and_add: "Create & add",
@@ -1688,6 +1695,13 @@
       story_post: "স্টোরি দিন", story_composer_title: "আপনার স্টোরি",
       story_reply_ph: "স্টোরিতে উত্তর দিন…", story_reply_sent: "উত্তর পাঠানো হয়েছে",
       story_seen_by: "{n} জন দেখেছে", story_reacted: "আপনার স্টোরিতে প্রতিক্রিয়া দিয়েছে",
+      add_poll: "পোল যোগ করুন", poll_question_ph: "কিছু জিজ্ঞেস করুন…",
+      poll_option_ph: "অপশন {n}", poll_add_option: "অপশন যোগ করুন",
+      remove_option: "অপশন সরান",
+      poll_question_required: "পোলের জন্য একটি প্রশ্ন দিন",
+      poll_need_options: "কমপক্ষে ২টি অপশন দিন",
+      poll_voted: "আপনি আগেই ভোট দিয়েছেন", poll_your_vote: "আপনার ভোট",
+      poll_votes: "{n} ভোট", poll_vote_failed: "আপনার ভোট সংরক্ষণ করা যায়নি",
       highlights: "হাইলাইট", new_highlight: "নতুন", highlight_title_ph: "হাইলাইটের নাম…",
       create_highlight: "হাইলাইট তৈরি করুন", add_to_highlight: "হাইলাইটে যোগ করুন",
       new_highlight_title: "নতুন হাইলাইট", create_and_add: "তৈরি করে যোগ করুন",
@@ -5571,6 +5585,7 @@
   }
   function openStoryComposer(file) {
     storyPendingFile = file;
+    resetStoryPollFields();
     var img = $("storyComposerImg");
     if (img) {
       try { img.src = URL.createObjectURL(file); } catch (e) { img.removeAttribute("src"); }
@@ -5585,11 +5600,96 @@
   }
   function closeStoryComposer() {
     storyPendingFile = null;
+    resetStoryPollFields();
     var m = $("storyComposerModal");
     if (m) m.classList.add("hidden");
     var img = $("storyComposerImg");
     if (img) img.removeAttribute("src");
   }
+  // ---- স্টোরি পোল (batch-3 item 20, v8.27) ----
+  // পোলের অপশন সারিগুলো আঁকি; vals না দিলে ২টি খালি সারি।
+  function storyPollOptionValues() {
+    var vals = [];
+    var wrap = $("storyPollOptions");
+    if (!wrap) return vals;
+    wrap.querySelectorAll(".story-poll-opt-input").forEach(function (inp) {
+      vals.push(inp.value || "");
+    });
+    return vals;
+  }
+  function paintStoryPollOptions(vals) {
+    var wrap = $("storyPollOptions");
+    if (!wrap) return;
+    if (!vals) vals = ["", ""];
+    while (vals.length < 2) vals.push("");
+    vals = vals.slice(0, 4);
+    wrap.innerHTML = "";
+    vals.forEach(function (v, i) {
+      var row = el("div", "story-poll-opt-row");
+      var inp = el("input", "story-poll-opt-input");
+      inp.type = "text";
+      inp.maxLength = 30;
+      inp.placeholder = t("poll_option_ph").replace("{n}", String(i + 1));
+      inp.setAttribute("aria-label", t("poll_option_ph").replace("{n}", String(i + 1)));
+      inp.value = v;
+      row.appendChild(inp);
+      if (vals.length > 2) {
+        var rm = el("button", "story-poll-opt-remove", "×");
+        rm.type = "button";
+        rm.title = t("remove_option");
+        rm.setAttribute("aria-label", t("remove_option"));
+        rm.addEventListener("click", function () {
+          var cur = storyPollOptionValues();
+          cur.splice(i, 1);
+          paintStoryPollOptions(cur);
+        });
+        row.appendChild(rm);
+      }
+      wrap.appendChild(row);
+    });
+    var addBtn = $("storyPollAddOption");
+    if (addBtn) addBtn.disabled = vals.length >= 4;
+  }
+  function resetStoryPollFields() {
+    var tog = $("storyPollToggle");
+    if (tog) tog.checked = false;
+    var fields = $("storyPollFields");
+    if (fields) fields.classList.add("hidden");
+    var q = $("storyPollQuestion");
+    if (q) q.value = "";
+    paintStoryPollOptions(null);
+  }
+  // টগল অন থাকলে পোল যাচাই করে ফেরত দিই; বন্ধ থাকলে null; ভুল থাকলে
+  // Error ছুড়ি (submit-এর catch টোস্ট দেখায়)।
+  function collectStoryPoll() {
+    var tog = $("storyPollToggle");
+    if (!tog || !tog.checked) return null;
+    var q = (($("storyPollQuestion") && $("storyPollQuestion").value) || "").trim();
+    if (!q) throw new Error(t("poll_question_required"));
+    if (q.length > 140) q = q.slice(0, 140);
+    var opts = [];
+    storyPollOptionValues().forEach(function (v) {
+      var x = (v || "").trim();
+      if (x) opts.push(x.slice(0, 30));
+    });
+    if (opts.length < 2) throw new Error(t("poll_need_options"));
+    return { question: q, options: opts.slice(0, 4) };
+  }
+  $("storyPollToggle").addEventListener("change", function () {
+    var fields = $("storyPollFields");
+    if (!fields) return;
+    fields.classList.toggle("hidden", !this.checked);
+    if (this.checked) paintStoryPollOptions(storyPollOptionValues());
+  });
+  $("storyPollAddOption").addEventListener("click", function () {
+    var vals = storyPollOptionValues();
+    if (vals.length >= 4) return;
+    vals.push("");
+    paintStoryPollOptions(vals);
+    var inputs = document.querySelectorAll("#storyPollOptions .story-poll-opt-input");
+    var last = inputs[inputs.length - 1];
+    if (last) last.focus();
+  });
   $("storyFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
     this.value = "";
@@ -5607,9 +5707,20 @@
     try {
       var aud = ($("storyComposerAudience") && $("storyComposerAudience").value) || "friends";
       if (["public", "friends", "only_me"].indexOf(aud) === -1) aud = "friends";
+      var storyPoll = collectStoryPoll(); // ভুল থাকলে আপলোডের আগেই থামে
       var url = await uploadImageTo(f, "stories");
-      var ins = await sb.from("stories").insert({ user_id: state.me.id, image_url: url, audience: aud });
+      var ins = await sb.from("stories").insert({ user_id: state.me.id, image_url: url, audience: aud }).select("id").single();
       if (ins.error) throw ins.error;
+      var storyId = ins.data && ins.data.id;
+      if (storyPoll) {
+        if (!storyId) throw new Error("Story id missing");
+        var pins = await sb.from("story_polls").insert({ story_id: storyId, question: storyPoll.question, options: storyPoll.options });
+        if (pins.error) {
+          // পোল না বসলে আধা-স্টোরি রাখি না — স্টোরিটাও মুছে দিই
+          try { await sb.from("stories").delete().eq("id", storyId); } catch (e2) { /* ঐচ্ছিক */ }
+          throw pins.error;
+        }
+      }
       try { localStorage.setItem("ds_story_audience", aud); } catch (e) {}
       toast("Story added", "success");
       closeStoryComposer();
@@ -5695,6 +5806,116 @@
     if (!storyViewState) return false;
     var curG = storyGroups[storyViewState.gi];
     return !!(curG && curG.stories[storyViewState.si] && curG.stories[storyViewState.si].id === storyId);
+  }
+  // ---- স্টোরি পোল (batch-3 item 20, v8.27) ----
+  // স্রষ্টা পোল যোগ করে, দর্শক একবার ভোট দেয়; ফলাফল শতাংশে দেখে ভোটদাতা
+  // + মালিক। ভোট চূড়ান্ত — story_poll_votes-এ update/delete নীতি নেই।
+  // ফলাফল শুধু ভোটদাতা/মালিক/অ্যাডমিন পড়তে পারে (migration-v43),
+  // তাই ভোট না দেওয়া দর্শক ভোটের বোতামই দেখে, ফলাফল নয়।
+  async function loadStoryPoll(storyId) {
+    try {
+      var r = await sb.from("story_polls").select("id, question, options").eq("story_id", storyId).maybeSingle();
+      if (r.error) throw r.error;
+      return r.data || null;
+    } catch (e) { return null; }
+  }
+  async function loadStoryPollVotes(pollId) {
+    try {
+      var r = await sb.from("story_poll_votes").select("voter_id, option_index").eq("poll_id", pollId);
+      if (r.error) throw r.error;
+      return r.data || [];
+    } catch (e) { return []; }
+  }
+  function storyPollStillShowing(storyId, kind) {
+    if (kind === "hl") {
+      return !!(hlViewState && hlViewState.items[hlViewState.idx] &&
+        hlViewState.items[hlViewState.idx].story_id === storyId);
+    }
+    return storyStillShowing(storyId);
+  }
+  function restartStoryPollTimer(kind) {
+    if (kind === "hl") hlRestartTimer();
+    else restartStoryTimer();
+  }
+  // ভোটের ফলাফল আঁকি (ভোটদাতা + মালিকের জন্য)
+  function paintStoryPollResults(box, poll, votes, myIdx) {
+    box.innerHTML = "";
+    var counts = poll.options.map(function () { return 0; });
+    (votes || []).forEach(function (v) {
+      if (v.option_index >= 0 && v.option_index < counts.length) counts[v.option_index]++;
+    });
+    var total = counts.reduce(function (a, b) { return a + b; }, 0);
+    box.appendChild(el("div", "story-poll-q", poll.question));
+    poll.options.forEach(function (opt, i) {
+      var pct = total ? Math.round(100 * counts[i] / total) : 0;
+      var row = el("div", "story-poll-result" + (myIdx === i ? " mine" : ""));
+      row.innerHTML =
+        '<span class="story-poll-bar"><span class="story-poll-fill" style="width:' + pct + '%"></span></span>' +
+        '<span class="story-poll-opt-text">' + esc(opt) + "</span>" +
+        '<span class="story-poll-pct">' + bn(pct) + "%</span>" +
+        (myIdx === i ? '<span class="story-poll-mine">' + esc(t("poll_your_vote")) + "</span>" : "");
+      box.appendChild(row);
+    });
+    box.appendChild(el("div", "story-poll-total", t("poll_votes").replace("{n}", bn(total))));
+  }
+  // ভোট দেওয়ার বোতামগুলো আঁকি
+  function paintStoryPollVote(box, poll, onVote) {
+    box.innerHTML = "";
+    box.appendChild(el("div", "story-poll-q", poll.question));
+    poll.options.forEach(function (opt, i) {
+      var b = el("button", "story-poll-opt", opt);
+      b.type = "button";
+      b.addEventListener("click", function () { onVote(i, b); });
+      box.appendChild(b);
+    });
+  }
+  // ফুটের উপরে পোল কার্ড বসাই; kind "story" | "hl" (টাইমার/চেক আলাদা)
+  async function renderStoryPoll(foot, storyId, owner, kind) {
+    if (!foot || !storyId) return;
+    var poll = await loadStoryPoll(storyId);
+    if (!poll || !poll.options || !poll.options.length) return;
+    if (!storyPollStillShowing(storyId, kind)) return;
+    var isOwner = !!(owner && owner.id === state.me.id);
+    var box = el("div", "story-poll");
+    foot.insertBefore(box, foot.firstChild);
+    var votes = await loadStoryPollVotes(poll.id);
+    if (!storyPollStillShowing(storyId, kind)) return;
+    var myVote = null;
+    (votes || []).forEach(function (v) { if (v.voter_id === state.me.id) myVote = v.option_index; });
+    if (isOwner || myVote !== null) {
+      paintStoryPollResults(box, poll, votes, myVote);
+      return;
+    }
+    var voteHandler = async function (idx) {
+      var btns = box.querySelectorAll(".story-poll-opt");
+      btns.forEach(function (x) { x.disabled = true; });
+      try {
+        var ins = await sb.from("story_poll_votes").insert({ poll_id: poll.id, voter_id: state.me.id, option_index: idx });
+        if (ins.error) throw ins.error;
+      } catch (e) {
+        // ডুপ্লিকেট ভোট (আগেই দিয়েছি) হলে ফলাফল দেখাই; নইলে আবার চেষ্টা
+        var v3 = await loadStoryPollVotes(poll.id);
+        var mine3 = null;
+        (v3 || []).forEach(function (v) { if (v.voter_id === state.me.id) mine3 = v.option_index; });
+        if (mine3 !== null) {
+          if (storyPollStillShowing(storyId, kind)) paintStoryPollResults(box, poll, v3, mine3);
+        } else {
+          toast(t("poll_vote_failed"), "error");
+          if (storyPollStillShowing(storyId, kind)) paintStoryPollVote(box, poll, voteHandler);
+        }
+        restartStoryPollTimer(kind);
+        return;
+      }
+      var v2 = await loadStoryPollVotes(poll.id);
+      if (!storyPollStillShowing(storyId, kind)) return;
+      var mine = idx;
+      (v2 || []).forEach(function (v) { if (v.voter_id === state.me.id) mine = v.option_index; });
+      paintStoryPollResults(box, poll, v2, mine);
+      restartStoryPollTimer(kind);
+    };
+    paintStoryPollVote(box, poll, voteHandler);
+    // ভোটের UI এলে টাইমার নতুন করে চালাই — প্রশ্ন পড়ার সময় পায়
+    restartStoryPollTimer(kind);
   }
   async function showStory() {
     if (!storyViewState) return;
@@ -5856,6 +6077,8 @@
         if (storyStillShowing(s.id)) restartStoryTimer();
       });
     }
+    // পোল থাকলে ফুটের উপরে দেখাই (batch-3 item 20, v8.27)
+    try { await renderStoryPoll(foot, s.id, g.user, "story"); } catch (e) { /* ঐচ্ছিক */ }
     // টাইমার বসানোর আগে নিশ্চিত হই এখনো এই স্টোরিতেই আছি (নইলে দ্বিগুণ টাইমার চলত)
     if (!storyViewState) return;
     var curG2 = storyGroups[storyViewState.gi];
@@ -6003,7 +6226,7 @@
     if (hlViewState.idx > 0) { hlViewState.idx--; showHighlightItem(); }
     else showHighlightItem();
   }
-  function showHighlightItem() {
+  async function showHighlightItem() {
     if (!hlViewState) return;
     var it = hlViewState.items[hlViewState.idx];
     if (!it) { closeStoryViewer(); return; }
@@ -6042,6 +6265,8 @@
     } else {
       foot.appendChild(el("span", "hl-view-title", hlViewState.title));
     }
+    // পোল থাকলে ফুটের উপরে দেখাই (batch-3 item 20, v8.27)
+    try { await renderStoryPoll(foot, it.story_id, owner, "hl"); } catch (e) { /* ঐচ্ছিক */ }
     if (!hlViewState) return;
     var cur = hlViewState.items[hlViewState.idx];
     if (!cur || cur.id !== it.id) return;
