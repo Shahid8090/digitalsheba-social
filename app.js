@@ -1316,6 +1316,16 @@
       audit_settings_change: "Changed site setting", audit_post_delete: "Deleted post",
       audit_story_delete: "Deleted story", audit_group_delete: "Deleted group",
       audit_page_delete: "Deleted page", audit_report_dismiss: "Dismissed report",
+      see_friendship: "See friendship", friendship: "Friendship",
+      friends_since: "Friends since {date}",
+      mutual_friends: "Mutual friends", posts_together: "Posts together",
+      shared_groups: "Groups in common", shared_events: "Events in common",
+      friendship_not_friends: "Not friends yet",
+      friendship_not_friends_text: "You can see a friendship page only for people you're friends with.",
+      no_mutual_friends: "No mutual friends yet",
+      no_posts_together: "No posts tagging each other yet",
+      no_shared_groups: "No groups in common",
+      no_shared_events: "No events in common",
     },
     bn: {
       auth_tagline: "DigitalSheba-তে বন্ধুদের এবং আপনার আশেপাশের মানুষের সাথে যুক্ত থাকুন।",
@@ -1806,6 +1816,16 @@
       audit_settings_change: "সাইট সেটিং বদল", audit_post_delete: "পোস্ট মোছা",
       audit_story_delete: "স্টোরি মোছা", audit_group_delete: "গ্রুপ মোছা",
       audit_page_delete: "পেজ মোছা", audit_report_dismiss: "রিপোর্ট খারিজ",
+      see_friendship: "বন্ধুত্ব দেখুন", friendship: "বন্ধুত্ব",
+      friends_since: "{date} থেকে বন্ধু",
+      mutual_friends: "পারস্পরিক বন্ধু", posts_together: "একসাথে পোস্ট",
+      shared_groups: "ভাগ করা গ্রুপ", shared_events: "ভাগ করা ইভেন্ট",
+      friendship_not_friends: "এখনো বন্ধু নন",
+      friendship_not_friends_text: "শুধু বন্ধুদের সঙ্গেই বন্ধুত্বের পেজ দেখা যায়।",
+      no_mutual_friends: "এখনো কোনো পারস্পরিক বন্ধু নেই",
+      no_posts_together: "একে অপরকে ট্যাগ করা কোনো পোস্ট এখনো নেই",
+      no_shared_groups: "ভাগ করা কোনো গ্রুপ নেই",
+      no_shared_events: "ভাগ করা কোনো ইভেন্ট নেই",
     },
   };
   var lang = "en";
@@ -3805,7 +3825,7 @@
   // ---------------- নেভিগেশন + হ্যাশ রাউটিং ----------------
   var PAGES = ["feed", "post", "profile", "people", "notifications", "messages",
     "settings", "menu", "saved", "memories", "help", "legal", "activity", "blocks", "hidden",
-    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox", "rooms", "room"];
+    "account", "security", "gallery", "reels", "watch", "composer", "groups", "group", "admin", "hashtag", "explore", "events", "event", "pages", "page", "ludo", "ludogame", "ask", "askinbox", "rooms", "room", "friendship"];
 
   // Supabase অথ রিডাইরেক্টের হ্যাশ (#access_token=…&type=signup/recovery) অ্যাপ-রাউট নয় —
   // এটা supabase-js নিজে পড়ে (detectSessionInUrl); রাউটার যেন একে রাউট ভেবে না বসে।
@@ -3888,6 +3908,7 @@
     else if (page === "askinbox") loadAskInbox();
     else if (page === "rooms") loadRoomsLobby();
     else if (page === "room") loadRoom(param);
+    else if (page === "friendship") loadFriendshipPage(param);
     else if (page === "admin") loadAdmin();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
@@ -3916,6 +3937,7 @@
     if (page === "page") return param ? "page/" + param : "pages";
     if (page === "ludogame") return param ? "ludogame/" + param : "ludo";
     if (page === "room") return param ? "room/" + param : "rooms";
+    if (page === "friendship") return param ? "friendship/" + param : "feed";
     if (page === "ask") return param ? "ask/" + param : "feed";
     if (page === "hashtag") return param ? "hashtag/" + encodeURIComponent(param.replace(/^#/, "")) : "feed";
     if (page === "post") return param ? "post/" + param : null;
@@ -12050,13 +12072,16 @@
     var msgBtn = $("profileMsgBtn"), blockBtn = $("blockBtn"), fb = $("profileFollowBtn");
     var qrBtn = $("qrBtn");
     var askBtn = $("profileAskBtn"), askInboxBtn = $("profileAskInboxBtn");
+    var fsBtn = $("friendshipBtn");
     b1.classList.add("hidden"); b2.classList.add("hidden");
     msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden"); fb.classList.add("hidden");
     qrBtn.classList.add("hidden");
     askBtn.classList.add("hidden"); askInboxBtn.classList.add("hidden");
+    fsBtn.classList.add("hidden");
     b1.onclick = null; b2.onclick = null; msgBtn.onclick = null; blockBtn.onclick = null;
     qrBtn.onclick = null;
     askBtn.onclick = null; askInboxBtn.onclick = null;
+    fsBtn.onclick = null;
     fb.removeAttribute("data-follow"); fb.removeAttribute("data-private");
     // QR বাটন — নিজের ও অন্যের প্রোফাইল দুটোতেই (লক করা প্রোফাইলেও)
     qrBtn.classList.remove("hidden");
@@ -12119,6 +12144,10 @@
       b1.className = "btn btn-light";
       b1.classList.remove("hidden");
       b1.onclick = function () { guardBtn(b1, unfriend(p.id)); };
+      // বন্ধুত্ব পেজ (v8.29) — শুধু বন্ধুর প্রোফাইলেই দেখাই (প্রোফাইলে
+      // কোনো ⋯ মেনু নেই, তাই অ্যাকশন-সারির বাটনই এর জায়গা)
+      fsBtn.classList.remove("hidden");
+      fsBtn.onclick = function () { navTo("friendship", p.id); };
     }
   }
 
@@ -12802,6 +12831,170 @@
       $("profileFriendsEmpty").classList.remove("hidden");
     }
   }
+
+  // ---------------- বন্ধুত্ব পেজ (batch-3 item 22, v8.29) ----------------
+  // বন্ধুর প্রোফাইলের "See friendship" বাটন থেকে (#friendship/<id>):
+  // বন্ধুত্ব-শুরুর তারিখ, পারস্পরিক বন্ধু, একে অপরকে ট্যাগ/মেনশন করা
+  // পোস্ট, ভাগ করা গ্রুপ ও ইভেন্ট। শুধু বন্ধুরাই দেখতে পায় — বন্ধু না
+  // হলে (বা ব্লক থাকলে) কোনো ডেটা না এনেই "not friends" দেখাই।
+  var friendshipSeq = 0, friendshipUserId = null;
+  function friendshipMentions(post, other) {
+    if (!post || !other) return false;
+    if ((post.tagged || []).indexOf(other.id) !== -1) return true;
+    var u = (other.username || "").toLowerCase();
+    if (!u) return false;
+    return String(post.content || "").toLowerCase().indexOf("@" + u) !== -1;
+  }
+  function friendshipRow(title, sub, onClick) {
+    var row = el("button", "person-row fs-row");
+    var av = el("span", "avatar-fallback");
+    av.textContent = (title || "?").trim().charAt(0).toUpperCase() || "?";
+    row.appendChild(av);
+    var info = el("span", "person-info");
+    info.innerHTML = '<div class="p-name">' + esc(title) + "</div>" +
+      (sub ? '<div class="p-user">' + esc(sub) + "</div>" : "");
+    row.appendChild(info);
+    if (onClick) row.addEventListener("click", onClick);
+    return row;
+  }
+  async function loadFriendshipPage(userId) {
+    var seq = ++friendshipSeq;
+    friendshipUserId = userId || null;
+    var head = $("fsHead"), notFriends = $("fsNotFriends"), body = $("fsBody");
+    head.classList.add("hidden"); notFriends.classList.add("hidden"); body.classList.add("hidden");
+    $("fsLoading").classList.remove("hidden");
+    if (!userId || !state.me || userId === state.me.id || !isFriend(userId) || isBlockedEither(userId)) {
+      $("fsLoading").classList.add("hidden");
+      notFriends.classList.remove("hidden");
+      return;
+    }
+    try {
+      var me = state.me.id, other = userId;
+      var profs = await fetchProfilesByIds([other]);
+      var p = profs[other];
+      if (!p) throw new Error("profile not found");
+      // (ক) বন্ধুত্ব-শুরুর তারিখ: গৃহীত friend_requests সারির accepted_at
+      // (migration v45 ট্রিগার; পুরনো সারিতে created_at-এ backfill)।
+      // পারস্পরিক-ফলো-শুধু বন্ধুত্বে কোনো সারি নেই — তারিখ দেখাই না।
+      var since = null;
+      try {
+        var fr = await sb.from("friend_requests").select("accepted_at, created_at")
+          .eq("status", "accepted")
+          .or("and(sender_id.eq." + me + ",receiver_id.eq." + other + ")" +
+              ",and(sender_id.eq." + other + ",receiver_id.eq." + me + ")")
+          .maybeSingle();
+        if (!fr.error && fr.data) since = fr.data.accepted_at || fr.data.created_at;
+      } catch (e) { /* তারিখ ঐচ্ছিক */ }
+      // (খ) পারস্পরিক বন্ধু — আমার বন্ধু ∩ লক্ষ্যের (দৃশ্যমান) বন্ধু
+      var mutualIds = [];
+      try {
+        var theirIds = await fetchProfileFriendIds(other);
+        mutualIds = theirIds.filter(function (id) { return state.friends.has(id) && !isBlockedEither(id); });
+      } catch (e) { /* ঐচ্ছিক */ }
+      var mutualProfs = await fetchProfilesByIds(mutualIds);
+      // (গ) একে অপরকে ট্যাগ/মেনশন করা পোস্ট (দুজনেরই, নতুন আগে; সর্বোচ্চ ৫০)
+      var togetherPosts = [];
+      try {
+        var all = await fetchPosts([me, other], 50);
+        togetherPosts = all.filter(function (post) {
+          if (post.user_id === me) return friendshipMentions(post, p);
+          if (post.user_id === other) return friendshipMentions(post, state.me);
+          return false;
+        });
+      } catch (e) { /* ঐচ্ছিক */ }
+      // (ঘ) ভাগ করা গ্রুপ — দুজনেই সদস্য এমন গ্রুপ (group_members select_all)
+      var sharedGroups = [];
+      try {
+        var gmMe = await sb.from("group_members").select("group_id").eq("user_id", me);
+        var gmOt = await sb.from("group_members").select("group_id").eq("user_id", other);
+        var mine = {};
+        (gmMe.data || []).forEach(function (x) { mine[x.group_id] = true; });
+        var sharedIds = [];
+        (gmOt.data || []).forEach(function (x) { if (mine[x.group_id]) sharedIds.push(x.group_id); });
+        if (sharedIds.length) {
+          var gr = await sb.from("groups").select("id, name, privacy").in("id", sharedIds);
+          sharedGroups = gr.data || [];
+          var counts = {};
+          var gmAll = await sb.from("group_members").select("group_id").in("group_id", sharedIds);
+          (gmAll.data || []).forEach(function (x) { counts[x.group_id] = (counts[x.group_id] || 0) + 1; });
+          sharedGroups.forEach(function (g) { g.memberCount = counts[g.id] || 0; });
+        }
+      } catch (e) { /* ঐচ্ছিক */ }
+      // (ঙ) ভাগ করা ইভেন্ট — দুজনেই Going/Interested RSVP করা ইভেন্ট
+      // (event_rsvps select_all; Not going ভাগ করা নয়)
+      var sharedEvents = [];
+      try {
+        var rvMe = await sb.from("event_rsvps").select("event_id, status").eq("user_id", me).in("status", ["going", "interested"]);
+        var rvOt = await sb.from("event_rsvps").select("event_id, status").eq("user_id", other).in("status", ["going", "interested"]);
+        var myRsvp = {};
+        (rvMe.data || []).forEach(function (x) { myRsvp[x.event_id] = x.status; });
+        var evRows = [];
+        (rvOt.data || []).forEach(function (x) { if (myRsvp[x.event_id]) evRows.push({ id: x.event_id, mine: myRsvp[x.event_id], theirs: x.status }); });
+        if (evRows.length) {
+          var er = await sb.from("events").select("id, title, starts_at, location").in("id", evRows.map(function (x) { return x.id; }));
+          var byId = {};
+          (er.data || []).forEach(function (e) { byId[e.id] = e; });
+          evRows.forEach(function (x) {
+            var e = byId[x.id];
+            if (e) { e.myRsvp = x.mine; e.theirRsvp = x.theirs; sharedEvents.push(e); }
+          });
+          sharedEvents.sort(function (a, b) { return new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(); });
+        }
+      } catch (e) { /* ঐচ্ছিক */ }
+      if (seq !== friendshipSeq) return;
+      // ---- রেন্ডার ----
+      $("fsLoading").classList.add("hidden");
+      $("fsAvatarMe").innerHTML = avatarHTML(state.me);
+      $("fsAvatarOther").innerHTML = avatarHTML(p);
+      $("fsNames").textContent = (state.me.name || "") + " & " + (p.name || "");
+      $("fsSince").textContent = since
+        ? t("friends_since").replace("{date}", fmtFullDate(since))
+        : "";
+      $("fsSince").classList.toggle("hidden", !since);
+      head.classList.remove("hidden");
+      body.classList.remove("hidden");
+      $("fsMutualTitle").textContent = t("mutual_friends") + " (" + bn(mutualIds.length) + ")";
+      var mList = $("fsMutualList"); mList.innerHTML = "";
+      mutualIds.forEach(function (id) {
+        var mp = mutualProfs[id];
+        if (mp) mList.appendChild(profileFriendRow(mp));
+      });
+      $("fsMutualEmpty").classList.toggle("hidden", mutualIds.length > 0);
+      $("fsPostsTitle").textContent = t("posts_together") + " (" + bn(togetherPosts.length) + ")";
+      var pList = $("fsPostsList"); pList.innerHTML = "";
+      togetherPosts.forEach(function (post) { pList.appendChild(postCard(post)); });
+      $("fsPostsEmpty").classList.toggle("hidden", togetherPosts.length > 0);
+      $("fsGroupsTitle").textContent = t("shared_groups") + " (" + bn(sharedGroups.length) + ")";
+      var gList = $("fsGroupsList"); gList.innerHTML = "";
+      sharedGroups.forEach(function (g) {
+        var sub = t("members_count").replace("{n}", bn(g.memberCount || 0)) +
+          " · " + (g.privacy === "private" ? t("group_private") : t("group_public"));
+        gList.appendChild(friendshipRow(g.name, sub, function () { navTo("group", g.id); }));
+      });
+      $("fsGroupsEmpty").classList.toggle("hidden", sharedGroups.length > 0);
+      $("fsEventsTitle").textContent = t("shared_events") + " (" + bn(sharedEvents.length) + ")";
+      var eList = $("fsEventsList"); eList.innerHTML = "";
+      var myFirst = (state.me.name || "").trim().split(/\s+/)[0] || "";
+      var theirFirst = (p.name || "").trim().split(/\s+/)[0] || "";
+      sharedEvents.forEach(function (e) {
+        var sub = fmtFullDate(e.starts_at) +
+          (e.location ? " · " + e.location : "") +
+          " · " + myFirst + ": " + t(e.myRsvp === "going" ? "rsvp_going" : "rsvp_interested") +
+          " · " + theirFirst + ": " + t(e.theirRsvp === "going" ? "rsvp_going" : "rsvp_interested");
+        eList.appendChild(friendshipRow(e.title, sub, function () { navTo("event", e.id); }));
+      });
+      $("fsEventsEmpty").classList.toggle("hidden", sharedEvents.length > 0);
+    } catch (e) {
+      if (seq !== friendshipSeq) return;
+      $("fsLoading").classList.add("hidden");
+      notFriends.classList.remove("hidden");
+    }
+  }
+  $("fsBackBtn").addEventListener("click", function () {
+    if (friendshipUserId) navTo("profile", friendshipUserId);
+    else navTo("feed");
+  });
+
   function profileFriendRow(p) {
     var row = el("div", "person-row");
     var av = el("span"); av.innerHTML = avatarWithDot(p);
