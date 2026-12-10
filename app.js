@@ -137,7 +137,10 @@
   var knownHashtags = new Set(); // ফিডে দেখা ট্যাগ — "#" অটোকমপ্লিটের উৎস
   function extractHashtags(text) {
     var out = [], seen = {};
-    String(text || "").replace(/#([\p{L}\p{N}_]{1,64})/gu, function (m, tag) {
+    // URL-এর ভেতরের #fragment হ্যাশট্যাগ নয়; শব্দের মাঝখানের #ও নয় (B3)।
+    // \p{M} ছাড়া বাংলা ট্যাগ (#ঢাকা) প্রথম অক্ষরে কেটে যেত — combining mark জরুরি।
+    var clean = String(text || "").replace(/https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi, " ");
+    clean.replace(/(^|[^\p{L}\p{N}\p{M}_#])#([\p{L}\p{N}\p{M}_]{1,64})/gu, function (m, pre, tag) {
       var t = tag.toLowerCase();
       if (!seen[t]) { seen[t] = true; out.push(t); }
       return m;
@@ -146,7 +149,8 @@
   }
   function extractMentions(text) {
     var out = [], seen = {};
-    String(text || "").replace(/(?:^|[\s(\[{<])@([A-Za-z0-9_.]{3,24})/g, function (m, name) {
+    String(text || "").replace(/(^|[^\p{L}\p{N}\p{M}_@.])@([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)(?![A-Za-z0-9_])/gu, function (m, pre, name) {
+      if (name.length < 3 || name.length > 24) return m;
       var u = name.toLowerCase();
       if (!seen[u]) { seen[u] = true; out.push(u); }
       return m;
@@ -161,23 +165,30 @@
   // #tag → #hashtag/<tag> পেজ; @user → #profile/@user (username দিয়ে খোলে)।
   function richTextHtml(text) {
     var src = esc(text);
-    return src.replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|#[\p{L}\p{N}_]{1,64}|@[A-Za-z0-9_.]{3,24})/gu,
-      function (m, offset, str) {
+    return src.replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|#[\p{L}\p{N}\p{M}_]{1,64}|@[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*(?![A-Za-z0-9_]))/gu,
+      function (m) {
+        var offset = arguments[arguments.length - 2];
+        var str = arguments[arguments.length - 1];
         var first = m.charAt(0);
         if (first === "#" || first === "@") {
-          // শব্দের মাঝখানে #/@ লিংক নয় (যেমন ইমেইল a@b.com বা word#tag)
           var prev = offset > 0 ? str.charAt(offset - 1) : "";
-          if (/[\p{L}\p{N}_]/u.test(prev)) return m;
+          if (/[\p{L}\p{N}\p{M}_@#]/u.test(prev) || (first === "@" && prev === ".")) return m;
           if (first === "#") {
             return '<a class="text-link hashtag-link" data-hashtag="' + m.slice(1) +
               '" href="#hashtag/' + encodeURIComponent(m.slice(1)) + '">' + m + "</a>";
           }
+          if (m.length - 1 < 3 || m.length - 1 > 24) return m;
           var uname = m.slice(1).toLowerCase();
           return '<a class="text-link mention-link" data-mention="' + uname +
             '" href="#profile/@' + uname + '">' + m + "</a>";
         }
-        var href = /^https?:\/\//i.test(m) ? m : "https://" + m;
-        return '<a class="text-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + m + "</a>";
+        var trail = "";
+        var core = m;
+        while (core && /[.,;:!?]$/.test(core)) { trail = core.slice(-1) + trail; core = core.slice(0, -1); }
+        while (core.endsWith(")") && core.indexOf("(") === -1) { trail = ")" + trail; core = core.slice(0, -1); }
+        while (core.endsWith("]") && core.indexOf("[") === -1) { trail = "]" + trail; core = core.slice(0, -1); }
+        var href = /^https?:\/\//i.test(core) ? core : "https://" + core;
+        return '<a class="text-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + core + "</a>" + trail;
       });
   }
   // লম্বা লেখা ভাঁজ করে "See more" দিই (FB-ধাঁচে, জায়গাতেই খোলে)
@@ -214,11 +225,11 @@
     var pos = input.selectionStart;
     if (pos == null) return null;
     var before = input.value.slice(0, pos);
-    var m = /(^|[\s(\[{<])([@#])([^\s]{0,24})$/.exec(before);
+    var m = /(^|[\s(\[{<])([@#])([^\s]{0,40})$/.exec(before);
     if (!m) return null;
     var kind = m[2], token = m[3];
-    if (kind === "@" && !/^[A-Za-z0-9_.]{0,24}$/.test(token)) return null;
-    if (kind === "#" && token && !/^[\p{L}\p{N}_]+$/u.test(token)) return null;
+    if (kind === "@" && !/^[\p{L}\p{N}\p{M}_.]{0,40}$/u.test(token)) return null;
+    if (kind === "#" && token && !/^[\p{L}\p{N}\p{M}_]+$/u.test(token)) return null;
     return { kind: kind, token: token, start: pos - token.length - 1, end: pos };
   }
   function renderMentionSuggest(items) {
@@ -284,14 +295,14 @@
     var run = async function () {
       if (!document.body.contains(input)) return;
       var tokNow = mentionTokenAt(input);
-      if (!tokNow || tokNow.start !== tok.start) return; // এর মধ্যে টোকেন বদলে গেছে
+      if (!tokNow || tokNow.start !== tok.start || tokNow.token !== tok.token || tokNow.kind !== tok.kind) return; // টোকেন বদলে গেছে (B3)
       var items = [];
       try {
         if (tokNow.kind === "@") {
-          var q = tokNow.token.toLowerCase().replace(/[%_\\]/g, "");
+          var q = tokNow.token.toLowerCase().replace(/[%_\\]/g, "\\$&"); // _ মুছলে sakib_test খুঁজে পাওয়া যেত না (B3)
           if (!q) {
             // খালি @ → বন্ধুদের তালিকা
-            var fids = Array.from(state.friends || []).slice(0, 8);
+            var fids = Array.from(state.friends || []).filter(function (id) { return !isBlockedEither(id); }).slice(0, 8);
             var fmap = await fetchProfilesByIds(fids);
             items = fids.map(function (id) { return fmap[id]; }).filter(Boolean)
               .map(function (p) { return { kind: "person", profile: p }; });
@@ -741,7 +752,7 @@
   // রিঅ্যাকশন বাটনের আচরণ: ক্লিক = টগল, হোভার (ডেস্কটপ) / লং-প্রেস (মোবাইল) = পিকার।
   // পিকার ল্যাচড — ছাড়লেই বন্ধ হয় না; বাইরে ট্যাপ/ক্লিক বা বাছাই করলেই বন্ধ হয়।
   function attachReactionPress(btn, handlers) {
-    var hoverTimer = null, pressTimer = null, suppressUntil = 0;
+    var hoverTimer = null, pressTimer = null, suppressUntil = 0, longPressed = false;
     btn.addEventListener("pointerenter", function (ev) {
       if (ev.pointerType !== "mouse") return;
       clearTimeout(hoverTimer);
@@ -756,13 +767,16 @@
       if (ev.pointerType === "mouse") return;
       clearTimeout(pressTimer);
       pressTimer = setTimeout(function () {
-        suppressUntil = Date.now() + 800;
+        longPressed = true; // ছাড়ার মুহূর্ত থেকে suppress — বেশিক্ষণ ধরে রাখলেও পিকার বাঁচে (B3)
         if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) { /* noop */ } }
         openPicker(btn, handlers.onPick);
       }, 400);
     });
-    btn.addEventListener("pointerup", function () { clearTimeout(pressTimer); });
-    btn.addEventListener("pointercancel", function () { clearTimeout(pressTimer); });
+    btn.addEventListener("pointerup", function () {
+      clearTimeout(pressTimer);
+      if (longPressed) { suppressUntil = Date.now() + 800; longPressed = false; }
+    });
+    btn.addEventListener("pointercancel", function () { clearTimeout(pressTimer); longPressed = false; });
     btn.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
     btn.addEventListener("click", function (ev) {
       // লং-প্রেসের ঠিক পরের ক্লিক গিলে ফেলি — পিকার ল্যাচড থাকে, টগল হয় না
@@ -4232,6 +4246,7 @@
 
   async function notify(recipientId, type, postId, detail) {
     if (!recipientId || recipientId === state.me.id) return;
+    if (isBlockedEither(recipientId)) return; // ব্লক থাকলে কোনো নোটিফিকেশন নয় (B3)
     // প্রাপক এই ধরন বন্ধ করে থাকলে নোটিফিকেশন তৈরি করি না (migration v24)।
     // চেক ব্যর্থ হলে (নেটওয়ার্ক/rpc) পছন্দ-অজানা ধরে এগিয়ে যাই — পছন্দের
     // চেক যেন নোটিফিকেশন হারানোর কারণ না হয় (fail-open)।
@@ -4239,10 +4254,12 @@
       var chk = await sb.rpc("notif_type_enabled", { p_recipient: recipientId, p_type: type });
       if (chk && !chk.error && chk.data === false) return;
     } catch (e) { /* fail-open: পছন্দ জানা না গেলে নোটিফিকেশন পাঠাই */ }
-    await sb.from("notifications").insert({
-      user_id: recipientId, actor_id: state.me.id, type: type, post_id: postId || null,
-      detail: detail || null,
-    });
+    try {
+      await sb.from("notifications").insert({
+        user_id: recipientId, actor_id: state.me.id, type: type, post_id: postId || null,
+        detail: detail || null,
+      });
+    } catch (e) { /* নোটিফিকেশন ব্যর্থ হলে মূল কাজ (কমেন্ট/রিঅ্যাকশন) ব্যর্থ নয় (B3) */ }
   }
 
   // লেখায় @username থাকলে তাদের 'mention' নোটিফিকেশন দিই (migration v13-এ
@@ -4259,7 +4276,7 @@
       var seen = {};
       for (var i = 0; i < r.data.length; i++) {
         var u = r.data[i];
-        if (!u || !u.id || u.id === state.me.id || seen[u.id] || skip.indexOf(u.id) !== -1) continue;
+        if (!u || !u.id || u.id === state.me.id || seen[u.id] || skip.indexOf(u.id) !== -1 || isBlockedEither(u.id)) continue;
         seen[u.id] = true;
         await notify(u.id, "mention", postId, kind);
       }
@@ -5880,6 +5897,7 @@
     var out = { counts: {}, mine: null, total: 0 };
     try {
       var r = await sb.from("story_reactions").select("user_id, type").eq("story_id", storyId);
+      if (r.error) throw r.error;
       (r.data || []).forEach(function (x) {
         out.counts[x.type] = (out.counts[x.type] || 0) + 1;
         out.total++;
@@ -6088,7 +6106,9 @@
         if (allViewed) g.viewedAll = true;
       } catch (e) { /* ঐচ্ছিক */ }
       if (!storyStillShowing(s.id)) return;
-      var reactState = await loadStoryReactions(s.id);
+      var reactState;
+      try { reactState = await loadStoryReactions(s.id); }
+      catch (e) { reactState = { counts: {}, mine: null, total: 0 }; }
       if (!storyStillShowing(s.id)) return;
       // রিঅ্যাকশন সারি — ৬ ইমোজি, সংখ্যাসহ; আমারটা হাইলাইট; ট্যাপে টগল
       var reactRow = el("div", "story-react-row");
@@ -6100,14 +6120,18 @@
           b.type = "button";
           b.title = r.label;
           b.setAttribute("aria-label", r.label);
-          b.innerHTML = REACTION_EMOJI[r.type] +
-            (reactState.counts[r.type] ? '<span class="story-react-count">' + bn(reactState.counts[r.type]) + "</span>" : "");
+          // দর্শককে সংখ্যা দেখাই না — RLS-এ সে শুধু নিজেরটাই দেখে, সংখ্যাটা ভুল হতো (B3)
+          b.innerHTML = REACTION_EMOJI[r.type];
           b.addEventListener("click", async function () {
-            b.disabled = true;
+            if (reactRow._busy) return;
+            reactRow._busy = true;
+            reactRow.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+            restartStoryTimer();
             try {
               if (reactState.mine === r.type) {
-                var d = await sb.from("story_reactions").delete().eq("story_id", s.id).eq("user_id", state.me.id);
+                var d = await sb.from("story_reactions").delete().eq("story_id", s.id).eq("user_id", state.me.id).select("story_id");
                 if (d.error) throw d.error;
+                if (!d.data || !d.data.length) throw new Error("Reaction could not be removed");
                 reactState.counts[r.type] = Math.max(0, (reactState.counts[r.type] || 0) - 1);
                 reactState.mine = null;
               } else {
@@ -6127,8 +6151,9 @@
               paintReactRow();
             } catch (e) {
               toast(errMsg(e), "error");
+              paintReactRow();
             }
-            b.disabled = false;
+            reactRow._busy = false;
           });
           reactRow.appendChild(b);
         });
@@ -6531,6 +6556,8 @@
         .limit(50);
       if (r.error) throw r.error;
       var rows = r.data || [];
+      if (seq !== reactorsSeq) return; // পুরনো অনুরোধ নতুন তালিকা ঢাকবে না (B3)
+      rows = rows.filter(function (x) { return x.profiles && x.profiles.id && !isBlockedEither(x.profiles.id); });
       list.innerHTML = "";
       if (!rows.length) { $("hlCreateEmpty").classList.remove("hidden"); return; }
       rows.forEach(function (s) {
@@ -8889,12 +8916,14 @@
   }
 
   // পোস্টে আমার রিঅ্যাকশন সেট/বদল/তুলে নিই (newType null = সরিয়ে ফেলি)
+  var reactionBusy = {}; // postId/commentId -> true (B3: সমান্তরাল রিঅ্যাকশন রেস আটকাই)
   async function setPostReaction(p, newType, card, btn) {
     var prevType = p.myReaction;
     if (prevType === newType) return;
+    if (reactionBusy["p:" + p.id]) return;
+    reactionBusy["p:" + p.id] = true;
     if (btn) btn.disabled = true;
-    // আশাবাদী হালনাগাদ
-    if (prevType) { p.reactionCounts[prevType]--; p.likeCount--; }
+    if (prevType) { p.reactionCounts[prevType] = Math.max(0, (p.reactionCounts[prevType] || 0) - 1); p.likeCount = Math.max(0, p.likeCount - 1); }
     if (newType) { p.reactionCounts[newType] = (p.reactionCounts[newType] || 0) + 1; p.likeCount++; }
     p.myReaction = newType;
     p.likedByMe = !!newType;
@@ -8906,20 +8935,21 @@
           { onConflict: "post_id,user_id" }
         );
         if (up.error) throw up.error;
-        if (!prevType) await notify(p.user_id, "like", p.id, newType);
       } else {
-        var d = await sb.from("likes").delete().eq("post_id", p.id).eq("user_id", state.me.id);
+        var d = await sb.from("likes").delete().eq("post_id", p.id).eq("user_id", state.me.id).select("post_id");
         if (d.error) throw d.error;
+        if (!d.data || !d.data.length) throw new Error("Reaction could not be removed");
       }
+      if (newType && !prevType) await notify(p.user_id, "like", p.id, newType);
     } catch (e) {
-      // ব্যর্থ হলে আগের অবস্থায় ফেরত
-      if (newType) { p.reactionCounts[newType]--; p.likeCount--; }
+      if (newType) { p.reactionCounts[newType] = Math.max(0, (p.reactionCounts[newType] || 0) - 1); p.likeCount = Math.max(0, p.likeCount - 1); }
       if (prevType) { p.reactionCounts[prevType] = (p.reactionCounts[prevType] || 0) + 1; p.likeCount++; }
       p.myReaction = prevType;
       p.likedByMe = !!prevType;
       paintPostReaction(card, p);
       toast(errMsg(e), "error");
     }
+    delete reactionBusy["p:" + p.id];
     if (btn) btn.disabled = false;
   }
   function paintPostReaction(card, p) {
@@ -8932,7 +8962,9 @@
   }
 
   // কে কে রিঅ্যাকশন দিল — তালিকার মোডাল
+  var reactorsSeq = 0;
   async function openReactors(kind, id) {
+    var seq = ++reactorsSeq;
     var list = $("reactorsList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     $("reactorsModal").classList.remove("hidden");
@@ -8963,12 +8995,18 @@
           '<span class="menu-user-meta"><b>' + nameHtml(prof) + "</b></span>" +
           '<span class="reactor-emoji">' + reactionEmojiHtml(x.type || "like", 22) + "</span>";
         row.addEventListener("click", function () {
+          if (!prof.id) return;
           $("reactorsModal").classList.add("hidden");
           navTo("profile", prof.id);
         });
         list.appendChild(row);
       });
+      if (rows.length >= 200) {
+        var more = el("div", "empty-note", "Showing the latest 200 reactions");
+        list.appendChild(more);
+      }
     } catch (e) {
+      if (seq !== reactorsSeq) return;
       list.innerHTML = '<div class="empty-note">Could not load reactions.</div>';
     }
   }
@@ -9638,32 +9676,50 @@
   }
 
   async function loadComments(postId, area, card) {
+    // চলমান খসড়া (লেখা + রিপ্লাই টার্গেট) রিলোডে হারাবে না (B3)
+    var draftText = "", draftParent = null, draftParentUser = null;
+    var oldForm = area.querySelector(".comment-form");
+    if (oldForm) {
+      var oldInput = oldForm.querySelector("textarea");
+      if (oldInput) draftText = oldInput.value;
+      var oldWrap = oldForm.parentElement;
+      if (oldWrap && oldWrap.dataset) {
+        draftParent = oldWrap.dataset.parentId || null;
+        draftParentUser = oldWrap.dataset.parentUserId || null;
+      }
+    }
+    var seq = (area._cmtSeq = (area._cmtSeq || 0) + 1);
     area.innerHTML = '<div class="loading-row">Loading comments…</div>';
     try {
+      // সর্বশেষ ৫০০টি (আগে ascending-এ ১০০০-ক্যাপে নতুনগুলোই হারাত, B3)
       var r = await sb.from("comments")
         .select("id, content, image_url, created_at, user_id, parent_id, is_edited, is_pinned, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
-        .eq("post_id", postId).order("created_at", { ascending: true });
+        .eq("post_id", postId).order("created_at", { ascending: false }).limit(500);
       if (r.error) throw r.error;
-      var rows = r.data || [];
-      // পিন করা মন্তব্য সবার উপরে, বাকিগুলো পুরনো থেকে নতুন (v8.11)
-      rows.sort(function (a, b) {
-        if (!!a.is_pinned !== !!b.is_pinned) return b.is_pinned ? 1 : -1;
-        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      if (seq !== area._cmtSeq) return;
+      var rows = (r.data || []).slice().reverse();
+      var truncated = rows.length >= 500;
+      // ব্লক করা/ব্লককারীর মন্তব্য দেখাই না (B3)
+      rows = rows.filter(function (c) { return c.user_id === state.me.id || !isBlockedEither(c.user_id); });
+      rows.sort(function (x, y) {
+        if (!!x.is_pinned !== !!y.is_pinned) return y.is_pinned ? 1 : -1;
+        return new Date(x.created_at).getTime() - new Date(y.created_at).getTime();
       });
-      // কমেন্ট রিঅ্যাকশন জুড়ে দিই
       var ids = rows.map(function (c) { return c.id; });
       var likeMap = {};
-      if (ids.length) {
-        try {
-          var lr = await sb.from("comment_likes").select("comment_id, user_id, type").in("comment_id", ids);
-          (lr.data || []).forEach(function (x) {
-            var m = likeMap[x.comment_id] || (likeMap[x.comment_id] = { counts: {}, total: 0, mine: null });
-            m.counts[x.type || "like"] = (m.counts[x.type || "like"] || 0) + 1;
-            m.total++;
-            if (x.user_id === state.me.id) m.mine = x.type || "like";
-          });
-        } catch (e) { /* রিঅ্যাকশন ঐচ্ছিক */ }
+      for (var ci = 0; ci < ids.length; ci += 100) {
+        var chunk = ids.slice(ci, ci + 100);
+        var lr = await sb.from("comment_likes").select("comment_id, user_id, type").in("comment_id", chunk);
+        if (lr.error) throw lr.error; // নীরবে ০ রিঅ্যাকশন দেখানো নয় (B3)
+        (lr.data || []).forEach(function (x) {
+          if (x.user_id !== state.me.id && isBlockedEither(x.user_id)) return;
+          var m = likeMap[x.comment_id] || (likeMap[x.comment_id] = { counts: {}, total: 0, mine: null });
+          m.counts[x.type || "like"] = (m.counts[x.type || "like"] || 0) + 1;
+          m.total++;
+          if (x.user_id === state.me.id) m.mine = x.type || "like";
+        });
       }
+      if (seq !== area._cmtSeq) return;
       rows.forEach(function (c) {
         var m = likeMap[c.id];
         c.reactionCounts = m ? m.counts : {};
@@ -9672,13 +9728,26 @@
       });
       var postAuthorId = card && card._post ? card._post.user_id : null;
       area.innerHTML = "";
+      if (truncated) area.appendChild(el("div", "empty-note", "Showing the latest 500 comments"));
       var byId = {};
       rows.forEach(function (c) { byId[c.id] = c; });
+      // মূল (root) মন্তব্য খুঁজি — রিপ্লাইয়ের রিপ্লাইও মূলের নিচে আসে, হারায় না (B3);
+      // বাবা অন্য পোস্টের/মুছে যাওয়া হলে নিজেই মূল হিসেবে দেখায়
+      function rootOf(c) {
+        var cur = c, guard = 0;
+        while (cur.parent_id && byId[cur.parent_id] && guard++ < 50) cur = byId[cur.parent_id];
+        return cur;
+      }
       var form = commentForm(postId, area, card, postAuthorId);
+      var repliesByRoot = {};
       rows.forEach(function (c) {
-        if (c.parent_id && byId[c.parent_id]) return; // রিপ্লাই বাবার নিচে যাবে
+        var root = rootOf(c);
+        if (root.id !== c.id) (repliesByRoot[root.id] = repliesByRoot[root.id] || []).push(c);
+      });
+      rows.forEach(function (c) {
+        if (rootOf(c).id !== c.id) return;
         area.appendChild(commentRow(c, postId, area, card, postAuthorId, form, false));
-        var reps = rows.filter(function (x) { return x.parent_id === c.id; });
+        var reps = repliesByRoot[c.id] || [];
         if (reps.length) {
           var nest = el("div", "comment-replies");
           reps.forEach(function (rc) { nest.appendChild(commentRow(rc, postId, area, card, postAuthorId, form, true)); });
@@ -9686,6 +9755,13 @@
         }
       });
       area.appendChild(form);
+      if (draftText) {
+        var ni = form.querySelector("textarea");
+        if (ni) ni.value = draftText;
+      }
+      if (draftParent && byId[draftParent]) {
+        setReplyTarget(form, byId[draftParent], true);
+      }
       if (card && card._post) {
         card._post.commentCount = rows.length;
         var cnt = card.querySelector("[data-counts]");
@@ -9693,7 +9769,14 @@
         refreshStatsVisibility(card);
       }
     } catch (e) {
-      area.innerHTML = '<div class="loading-row">Could not load comments</div>';
+      if (seq !== area._cmtSeq) return;
+      area.innerHTML = "";
+      var errRow = el("div", "loading-row", "Could not load comments");
+      var retry = el("button", "btn btn-light", "Retry");
+      retry.type = "button";
+      retry.addEventListener("click", function () { loadComments(postId, area, card); });
+      errRow.appendChild(retry);
+      area.appendChild(errRow);
     }
   }
 
@@ -9715,8 +9798,10 @@
   async function setCommentReaction(c, newType, postId, badgeBtn, reactBtn) {
     var prevType = c.myReaction;
     if (prevType === newType) return;
+    if (reactionBusy["c:" + c.id]) return;
+    reactionBusy["c:" + c.id] = true;
     if (reactBtn) reactBtn.disabled = true;
-    if (prevType) { c.reactionCounts[prevType]--; c.reactionTotal--; }
+    if (prevType) { c.reactionCounts[prevType] = Math.max(0, (c.reactionCounts[prevType] || 0) - 1); c.reactionTotal = Math.max(0, c.reactionTotal - 1); }
     if (newType) { c.reactionCounts[newType] = (c.reactionCounts[newType] || 0) + 1; c.reactionTotal++; }
     c.myReaction = newType;
     paintCommentReaction(c, badgeBtn, reactBtn);
@@ -9727,18 +9812,20 @@
           { onConflict: "user_id,comment_id" }
         );
         if (up.error) throw up.error;
-        if (!prevType) await notify(c.user_id, "like", postId, "comment:" + newType);
       } else {
-        var d = await sb.from("comment_likes").delete().eq("comment_id", c.id).eq("user_id", state.me.id);
+        var d = await sb.from("comment_likes").delete().eq("comment_id", c.id).eq("user_id", state.me.id).select("comment_id");
         if (d.error) throw d.error;
+        if (!d.data || !d.data.length) throw new Error("Reaction could not be removed");
       }
+      if (newType && !prevType) await notify(c.user_id, "like", postId, "comment:" + newType);
     } catch (e) {
-      if (newType) { c.reactionCounts[newType]--; c.reactionTotal--; }
+      if (newType) { c.reactionCounts[newType] = Math.max(0, (c.reactionCounts[newType] || 0) - 1); c.reactionTotal = Math.max(0, c.reactionTotal - 1); }
       if (prevType) { c.reactionCounts[prevType] = (c.reactionCounts[prevType] || 0) + 1; c.reactionTotal++; }
       c.myReaction = prevType;
       paintCommentReaction(c, badgeBtn, reactBtn);
       toast(errMsg(e), "error");
     }
+    delete reactionBusy["c:" + c.id];
     if (reactBtn) reactBtn.disabled = false;
   }
   function paintCommentReaction(c, badgeBtn, reactBtn) {
@@ -9778,6 +9865,8 @@
       '<div class="c-text" data-c-text></div>' +
       (c.image_url ? '<img class="comment-image" src="' + esc(c.image_url) + '" alt="Comment photo" loading="lazy" data-lightbox="' + esc(c.image_url) + '">' : "");
     setCollapsibleText(bubble.querySelector("[data-c-text]"), c.content, 280);
+    var cName = bubble.querySelector(".c-name");
+    if (cName) { cName.style.cursor = "pointer"; cName.addEventListener("click", function () { navTo("profile", c.user_id); }); }
     // ছবিযুক্ত মন্তব্য: থাম্বনেইলে চাপ দিলে লাইটবক্সে বড় করে দেখায় (v8.15)
     var cImg = bubble.querySelector("[data-lightbox]");
     if (cImg) cImg.addEventListener("click", function () { openLightbox(cImg.getAttribute("data-lightbox")); });
@@ -9808,8 +9897,10 @@
     if (c.is_edited) actions.appendChild(el("span", "edited-mark", "· Edited"));
 
     var mine = c.user_id === state.me.id;
-    // মোছার অধিকার: নিজের মন্তব্য, নিজের পোস্টের মন্তব্য, অথবা অ্যাডমিন (যেকোনো মন্তব্য)
-    var canDelete = mine || (postAuthorId && postAuthorId === state.me.id) || isAdmin();
+    var isPageAdminHere = !!(card && card._post && card._post.page_id &&
+      state.myPageAdminIds && state.myPageAdminIds.has(card._post.page_id));
+    // মোছার অধিকার: নিজের মন্তব্য, নিজের পোস্টের মন্তব্য, পেজ অ্যাডমিন, অথবা সাইট অ্যাডমিন (B3)
+    var canDelete = mine || (postAuthorId && postAuthorId === state.me.id) || isPageAdminHere || isAdmin();
     if (mine || canDelete) {
       var menu = el("span", "comment-menu");
       var menuBtn = el("button", "comment-menu-btn");
@@ -9826,7 +9917,7 @@
         menuList.appendChild(editItem);
       }
       // মন্তব্য পিন করা — শুধু পোস্টের মালিক, শুধু মূল মন্তব্যে (v8.11)
-      if (!isReply && postAuthorId && postAuthorId === state.me.id) {
+      if (!isReply && ((postAuthorId && postAuthorId === state.me.id) || isPageAdminHere)) {
         var pinCItem = el("button");
         var paintPinCItem = function () {
           pinCItem.innerHTML = icon("pushpin", 16) + " " + (c.is_pinned ? t("unpin_comment") : t("pin_comment"));
@@ -9847,8 +9938,9 @@
           menuList.classList.add("hidden");
           if (!confirm("Delete this comment? Replies to it will also be removed.")) return;
           delItem.disabled = true;
-          var d = await sb.from("comments").delete().eq("id", c.id);
+          var d = await sb.from("comments").delete().eq("id", c.id).select("id");
           if (d.error) { toast(errMsg(d.error), "error"); delItem.disabled = false; return; }
+          if (!d.data || !d.data.length) { toast("Comment could not be deleted", "error"); delItem.disabled = false; return; }
           loadComments(postId, area, card);
         });
         menuList.appendChild(delItem);
@@ -9884,11 +9976,13 @@
     save.addEventListener("click", async function () {
       var text = ta.value.trim();
       if (!text && !c.image_url) { toast("Comment can't be empty", "error"); return; }
+      if (text === old) { loadComments(postId, area, card); return; }
       save.disabled = true;
       try {
         var r = await sb.from("comments").update({ content: text, is_edited: true })
-          .eq("id", c.id).eq("user_id", state.me.id);
+          .eq("id", c.id).eq("user_id", state.me.id).select("id");
         if (r.error) throw r.error;
+        if (!r.data || !r.data.length) throw new Error("Comment could not be saved");
         // এডিটে নতুন করে যোগ হওয়া মেনশন থাকলে শুধু তাদের জানাই
         var freshMentions = extractMentions(text).filter(function (u) {
           return extractMentions(old).indexOf(u) === -1;
@@ -9907,9 +10001,10 @@
   }
 
   // রিপ্লাই টার্গেট সেট করি — ফর্মে চিপ দেখায়
-  function setReplyTarget(form, c) {
+  function setReplyTarget(form, c, noFocus) {
     if (!form) return;
-    form.dataset.parentId = c.id;
+    // রিপ্লাইয়ের রিপ্লাই মূল মন্তব্যের নিচেই যায় — নইলে অদৃশ্য হয়ে যেত (B3)
+    form.dataset.parentId = c.parent_id || c.id;
     form.dataset.parentUserId = c.user_id;
     var chip = form.querySelector("[data-reply-chip]");
     var input = form.querySelector("textarea");
@@ -9920,7 +10015,7 @@
     }
     if (input) {
       input.placeholder = "Write a reply…";
-      input.focus();
+      if (!noFocus) input.focus();
     }
   }
   function clearReplyTarget(form) {
@@ -9966,7 +10061,7 @@
     // ছবিযুক্ত মন্তব্য (v8.15): একটাই ছবি — আপলোডে item 1-এর কম্প্রেশন পথ ব্যবহৃত হয়
     var photoFile = null;
     var photoInput = document.createElement("input");
-    photoInput.type = "file"; photoInput.accept = "image/*"; photoInput.className = "hidden";
+    photoInput.type = "file"; photoInput.accept = "image/jpeg,image/png,image/gif,image/webp"; photoInput.className = "hidden";
     photoInput.setAttribute("aria-label", "Attach photo");
     var preview = el("div", "comment-photo-preview hidden");
     var previewImg = el("img"); previewImg.alt = "Photo to attach";
@@ -9976,13 +10071,15 @@
     previewRemove.setAttribute("aria-label", t("remove_photo"));
     previewRemove.addEventListener("click", function () {
       photoFile = null; photoInput.value = "";
+      if (previewImg.src && previewImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(previewImg.src);
       previewImg.src = ""; preview.classList.add("hidden");
     });
     preview.appendChild(previewImg); preview.appendChild(previewRemove);
     photoInput.addEventListener("change", function () {
       var f = photoInput.files && photoInput.files[0];
       if (!f) return;
-      if (!/^image\//.test(f.type)) { toast(t("only_images_allowed"), "error"); photoInput.value = ""; return; }
+      if (!/^image\//.test(f.type) || f.type === "image/svg+xml") { toast(t("only_images_allowed"), "error"); photoInput.value = ""; return; }
+      if (f.size > 5 * 1024 * 1024) { toast("Image is larger than 5 MB", "error"); photoInput.value = ""; return; }
       photoFile = f;
       previewImg.src = URL.createObjectURL(f);
       preview.classList.remove("hidden");
@@ -9996,34 +10093,44 @@
     wrap.appendChild(preview);
     wrap.appendChild(form);
     wrap.appendChild(photoInput);
+    var submitting = false;
     form.addEventListener("submit", async function (ev) {
       ev.preventDefault();
+      if (submitting) return; // Enter বারবার চাপলেও একটাই কমেন্ট (B3)
       var text = input.value.trim();
-      if (!text && !photoFile) return;
-      btn.disabled = true;
+      if (!text && !photoFile) { toast("Write something first", "error"); return; }
+      submitting = true;
+      btn.disabled = true; input.disabled = true; attachBtn.disabled = true;
+      var sentPhoto = photoFile;
       try {
         var parentId = wrap.dataset.parentId || null;
         var parentUserId = wrap.dataset.parentUserId || null;
         var imageUrl = null;
-        if (photoFile) imageUrl = await uploadImageTo(photoFile, "comment-photos");
+        if (sentPhoto) imageUrl = await uploadImageTo(sentPhoto, "comment-photos");
         var row = { post_id: postId, user_id: state.me.id, content: text };
         if (parentId) row.parent_id = parentId;
         if (imageUrl) row.image_url = imageUrl;
         var ins = await sb.from("comments").insert(row);
         if (ins.error) throw ins.error;
+        // সফল: ফর্ম খালি করে তবেই রিলোড (খসড়া-সংরক্ষণ যেন পাঠানো লেখা ফেরত না আনে)
+        input.value = "";
+        clearReplyTarget(wrap);
+        photoFile = null; photoInput.value = "";
+        if (previewImg.src && previewImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(previewImg.src);
+        previewImg.src = ""; preview.classList.add("hidden");
+        loadComments(postId, area, card);
         if (postAuthorId) await notify(postAuthorId, "comment", postId);
         if (parentUserId && parentUserId !== postAuthorId) {
           await notify(parentUserId, "comment", postId);
         }
-        await notifyMentions(text, postId, "comment");
-        clearReplyTarget(wrap);
-        photoFile = null; photoInput.value = "";
-        previewImg.src = ""; preview.classList.add("hidden");
-        loadComments(postId, area, card);
+        // যাদের ইতিমধ্যে comment নোটিফিকেশন গেছে, mention দিয়ে দ্বিতীয়টা নয় (B3)
+        await notifyMentions(text, postId, "comment",
+          [postAuthorId, parentUserId].filter(Boolean));
       } catch (e) {
         toast(errMsg(e), "error");
       } finally {
-        btn.disabled = false;
+        submitting = false;
+        btn.disabled = false; input.disabled = false; attachBtn.disabled = false;
       }
     });
     return wrap;
@@ -12217,10 +12324,10 @@
     function applyReelReaction(type) {
       // card=null পাঠাই — স্লাইডের বাটন নিজে রং করি। setPostReaction আশাবাদী
       // অবস্থা সঙ্গে সঙ্গে বসায়; ব্যর্থতায় rollback হলে দেরির রং-করায় মিলে যায়।
-      setPostReaction(p, type, null, null);
+      var done = setPostReaction(p, type, null, likeBtn);
       paintReelLike();
       paintReelCounts(slide, p);
-      setTimeout(function () { paintReelLike(); paintReelCounts(slide, p); }, 1500);
+      if (done && done.then) done.then(function () { paintReelLike(); paintReelCounts(slide, p); });
     }
     paintReelLike();
     // পোস্টের মতোই আচরণ: ট্যাপ = লাইক টগল, লং-প্রেস/হোভার = রিঅ্যাকশন পিকার

@@ -316,7 +316,7 @@ async function main() {
   check("viewer shows 6 reaction buttons", rbtns.length === 6, "buttons=" + rbtns.length);
   const loveBtn = reactBtn(doc, "Love");
   const likeBtn = reactBtn(doc, "Like");
-  check("love button shows count 1 (Rahim)", !!loveBtn && loveBtn.textContent.indexOf("1") !== -1, loveBtn ? JSON.stringify(loveBtn.textContent) : "missing");
+  check("love button shows no count to viewer (B3)", !!loveBtn && loveBtn.textContent.indexOf("1") === -1, loveBtn ? JSON.stringify(loveBtn.textContent) : "missing");
   check("love button is not mine", !!loveBtn && !loveBtn.classList.contains("mine"));
   check("like button has no count yet (no mine reaction)", !!likeBtn && likeBtn.textContent.indexOf("1") === -1, likeBtn ? JSON.stringify(likeBtn.textContent) : "missing");
   check("reply input present", !!doc.querySelector("#storyFoot .story-reply-input"));
@@ -334,7 +334,7 @@ async function main() {
   check("first reaction notifies the story owner", myNotifs.length === notifBefore + 1 && myNotifs[myNotifs.length - 1].row.type === "story_reaction" && myNotifs[myNotifs.length - 1].row.user_id === SAKIB.id && myNotifs[myNotifs.length - 1].row.detail === "like",
     JSON.stringify(myNotifs[myNotifs.length - 1]));
   const likeBtn2 = reactBtn(doc, "Like");
-  check("like button is mine with count 1 after tap", !!likeBtn2 && likeBtn2.classList.contains("mine") && likeBtn2.textContent.indexOf("1") !== -1,
+  check("like button is mine after tap, no viewer count (B3)", !!likeBtn2 && likeBtn2.classList.contains("mine") && likeBtn2.textContent.indexOf("1") === -1,
     likeBtn2 ? JSON.stringify(likeBtn2.textContent) : "missing");
   // react: tap Like again -> delete
   const delBefore = DELETES.filter((x) => x.table === "story_reactions").length;
@@ -351,9 +351,9 @@ async function main() {
   await sleep(900);
   const likeBtn4 = reactBtn(doc, "Like");
   const loveBtn4 = reactBtn(doc, "Love");
-  check("next story: my like is highlighted with count 1", !!likeBtn4 && likeBtn4.classList.contains("mine") && likeBtn4.textContent.indexOf("1") !== -1,
+  check("next story: my like is highlighted, no viewer count (B3)", !!likeBtn4 && likeBtn4.classList.contains("mine") && likeBtn4.textContent.indexOf("1") === -1,
     likeBtn4 ? JSON.stringify(likeBtn4.textContent) : "missing");
-  check("next story: Rahim's love shows count 1", !!loveBtn4 && loveBtn4.textContent.indexOf("1") !== -1,
+  check("next story: Rahim's love shows no viewer count (B3)", !!loveBtn4 && loveBtn4.textContent.indexOf("1") === -1,
     loveBtn4 ? JSON.stringify(loveBtn4.textContent) : "missing");
 
   // reply: type + send -> 1:1 message with story image

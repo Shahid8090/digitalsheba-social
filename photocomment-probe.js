@@ -328,7 +328,7 @@ async function main() {
     migSrc.indexOf("alter table public.comments") !== -1 &&
     migSrc.indexOf("add column if not exists image_url text") !== -1);
   check("app.js has photo-comment code",
-    appSrc.indexOf('uploadImageTo(photoFile, "comment-photos")') !== -1 &&
+    appSrc.indexOf('uploadImageTo(sentPhoto, "comment-photos")') !== -1 &&
     appSrc.indexOf("comment-attach-btn") !== -1 &&
     appSrc.indexOf("comment-photo-preview") !== -1 &&
     appSrc.indexOf('class="comment-image"') !== -1 &&

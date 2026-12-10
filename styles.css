@@ -902,7 +902,7 @@ img { max-width: 100%; }
   border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
 }
 .comment-menu-btn:hover { background: var(--hover); }
-.comment-replies { margin-top: 2px; }
+.comment-replies { margin-top: 2px; margin-left: 40px; } /* B3: রিপ্লাই ইনডেন্ট */
 .comment-row.reply { margin-top: 8px; }
 .comment-row.reply .avatar-img, .comment-row.reply .avatar-fallback { width: 28px; height: 28px; font-size: 12px; }
 .reply-chip {

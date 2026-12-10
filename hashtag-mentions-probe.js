@@ -267,7 +267,11 @@ async function main() {
     await sleep(1000);
     const cIns = INSERTS.slice(insBefore2).find((x) => x.table === "comments");
     check("comment submit: comment inserted", !!cIns && (cIns.row.content || "").indexOf("@sakib_test") !== -1, cIns ? JSON.stringify(cIns.row) : "(none)");
-    check("comment submit: 'mention' notification written (detail comment)", !!mentionNotif("comment"), mentionNotif("comment") ? JSON.stringify(mentionNotif("comment").row) : "(none)");
+    // B3: পোস্ট লেখককে মেনশন করলে comment+mention দুটো নয়, একটাই comment নোটিফিকেশন
+    const cNotifs = INSERTS.slice(insBefore2).filter((x) => x.table === "notifications" && x.row.user_id === OTHER.id);
+    check("comment submit: mentioning post author = single comment notification (no duplicate mention)",
+      cNotifs.length === 1 && cNotifs[0].row.type === "comment",
+      JSON.stringify(cNotifs.map((x) => x.row)));
   }
 
   console.log("--- unique errors (" + errors.length + ") ---");
