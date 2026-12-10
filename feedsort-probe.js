@@ -173,47 +173,26 @@ async function main() {
     if (!cond) errors.push("check failed: " + name);
   };
 
-  // ---- boot 1: default (Newest) ----
+  // ---- boot 1: default feed, NO sort/section tabs (removed 2026-12-11) ----
   let window = bootDom(null);
   let doc = window.document;
   await sleep(1500);
   check("boot appView visible", !doc.getElementById("appView").classList.contains("hidden"));
   check("feed page open", !doc.getElementById("page-feed").classList.contains("hidden"));
-  check("sort tabs present", !!doc.getElementById("feedSortTabs"));
-  check("Newest tab active by default",
-    doc.querySelector('#feedSortTabs [data-fsort="newest"]').classList.contains("active") &&
-    !doc.querySelector('#feedSortTabs [data-fsort="top"]').classList.contains("active"));
+  check("no Newest/Top sort row", !doc.getElementById("feedSortTabs") && !doc.querySelector("[data-fsort]"));
+  check("no feed section tabs row", !doc.getElementById("feedTabs") && !doc.querySelector("[data-ftab]"));
   check("3 posts rendered", doc.querySelectorAll("#feedList > *").length === 3,
     "got " + doc.querySelectorAll("#feedList > *").length);
   check("default order is Newest: A, C, B", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-A", "POST-C", "POST-B"]),
     JSON.stringify(feedOrder(window)));
-
-  // ---- switch to Top posts ----
-  doc.querySelector('#feedSortTabs [data-fsort="top"]').click();
-  await sleep(300);
-  check("Top tab active after click",
-    doc.querySelector('#feedSortTabs [data-fsort="top"]').classList.contains("active") &&
-    !doc.querySelector('#feedSortTabs [data-fsort="newest"]').classList.contains("active"));
-  check("Top order: B, C, A (engagement 16, 5, 0)", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-B", "POST-C", "POST-A"]),
-    JSON.stringify(feedOrder(window)));
-  check("choice persisted in localStorage", window.localStorage.getItem("ds_feed_sort") === "top");
-  check("no extra fetch needed: still 3 posts", doc.querySelectorAll("#feedList > *").length === 3);
-
-  // ---- switch back to Newest ----
-  doc.querySelector('#feedSortTabs [data-fsort="newest"]').click();
-  await sleep(300);
-  check("back to Newest order: A, C, B", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-A", "POST-C", "POST-B"]),
-    JSON.stringify(feedOrder(window)));
-  check("choice persisted as newest", window.localStorage.getItem("ds_feed_sort") === "newest");
   window.close();
 
-  // ---- boot 2: stored "top" restores Top order ----
+  // ---- boot 2: legacy stored "top" preference is ignored ----
   window = bootDom("top");
   doc = window.document;
   await sleep(1500);
-  check("reload with stored top: Top tab active",
-    doc.querySelector('#feedSortTabs [data-fsort="top"]').classList.contains("active"));
-  check("reload with stored top: order B, C, A", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-B", "POST-C", "POST-A"]),
+  check("reload with stored top: still no sort row", !doc.getElementById("feedSortTabs"));
+  check("reload with stored top: order stays Newest A, C, B", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-A", "POST-C", "POST-B"]),
     JSON.stringify(feedOrder(window)));
   window.close();
 

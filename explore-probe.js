@@ -174,7 +174,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=79 cache-buster in index.html", html.indexOf("styles.css?v=79") !== -1 && html.indexOf("app.js?v=79") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("explore markup in index.html", html.indexOf('id="page-explore"') !== -1 && html.indexOf('id="exploreGrid"') !== -1 &&
     html.indexOf('id="exploreList"') !== -1 && html.indexOf('id="exploreCount"') !== -1 &&
     html.indexOf('id="exploreEmpty"') !== -1 && html.indexOf('id="explorePhotosEmpty"') !== -1 &&
@@ -184,7 +185,7 @@ async function main() {
   check("app.js has explore code", appSrc.indexOf("loadExplore") !== -1 && appSrc.indexOf("EXPLORE_DAYS") !== -1 &&
     appSrc.indexOf("fetchPosts(null, 100, since)") !== -1 && appSrc.indexOf('page === "explore"') !== -1 &&
     appSrc.indexOf('"explore"') !== -1);
-  check("fetchPosts accepts a since filter", appSrc.indexOf("function fetchPosts(userIds, limit, since)") !== -1 &&
+  check("fetchPosts accepts a since filter", appSrc.indexOf("function fetchPosts(userIds, limit, since, before)") !== -1 &&
     appSrc.indexOf('.gte("created_at", since)') !== -1);
   check("explore filters to public posts only", appSrc.indexOf('p.visibility === "public"') !== -1 &&
     appSrc.indexOf("getTime() >= cutoff") !== -1);
@@ -193,8 +194,8 @@ async function main() {
     appSrc.indexOf('explore: "এক্সপ্লোর"') !== -1 && appSrc.indexOf('explore_empty_h: "এখনো কোনো জনপ্রিয় পোস্ট নেই"') !== -1);
   check("explore CSS present", css.indexOf(".explore-sec") !== -1 && css.indexOf(".explore-count") !== -1 &&
     css.indexOf(".explore-photo") !== -1 && css.indexOf(".explore-photo-meta") !== -1);
-  check("sw.js CACHE_VERSION v79", swSrc.indexOf('CACHE_VERSION = "v79"') !== -1 &&
-    swSrc.indexOf("styles.css?v=79") !== -1 && swSrc.indexOf("app.js?v=79") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
 
   // ---------- boot + open Explore ----------
   const w = await boot();

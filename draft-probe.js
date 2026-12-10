@@ -337,8 +337,9 @@ async function submitSchedForm(doc, when) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=93 cache-buster in index.html", html.indexOf("styles.css?v=93") !== -1 && html.indexOf("app.js?v=93") !== -1);
-  check("sw.js CACHE_VERSION v93", swSrc.indexOf('CACHE_VERSION = "v93"') !== -1 && swSrc.indexOf("styles.css?v=93") !== -1 && swSrc.indexOf("app.js?v=93") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v30 content",
     migSrc.indexOf("add column if not exists status text not null default 'published'") !== -1 &&
     migSrc.indexOf("check (status in ('published', 'scheduled'))") !== -1 &&
@@ -530,13 +531,16 @@ async function main() {
   window = await boot();
   doc = window.document;
   check("boot B: no window errors", errors.length === 0, errors.slice(0, 3).join(" | "));
-  // ডিফল্ট Following ট্যাবে OTHER কাউকে ফলো করে না — Home ট্যাবে সব পোস্ট আসে
-  const homeTab = doc.querySelector('#feedTabs [data-ftab="home"]');
-  check("feed B: home tab button present", !!homeTab);
-  if (homeTab) { homeTab.click(); await sleep(1200); }
+  // ফিড ট্যাব নেই (2026-12-11): OTHER কাউকে ফলো করে না বলে ডিফল্ট ফিড
+  // খালি থাকলে সবার সাম্প্রতিক পোস্টের fallback আসে
+  check("feed B: no feed section tabs", !doc.getElementById("feedTabs") && !doc.getElementById("feedSortTabs"));
+  await sleep(1200);
   const foB = feedOrder(doc);
-  check("feed B: owner's not-yet-due scheduled post hidden from others, due one visible",
-    foB.indexOf("post-s1") === -1 && foB.indexOf("post-s2") !== -1, foB.join(","));
+  // No Home tab anymore: OTHER's default feed only has own/followed posts,
+  // so assert the not-yet-due post is absent here; the due post's visibility
+  // to others is asserted on the owner's profile just below.
+  check("feed B: owner's not-yet-due scheduled post hidden from others' feed",
+    foB.indexOf("post-s1") === -1, foB.join(","));
   navTo(window, "#profile/" + ME.id);
   await sleep(1200);
   const poB = profilePostOrder(doc);

@@ -250,9 +250,9 @@ async function main() {
   check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("private markup in index.html", html.indexOf('id="privateToggle"') !== -1 && html.indexOf('id="profLocked"') !== -1);
-  // 2026-12-11: no user Follow button; header counts = followers+following only
+  // 2026-12-11: no user Follow button; header counts = followers+following+posts
   check("no profile Follow button in markup", html.indexOf('id="profileFollowBtn"') === -1 && appSrc.indexOf("profileFollowBtn") === -1);
-  check("header counts only followers/following", html.indexOf('id="profFollowerCount"') !== -1 && html.indexOf('id="profFollowingCount"') !== -1 && html.indexOf('id="profPostCount"') === -1 && html.indexOf('id="profFriendCount"') === -1);
+  check("header counts followers/following/posts only", html.indexOf('id="profFollowerCount"') !== -1 && html.indexOf('id="profFollowingCount"') !== -1 && html.indexOf('id="profPostCount"') !== -1 && html.indexOf('id="profFriendCount"') === -1 && appSrc.indexOf('$("profPostCount").textContent') !== -1);
   check("friend acceptance unlocks private profile (code)", appSrc.indexOf("!state.friends.has(p.id)") !== -1);
   check("app.js has private-account code",
     appSrc.indexOf("is_private") !== -1 && appSrc.indexOf("refreshFollowRequests") !== -1 &&
@@ -320,7 +320,7 @@ async function main() {
   check("profile A: no posts rendered when locked", (doc.getElementById("profilePosts").textContent || "").trim() === "");
   check("profile A: counts still visible", (doc.getElementById("profFollowerCount").textContent || "") !== "");
   check("profile A: NO follow button on locked profile", !doc.getElementById("profileFollowBtn") && !doc.querySelector("[data-follow]"));
-  check("profile A: header counts are followers/following only", !doc.getElementById("profPostCount") && !doc.getElementById("profFriendCount") && !!doc.getElementById("profFollowingCount"));
+  check("profile A: header counts are followers/following/posts", !!doc.getElementById("profPostCount") && !doc.getElementById("profFriendCount") && !!doc.getElementById("profFollowingCount"));
   const followBtn = doc.getElementById("friendBtn");
   check("profile A: Add Friend visible on locked profile", followBtn && !followBtn.classList.contains("hidden") && followBtn.textContent.indexOf("Add Friend") !== -1, followBtn ? followBtn.textContent : "no button");
 

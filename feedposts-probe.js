@@ -335,18 +335,18 @@ async function main() {
   const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
   check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('"v' + VM + '"') !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
-  check("markup: feed tabs (5) + load more", html.indexOf('id="feedTabs"') !== -1 && (html.match(/data-ftab="/g) || []).length === 5 && html.indexOf('id="feedMoreBtn"') !== -1 && html.indexOf('id="feedMoreWrap"') !== -1);
+  check("markup: NO feed section/sort tabs (2026-12-11) + load more + saved/explore reachable elsewhere", html.indexOf('id="feedTabs"') === -1 && html.indexOf('id="feedSortTabs"') === -1 && (html.match(/data-ftab="/g) || []).length === 0 && (html.match(/data-fsort="/g) || []).length === 0 && html.indexOf('id="feedMoreBtn"') !== -1 && html.indexOf('id="feedMoreWrap"') !== -1 && html.indexOf('data-nav="saved"') !== -1 && html.indexOf('data-nav="explore"') !== -1);
   check("markup: composer multi-photo", html.indexOf('id="ncPhotoFile" accept="image/*" multiple') !== -1 && html.indexOf('id="ncPhotoThumbs"') !== -1);
   check("markup: lightbox gallery controls", html.indexOf('id="lightboxPrev"') !== -1 && html.indexOf('id="lightboxNext"') !== -1 && html.indexOf('id="lightboxCount"') !== -1);
-  check("i18n en+bn: feed tab + load more keys", ["feed_tab_home:", "feed_tab_friends:", "feed_tab_following:", "feed_tab_trending:", "feed_tab_saved:", "load_more:", "max_photos:", "feed_empty_friends:", "feed_empty_saved:", "feed_empty_trending:"].every((k) => (appSrc.match(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length >= 2));
-  check("app.js: feedTab state + pagination", appSrc.indexOf('localStorage.getItem("ds_feed_tab")') !== -1 && appSrc.indexOf("FEED_PAGE_SIZE = 10") !== -1 && appSrc.indexOf("function loadFeedPage(append)") !== -1 && appSrc.indexOf("function fetchFeedPage(ids, cursor, limit)") !== -1);
+  check("i18n en+bn: load more keys, feed tab keys gone", ["load_more:", "max_photos:"].every((k) => (appSrc.match(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length >= 2) && appSrc.indexOf("feed_tab_home:") === -1 && appSrc.indexOf("feed_sort_newest:") === -1);
+  check("app.js: direct default feed + pagination, no tab/sort state", appSrc.indexOf('localStorage.getItem("ds_feed_tab")') === -1 && appSrc.indexOf('localStorage.getItem("ds_feed_sort")') === -1 && appSrc.indexOf("FEED_PAGE_SIZE = 10") !== -1 && appSrc.indexOf("function loadFeedPage(append)") !== -1 && appSrc.indexOf("function fetchFeedPage(ids, cursor, limit)") !== -1);
   check("app.js: fetchPosts before-cursor", appSrc.indexOf('if (before) q = q.lt("created_at", before);') !== -1);
-  check("app.js: getTrendingPosts shared by Explore + feed", appSrc.indexOf("async function getTrendingPosts()") !== -1 && appSrc.indexOf("trendingCache = await getTrendingPosts();") !== -1);
+  check("app.js: getTrendingPosts powers Explore trending", appSrc.indexOf("async function getTrendingPosts()") !== -1);
   check("app.js: enrichPosts attaches post_images", appSrc.indexOf('sb.from("post_images").select("post_id, image_url, position")') !== -1 && appSrc.indexOf("p.images = imap[p.id]") !== -1);
   check("app.js: composer imageFiles + post_images insert", appSrc.indexOf("imageFiles: []") !== -1 && appSrc.indexOf('sb.from("post_images").insert(') !== -1 && appSrc.indexOf("NC_MAX_PHOTOS = 10") !== -1);
   check("app.js: gallery render + lightbox nav", appSrc.indexOf('el("div", "post-gallery pg-"') !== -1 && appSrc.indexOf("function lightboxStep(d)") !== -1 && appSrc.indexOf("openLightbox(gallery, i)") !== -1);
   check("migration-v21: post_images table + RLS", migSrc.indexOf("create table if not exists public.post_images") !== -1 && migSrc.indexOf("post_images_select_all") !== -1 && migSrc.indexOf("post_images_insert_own") !== -1 && migSrc.indexOf("post_images_delete_own") !== -1 && migSrc.indexOf("post_images_post_idx") !== -1 && migSrc.indexOf("on delete cascade") !== -1);
-  check("CSS: gallery + thumbs + lightbox nav + feed tabs", ["post-gallery", "pg-more", "nc-photo-thumbs", "nc-thumb-x", "lightbox-nav", "lightbox-count", "feed-tabs", "feed-more-wrap"].every((c) => css.indexOf("." + c) !== -1));
+  check("CSS: gallery + thumbs + lightbox nav, no feed-tabs CSS", ["post-gallery", "pg-more", "nc-photo-thumbs", "nc-thumb-x", "lightbox-nav", "lightbox-count", "feed-more-wrap"].every((c) => css.indexOf("." + c) !== -1) && css.indexOf(".feed-tabs") === -1);
 
   // ---------- live checks ----------
   const window = await boot();
@@ -355,8 +355,8 @@ async function main() {
   check("boot: appView visible", !doc.getElementById("appView").classList.contains("hidden"));
   await sleep(600);
 
-  // Following tab (default): page 1 = 10 newest (me + followed users + pg2 post)
-  check("feed: following tab active by default", doc.querySelector('#feedTabs [data-ftab="following"]').classList.contains("active"));
+  // Default feed directly (no tabs): page 1 = 10 newest (me + followed users + pg2 post)
+  check("feed: no section/sort tab rows in DOM", !doc.getElementById("feedTabs") && !doc.getElementById("feedSortTabs"));
   check("feed: page 1 has 10 cards", feedCards(window).length === 10, "got " + feedCards(window).length);
   check("feed: page 1 newest first", feedText(window).indexOf("Rahim post 1") < feedText(window).indexOf("Sakib post 1"));
   check("feed: followed page post merged in", feedText(window).indexOf("Page post biryani") !== -1);
@@ -396,49 +396,9 @@ async function main() {
   await sleep(800);
   check("feed: page 3 adds nothing, button hides", feedCards(window).length === 20 && doc.getElementById("feedMoreWrap").classList.contains("hidden"), feedCards(window).length + " cards");
 
-  // Home tab: everyone public, friends-only of a friend visible, stranger's friends-only hidden
-  doc.querySelector('#feedTabs [data-ftab="home"]').click();
-  await sleep(800);
-  check("feed: home tab active", doc.querySelector('#feedTabs [data-ftab="home"]').classList.contains("active"));
-  check("feed: home shows stranger public post", feedText(window).indexOf("Stranger public") !== -1);
-  check("feed: home shows friend's friends-only post", feedText(window).indexOf("Sakib friends-only") !== -1);
-  check("feed: home page 1 has 10 cards", feedCards(window).length === 10, "got " + feedCards(window).length);
-  doc.getElementById("feedMoreBtn").click();
-  await sleep(800);
-  check("feed: home page 2 totals 19 cards (stranger friends-only filtered)", feedCards(window).length === 19, "got " + feedCards(window).length);
-  check("feed: stranger friends-only never appears", feedText(window).indexOf("Stranger friends-only") === -1);
-  check("feed: home load more hides at end", doc.getElementById("feedMoreWrap").classList.contains("hidden"));
-
-  // Friends tab: only Sakib's posts (9), incl. friends-only + page post
-  doc.querySelector('#feedTabs [data-ftab="friends"]').click();
-  await sleep(800);
-  check("feed: friends tab has 9 cards", feedCards(window).length === 9, "got " + feedCards(window).length);
-  check("feed: friends shows only Sakib", feedText(window).indexOf("Rahim post") === -1 && feedText(window).indexOf("Stranger") === -1 && feedText(window).indexOf("Sakib friends-only") !== -1);
-  check("feed: friends load more hidden (single page)", doc.getElementById("feedMoreWrap").classList.contains("hidden"));
-
-  // Trending tab: ranked by engagement, 8-day-old excluded
-  doc.querySelector('#feedTabs [data-ftab="trending"]').click();
-  await sleep(800);
-  check("feed: trending ranks engagement first", feedText(window).indexOf("Sakib post 1") < feedText(window).indexOf("Stranger public") && feedText(window).indexOf("Stranger public") < feedText(window).indexOf("Rahim post 1"));
-  check("feed: trending excludes 8-day-old hot post", feedText(window).indexOf("Old hot post") === -1);
-  check("feed: trending excludes friends-only", feedText(window).indexOf("Sakib friends-only") === -1);
-  check("feed: trending page 1 has 10 cards", feedCards(window).length === 10, "got " + feedCards(window).length);
-  doc.getElementById("feedMoreBtn").click();
-  await sleep(800);
-  check("feed: trending page 2 totals 19 cards", feedCards(window).length === 19, "got " + feedCards(window).length);
-  check("feed: trending load more hides at end", doc.getElementById("feedMoreWrap").classList.contains("hidden"));
-
-  // Saved tab: saved posts in save order (newest save first)
-  doc.querySelector('#feedTabs [data-ftab="saved"]').click();
-  await sleep(800);
-  check("feed: saved tab has 2 cards in save order", feedCards(window).length === 2 && feedText(window).indexOf("Stranger public") < feedText(window).indexOf("Rahim post 1"), "got " + feedCards(window).length);
-  check("feed: saved load more hidden", doc.getElementById("feedMoreWrap").classList.contains("hidden"));
-
   // Edit post (existing feature): menu -> modal -> save updates + is_edited
-  doc.querySelector('#feedTabs [data-ftab="following"]').click();
-  await sleep(800);
   const editCard = feedCards(window).find((c) => c.textContent.indexOf("My post 2") !== -1);
-  check("edit: my post card found on following page 1", !!editCard);
+  check("edit: my post card found in feed", !!editCard);
   editCard.querySelector(".post-menu-btn").click();
   await sleep(200);
   const editItem = Array.from(editCard.querySelectorAll(".post-menu-list button")).find((b) => b.textContent.indexOf("Edit post") !== -1);

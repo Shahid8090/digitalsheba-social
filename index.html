@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=122">
+<link rel="stylesheet" href="styles.css?v=123">
 </head>
 <body>
 
@@ -285,17 +285,6 @@ try {
         </div>
         <div id="storiesRow" class="stories-row"></div>
         <input type="file" id="storyFile" accept="image/*" hidden>
-        <div class="tabs feed-tabs" id="feedTabs">
-          <button class="tab-btn" data-ftab="home" type="button" data-i18n="feed_tab_home">Home</button>
-          <button class="tab-btn" data-ftab="friends" type="button" data-i18n="feed_tab_friends">Friends</button>
-          <button class="tab-btn active" data-ftab="following" type="button" data-i18n="feed_tab_following">Following</button>
-          <button class="tab-btn" data-ftab="trending" type="button" data-i18n="feed_tab_trending">Trending</button>
-          <button class="tab-btn" data-ftab="saved" type="button" data-i18n="feed_tab_saved">Saved</button>
-        </div>
-        <div class="tabs" id="feedSortTabs">
-          <button class="tab-btn active" data-fsort="newest" type="button" data-i18n="feed_sort_newest">Newest</button>
-          <button class="tab-btn" data-fsort="top" type="button" data-i18n="feed_sort_top">Top posts</button>
-        </div>
         <div id="feedList"></div>
         <div id="feedMoreWrap" class="feed-more-wrap hidden"><button type="button" class="btn btn-light" id="feedMoreBtn" data-i18n="load_more">Load more</button></div>
         <div id="feedEmpty" class="empty-state hidden">
@@ -368,7 +357,7 @@ try {
             <div class="profile-meta">
               <h2 id="profName">…</h2>
               <p class="username" id="profUsername">@…</p>
-              <p class="counts"><b id="profFollowerCount">0</b> followers · <b id="profFollowingCount">0</b> following</p>
+              <p class="counts"><b id="profFollowerCount">0</b> followers · <b id="profFollowingCount">0</b> following · <b id="profPostCount">0</b> posts</p>
               <p class="mutual-line hidden" id="profMutual"></p>
               <p class="bio" id="profBio"></p>
             </div>
@@ -2725,6 +2714,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=122"></script>
+<script src="app.js?v=123"></script>
 </body>
 </html>

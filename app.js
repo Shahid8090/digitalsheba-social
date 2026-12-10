@@ -1094,15 +1094,9 @@
       added_to_group: "Added {name} to the group",
       remove_member: "Remove", removed_from_group: "Removed {name} from the group",
       friends_of_friends: "Friends of friends", new_people: "New people",
-      feed_sort_newest: "Newest", feed_sort_top: "Top posts",
-      feed_tab_home: "Home", feed_tab_friends: "Friends", feed_tab_following: "Following",
-      feed_tab_trending: "Trending", feed_tab_saved: "Saved",
       load_more: "Load more", loading_more: "Loading…",
       max_photos: "You can add up to {n} photos",
       photos_upload_failed: "Post created, but some photos couldn't be saved",
-      feed_empty_friends: "Posts from your friends will show up here.",
-      feed_empty_saved: "Posts you save will show up here — tap Save on any post.",
-      feed_empty_trending: "No trending posts this week yet.",
       hashtag_posts: "{n} posts",
       hashtag_empty_h: "No posts yet",
       hashtag_empty_p: "Be the first to post with this hashtag.",
@@ -1620,15 +1614,9 @@
       added_to_group: "{name}-কে গ্রুপে যোগ করা হয়েছে",
       friends_of_friends: "বন্ধুদের বন্ধুরা", new_people: "নতুন মানুষ",
       remove_member: "সরান", removed_from_group: "{name}-কে গ্রুপ থেকে সরানো হয়েছে",
-      feed_sort_newest: "সর্বশেষ", feed_sort_top: "জনপ্রিয় পোস্ট",
-      feed_tab_home: "হোম", feed_tab_friends: "বন্ধুরা", feed_tab_following: "ফলো করা",
-      feed_tab_trending: "জনপ্রিয়", feed_tab_saved: "সংরক্ষিত",
       load_more: "আরও দেখুন", loading_more: "লোড হচ্ছে…",
       max_photos: "সর্বোচ্চ {n}টি ছবি যোগ করা যাবে",
       photos_upload_failed: "পোস্ট হয়েছে, তবে কিছু ছবি সংরক্ষণ করা যায়নি",
-      feed_empty_friends: "আপনার বন্ধুদের পোস্ট এখানে দেখা যাবে।",
-      feed_empty_saved: "সংরক্ষণ করা পোস্ট এখানে দেখা যাবে — যেকোনো পোস্টে Save চাপুন।",
-      feed_empty_trending: "এই সপ্তাহে এখনো কোনো জনপ্রিয় পোস্ট নেই।",
       hashtag_posts: "{n}টি পোস্ট",
       hashtag_empty_h: "এখনো কোনো পোস্ট নেই",
       hashtag_empty_p: "এই হ্যাশট্যাগ দিয়ে প্রথম পোস্ট করুন।",
@@ -5360,52 +5348,26 @@
   }
 
   var feedSeq = 0;
-  // ফিড সাজানো (Newest / Top posts) — পছন্দ localStorage-এ থাকে
-  var feedSort = "newest";
-  try { feedSort = localStorage.getItem("ds_feed_sort") || "newest"; } catch (e) { /* noop */ }
-  if (feedSort !== "top") feedSort = "newest";
-  var feedCache = []; // শেষ লোড করা (ফিল্টার করা) পোস্ট — সাজানো বদলে আবার লোড নয়
-  // ফিডের সেকশন-ট্যাব (v8.3, master prompt §6): Home / Friends / Following /
-  // Trending / Saved — পছন্দ localStorage-এ থাকে, ডিফল্ট Following (আগের আচরণ)
-  var FEED_TABS = ["home", "friends", "following", "trending", "saved"];
-  var feedTab = "following";
-  try { feedTab = localStorage.getItem("ds_feed_tab") || "following"; } catch (e) { /* noop */ }
-  if (FEED_TABS.indexOf(feedTab) === -1) feedTab = "following";
+  // ফিড (2026-12-11, শাহিদ ভাইয়ের নির্দেশ): সেকশন-ট্যাব (Home/Friends/
+  // Following/Trending/Saved) ও সাজানোর ট্যাব (Newest/Top) সরানো হয়েছে —
+  // ফিড সরাসরি ডিফল্ট হোম ফিড দেখায় (নিজের + ফলো করা জন/পেজ, নতুন আগে)।
+  // Trending এখন Explore-এ, Saved মেনুর Saved posts পেজে পাওয়া যায়।
+  var feedCache = []; // শেষ লোড করা (ফিল্টার করা) পোস্ট
   // পেজিনেশন (v8.3): একবারে 10টি করে, created_at কার্সরে পুরনো পোস্ট আনি —
   // এক লোডে সব পোস্ট ব্রাউজারে আনা হয় না (master prompt §6)
   var FEED_PAGE_SIZE = 10;
   var feedCursor = null;      // লোড করা সবচেয়ে পুরনো পোস্টের created_at
   var feedHasMore = false;
   var feedLoadingMore = false;
-  var trendingCache = null;   // Trending ট্যাবের র‍্যাঙ্ক করা তালিকা (এই সেশন)
-  var savedOrder = null;      // Saved ট্যাবের পোস্ট-id (নতুন সংরক্ষণ আগে)
-  function feedEngagement(p) { return (p.likeCount || 0) + 2 * (p.commentCount || 0); }
+  function feedEngagement(p) { return (p.likeCount || 0) + 2 * (p.commentCount || 0); } // Explore trending ranking
   function renderFeedPosts() {
     var wrap = $("feedList");
     releaseFeedVideos(wrap);
     wrap.innerHTML = "";
     var posts = feedCache.slice();
-    if (feedSort === "top") {
-      posts.sort(function (a, b) {
-        var d = feedEngagement(b) - feedEngagement(a);
-        if (d) return d;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-    }
     posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
     var empty = $("feedEmpty");
     empty.classList.toggle("hidden", posts.length > 0);
-    if (!posts.length) {
-      // ট্যাব অনুযায়ী খালি-বার্তা (Saved/Friends/Trending-এ আলাদা ব্যাখ্যা)
-      var msg = "";
-      if (feedTab === "friends") msg = t("feed_empty_friends");
-      else if (feedTab === "saved") msg = t("feed_empty_saved");
-      else if (feedTab === "trending") msg = t("feed_empty_trending");
-      if (msg) {
-        var pEl = empty.querySelector("p");
-        if (pEl) pEl.textContent = msg;
-      }
-    }
     paintFeedMore();
   }
   function paintFeedMore() {
@@ -5415,44 +5377,13 @@
     btn.disabled = feedLoadingMore;
     btn.textContent = feedLoadingMore ? t("loading_more") : t("load_more");
   }
-  // ফিড সাজানোর ট্যাব — ক্লিকে সক্রিয় ট্যাব বদলে ক্যাশ থেকে আবার আঁকি
-  function paintFeedSortTabs() {
-    document.querySelectorAll("#feedSortTabs .tab-btn").forEach(function (x) {
-      x.classList.toggle("active", x.getAttribute("data-fsort") === feedSort);
-    });
-  }
-  document.querySelectorAll("#feedSortTabs [data-fsort]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      feedSort = b.getAttribute("data-fsort");
-      try { localStorage.setItem("ds_feed_sort", feedSort); } catch (e) { /* noop */ }
-      paintFeedSortTabs();
-      renderFeedPosts();
-    });
-  });
-  paintFeedSortTabs();
-  function paintFeedTabs() {
-    document.querySelectorAll("#feedTabs .tab-btn").forEach(function (x) {
-      x.classList.toggle("active", x.getAttribute("data-ftab") === feedTab);
-    });
-  }
-  document.querySelectorAll("#feedTabs [data-ftab]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var tab = b.getAttribute("data-ftab");
-      if (tab === feedTab) return;
-      feedTab = tab;
-      try { localStorage.setItem("ds_feed_tab", feedTab); } catch (e) { /* noop */ }
-      paintFeedTabs();
-      loadFeed();
-    });
-  });
-  paintFeedTabs();
   $("feedMoreBtn").addEventListener("click", function () { loadFeedPage(true); });
-  // এক পাতা ফিড আনি (ট্যাব অনুযায়ী) — following ট্যাবে ফলো করা পেজের পোস্টও
+  // এক পাতা ফিড আনি — ফলো করা পেজের পোস্টও
   // মেশাই (v8.2); user-কুয়েরি + page-কুয়েরি দুটোতেই একই কার্সর চলে
   async function fetchFeedPage(ids, cursor, limit) {
     var posts = (await fetchPosts(ids, limit, null, cursor))
       .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-    if (feedTab === "following" && state.myPageIds.size) {
+    if (state.myPageIds.size) {
       try {
         var pq = sb.from("posts").select(POST_SELECT)
           .in("page_id", Array.from(state.myPageIds))
@@ -5477,7 +5408,6 @@
     var seq = ++feedSeq;
     if (!append) {
       feedCursor = null; feedHasMore = false;
-      trendingCache = null; savedOrder = null;
     } else {
       feedLoadingMore = true;
       paintFeedMore();
@@ -5487,46 +5417,15 @@
       $("feedEmpty").classList.add("hidden");
     }
     try {
-      var page = [];
-      if (feedTab === "trending") {
-        // Trending = Explore-এর র‍্যাঙ্ক করা তালিকা, ক্লায়েন্টে পাতা করে দেখাই
-        if (!trendingCache) trendingCache = await getTrendingPosts();
-        var tStart = append ? feedCache.length : 0;
-        page = trendingCache.slice(tStart, tStart + FEED_PAGE_SIZE);
-        feedHasMore = trendingCache.length > tStart + FEED_PAGE_SIZE;
-      } else if (feedTab === "saved") {
-        if (!savedOrder) {
-          var sr = await sb.from("saves").select("post_id, created_at")
-            .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(100);
-          if (sr.error) throw sr.error;
-          savedOrder = (sr.data || []).map(function (x) { return x.post_id; });
-          state.savedPosts = new Set(savedOrder);
-        }
-        var sStart = append ? feedCache.length : 0;
-        var sIds = savedOrder.slice(sStart, sStart + FEED_PAGE_SIZE);
-        if (sIds.length) {
-          var spr = await sb.from("posts").select(POST_SELECT).in("id", sIds);
-          if (spr.error) throw spr.error;
-          var byId = {};
-          (spr.data || []).forEach(function (x) { byId[x.id] = normalizePost(x); });
-          page = await enrichPosts(sIds.map(function (id) { return byId[id]; })
-            .filter(function (p) { return p && canViewPost(p) && !isHiddenPost(p.id); }));
-        }
-        feedHasMore = savedOrder.length > sStart + FEED_PAGE_SIZE;
-      } else {
-        var ids = null;
-        if (feedTab === "home") ids = null; // সবাই — canViewPost ছাঁকে
-        else if (feedTab === "friends") ids = Array.from(state.friends);
-        else ids = [state.me.id].concat(Array.from(state.following));
-        page = await fetchFeedPage(ids, feedCursor, FEED_PAGE_SIZE);
-        if (feedTab === "following" && !append && !page.length) {
-          // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
-          page = (await fetchPosts(null, FEED_PAGE_SIZE))
-            .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-        }
-        if (page.length) feedCursor = page[page.length - 1].created_at;
-        feedHasMore = page.length >= FEED_PAGE_SIZE;
+      var ids = [state.me.id].concat(Array.from(state.following));
+      var page = await fetchFeedPage(ids, feedCursor, FEED_PAGE_SIZE);
+      if (!append && !page.length) {
+        // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
+        page = (await fetchPosts(null, FEED_PAGE_SIZE))
+          .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
       }
+      if (page.length) feedCursor = page[page.length - 1].created_at;
+      feedHasMore = page.length >= FEED_PAGE_SIZE;
       if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
       if (append) {
         var have = {};
@@ -13054,8 +12953,10 @@
     try {
       var followers = await sb.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", userId);
       var following = await sb.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", userId);
+      var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId);
       $("profFollowerCount").textContent = bn(followers.count || 0);
       $("profFollowingCount").textContent = bn(following.count || 0);
+      $("profPostCount").textContent = bn(posts.count || 0);
       // নিজের প্রোফাইলে Viewers ট্যাবে মোট ভিউয়ের সংখ্যা দেখাই
       if (state.me && userId === state.me.id) {
         var views = await sb.from("profile_views").select("viewer_id", { count: "exact", head: true }).eq("profile_id", userId);
