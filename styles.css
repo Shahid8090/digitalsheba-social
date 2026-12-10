@@ -37,6 +37,11 @@
   --radius-pill: 999px;
   --focus-ring: 0 0 0 3px rgba(14, 124, 102, 0.28);
   --topbar-h: 56px;
+  --chrome: linear-gradient(92deg, #0a5c4b, #0e7c66 55%, #0b6e5a);
+  --chrome-ink: #ffffff;
+  --chrome-ink-2: rgba(255, 255, 255, 0.78);
+  --chrome-chip: rgba(255, 255, 255, 0.16);
+  --chrome-chip-hover: rgba(255, 255, 255, 0.26);
   accent-color: var(--primary);
 }
 [data-theme="dark"] {
@@ -63,6 +68,11 @@
   --shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
   --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.6);
   --focus-ring: 0 0 0 3px rgba(62, 201, 167, 0.35);
+  --chrome: linear-gradient(92deg, #07231d, #0b3a30 55%, #082b24);
+  --chrome-ink: #eef5f1;
+  --chrome-ink-2: rgba(238, 245, 241, 0.75);
+  --chrome-chip: rgba(255, 255, 255, 0.10);
+  --chrome-chip-hover: rgba(255, 255, 255, 0.18);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -267,65 +277,108 @@ img { max-width: 100%; }
 .auth-msg.ok { color: var(--green-dark); }
 .auth-foot { margin-top: 10px; text-align: center; color: var(--text-2); font-size: 14px; }
 
-/* ---------- টপবার ---------- */
+/* ---------- টপবার (batch-4 R2: নিজস্ব ক্রোম — গভীর টিল গ্রেডিয়েন্ট বার,
+   অ্যাম্বার DS মার্ক, পিল নেভ; Facebook-ধাঁচের সাদা বার + আন্ডারলাইন নয়) ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 100; height: var(--topbar-h);
-  background: var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  background: var(--chrome); color: var(--chrome-ink);
+  box-shadow: 0 6px 20px rgba(10, 60, 48, 0.28);
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 16px; gap: 8px;
 }
-.topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .wordmark {
-  background: none; border: none; flex: none; padding: 0 2px;
-  color: var(--blue); font-size: 28px; font-weight: 800; letter-spacing: -1.4px; line-height: 1;
+  background: none; border: none; flex: none; padding: 2px;
+  display: inline-flex; align-items: center; gap: 9px; min-width: 0;
+  color: var(--chrome-ink); font-size: 23px; font-weight: 800; letter-spacing: -0.6px; line-height: 1;
 }
+.brand-mark {
+  width: 37px; height: 37px; flex: none; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, var(--accent), #f4c169);
+  color: #173a31; font-size: 16px; font-weight: 800; letter-spacing: 0.5px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 .search-box {
   display: flex; align-items: center; gap: 7px; background: var(--input-bg);
-  border-radius: 999px; padding: 9px 12px; min-width: 0; color: var(--text-2);
+  border: 1.5px solid transparent; border-radius: var(--radius-pill);
+  padding: 8px 13px; min-width: 0; color: var(--text-2);
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
+.search-box:focus-within { border-color: var(--primary); box-shadow: var(--focus-ring); background: var(--card); }
 .search-box input { border: none; background: transparent; outline: none; font-size: 15px; width: 190px; color: var(--text); }
 .search-box.wide { flex: 1; }
 .search-box.wide input { width: 100%; }
-.search-ico { display: inline-flex; flex: none; }
-.topbar-center { display: flex; gap: 4px; }
-.nav-ico {
-  border: none; background: transparent; color: var(--text-2);
-  min-width: 110px; height: 48px; border-radius: 8px; position: relative;
-  display: inline-flex; align-items: center; justify-content: center;
+.search-ico { display: inline-flex; flex: none; color: var(--primary); }
+.topbar .search-box {
+  background: var(--chrome-chip); border-color: rgba(255, 255, 255, 0.22); color: var(--chrome-ink-2);
 }
-.nav-ico:hover { background: var(--hover); }
-.nav-ico.active { color: var(--blue); box-shadow: inset 0 -3px 0 var(--blue); border-radius: 0; }
-.nav-ico.active:hover { background: transparent; }
+.topbar .search-box:focus-within {
+  background: var(--chrome-chip-hover); border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(233, 161, 59, 0.35);
+}
+.topbar .search-box input { color: var(--chrome-ink); }
+.topbar .search-box input::placeholder { color: var(--chrome-ink-2); }
+.topbar .search-ico { color: var(--accent); }
+.topbar-center { display: flex; gap: 6px; }
+.nav-ico {
+  border: none; background: transparent; color: var(--chrome-ink-2);
+  min-width: 104px; height: 42px; border-radius: 14px; position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-ico:hover { background: var(--chrome-chip); color: var(--chrome-ink); }
+.nav-ico.active {
+  background: var(--chrome-chip-hover); color: var(--chrome-ink);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
 .badge-wrap { position: relative; }
 .badge {
-  position: absolute; top: 3px; right: calc(50% - 24px); background: var(--danger); color: #fff;
-  font-size: 11px; font-weight: 700; min-width: 19px; height: 19px; border-radius: 999px;
+  position: absolute; top: 2px; right: calc(50% - 25px);
+  background: var(--accent); color: #2a1d05;
+  font-size: 11px; font-weight: 800; min-width: 19px; height: 19px; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center; padding: 0 5px;
+  box-shadow: 0 0 0 2px rgba(10, 92, 75, 0.9);
 }
 .mobile-actions { display: none; align-items: center; gap: 8px; }
-.mobile-actions .badge { top: -3px; right: -3px; }
+.mobile-actions .badge { top: -4px; right: -4px; }
+.topbar .icon-btn { background: var(--chrome-chip); color: var(--chrome-ink); }
+.topbar .icon-btn:hover { background: var(--chrome-chip-hover); }
+.topbar [data-create-btn] {
+  background: linear-gradient(135deg, var(--accent), #f4c169); color: #173a31;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.topbar [data-create-btn]:hover { background: var(--accent); }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .me-chip {
-  display: flex; align-items: center; gap: 8px; border: none; background: transparent;
-  padding: 4px 10px 4px 4px; border-radius: 999px; color: var(--text);
+  display: flex; align-items: center; gap: 8px; border: none; background: var(--chrome-chip);
+  padding: 3px 13px 3px 3px; border-radius: 999px; color: var(--chrome-ink);
+  transition: background 0.15s;
 }
-.me-chip:hover { background: var(--hover); }
-.me-chip .avatar-img, .me-chip .avatar-fallback { width: 36px; height: 36px; font-size: 16px; }
-.me-name { font-weight: 600; font-size: 15px; }
+.me-chip:hover { background: var(--chrome-chip-hover); }
+.me-chip .avatar-img, .me-chip .avatar-fallback {
+  width: 34px; height: 34px; font-size: 15px; box-shadow: 0 0 0 2px var(--accent);
+}
+.me-name { font-weight: 650; font-size: 15px; white-space: nowrap; }
 
-/* ---------- মোবাইল বটম নেভ ---------- */
+/* ---------- মোবাইল বটম নেভ (batch-4 R2: ভাসমান পিল বার) ---------- */
 .bottom-nav {
-  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
-  height: 56px; background: var(--card); border-top: 1px solid var(--line);
+  display: none; position: fixed; z-index: 100;
+  left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  height: 60px; padding: 6px; gap: 2px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: 0 14px 34px rgba(12, 44, 36, 0.28);
 }
 .bn-item {
   flex: 1; border: none; background: none; color: var(--text-2); position: relative;
   display: flex; align-items: center; justify-content: center; height: 100%;
+  border-radius: 16px; transition: background 0.15s, color 0.15s;
 }
-.bn-item.active { color: var(--blue); box-shadow: inset 0 3px 0 var(--blue); }
-.bn-item .badge { top: 5px; right: calc(50% - 23px); }
-.bn-item .avatar-img, .bn-item .avatar-fallback { width: 28px; height: 28px; font-size: 13px; }
-.bn-item.active .avatar-img, .bn-item.active .avatar-fallback { box-shadow: 0 0 0 2px var(--blue); }
+.bn-item.active { background: var(--primary-soft); color: var(--primary); }
+.bn-item .badge { top: 3px; right: calc(50% - 24px); box-shadow: 0 0 0 2px var(--card); }
+.bn-item .avatar-img, .bn-item .avatar-fallback { width: 29px; height: 29px; font-size: 13px; }
+.bn-item.active .avatar-img, .bn-item.active .avatar-fallback { box-shadow: 0 0 0 2px var(--primary); }
 
 /* ---------- লেআউট ---------- */
 .layout {
@@ -335,26 +388,36 @@ img { max-width: 100%; }
 }
 .col-left, .col-right { position: sticky; top: calc(var(--topbar-h) + 16px); }
 .col-center { max-width: 590px; width: 100%; margin: 0 auto; min-width: 0; }
+.col-left, .col-right {
+  background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: var(--shadow); padding: 10px;
+  max-height: calc(100vh - var(--topbar-h) - 32px); overflow-y: auto;
+  scrollbar-width: thin;
+}
 .side-link {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
   border: none; background: transparent; color: var(--text);
-  padding: 7px 8px; border-radius: 8px; font-size: 15px; font-weight: 500;
+  padding: 6px 8px; border-radius: 14px; font-size: 15px; font-weight: 550;
+  transition: background 0.15s, color 0.15s;
 }
-.side-link:hover { background: var(--card); }
-.side-link.active { background: var(--card); }
+.side-link:hover { background: var(--primary-soft); }
+.side-link.active { background: var(--primary); color: #fff; box-shadow: 0 5px 14px rgba(14, 124, 102, 0.32); }
 .side-ico {
-  width: 36px; height: 36px; flex: none; display: inline-flex;
-  align-items: center; justify-content: center; color: var(--text);
+  width: 38px; height: 38px; flex: none; display: inline-flex; border-radius: 12px;
+  align-items: center; justify-content: center;
+  background: var(--primary-soft); color: var(--primary);
 }
-.side-link .avatar-img, .side-link .avatar-fallback { width: 36px; height: 36px; font-size: 16px; }
-.side-foot { color: var(--text-2); font-size: 13px; margin-top: 14px; padding: 0 8px; }
-.contacts-title { font-size: 17px; color: var(--text-2); margin-bottom: 8px; padding: 0 4px; }
+.side-link.active .side-ico { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.side-link .avatar-img, .side-link .avatar-fallback { width: 38px; height: 38px; font-size: 16px; }
+.side-foot { color: var(--text-2); font-size: 12.5px; margin-top: 12px; padding: 10px 8px 2px; border-top: 1px solid var(--line); }
+.contacts-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 8px; padding: 2px 6px 0; }
 .contact-row {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   border: none; background: transparent; color: var(--text);
-  padding: 7px 6px; border-radius: 8px; font-size: 15px; font-weight: 500;
+  padding: 6px; border-radius: 14px; font-size: 15px; font-weight: 550;
+  transition: background 0.15s;
 }
-.contact-row:hover { background: var(--card); }
+.contact-row:hover { background: var(--primary-soft); }
 .contact-row .avatar-img, .contact-row .avatar-fallback { width: 36px; height: 36px; font-size: 15px; }
 
 /* ---------- কম্পোজার এন্ট্রি (ফিডের পিল; পুরো কম্পোজার #page-composer-এ) ---------- */
@@ -1261,25 +1324,34 @@ button.attach-menu-item { background: transparent; border: 0; font: inherit; tex
   .msg-menu-btn { opacity: 0.75; }
   .story-img { max-height: 88vh; }
 }
+@media (max-width: 1340px) {
+  .nav-ico { min-width: 78px; }
+  .topbar .search-box input { width: 128px; }
+  .brand-name { max-width: 150px; }
+}
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 240px minmax(0, 1fr); }
   .col-right { display: none; }
-  .nav-ico { min-width: 84px; }
+  .nav-ico { min-width: 64px; }
+  .me-name { display: none; }
+  .me-chip { padding: 3px; }
 }
 @media (max-width: 760px) {
-  .layout { grid-template-columns: minmax(0, 1fr); padding: 10px 8px 76px; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 10px 8px 88px; }
   .col-left { display: none; }
   .col-center { max-width: 100%; }
   /* মোবাইল টপবার: ওয়ার্ডমার্ক + গোল অ্যাকশন বাটন (FB অ্যাপ হেডার) */
   .topbar { padding: 0 10px; gap: 6px; }
-  .wordmark { font-size: 23px; letter-spacing: -1px; }
+  .wordmark { font-size: 20px; letter-spacing: -0.4px; gap: 7px; }
+  .brand-mark { width: 33px; height: 33px; border-radius: 10px; font-size: 14px; }
+  .brand-name { max-width: 42vw; }
   .search-box { display: none; }
   .topbar-center { display: none; }
   .topbar-right { display: none; }
   .mobile-actions { display: flex; }
   .mobile-actions .icon-btn { width: 38px; height: 38px; }
   .bottom-nav { display: flex; }
-  #toastWrap { bottom: 70px; }
+  #toastWrap { bottom: 84px; }
   /* অথ: এক কলাম, ওয়ার্ডমার্ক মাঝখানে */
   .auth-wrap { flex-direction: column; gap: 20px; align-items: stretch; }
   .auth-brand { text-align: center; padding-bottom: 0; }
@@ -1508,7 +1580,7 @@ body.reels-open .topbar { display: none; }
   /* মোবাইলে রিল ফুল-ব্লিড: লেআউট প্যাডিং নেই, কার্ডের গোল কোণও নেই;
      তালিকার উচ্চতা = পুরো স্ক্রিন − নিচের ন্যাভ বার (বেস নিয়মেই আছে) */
   body.reels-open .layout { padding: 0; }
-  .reels-list { border-radius: 0; min-height: 380px; }
+  .reels-list { border-radius: 14px; min-height: 380px; height: calc(100dvh - 92px); }
   .local-video { width: 84px; height: 120px; }
   .call-btn-row { gap: 40px; }
 }
@@ -1716,9 +1788,13 @@ body.reels-open .topbar { display: none; }
 /* ==================== v5: Create মেনু, ফুল-স্ক্রিন কম্পোজার, শেয়ার শিট, রঙিন পোস্ট ==================== */
 
 /* টপবার "+" Create মেনু */
-.create-menu { min-width: 230px; padding: 6px; }
-.create-menu .post-menu-item { padding: 10px; font-size: 15px; }
-.create-menu .post-menu-item svg { color: var(--blue); flex: none; }
+.create-menu {
+  min-width: 238px; padding: 7px; border: 1px solid var(--line);
+  border-radius: 18px; box-shadow: var(--shadow-lg);
+}
+.create-menu button { padding: 11px 12px; font-size: 15px; border-radius: 12px; font-weight: 600; }
+.create-menu button:hover { background: var(--primary-soft); }
+.create-menu button svg { color: var(--primary); flex: none; }
 
 /* পোস্ট হেডলাইন: ট্যাগ/ফিলিং/লোকেশন */
 .post-headline-extra { font-weight: 400; color: var(--text); }
@@ -2010,9 +2086,10 @@ body.reels-open .topbar { display: none; }
 /* ---------- v7.0: ঘোষণা ব্যানার (ফিডের উপরে) ---------- */
 .announce-bar {
   display: flex; align-items: center; gap: 10px;
-  background: var(--blue); color: #fff;
+  background: var(--chrome); color: var(--chrome-ink);
+  border-left: 5px solid var(--accent);
   border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 10px 14px; margin-bottom: 12px; font-size: 15px;
+  padding: 11px 14px; margin-bottom: 12px; font-size: 15px; font-weight: 550;
 }
 .announce-close {
   margin-left: auto; flex: none; display: inline-flex; align-items: center;
@@ -2021,17 +2098,29 @@ body.reels-open .topbar { display: none; }
 
 /* ---------- v7.4: PWA install banner (ফিডের উপরে) ---------- */
 .install-banner {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--card); color: var(--text);
-  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 10px 12px; margin-bottom: 12px; font-size: 15px;
+  display: flex; align-items: center; gap: 11px;
+  background: linear-gradient(120deg, var(--primary-soft), var(--accent-soft));
+  color: var(--text);
+  border: 1.5px solid var(--primary); border-radius: 20px; box-shadow: var(--shadow);
+  padding: 11px 12px; margin-bottom: 12px; font-size: 15px;
 }
-.install-banner-ico { flex: none; color: var(--blue); display: inline-flex; }
+.install-banner-ico {
+  flex: none; width: 42px; height: 42px; border-radius: 14px;
+  background: var(--primary); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 5px 14px rgba(14, 124, 102, 0.35);
+}
 .install-banner-text { flex: 1; min-width: 0; }
-.install-banner-btn { flex: none; padding: 6px 14px; font-size: 14px; }
+.install-banner-btn {
+  flex: none; padding: 8px 16px; font-size: 14px;
+  background: linear-gradient(135deg, var(--accent), #f4c169); color: #2a1d05;
+  box-shadow: 0 5px 14px rgba(233, 161, 59, 0.4);
+}
+.install-banner-btn:hover { background: var(--accent); }
 .install-banner-close {
-  flex: none; display: inline-flex; align-items: center;
-  background: none; border: none; color: var(--text-2); padding: 4px; cursor: pointer;
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--card); border: 1px solid var(--line); color: var(--text-2); cursor: pointer;
 }
 
 /* ---------- v8.12: ড্রাফট + নির্ধারিত পোস্ট (batch-3 item 5) ---------- */

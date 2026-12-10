@@ -2,7 +2,7 @@
 /* DigitalSheba — PWA functional probe (v7.4).
  * 1) Static checks: manifest.json valid + required fields/icons, PNG icon
  *    dimensions, sw.js never touches Supabase/cross-origin, index.html links
- *    manifest + apple-touch-icon, ?v=75 refs, app.js registers the worker and
+ *    manifest + apple-touch-icon, ?v=<current> refs, app.js registers the worker and
  *    wires the install prompt.
  * 2) jsdom boot: service-worker registration, beforeinstallprompt capture,
  *    install banner + Settings button flow (accept -> Installed, dismiss ->
@@ -44,15 +44,16 @@ check("google-site-verification meta still present", html.indexOf("google-site-v
 check("manifest link in <head>", html.indexOf('rel="manifest" href="manifest.json"') !== -1);
 check("apple-touch-icon link in <head>", html.indexOf('rel="apple-touch-icon" href="apple-touch-icon.png"') !== -1);
 check("apple-mobile-web-app-capable meta present", html.indexOf("apple-mobile-web-app-capable") !== -1);
-check("styles.css?v=75 referenced", html.indexOf("styles.css?v=75") !== -1);
-check("app.js?v=75 referenced", html.indexOf("app.js?v=75") !== -1);
-check("no stale ?v=74 refs", html.indexOf("?v=74") === -1);
+const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+check("styles.css?v=" + VM + " referenced", !!VM);
+check("app.js?v=" + VM + " referenced", html.indexOf("app.js?v=" + VM) !== -1);
+check("no stale ?v=" + (VM - 1) + " refs", html.indexOf("?v=" + (VM - 1)) === -1);
 check("manifest name is DigitalSheba", manifest.name === "DigitalSheba");
 check("manifest short_name is DigitalSheba", manifest.short_name === "DigitalSheba");
 check("manifest display is standalone", manifest.display === "standalone");
 check("manifest start_url is /", manifest.start_url === "/");
 check("manifest scope is /", manifest.scope === "/");
-check("manifest theme_color is #1877f2", manifest.theme_color === "#1877f2");
+check("manifest theme_color is #0e7c66", manifest.theme_color === "#0e7c66");
 const bySizePurpose = {};
 for (const ic of manifest.icons || []) bySizePurpose[ic.sizes + "/" + ic.purpose] = ic;
 check("manifest has 192 any icon", !!bySizePurpose["192x192/any"]);
@@ -70,9 +71,9 @@ check("sw.js has a supabase hostname guard (defense in depth)", swSrc.indexOf('u
 check("sw.js skips cross-origin requests", swSrc.indexOf("url.origin !== self.location.origin") !== -1);
 check("sw.js only handles GET", swSrc.indexOf('req.method !== "GET"') !== -1);
 check("sw.js calls skipWaiting", swSrc.indexOf("skipWaiting") !== -1);
-check("sw.js cache version is v75", swSrc.indexOf('"v75"') !== -1);
-check("sw.js shell caches styles.css?v=75", swSrc.indexOf("styles.css?v=75") !== -1);
-check("sw.js shell caches app.js?v=75", swSrc.indexOf("app.js?v=75") !== -1);
+check("sw.js cache version is v" + VM, swSrc.indexOf('"v' + VM + '"') !== -1);
+check("sw.js shell caches styles.css?v=" + VM, swSrc.indexOf("styles.css?v=" + VM) !== -1);
+check("sw.js shell caches app.js?v=" + VM, swSrc.indexOf("app.js?v=" + VM) !== -1);
 check("app.js registers sw.js", appSrc.indexOf('register("sw.js")') !== -1);
 check("app.js listens for beforeinstallprompt", appSrc.indexOf("beforeinstallprompt") !== -1);
 check("app.js listens for appinstalled", appSrc.indexOf("appinstalled") !== -1);
@@ -293,7 +294,7 @@ async function main() {
           return undefined;
         },
       }),
-      keys: async () => ["digitalsheba-shell-v75", "digitalsheba-shell-old"],
+      keys: async () => ["digitalsheba-shell-v" + VM, "digitalsheba-shell-old"],
       delete: async (k) => { sandbox._deleted = sandbox._deleted || []; sandbox._deleted.push(k); return true; },
       match: async (req) => {
         const u = typeof req === "string" ? req : req.url;
@@ -312,13 +313,13 @@ async function main() {
   await handlers.install[0]({ waitUntil: (p) => { waited = p; } });
   await waited;
   check("sw: install cached the shell (10 entries)", store.size === 10, "size=" + store.size);
-  check("sw: shell includes styles.css?v=75", store.has("styles.css?v=75"));
-  check("sw: shell includes app.js?v=75", store.has("app.js?v=75"));
+  check("sw: shell includes styles.css?v=" + VM, store.has("styles.css?v=" + VM));
+  check("sw: shell includes app.js?v=" + VM, store.has("app.js?v=" + VM));
 
   waited = null;
   await handlers.activate[0]({ waitUntil: (p) => { waited = p; } });
   await waited;
-  check("sw: activate deleted the old cache, kept v75", (sandbox._deleted || []).indexOf("digitalsheba-shell-old") !== -1 && (sandbox._deleted || []).indexOf("digitalsheba-shell-v75") === -1, JSON.stringify(sandbox._deleted));
+  check("sw: activate deleted the old cache, kept current", (sandbox._deleted || []).indexOf("digitalsheba-shell-old") !== -1 && (sandbox._deleted || []).indexOf("digitalsheba-shell-v" + VM) === -1, JSON.stringify(sandbox._deleted));
 
   async function runFetch(req) {
     let respPromise = null;
@@ -333,8 +334,8 @@ async function main() {
   check("sw: cross-origin CDN request is NOT intercepted", xo.responded === false);
   const post = await runFetch({ method: "POST", mode: "same-origin", url: "http://localhost/api/x" });
   check("sw: POST request is NOT intercepted", post.responded === false);
-  const shell = await runFetch({ method: "GET", mode: "same-origin", url: "http://localhost/styles.css?v=75" });
-  check("sw: shell asset served from cache", shell.responded === true && shell.res && shell.res.body === "cached:styles.css?v=75", shell.res && shell.res.body);
+  const shell = await runFetch({ method: "GET", mode: "same-origin", url: "http://localhost/styles.css?v=" + VM });
+  check("sw: shell asset served from cache", shell.responded === true && shell.res && shell.res.body === "cached:styles.css?v=" + VM, shell.res && shell.res.body);
   const nav = await runFetch({ method: "GET", mode: "navigate", url: "http://localhost/" });
   check("sw: offline navigation falls back to cached /", nav.responded === true && nav.res && nav.res.body === "cached:/", nav.res && nav.res.body);
   const other = await runFetch({ method: "GET", mode: "same-origin", url: "http://localhost/og-image.png" });
