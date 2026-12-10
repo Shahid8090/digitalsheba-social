@@ -1,58 +1,86 @@
 /* ==========================================================================
-   DigitalSheba Social — স্টাইল (Facebook-ক্লোন ধাঁচের, মোবাইল-ফার্স্ট)
+   DigitalSheba Social — স্টাইল (নিজস্ব টিল+অ্যাম্বার ডিজাইন, মোবাইল-ফার্স্ট)
    ========================================================================== */
+/* Batch-4 redesign (2026-12-10): DigitalSheba's own identity —
+   deep teal/emerald primary + warm amber accent, warm off-white light
+   surfaces, dark-teal dark mode. No Facebook blue anywhere.
+   --blue/--blue-dark are kept as legacy aliases of the primary so the
+   90+ existing var(--blue) rules inherit the new identity unchanged. */
 :root {
   color-scheme: light;
-  --bg: #f0f2f5;
-  --card: #ffffff;
-  --text: #050505;
-  --text-2: #65676b;
-  --line: #e4e6eb;
-  --divider: #ced0d4;
-  --blue: #1877f2;
-  --blue-dark: #166fe5;
-  --green: #42b72a;
-  --green-dark: #36a420;
-  --hover: #f2f2f2;
-  --input-bg: #f0f2f5;
-  --chip: #e4e6eb;
-  --chip-hover: #d8dadf;
-  --tab-active-bg: #e7f3ff;
-  --danger: #e41e3f;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.22);
-  --radius: 8px;
+  --bg: #f7f3ea;
+  --card: #fffdf8;
+  --text: #14201d;
+  --text-2: #5c6b66;
+  --line: #e6dfd0;
+  --divider: #cfc6b2;
+  --primary: #0e7c66;
+  --primary-dark: #0a6353;
+  --primary-soft: #ddf0e9;
+  --accent: #e9a13b;
+  --accent-dark: #b97a1e;
+  --accent-soft: #fceed3;
+  --blue: #0b6e5a;
+  --blue-dark: #0a6353;
+  --green: #1f9d63;
+  --green-dark: #177a4c;
+  --hover: #f0e9da;
+  --input-bg: #f1ebdd;
+  --chip: #eae3d3;
+  --chip-hover: #ded3bc;
+  --tab-active-bg: #ddf0e9;
+  --danger: #d92d4b;
+  --shadow: 0 2px 10px rgba(20, 60, 50, 0.08), 0 1px 3px rgba(20, 60, 50, 0.06);
+  --shadow-lg: 0 16px 36px rgba(16, 48, 40, 0.22);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-pill: 999px;
+  --focus-ring: 0 0 0 3px rgba(14, 124, 102, 0.28);
   --topbar-h: 56px;
+  accent-color: var(--primary);
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #18191a;
-  --card: #242526;
-  --text: #e4e6eb;
-  --text-2: #b0b3b8;
-  --line: #3e4042;
-  --divider: #3e4042;
-  --hover: #3a3b3c;
-  --input-bg: #3a3b3c;
-  --chip: #3a3b3c;
-  --chip-hover: #4e4f50;
-  --tab-active-bg: rgba(24, 119, 242, 0.22);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.6);
+  --bg: #0c1a17;
+  --card: #142622;
+  --text: #eef5f1;
+  --text-2: #a9bdb4;
+  --line: #24403a;
+  --divider: #2e4f47;
+  --primary: #12876e;
+  --primary-dark: #0e7c66;
+  --primary-soft: rgba(47, 191, 155, 0.16);
+  --accent: #f2b04e;
+  --accent-dark: #e9a13b;
+  --accent-soft: rgba(242, 176, 78, 0.16);
+  --blue: #3ec9a7;
+  --blue-dark: #2fbf9b;
+  --hover: #1c332e;
+  --input-bg: #1b302b;
+  --chip: #1f3831;
+  --chip-hover: #2a4a41;
+  --tab-active-bg: rgba(47, 191, 155, 0.18);
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.6);
+  --focus-ring: 0 0 0 3px rgba(62, 201, 167, 0.35);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
+  line-height: 1.45;
   min-height: 100vh;
   /* clip: স্ক্রল-কন্টেইনার বানায় না, তাই sticky টপবার/বটম-নেভ ভাঙে না */
   overflow-x: clip;
 }
 button { font-family: inherit; cursor: pointer; }
-input, textarea { font-family: inherit; color: var(--text); }
+input, textarea, select { font-family: inherit; color: var(--text); }
+h1, h2, h3 { font-weight: 750; letter-spacing: -0.01em; line-height: 1.25; }
+::selection { background: var(--accent-soft); color: var(--text); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 img { max-width: 100%; }
 .hidden { display: none !important; }
 .ic { display: inline-block; vertical-align: middle; flex: none; }
@@ -60,20 +88,22 @@ img { max-width: 100%; }
 /* ---------- সাধারণ ---------- */
 .card {
   background: var(--card);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 12px;
-  margin-bottom: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
 }
 .btn {
-  border: none; border-radius: 6px; padding: 8px 16px;
-  font-size: 15px; font-weight: 600; line-height: 1.35;
+  border: none; border-radius: var(--radius-pill); padding: 9px 18px;
+  font-size: 15px; font-weight: 650; line-height: 1.35;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  transition: background 0.15s, opacity 0.15s;
+  transition: background 0.15s, opacity 0.15s, transform 0.1s;
 }
 .btn:disabled { opacity: 0.55; cursor: wait; }
-.btn-primary { background: var(--blue); color: #fff; }
-.btn-primary:hover { background: var(--blue-dark); }
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn-primary { background: var(--primary); color: #fff; box-shadow: 0 4px 14px rgba(14, 124, 102, 0.3); }
+.btn-primary:hover { background: var(--primary-dark); }
 .btn-light { background: var(--chip); color: var(--text); }
 .btn-light:hover { background: var(--chip-hover); }
 .btn-danger { background: var(--danger); color: #fff; }
@@ -93,7 +123,7 @@ img { max-width: 100%; }
 }
 .icon-btn:hover { background: var(--chip-hover); }
 .loading-row { text-align: center; color: var(--text-2); padding: 18px; }
-.section-title { margin: 14px 2px 10px; font-size: 18px; font-weight: 700; }
+.section-title { margin: 16px 2px 10px; font-size: 19px; font-weight: 750; }
 
 .empty-state { text-align: center; padding: 34px 16px; color: var(--text-2); }
 .empty-state .empty-ico { color: var(--text-2); opacity: 0.55; margin-bottom: 8px; display: flex; justify-content: center; }
@@ -106,7 +136,7 @@ img { max-width: 100%; }
 }
 .avatar-fallback {
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--blue); color: #fff; font-weight: 700; font-size: 18px;
+  background: linear-gradient(135deg, var(--primary), #14a085 60%, var(--accent)); color: #fff; font-weight: 700; font-size: 18px;
 }
 .avatar-img-lg, .avatar-fallback-lg {
   width: 168px; height: 168px; border-radius: 50%; object-fit: cover;
@@ -114,7 +144,7 @@ img { max-width: 100%; }
 }
 .avatar-fallback-lg {
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--blue); color: #fff; font-weight: 700; font-size: 64px;
+  background: linear-gradient(135deg, var(--primary), #14a085 60%, var(--accent)); color: #fff; font-weight: 700; font-size: 64px;
 }
 
 /* ---------- টোস্ট ---------- */
@@ -124,12 +154,12 @@ img { max-width: 100%; }
   width: max-content; max-width: 92vw;
 }
 .toast {
-  background: #242526; color: #fff; padding: 11px 18px; border-radius: 8px;
+  background: #12332c; color: #f2f7f4; padding: 12px 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14);
   box-shadow: var(--shadow-lg); font-size: 15px; text-align: center;
   animation: toastIn 0.18s ease-out;
 }
 .toast.error { background: var(--danger); }
-.toast.success { background: #1d9e50; }
+.toast.success { background: var(--primary); }
 .toast.has-action { display: inline-flex; align-items: center; gap: 6px; }
 .toast-action {
   background: none; border: none; color: #fff; font-weight: 700; font-size: 15px;
@@ -148,7 +178,8 @@ img { max-width: 100%; }
   align-items: center; justify-content: center; gap: 14px; color: var(--text-2);
 }
 .logo-big {
-  width: 72px; height: 72px; border-radius: 18px; background: var(--blue);
+  width: 72px; height: 72px; border-radius: 22px;
+  background: linear-gradient(135deg, var(--primary), #14a085 60%, var(--accent));
   color: #fff; font-size: 44px; font-weight: 700;
   display: flex; align-items: center; justify-content: center;
   box-shadow: var(--shadow-lg);
@@ -161,17 +192,17 @@ img { max-width: 100%; }
 @keyframes dsBreathe {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 8px 24px rgba(24, 119, 242, 0.28), 0 0 0 0 rgba(24, 119, 242, 0.35);
+    box-shadow: 0 8px 24px rgba(14, 124, 102, 0.3), 0 0 0 0 rgba(14, 124, 102, 0.35);
   }
   50% {
     transform: scale(1.07);
-    box-shadow: 0 12px 34px rgba(24, 119, 242, 0.45), 0 0 0 16px rgba(24, 119, 242, 0);
+    box-shadow: 0 12px 34px rgba(14, 124, 102, 0.45), 0 0 0 16px rgba(14, 124, 102, 0);
   }
 }
 .boot-wordmark { font-size: 22px; font-weight: 700; color: var(--text); letter-spacing: 0.2px; }
 .boot-dots { display: flex; gap: 6px; }
 .boot-dots span {
-  width: 8px; height: 8px; border-radius: 50%; background: var(--blue);
+  width: 8px; height: 8px; border-radius: 50%; background: var(--primary);
   animation: dsDot 1.2s ease-in-out infinite;
 }
 .boot-dots span:nth-child(2) { animation-delay: 0.15s; }
@@ -195,28 +226,29 @@ img { max-width: 100%; }
 }
 .auth-form input {
   width: 100%; padding: 14px 16px; font-size: 17px; font-weight: 400;
-  border: 1px solid var(--divider); border-radius: 6px; background: var(--card);
+  border: 1.5px solid var(--divider); border-radius: 14px; background: var(--card);
   margin-bottom: 12px; display: block;
 }
-.auth-form input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px var(--tab-active-bg); }
+.auth-form input:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
 #settingsForm label, #passwordForm label, #editProfileForm label {
   display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text);
 }
 #settingsForm input, #settingsForm textarea,
 #passwordForm input, #editProfileForm input, #editProfileForm textarea {
   width: 100%; margin-top: 5px; padding: 10px 12px; font-size: 15px; font-weight: 400;
-  border: 1px solid var(--divider); border-radius: 6px; background: var(--card);
+  border: 1.5px solid var(--divider); border-radius: var(--radius-sm); background: var(--card);
 }
 #settingsForm input:focus, #settingsForm textarea:focus,
 #passwordForm input:focus, #editProfileForm input:focus, #editProfileForm textarea:focus {
-  outline: 2px solid var(--blue); border-color: transparent;
+  outline: none; border-color: var(--primary); box-shadow: var(--focus-ring);
 }
 .hint { display: block; color: var(--text-2); font-weight: 400; margin: -6px 0 10px; font-size: 13px; }
 .btn-login {
-  width: 100%; background: var(--blue); color: #fff; border: none; border-radius: 6px;
+  width: 100%; background: var(--primary); color: #fff; border: none; border-radius: var(--radius-pill);
+  box-shadow: 0 6px 18px rgba(14, 124, 102, 0.3);
   font-size: 20px; font-weight: 700; padding: 12px 16px; line-height: 1.4;
 }
-.btn-login:hover { background: var(--blue-dark); }
+.btn-login:hover { background: var(--primary-dark); }
 .btn-login:disabled { opacity: 0.55; cursor: wait; }
 .forgot-link {
   display: block; margin: 14px auto 2px; background: none; border: none;
@@ -225,13 +257,14 @@ img { max-width: 100%; }
 .forgot-link:hover { text-decoration: underline; }
 .auth-divider { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
 .btn-create {
-  display: block; margin: 0 auto 8px; background: var(--green); color: #fff; border: none;
-  border-radius: 6px; font-size: 17px; font-weight: 700; padding: 0 18px; height: 48px; line-height: 48px;
+  display: block; margin: 0 auto 8px; background: var(--accent); color: #2a1d05; border: none;
+  border-radius: var(--radius-pill); font-size: 17px; font-weight: 700; padding: 0 22px; height: 48px; line-height: 48px;
+  box-shadow: 0 6px 18px rgba(233, 161, 59, 0.35);
 }
-.btn-create:hover { background: var(--green-dark); }
+.btn-create:hover { background: var(--accent-dark); color: #fff; }
 .auth-msg { margin-top: 10px; font-size: 14px; text-align: center; min-height: 20px; }
 .auth-msg.error { color: var(--danger); }
-.auth-msg.ok { color: #1d9e50; }
+.auth-msg.ok { color: var(--green-dark); }
 .auth-foot { margin-top: 10px; text-align: center; color: var(--text-2); font-size: 14px; }
 
 /* ---------- টপবার ---------- */
@@ -431,7 +464,7 @@ img { max-width: 100%; }
 
 /* ---------- প্রোফাইল ---------- */
 .profile-card { padding: 0; overflow: hidden; }
-.cover-wrap { position: relative; height: 210px; background: linear-gradient(120deg, #1877f2, #6ab0ff); }
+.cover-wrap { position: relative; height: 210px; background: linear-gradient(120deg, var(--primary-dark), var(--primary) 55%, var(--accent)); }
 .cover-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cover-fallback { width: 100%; height: 100%; }
 .profile-head { padding: 0 16px 14px; text-align: center; }
@@ -490,7 +523,7 @@ img { max-width: 100%; }
 }
 .notif-row:first-of-type { border-radius: var(--radius) var(--radius) 0 0; }
 .notif-row .avatar-img, .notif-row .avatar-fallback { width: 48px; height: 48px; font-size: 20px; }
-.notif-row.unread { background: rgba(24, 119, 242, 0.09); }
+.notif-row.unread { background: var(--primary-soft); }
 .notif-text { flex: 1; }
 .notif-time { color: var(--text-2); font-size: 13px; }
 #notifList { border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); margin-bottom: 14px; }
@@ -592,10 +625,10 @@ img { max-width: 100%; }
   display: inline-flex; align-items: center; justify-content: center; flex: none;
 }
 .modal {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 150;
+  position: fixed; inset: 0; background: rgba(9, 32, 27, 0.58); z-index: 150;
   display: flex; align-items: center; justify-content: center; padding: 14px;
 }
-.modal-card { background: var(--card); border-radius: 12px; padding: 18px; width: 440px; max-width: 100%; max-height: 90vh; overflow-y: auto; }
+.modal-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 20px; width: 440px; max-width: 100%; max-height: 90vh; overflow-y: auto; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 
@@ -636,7 +669,7 @@ img { max-width: 100%; }
   display: inline-flex; align-items: center; gap: 6px;
 }
 .tab-btn:hover { background: var(--chip-hover); }
-.tab-btn.active { background: var(--tab-active-bg); color: var(--blue); }
+.tab-btn.active { background: var(--primary); color: #fff; }
 .tab-btn .badge { position: static; }
 /* ফিডের সেকশন-ট্যাব (v8.3) — পাঁচটি ট্যাব সমান ভাগে বসে */
 .feed-tabs { margin-bottom: 8px; }
@@ -693,7 +726,7 @@ img { max-width: 100%; }
   content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%;
   background: #fff; top: 3px; left: 3px; transition: transform 0.2s; box-shadow: var(--shadow);
 }
-.switch input:checked + .track { background: var(--blue); }
+.switch input:checked + .track { background: var(--primary); }
 .switch input:checked + .track::after { transform: translateX(22px); }
 .settings-email { color: var(--text-2); font-size: 14px; word-break: break-all; text-align: right; }
 
@@ -841,8 +874,11 @@ img { max-width: 100%; }
 .modal-form label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
 .modal-form input[type="text"], .modal-form input[type="datetime-local"], .modal-form textarea, .modal-form select {
   width: 100%; margin-top: 5px; padding: 10px 12px; font-size: 15px; font-weight: 400;
-  border: 1px solid var(--divider); border-radius: 6px; background: var(--card);
+  border: 1.5px solid var(--divider); border-radius: var(--radius-sm); background: var(--card);
   color: var(--text); font-family: inherit;
+}
+.modal-form input:focus, .modal-form textarea:focus, .modal-form select:focus {
+  outline: none; border-color: var(--primary); box-shadow: var(--focus-ring);
 }
 .modal-form textarea { resize: vertical; }
 .report-reasons { margin: 6px 0 4px; }
@@ -856,7 +892,7 @@ img { max-width: 100%; }
 /* ---------- v3: অথ — সিলেক্ট / যাচাই ফর্ম ---------- */
 .auth-form select {
   width: 100%; padding: 14px 16px; font-size: 17px; font-weight: 400;
-  border: 1px solid var(--divider); border-radius: 6px; background: var(--card);
+  border: 1.5px solid var(--divider); border-radius: 14px; background: var(--card);
   margin-bottom: 12px; display: block; color: var(--text); font-family: inherit;
 }
 .auth-label { display: block; font-size: 14px; font-weight: 600; margin: 2px 0 6px; color: var(--text); text-align: left; }
@@ -864,7 +900,7 @@ img { max-width: 100%; }
 #verifyCode { text-align: center; letter-spacing: 6px; font-size: 20px; font-weight: 700; }
 #editProfileForm select {
   width: 100%; margin-top: 5px; padding: 10px 12px; font-size: 15px; font-weight: 400;
-  border: 1px solid var(--divider); border-radius: 6px; background: var(--card); color: var(--text); font-family: inherit;
+  border: 1.5px solid var(--divider); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font-family: inherit;
 }
 
 /* ---------- v3: স্টোরি (v4.1: FB-ধাঁচের পোর্ট্রেট কার্ড) ---------- */
@@ -1425,9 +1461,9 @@ body.reels-open .topbar { display: none; }
 }
 .call-pulse { animation: callPulse 1.7s ease-out infinite; border-radius: 50%; }
 @keyframes callPulse {
-  0% { box-shadow: 0 0 0 0 rgba(24, 119, 242, 0.45); }
-  70% { box-shadow: 0 0 0 30px rgba(24, 119, 242, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(24, 119, 242, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(14, 124, 102, 0.45); }
+  70% { box-shadow: 0 0 0 30px rgba(14, 124, 102, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(14, 124, 102, 0); }
 }
 .call-name { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 6px; justify-content: center; }
 .call-status { font-size: 15px; opacity: 0.85; }

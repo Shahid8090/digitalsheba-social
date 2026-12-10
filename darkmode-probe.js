@@ -134,9 +134,9 @@ async function main() {
   check("early-theme inline script in <head>", html.indexOf("ds_theme") !== -1 && html.indexOf("prefers-color-scheme: dark") !== -1);
   const darkBlock = (css.match(/\[data-theme="dark"\]\s*\{([\s\S]*?)\}/) || [])[1] || "";
   check("dark palette block exists in styles.css", darkBlock.length > 0);
-  check("dark --bg is #18191a", darkBlock.indexOf("--bg: #18191a") !== -1, darkBlock.slice(0, 120));
-  check("dark --card is #242526", darkBlock.indexOf("--card: #242526") !== -1);
-  check("dark --text is #e4e6eb", darkBlock.indexOf("--text: #e4e6eb") !== -1);
+  check("dark --bg is #0c1a17", darkBlock.indexOf("--bg: #0c1a17") !== -1, darkBlock.slice(0, 120));
+  check("dark --card is #142622", darkBlock.indexOf("--card: #142622") !== -1);
+  check("dark --text is #eef5f1", darkBlock.indexOf("--text: #eef5f1") !== -1);
   check("dark color-scheme declared", darkBlock.indexOf("color-scheme: dark") !== -1);
   check("setup-warn has a dark override", css.indexOf('[data-theme="dark"] .setup-warn') !== -1);
 
@@ -145,7 +145,7 @@ async function main() {
   const docA = wA.document;
   check("boot A: appView visible", !docA.getElementById("appView").classList.contains("hidden"));
   check("boot A: default is light (no data-theme)", !isDark(wA));
-  check("boot A: theme-color is #ffffff", themeColor(wA) === "#ffffff", themeColor(wA));
+  check("boot A: theme-color is #f7f3ea", themeColor(wA) === "#f7f3ea", themeColor(wA));
   const dtA = docA.getElementById("darkToggle");
   check("boot A: Settings switch unchecked", dtA && dtA.checked === false);
   const moonHtml = docA.getElementById("themeBtn").innerHTML;
@@ -155,7 +155,7 @@ async function main() {
   await sleep(200);
   check("toggle: data-theme=dark after moon click", isDark(wA));
   check("toggle: ds_theme saved as dark", wA.localStorage.getItem("ds_theme") === "dark", wA.localStorage.getItem("ds_theme"));
-  check("toggle: theme-color is #18191a", themeColor(wA) === "#18191a", themeColor(wA));
+  check("toggle: theme-color is #0c1a17", themeColor(wA) === "#0c1a17", themeColor(wA));
   check("toggle: Settings switch now checked", dtA.checked === true);
   check("toggle: top-bar icon switched to sun", docA.getElementById("themeBtn").innerHTML !== moonHtml);
 
@@ -170,7 +170,7 @@ async function main() {
   await sleep(200);
   check("settings switch off: back to light", !isDark(wA));
   check("settings switch off: ds_theme saved as light", wA.localStorage.getItem("ds_theme") === "light");
-  check("settings switch off: theme-color back to #ffffff", themeColor(wA) === "#ffffff", themeColor(wA));
+  check("settings switch off: theme-color back to #f7f3ea", themeColor(wA) === "#f7f3ea", themeColor(wA));
   check("settings switch off: top-bar icon back to moon", docA.getElementById("themeBtn").innerHTML === moonHtml);
 
   // Settings switch on again -> dark (round-trip through the switch)
@@ -183,14 +183,14 @@ async function main() {
   // ---------- boot B: dark OS, no saved choice -> dark by default ----------
   const wB = await boot(true, null);
   check("boot B: OS dark preference -> dark by default", isDark(wB));
-  check("boot B: theme-color is #18191a", themeColor(wB) === "#18191a", themeColor(wB));
+  check("boot B: theme-color is #0c1a17", themeColor(wB) === "#0c1a17", themeColor(wB));
   check("boot B: Settings switch checked", wB.document.getElementById("darkToggle").checked === true);
   wB.close();
 
   // ---------- boot C: dark OS, saved light -> saved choice wins ----------
   const wC = await boot(true, "light");
   check("boot C: saved light beats dark OS preference", !isDark(wC));
-  check("boot C: theme-color stays #ffffff", themeColor(wC) === "#ffffff", themeColor(wC));
+  check("boot C: theme-color stays #f7f3ea", themeColor(wC) === "#f7f3ea", themeColor(wC));
   wC.close();
 
   console.log("--- unique errors (" + errors.length + ") ---");

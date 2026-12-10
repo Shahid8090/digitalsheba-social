@@ -398,7 +398,7 @@
     if (!p || !p.verified) return "";
     return '<svg class="verified-badge" viewBox="0 0 24 24" role="img" aria-label="Verified">' +
       "<title>Verified</title>" +
-      '<circle cx="12" cy="12" r="10" fill="#1877f2"/>' +
+      '<circle cx="12" cy="12" r="10" fill="#0e7c66"/>' +
       '<path d="M10.7 15.8l-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z" fill="#fff"/></svg>';
   }
   // নাম + (থাকলে) ব্যাজ — সব জায়গায় নাম দেখাতে এই একটাই হেল্পার
@@ -532,7 +532,7 @@
   }
   // ---------------- রিঅ্যাকশন সিস্টেম (FB-ধাঁচের) ----------------
   var REACTIONS = [
-    { type: "like", label: "Like", color: "#1877F2" },
+    { type: "like", label: "Like", color: "#0e7c66" },
     { type: "love", label: "Love", color: "#F33E58" },
     { type: "haha", label: "Haha", color: "#F7B125" },
     { type: "wow", label: "Wow", color: "#F7B125" },
@@ -592,7 +592,7 @@
         '<path d="M8 19.2Q12 16.8 16 19.2" fill="none" stroke="' + FACE_DARK + '" stroke-width="1.7" stroke-linecap="round"/>';
     } else {
       // like — নীল বৃত্তে সাদা থাম্ব
-      face = '<circle cx="12" cy="12" r="12" fill="#1877F2"/>' +
+      face = '<circle cx="12" cy="12" r="12" fill="#0e7c66"/>' +
         '<g transform="translate(4.6 4.4) scale(0.62)"><path d="M1 21h4V9H1v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z" fill="#fff"/></g>';
     }
     return '<svg class="reaction-ic" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true">' + face + "</svg>";
@@ -815,7 +815,7 @@
     if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
     else document.documentElement.removeAttribute("data-theme");
     var mc = document.getElementById("themeColorMeta");
-    if (mc) mc.setAttribute("content", t === "dark" ? "#18191a" : "#ffffff");
+    if (mc) mc.setAttribute("content", t === "dark" ? "#0c1a17" : "#f7f3ea");
     $("themeBtn").innerHTML = icon(t === "dark" ? "sun" : "moon", 20);
     var dt = $("darkToggle");
     if (dt) dt.checked = t === "dark";
@@ -10066,7 +10066,7 @@
   var ncState = null;
   var composerReturn = null; // { page, param } — ✕ চাপলে এখানে ফিরে যাই
   var NC_FEELINGS = ["happy", "blessed", "excited", "sad", "tired", "grateful", "in love", "celebrating"];
-  var NC_BACKGROUNDS = ["#e41e3f", "#f5533d", "#ff8a00", "#7c4dff", "#1877f2", "#00a400", "#ec407a", "#242526"];
+  var NC_BACKGROUNDS = ["#e41e3f", "#f5533d", "#ff8a00", "#7c4dff", "#0e7c66", "#00a400", "#ec407a", "#242526"];
   var NC_AUDIENCE_LABELS = { public: "Public", friends: "Friends", only_me: "Only me" };
 
   function ncFreshState() {
@@ -14500,7 +14500,7 @@
   // হয় না); রং চ্যাট-ভিত্তিক — ১-১-এ জোড়ার দুজন, গ্রুপে সব সদস্য একই রং
   // দেখে। রং #chatWindowCol-এর --chat-accent ভেরিয়েবলে বসে; নিজের বাবল +
   // হেডারের নিচের রেখা + পাঠানো বোতাম তা ব্যবহার করে (styles.css)।
-  var CHAT_COLORS = ["#1877f2", "#8b5cf6", "#e1306c", "#e03131", "#f76707", "#2f9e44", "#0ca678"];
+  var CHAT_COLORS = ["#0e7c66", "#8b5cf6", "#e1306c", "#e03131", "#f76707", "#2f9e44", "#0ca678"];
   var chatNick1to1 = {};   // target_id -> nickname (১-১, আমার দেওয়া)
   var chatNickGroup = {};  // conversation_id -> { target_id -> nickname }
   var chatColor1to1 = {};  // peer_id -> color (১-১, জোড়ার ভাগ করা রং)
