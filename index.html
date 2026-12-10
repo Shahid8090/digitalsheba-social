@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=124">
+<link rel="stylesheet" href="styles.css?v=125">
 </head>
 <body>
 
@@ -352,7 +352,7 @@ try {
               <span id="profAvatarFallback" class="avatar-fallback-lg">?</span>
               <button type="button" class="cam-btn avatar-cam hidden" id="profAvatarCam" title="Change profile photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
               <input type="file" id="avatarQuickFile" accept="image/*" hidden>
-              <div id="profNote" class="note-bubble hidden"></div>
+              <button type="button" id="profNote" class="note-bubble hidden"></button>
             </div>
             <div class="profile-meta">
               <h2 id="profName">…</h2>
@@ -1952,6 +1952,26 @@ try {
   </div>
 </div>
 
+<!-- ===================== স্ট্যাটাস বাবল এডিটর (urgent 6b, 2026-12-11) ===================== -->
+<div id="statusModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="status_title">Your status</h3>
+      <button class="icon-btn" id="statusCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="statusForm">
+      <label><span data-i18n="status_label">Status (shows in the bubble above your photo)</span>
+        <input type="text" id="statusInput" maxlength="60" data-i18n-ph="status_ph" placeholder="add status...">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light hidden" id="statusClearBtn" data-i18n="clear_status">Clear status</button>
+        <button type="button" class="btn btn-light" id="statusCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="statusSaveBtn" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ===================== যাচাইয়ের অনুরোধ মোডাল (v28, batch-3 item 3) ===================== -->
 <!-- ===================== ড্রাফট ও নির্ধারিত পোস্ট (v30) ===================== -->
 <div id="scheduleModal" class="modal hidden">
@@ -2709,6 +2729,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=124"></script>
+<script src="app.js?v=125"></script>
 </body>
 </html>

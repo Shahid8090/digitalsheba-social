@@ -3035,3 +3035,49 @@ body.guest-ask .topbar, body.guest-ask .top-nav, body.guest-ask .col-left, body.
   #toastWrap { bottom: 22px; }
   .reels-list { height: calc(100dvh - 132px); }
 }
+
+/* ==================== URGENT 6b (ডেমো 2026-12-11 01:51) ==================== */
+/* স্ট্যাটাস স্পিচ-বাবল: অ্যাভাটারের ঠিক উপরে, সাদা, নিচে ছোট লেজ */
+.note-bubble {
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(100% + 12px);
+  background: #fff; color: #0f1e3d;
+  border: 1px solid rgba(15, 30, 61, 0.08);
+  border-radius: 18px; padding: 8px 16px;
+  font-size: 14px; font-weight: 600; line-height: 1.3;
+  max-width: 240px; text-align: center; word-break: break-word;
+  box-shadow: 0 10px 26px rgba(10, 30, 70, 0.28);
+  font-family: inherit; cursor: default;
+}
+.note-bubble::after {
+  left: 50%; transform: translateX(-50%);
+  border-width: 7px; border-top-color: #fff;
+  filter: drop-shadow(0 2px 2px rgba(10, 30, 70, 0.18));
+}
+button.note-bubble:not(:disabled) { cursor: pointer; }
+button.note-bubble:not(:disabled):hover { background: var(--primary-soft); }
+button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary-soft); }
+.note-bubble.note-empty { color: #8a97ad; font-weight: 500; }
+[data-theme="dark"] .note-bubble { background: #eaf0fb; }
+[data-theme="dark"] .note-bubble::after { border-top-color: #eaf0fb; }
+
+/* গণনা: এক লাইনে, মাঝখানে — "1.9K followers · 1.2K following · 427 posts" */
+.profile-meta .counts {
+  display: block; margin-top: 8px; padding: 0;
+  background: none; border: none; border-radius: 0;
+  font-size: 15px; color: var(--text-2); text-align: center;
+  white-space: nowrap;
+}
+.profile-meta .counts b { color: var(--text); font-size: 15px; font-weight: 800; }
+
+/* হাইলাইট তৈরির পিল বাটন (ড্যাশড "New" বৃত্তের বদলে) */
+.hl-add-pill {
+  align-self: center; flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: var(--radius-pill);
+  border: 1.5px solid var(--primary); background: var(--card);
+  color: var(--primary-dark); font-weight: 700; font-size: 13.5px;
+  font-family: inherit; cursor: pointer;
+}
+.hl-add-pill:hover { background: var(--primary-soft); }
+[data-theme="dark"] .hl-add-pill { color: #7aa7ff; }

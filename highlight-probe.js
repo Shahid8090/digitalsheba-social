@@ -126,6 +126,7 @@ class Query {
     return this;
   }
   update(row) {
+    this._updateRow = Object.assign({}, row || {});
     UPDATES.push({ table: this.table, row: Object.assign({}, row || {}), eqs: Object.assign({}, this._eqs) });
     if (this.table === "highlights") {
       FAKE_HIGHLIGHTS.forEach((h) => { if (!this._eqs.id || h.id === this._eqs.id) Object.assign(h, row || {}); });
@@ -161,7 +162,11 @@ class Query {
       return rows.slice().sort((a, b) => this._order.asc ? (a[c] < b[c] ? -1 : 1) : (a[c] > b[c] ? -1 : 1));
     };
     if (this._single) {
-      if (this.table === "profiles") {
+      if (this.table === "profiles" && this._updateRow) {
+        const prof = ALL_PROFILES.find((p) => p.id === this._eqs.id) || ME;
+        Object.assign(prof, this._updateRow);
+        data = { ...prof };
+      } else if (this.table === "profiles") {
         if (this._eqs.username) data = ALL_PROFILES.find((p) => p.username === this._eqs.username) || null;
         else if (this._eqs.id) data = ALL_PROFILES.find((p) => p.id === this._eqs.id) || null;
         else data = { ...ME };
@@ -324,7 +329,7 @@ async function main() {
     appSrc.indexOf('highlight_created: "Highlight created"') !== -1);
   check("CSS: highlight row/bubble/picker/story-pick/view-title",
     css.indexOf(".hl-row") !== -1 && css.indexOf(".hl-bubble") !== -1 && css.indexOf(".hl-cover") !== -1 &&
-    css.indexOf(".hl-name") !== -1 && css.indexOf(".hl-add-cover") !== -1 &&
+    css.indexOf(".hl-name") !== -1 && css.indexOf(".hl-add-pill") !== -1 && appSrc.indexOf("hl-add-bubble") === -1 &&
     css.indexOf(".hl-modal-list") !== -1 && css.indexOf(".hl-pick-row") !== -1 &&
     css.indexOf(".hl-story-list") !== -1 && css.indexOf(".hl-story-pick") !== -1 &&
     css.indexOf(".hl-view-title") !== -1);
@@ -352,11 +357,26 @@ async function main() {
   check("boot A: app view visible", !doc.getElementById("appView").classList.contains("hidden"));
   await gotoProfile(w, ME.id);
   let bubbles = hlBubbles(doc);
-  check("own profile: highlights row visible with my bubble + New",
-    !doc.getElementById("profHighlights").classList.contains("hidden") && bubbles.length === 2,
+  check("own profile: highlights row visible with my bubble (no dashed New circle)",
+    !doc.getElementById("profHighlights").classList.contains("hidden") && bubbles.length === 1,
     "bubbles=" + bubbles.length + " text=" + bubbles.map((b) => b.textContent.trim()).join("|"));
   check("own profile: Dhaka Trip bubble present", !!hlBubbleByName(doc, "Dhaka Trip"));
-  check("own profile: New bubble present", !!hlBubbleByName(doc, "New"));
+  check("own profile: New highlight pill present", !!doc.querySelector("#profHighlights .hl-add-pill"));
+  // urgent 6b: status speech bubble above avatar
+  const note = doc.getElementById("profNote");
+  check("own profile: status bubble shows add status...", !note.classList.contains("hidden") && note.textContent.trim() === "add status...", JSON.stringify(note.textContent));
+  note.click(); await sleep(400);
+  check("status bubble tap opens editor", !doc.getElementById("statusModal").classList.contains("hidden"));
+  doc.getElementById("statusInput").value = "Hello status";
+  doc.getElementById("statusForm").dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true }));
+  await sleep(800);
+  check("status save updates profiles.status_note", UPDATES.some((x) => x.table === "profiles" && x.row.status_note === "Hello status"), JSON.stringify(UPDATES.slice(-2)));
+  check("status bubble now shows the status", note.textContent.trim() === "Hello status", JSON.stringify(note.textContent));
+  note.click(); await sleep(400);
+  check("status editor shows Clear when set", !doc.getElementById("statusClearBtn").classList.contains("hidden"));
+  doc.getElementById("statusClearBtn").click(); await sleep(800);
+  check("status clear sets null + bubble back to add status...", UPDATES.some((x) => x.table === "profiles" && x.row.status_note === null) && note.textContent.trim() === "add status...", JSON.stringify(note.textContent));
+  check("counts one-line followers/following/posts present", !!doc.getElementById("profFollowerCount") && !!doc.getElementById("profFollowingCount") && !!doc.getElementById("profPostCount"));
 
   // ---------- viewer: my highlight, 2 items ----------
   hlBubbleByName(doc, "Dhaka Trip").click();
@@ -410,8 +430,8 @@ async function main() {
     JSON.stringify(hlDels[hlDels.length - 1]));
   check("viewer closes after last item removed", viewer.classList.contains("hidden"));
   await gotoProfile(w, ME.id);
-  check("own profile: highlight gone, only New bubble left",
-    hlBubbles(doc).length === 1 && !!hlBubbleByName(doc, "New"),
+  check("own profile: highlight gone, only New highlight pill left",
+    hlBubbles(doc).length === 0 && !!doc.querySelector("#profHighlights .hl-add-pill"),
     "bubbles=" + hlBubbles(doc).length);
 
   // ---------- add from my story viewer (picker) ----------
@@ -467,7 +487,7 @@ async function main() {
 
   // ---------- create from profile: New bubble, expired stories listed ----------
   await gotoProfile(w, ME.id);
-  hlBubbleByName(doc, "New").click();
+  doc.querySelector("#profHighlights .hl-add-pill").click();
   await sleep(900);
   const createModal = doc.getElementById("hlCreateModal");
   check("create modal opens", !createModal.classList.contains("hidden"));

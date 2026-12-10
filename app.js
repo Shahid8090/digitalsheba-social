@@ -64,6 +64,19 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   function bn(n) { return String(n); }
+  // সংক্ষিপ্ত গণনা (ডেমো ধাঁচে): 999 → "999", 1900 → "1.9K", 1200000 → "1.2M"
+  function fmtCompact(n) {
+    n = Number(n) || 0;
+    if (n < 1000) return String(n);
+    var units = [[1e9, "B"], [1e6, "M"], [1e3, "K"]];
+    for (var i = 0; i < units.length; i++) {
+      if (n >= units[i][0]) {
+        var v = n / units[i][0];
+        return (v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10).replace(/\.0$/, "")) + units[i][1];
+      }
+    }
+    return String(n);
+  }
   // বাইট → মানুষের পড়ার মতো আকার ("512 MB", "812 KB", "1.5 GB", "0 B")
   function fmtBytes(n) {
     var v = Number(n) || 0;
@@ -1266,6 +1279,7 @@
       poll_need_options: "Add at least 2 options",
       poll_voted: "You already voted", poll_your_vote: "Your vote",
       poll_votes: "{n} votes", poll_vote_failed: "Couldn't save your vote",
+      add_status: "add status...", status_title: "Your status", status_label: "Status (shows in the bubble above your photo)", status_ph: "add status...", clear_status: "Clear status", status_saved: "Status saved", status_cleared: "Status cleared",
       highlights: "Highlights", new_highlight: "New", highlight_title_ph: "Highlight title…",
       create_highlight: "Create highlight", add_to_highlight: "Add to highlight",
       new_highlight_title: "New highlight", create_and_add: "Create & add",
@@ -1786,6 +1800,7 @@
       poll_need_options: "কমপক্ষে ২টি অপশন দিন",
       poll_voted: "আপনি আগেই ভোট দিয়েছেন", poll_your_vote: "আপনার ভোট",
       poll_votes: "{n} ভোট", poll_vote_failed: "আপনার ভোট সংরক্ষণ করা যায়নি",
+      add_status: "স্ট্যাটাস যোগ করুন...", status_title: "আপনার স্ট্যাটাস", status_label: "স্ট্যাটাস (ছবির উপরের বাবলে দেখাবে)", status_ph: "স্ট্যাটাস যোগ করুন...", clear_status: "স্ট্যাটাস মুছুন", status_saved: "স্ট্যাটাস সংরক্ষিত হয়েছে", status_cleared: "স্ট্যাটাস মোছা হয়েছে",
       highlights: "হাইলাইট", new_highlight: "নতুন", highlight_title_ph: "হাইলাইটের নাম…",
       create_highlight: "হাইলাইট তৈরি করুন", add_to_highlight: "হাইলাইটে যোগ করুন",
       new_highlight_title: "নতুন হাইলাইট", create_and_add: "তৈরি করে যোগ করুন",
@@ -6174,11 +6189,11 @@
       row.appendChild(b);
     });
     if (mine) {
-      var add = el("button", "hl-bubble hl-add-bubble");
+      // urgent 6b: ড্যাশড "New" বৃত্ত সরানো হলো (শাহিদ ভাইয়ের আপত্তি) —
+      // হাইলাইট তৈরির এন্ট্রি এখন ছোট পিল বাটন, স্ট্যাটাস বাবলই নোটের জায়গা
+      var add = el("button", "hl-add-pill");
       add.type = "button";
-      add.innerHTML =
-        '<span class="hl-cover hl-add-cover">' + icon("plus", 22) + "</span>" +
-        '<span class="hl-name">' + esc(t("new_highlight")) + "</span>";
+      add.innerHTML = icon("plus", 15) + "<span>" + esc(t("new_highlight_title")) + "</span>";
       add.addEventListener("click", openHlCreate);
       row.appendChild(add);
     }
@@ -12171,10 +12186,9 @@
       // লক করা প্রোফাইলে জীবনী/নোট দেখাই না — শুধু নাম, ছবি, গণনা
       $("profBio").classList.toggle("hidden", locked);
       $("profBio").innerHTML = locked ? "" : richTextHtml(p.bio || "");
-      // নোট বাবল
-      var note = $("profNote");
-      if (p.status_note && !locked) { note.textContent = p.status_note; note.classList.remove("hidden"); }
-      else note.classList.add("hidden");
+      // স্ট্যাটাস বাবল (urgent 6b): নিজের প্রোফাইলে সবসময় — খালি থাকলে
+      // "add status...", ট্যাপে এডিটর; অন্যের প্রোফাইলে শুধু সেট থাকলে
+      paintStatusBubble(p, locked);
       if (locked) {
         $("introCard").classList.add("hidden");
         $("aboutRows").innerHTML = "";
@@ -12951,9 +12965,9 @@
       var followers = await sb.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", userId);
       var following = await sb.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", userId);
       var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId);
-      $("profFollowerCount").textContent = bn(followers.count || 0);
-      $("profFollowingCount").textContent = bn(following.count || 0);
-      $("profPostCount").textContent = bn(posts.count || 0);
+      $("profFollowerCount").textContent = fmtCompact(followers.count || 0);
+      $("profFollowingCount").textContent = fmtCompact(following.count || 0);
+      $("profPostCount").textContent = fmtCompact(posts.count || 0);
       // নিজের প্রোফাইলে Viewers ট্যাবে মোট ভিউয়ের সংখ্যা দেখাই
       if (state.me && userId === state.me.id) {
         var views = await sb.from("profile_views").select("viewer_id", { count: "exact", head: true }).eq("profile_id", userId);
@@ -13298,6 +13312,62 @@
     paintMutual(info.querySelector(".p-mutual"), p.id);
     return row;
   }
+
+  // স্ট্যাটাস বাবল (urgent 6b, ডেমো 2026-12-11): ছবির উপরে স্পিচ বাবল
+  function paintStatusBubble(p, locked) {
+    var note = $("profNote");
+    if (!note) return;
+    var mine = p && state.me && p.id === state.me.id;
+    if (locked || (!mine && !(p && p.status_note))) {
+      note.classList.add("hidden"); note.textContent = "";
+      note.classList.remove("note-empty"); note.disabled = true;
+      return;
+    }
+    note.classList.remove("hidden");
+    note.disabled = !mine;
+    note.classList.toggle("note-empty", mine && !p.status_note);
+    note.textContent = p.status_note || t("add_status");
+    note.title = mine ? t("status_title") : "";
+  }
+  function openStatusModal() {
+    $("statusInput").value = (state.me && state.me.status_note) || "";
+    $("statusClearBtn").classList.toggle("hidden", !(state.me && state.me.status_note));
+    $("statusModal").classList.remove("hidden");
+    $("statusInput").focus();
+  }
+  function closeStatusModal() { $("statusModal").classList.add("hidden"); }
+  async function saveStatus(value) {
+    var up = await sb.from("profiles").update({ status_note: value || null }).eq("id", state.me.id).select().single();
+    if (up.error) throw up.error;
+    state.me = up.data;
+    paintStatusBubble(state.me, false);
+  }
+  $("profNote").addEventListener("click", function () {
+    if (state.profileId === state.me.id) openStatusModal();
+  });
+  $("statusCloseBtn").addEventListener("click", closeStatusModal);
+  $("statusCancelBtn").addEventListener("click", closeStatusModal);
+  $("statusModal").addEventListener("click", function (ev) { if (ev.target === this) closeStatusModal(); });
+  $("statusForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var btn = $("statusSaveBtn");
+    btn.disabled = true;
+    try {
+      await saveStatus($("statusInput").value.trim());
+      closeStatusModal();
+      toast(t("status_saved"), "success");
+    } catch (e) { toast(errMsg(e), "error"); }
+    finally { btn.disabled = false; }
+  });
+  $("statusClearBtn").addEventListener("click", async function () {
+    this.disabled = true;
+    try {
+      await saveStatus("");
+      closeStatusModal();
+      toast(t("status_cleared"), "success");
+    } catch (e) { toast(errMsg(e), "error"); }
+    finally { this.disabled = false; }
+  });
 
   // প্রোফাইল এডিট মোডাল
   function openEditModal() {
