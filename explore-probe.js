@@ -180,8 +180,8 @@ async function main() {
     html.indexOf('id="exploreList"') !== -1 && html.indexOf('id="exploreCount"') !== -1 &&
     html.indexOf('id="exploreEmpty"') !== -1 && html.indexOf('id="explorePhotosEmpty"') !== -1 &&
     html.indexOf('id="exploreLoading"') !== -1);
-  check("explore nav entries (topbar + sidebar + menu + bottom nav)",
-    (html.match(/data-nav="explore"/g) || []).length >= 4, "found " + ((html.match(/data-nav="explore"/g) || []).length));
+  check("explore nav entries (sidebar + menu; tab bar has Groups since urgent 7)",
+    (html.match(/data-nav="explore"/g) || []).length >= 2, "found " + ((html.match(/data-nav="explore"/g) || []).length));
   check("app.js has explore code", appSrc.indexOf("loadExplore") !== -1 && appSrc.indexOf("EXPLORE_DAYS") !== -1 &&
     appSrc.indexOf("fetchPosts(null, 100, since)") !== -1 && appSrc.indexOf('page === "explore"') !== -1 &&
     appSrc.indexOf('"explore"') !== -1);

@@ -415,9 +415,9 @@ const ludoRpcs = () => RPC_CALLS.filter((c) => c.fn.indexOf("ludo_") === 0);
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=104 cache-buster in index.html", html.indexOf("styles.css?v=104") !== -1 && html.indexOf("app.js?v=104") !== -1);
-  check("sw.js CACHE_VERSION v104", swSrc.indexOf('CACHE_VERSION = "v104"') !== -1 &&
-    swSrc.indexOf("styles.css?v=104") !== -1 && swSrc.indexOf("app.js?v=104") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("menu has Ludo item", html.indexOf('data-nav="ludo"') !== -1 && html.indexOf('data-i18n="ludo"') !== -1);
   check("ludo pages exist in index.html",
     html.indexOf('id="page-ludo"') !== -1 && html.indexOf('id="page-ludogame"') !== -1 &&

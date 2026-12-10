@@ -10538,7 +10538,12 @@
   // লুকিয়ে রাখে, সময় এলে আপনা-আপনি দেখায় (created_at = scheduled_at)।
   // সীমা (সৎভাবে): নির্ধারিত পোস্ট প্রকাশের সময় ট্যাগ/মেনশন নোটিফিকেশন
   // যায় না — সার্ভার-সাইড ট্রিগার ছাড়া সময়মতো নোটিফাই করার উপায় নেই।
-  function toLocalInputValue(d) {
+  function toLocalInputValue(input) {
+    // Date অথবা ISO স্ট্রিং — দুটোই চলবে (ইভেন্ট এডিট স্ট্রিং পাঠায়,
+    // নির্ধারিত পোস্ট Date পাঠায়; আগে দ্বিতীয় সংজ্ঞা প্রথমটাকে override
+    // করে ইভেন্ট এডিট ভেঙে দিয়েছিল: d.getFullYear is not a function)
+    var d = input instanceof Date ? input : new Date(input);
+    if (isNaN(d.getTime())) return "";
     function p(n) { return (n < 10 ? "0" : "") + n; }
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
       "T" + p(d.getHours()) + ":" + p(d.getMinutes());

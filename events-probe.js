@@ -217,7 +217,8 @@ function localInputValue(ms) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=80 cache-buster in index.html", html.indexOf("styles.css?v=80") !== -1 && html.indexOf("app.js?v=80") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("events markup in index.html",
     html.indexOf('id="page-events"') !== -1 && html.indexOf('id="page-event"') !== -1 &&
     html.indexOf('id="eventCreateForm"') !== -1 && html.indexOf('id="eventTitleInput"') !== -1 &&
@@ -245,8 +246,7 @@ async function main() {
   check("events CSS present", css.indexOf(".event-row") !== -1 && css.indexOf(".event-rsvp-btn") !== -1 &&
     css.indexOf(".event-cover") !== -1 && css.indexOf(".event-counts") !== -1 &&
     css.indexOf(".event-row-thumb") !== -1 && css.indexOf(".event-rsvp-btn.active") !== -1);
-  check("sw.js CACHE_VERSION v80", swSrc.indexOf('CACHE_VERSION = "v80"') !== -1 &&
-    swSrc.indexOf("styles.css?v=80") !== -1 && swSrc.indexOf("app.js?v=80") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v16 content", migSrc.indexOf("create table if not exists public.events") !== -1 &&
     migSrc.indexOf("create table if not exists public.event_rsvps") !== -1 &&
     migSrc.indexOf("event_rsvps_unique") !== -1 && migSrc.indexOf("event_rsvps_status_check") !== -1 &&

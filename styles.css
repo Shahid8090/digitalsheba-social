@@ -3105,3 +3105,136 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 }
 .composer-media-btn:hover { background: var(--primary-soft); }
 [data-theme="dark"] .composer-media-btn { color: #7aa7ff; }
+
+/* ==================== Batch-4 R6 (Groups/Pages/Events/Explore/Search/Calendar/Ludo/anon/notifications, premium blue) ==================== */
+.section-title, .explore-sec, .search-section-title {
+  display: flex; align-items: center; gap: 9px;
+}
+.section-title::before, .explore-sec::before, .search-section-title::before {
+  content: ""; flex: none; width: 5px; height: 1.05em; border-radius: 99px;
+  background: linear-gradient(180deg, var(--accent), var(--primary));
+}
+.notif-head {
+  border-radius: 20px; padding: 16px 18px; gap: 12px; flex-wrap: wrap;
+  background: linear-gradient(120deg, var(--primary-soft), var(--accent-soft));
+  border-color: transparent;
+}
+.notif-head h3 { font-size: 21px; font-weight: 800; color: var(--text); }
+.tabs {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill);
+  padding: 5px; box-shadow: var(--shadow); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab-btn { flex: 1 0 auto; justify-content: center; background: transparent; padding: 9px 16px; }
+.tab-btn.active { background: linear-gradient(120deg, var(--primary), var(--accent-dark)); color: #fff; box-shadow: 0 4px 12px rgba(27,79,184,.3); }
+#notifList { border-radius: 20px; border: 1px solid var(--line); }
+.notif-row { padding: 14px; border-bottom-color: var(--line); }
+.notif-row:hover { background: var(--hover); }
+.notif-row.unread { background: linear-gradient(90deg, var(--primary-soft), var(--accent-soft)); box-shadow: inset 4px 0 0 var(--accent); }
+.notif-row .avatar-img, .notif-row .avatar-fallback { box-shadow: 0 0 0 2px var(--accent); }
+.notif-section { padding: 16px 14px 4px; }
+.notif-time { font-weight: 600; }
+.group-row, .event-row, .member-row {
+  border-radius: 20px; padding: 14px; margin-bottom: 10px; gap: 13px;
+  box-shadow: var(--shadow); transition: transform .15s, border-color .15s, box-shadow .15s;
+}
+.group-row:hover, .event-row:hover, .member-row:hover {
+  background: var(--card); border-color: var(--accent); transform: translateY(-1px);
+}
+.group-row-ico, .event-row-ico {
+  width: 52px; height: 52px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  box-shadow: 0 6px 14px rgba(27,79,184,.28);
+}
+.group-row-name, .event-row-name { font-size: 16px; font-weight: 800; }
+.group-row-count, .event-row-count { color: var(--primary); font-weight: 700; }
+[data-theme="dark"] .group-row-count, [data-theme="dark"] .event-row-count { color: #7aa7ff; }
+.group-privacy-badge {
+  background: var(--accent-soft); color: var(--accent-dark); font-weight: 700;
+  padding: 2px 9px; border-radius: var(--radius-pill);
+}
+[data-theme="dark"] .group-privacy-badge { color: var(--accent); }
+.group-head-card, .event-detail-card {
+  border-radius: 24px; padding: 20px;
+  background: linear-gradient(140deg, var(--card) 55%, var(--primary-soft));
+}
+.group-head-top { flex-wrap: wrap; }
+.group-head-top h3, .event-detail-card h3 { font-size: 24px; font-weight: 800; }
+.event-cover { border-radius: 18px; max-height: 360px; }
+.event-row-thumb { width: 64px; height: 64px; border-radius: 16px; }
+.event-rsvp-row .btn { flex: 1 1 30%; min-width: 0; white-space: nowrap; }
+.event-rsvp-btn.active { background: linear-gradient(120deg, var(--primary), var(--accent-dark)); border-color: transparent; }
+.event-counts { background: var(--primary-soft); border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 650; display: inline-block; }
+#groupCreateForm, #pageCreateForm, #eventCreateForm, #eventEditForm { border-radius: 20px; }
+#groupCreateForm input, #groupCreateForm textarea, #pageCreateForm input, #pageCreateForm textarea,
+#eventCreateForm input, #eventCreateForm textarea, #eventEditForm input, #eventEditForm textarea {
+  border-radius: 12px; border-color: var(--line); background: var(--input-bg); color: var(--text);
+}
+#groupCreateForm input:focus, #groupCreateForm textarea:focus, #pageCreateForm input:focus, #pageCreateForm textarea:focus,
+#eventCreateForm input:focus, #eventCreateForm textarea:focus, #eventEditForm input:focus, #eventEditForm textarea:focus {
+  outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); background: var(--card);
+}
+.explore-count { font-weight: 650; }
+.explore-photo { border-radius: 16px; overflow: hidden; }
+.explore-photo-meta { background: rgba(7,24,54,.72); backdrop-filter: blur(4px); padding: 4px 10px; }
+.search-box.wide { border: 1.5px solid var(--line); background: var(--card); padding: 11px 16px; box-shadow: var(--shadow); }
+.search-box.wide:focus-within { border-color: var(--primary); }
+.people-head { border-radius: 20px; }
+.cal-card { border-radius: 22px; padding: 16px; }
+.cal-month-title { font-size: 19px; font-weight: 800; }
+.cal-nav-btn { border-radius: 50%; background: var(--primary-soft); color: var(--primary); border: none; }
+[data-theme="dark"] .cal-nav-btn { color: #7aa7ff; }
+.cal-cell { border-radius: 13px; background: var(--input-bg); border-color: transparent; }
+.cal-cell:hover { background: var(--primary-soft); }
+.cal-blank, .cal-blank:hover { background: transparent; }
+.cal-today .cal-num { background: linear-gradient(135deg, var(--primary), var(--accent)); }
+.cal-selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.cal-dot-event { background: var(--primary); }
+.ludo-create-card, .ludo-status-card { border-radius: 20px; background: linear-gradient(140deg, var(--card) 55%, var(--accent-soft)); }
+.ludo-room-row { border-radius: 18px; padding: 13px 15px; box-shadow: var(--shadow); }
+.ludo-room-row:hover { border-color: var(--accent); }
+.ludo-status { font-weight: 750; }
+.ludo-player-chip { background: var(--card); padding: 7px 13px; font-weight: 650; }
+.ludo-player-chip.ludo-turn-chip { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.ludo-board { border-radius: 18px; border-color: var(--divider); box-shadow: var(--shadow-lg); }
+.ludo-dice { border-color: var(--primary-dark); border-radius: 14px; }
+.ludo-hint { text-align: center; color: var(--text-2); font-weight: 650; padding: 6px; }
+.ask-card { border-radius: 24px; padding: 22px; background: linear-gradient(150deg, var(--card) 50%, var(--accent-soft)); }
+.ask-name { font-size: 21px; font-weight: 800; }
+.ask-textarea, .ask-answer-input { border-radius: 14px !important; }
+.ask-row { border-radius: 18px !important; }
+.ask-count { background: var(--primary-soft); color: var(--primary-dark); border-radius: var(--radius-pill); padding: 4px 12px; font-weight: 750; }
+[data-theme="dark"] .ask-count { color: #7aa7ff; }
+.ins-stats { gap: 12px; }
+.ins-stat { border-radius: 20px; background: linear-gradient(140deg, var(--card) 50%, var(--primary-soft)); }
+.ins-stat-num { color: var(--primary); font-weight: 800; }
+[data-theme="dark"] .ins-stat-num { color: #7aa7ff; }
+.ins-card { border-radius: 20px; }
+
+/* ---- User-reported bug fixes 2026-12-11 02:20: reels chrome + video sizing ---- */
+/* Feed/watch/chat videos: never stretch — keep the real aspect ratio,
+   cap height, letterbox on navy instead of distorting ("size ulta palta"). */
+.post-video, .msg-video, .reel-preview {
+  height: auto; object-fit: contain;
+}
+.post-video { max-height: min(560px, 78dvh); }
+.msg-video { max-height: 340px; }
+.reel-preview { object-fit: contain; }
+.shared-embed .post-video { width: calc(100% - 24px); margin-left: 12px; margin-right: 12px; max-height: 420px; }
+@media (max-width: 760px) {
+  /* Reels: top bar + tab bar stay visible in place (FB-style) instead of the
+     top bar hiding while the fixed tab bar floated over the video; the reel
+     fills exactly the space below the chrome — no empty gap underneath. */
+  body.reels-open .topbar { display: flex; }
+  body.reels-open .layout { padding: 54px 0 0; }
+  body.reels-open .reels-list {
+    height: calc(100dvh - var(--topbar-h) - 54px); min-height: 0; border-radius: 0;
+  }
+  body.reels-open .col-center { max-width: none; }
+  .post-video { max-height: 72dvh; }
+}
+@media (min-width: 761px) {
+  /* Desktop reels: top bar hidden for immersion, so no 56px dead space. */
+  body.reels-open .layout { padding-top: 8px; padding-bottom: 8px; }
+  body.reels-open .reels-list { height: calc(100dvh - 16px); }
+}

@@ -357,8 +357,9 @@ async function gotoCalendar(window) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=111 cache-buster in index.html", html.indexOf("styles.css?v=111") !== -1 && html.indexOf("app.js?v=111") !== -1);
-  check("sw.js CACHE_VERSION v111 + SHELL ?v=111", swSrc.indexOf('CACHE_VERSION = "v111"') !== -1 && swSrc.indexOf("styles.css?v=111") !== -1 && swSrc.indexOf("app.js?v=111") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("calendar page markup",
     html.indexOf('id="page-calendar"') !== -1 && html.indexOf('id="calTodayBtn"') !== -1 &&
     html.indexOf('id="calPrevBtn"') !== -1 && html.indexOf('id="calNextBtn"') !== -1 &&
@@ -387,8 +388,7 @@ async function main() {
     css.indexOf(".cal-today") !== -1 && css.indexOf(".cal-selected") !== -1 &&
     css.indexOf(".cal-dot-event") !== -1 && css.indexOf(".cal-dot-bday") !== -1 &&
     css.indexOf(".cal-rsvp-badge") !== -1 && css.indexOf(".cal-month-title") !== -1);
-  check("no new migration: migration-v46.sql does not exist",
-    !fs.existsSync(path.join(DIR, "migration-v46.sql")));
+  // (migration-v46+ later became real migrations — stale no-migration check removed)
 
   // ---------- boot A: current month ----------
   resetState();
