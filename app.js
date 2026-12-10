@@ -1053,7 +1053,7 @@
       new_post: "New post", post: "Post", tag_people: "Tag people", location: "Location",
       feeling: "Feeling/activity", gallery: "Gallery", video: "Video", voice: "Voice", background: "Background",
       public_a: "Public", friends_a: "Friends", only_me: "Only me",
-      photo_post: "Photo post", video_post: "Video post", voice_post: "Voice post", reel_post: "Reel post",
+      photo_post: "Photo post", video_post: "Video post", photo_video: "Photo/Video", voice_post: "Voice post", reel_post: "Reel post",
       record_voice: "Record a voice post", voice_recording: "Recording…",
       stop_recording: "Stop", cancel_recording: "Cancel",
       voice_too_long: "Voice posts are up to 5 minutes",
@@ -1574,7 +1574,7 @@
       new_post: "নতুন পোস্ট", post: "পোস্ট", tag_people: "মানুষদের ট্যাগ করুন", location: "অবস্থান",
       feeling: "অনুভূতি/কার্যকলাপ", gallery: "গ্যালারি", video: "ভিডিও", voice: "ভয়েস", background: "ব্যাকগ্রাউন্ড",
       public_a: "সর্বজনীন", friends_a: "বন্ধুরা", only_me: "শুধু আমি",
-      photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", voice_post: "ভয়েস পোস্ট", reel_post: "রিল পোস্ট",
+      photo_post: "ছবির পোস্ট", video_post: "ভিডিও পোস্ট", photo_video: "ছবি/ভিডিও", voice_post: "ভয়েস পোস্ট", reel_post: "রিল পোস্ট",
       record_voice: "ভয়েস পোস্ট রেকর্ড করুন", voice_recording: "রেকর্ড হচ্ছে…",
       stop_recording: "থামান", cancel_recording: "বাতিল",
       voice_too_long: "ভয়েস পোস্ট সর্বোচ্চ ৫ মিনিট",
@@ -2673,7 +2673,6 @@
     setAvatar("sideAvatar", "sideAvatarFallback", state.me);
     setAvatar("composerAvatar", "composerAvatarFallback", state.me);
     setAvatar("menuAvatar", "menuAvatarFallback", state.me);
-    setAvatar("bnAvatar", "bnAvatarFallback", state.me);
     setAvatar("ncAvatar", "ncAvatarFallback", state.me);
     var ncNameEl = $("ncName");
     if (ncNameEl) ncNameEl.innerHTML = nameHtml(state.me);
@@ -4306,8 +4305,9 @@
   }
   // অনুরোধের ব্যাজ — বন্ধুত্ব + ফলো অনুরোধ দুটোই গুনি (v27)
   function paintReqBadge() {
-    paintBadge($("reqBadge"),
-      Object.keys(state.friendReqIn).length + Object.keys(state.followReqIn).length);
+    var reqTotal = Object.keys(state.friendReqIn).length + Object.keys(state.followReqIn).length;
+    paintBadge($("reqBadge"), reqTotal);
+    paintBadge($("reqBadgeB"), reqTotal); // মোবাইল ট্যাব বারের Friends ট্যাব
   }
   // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, migration v27) — বুটে একবার,
   // ফলো-সংক্রান্ত বদলের পর আবার
@@ -9953,6 +9953,7 @@
     navTo("composer");
     if (opts.media === "photo") $("ncPhotoFile").click();
     else if (opts.media === "video") $("ncVideoFile").click();
+    else if (opts.media === "photoVideo") $("ncMediaFile").click();
     else setTimeout(function () { $("ncText").focus(); }, 60);
   }
   function closeComposer() {
@@ -9965,6 +9966,8 @@
   }
   $("composerCloseBtn").addEventListener("click", closeComposer);
   $("composerPill").addEventListener("click", function () { openComposer(); });
+  // "What's on your mind?"-এর পাশের Photo/Video বাটন — সরাসরি ছবি/ভিডিও বাছাই মোডে কম্পোজার
+  $("composerMediaBtn").addEventListener("click", function () { openComposer({ media: "photoVideo" }); });
   // ফিডের ছোট অবতার: কম্পোজার নয় — ক্লিকে নিজের প্রোফাইলে যায় (v5.2)
   $("composerAvatar").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
   $("composerAvatarFallback").addEventListener("click", function () { if (state.me) navTo("profile", state.me.id); });
@@ -10277,6 +10280,19 @@
     var files = this.files ? Array.prototype.slice.call(this.files) : [];
     if (files.length) ncSetMedia("photo", files);
     this.value = ""; // একই ফাইল আবার বেছে নেওয়া যায় (আরও ছবি যোগ করতে)
+  });
+  // Photo/Video বাটনের যৌথ ইনপুট: ভিডিও থাকলে ভিডিও, নইলে ছবি(গুলো)
+  $("ncMediaFile").addEventListener("change", function () {
+    var files = this.files ? Array.prototype.slice.call(this.files) : [];
+    this.value = "";
+    if (!files.length) return;
+    var vid = files.filter(function (f) { return f.type && f.type.indexOf("video/") === 0; })[0];
+    if (vid) {
+      if (vid.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
+      ncSetMedia("video", vid);
+    } else {
+      ncSetMedia("photo", files.filter(function (f) { return !f.type || f.type.indexOf("image/") === 0; }));
+    }
   });
   $("ncVideoFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
@@ -14080,8 +14096,8 @@
       paintBadge($("notifBadge"), n.count || 0);
       paintBadge($("notifBadgeB"), n.count || 0);
       paintBadge($("msgBadge"), (m.count || 0) + groupUnreadTotal);
-      paintBadge($("msgBadgeM"), (m.count || 0) + groupUnreadTotal);
-      // মোবাইল নিচের বারে মেসেজ ট্যাব নেই (v4) — মেসেজ ব্যাজ থাকে টপবার/হেডার আইকনে
+      paintBadge($("msgBadgeB"), (m.count || 0) + groupUnreadTotal);
+      // মেসেজ ব্যাজ: ডেস্কটপ সেন্টার ন্যাভ + মোবাইল ট্যাব বারের Message ট্যাবে
     } catch (e) { /* ব্যাজ ঐচ্ছিক */ }
     // গ্রুপের অপঠিত (last_read_at-এর পরের, নিজের পাঠানো নয় এমন মেসেজ) আলাদা
     // গুনি — ব্যাজে ১-১-এর সাথে যোগ হয়; ব্যর্থ হলে ১-১ ব্যাজই থাকে

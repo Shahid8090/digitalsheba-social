@@ -3081,3 +3081,27 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 }
 .hl-add-pill:hover { background: var(--primary-soft); }
 [data-theme="dark"] .hl-add-pill { color: #7aa7ff; }
+
+/* ==================== URGENT 7 (FB-স্টাইল মোবাইল ক্রোম, 2026-12-11 02:08) ==================== */
+/* টপবার: + / সার্চ / হ্যামবার্গার (মেসেজ বাটন সরানো; সেটিংস হ্যামবার্গার মেনুতে)।
+   ট্যাব বার টপবারের নিচে: Feed · Friends · Message · Reels · Notification · Groups —
+   সক্রিয় ট্যাবে প্রিমিয়াম-নীল আইকন + নিচে আন্ডারলাইন (FB-ধাঁচ, আমাদের রঙে)। */
+@media (max-width: 760px) {
+  .top-nav { height: 54px; padding: 0 4px; border-radius: 0; }
+  .tn-item { border-radius: 10px 10px 0 0; }
+  .tn-item.active {
+    background: transparent; color: var(--primary);
+    box-shadow: inset 0 -3px 0 var(--primary);
+  }
+  .layout { padding-top: 64px; }
+}
+/* কম্পোজার সারি: "What's on your mind?" পিলের ডান পাশে Photo/Video বাটন */
+.composer-media-btn {
+  flex: none; border: none; background: transparent; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 8px; border-radius: 14px; color: var(--primary);
+  font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1.15;
+  white-space: nowrap; transition: background 0.15s;
+}
+.composer-media-btn:hover { background: var(--primary-soft); }
+[data-theme="dark"] .composer-media-btn { color: #7aa7ff; }
