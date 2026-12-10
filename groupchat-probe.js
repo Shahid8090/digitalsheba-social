@@ -6,7 +6,7 @@
  *    with the group last message prefixed by the sender's name and a
  *    per-group unread count (last_read_at based)
  *  - clicking a group opens #messages/group/<id>: header shows the group
- *    name + member count, call buttons hidden, messages carry the sender's
+ *    name + member count, call buttons visible (group calls v8.25), messages carry the sender's
  *    name + avatar; sending writes conversation_id (no receiver_id)
  *  - opening a group advances my last_read_at (unread clears)
  *  - members modal: roster with roles, admin can remove a member (who then
@@ -270,7 +270,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=81 cache-buster in index.html", html.indexOf("styles.css?v=81") !== -1 && html.indexOf("app.js?v=81") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("group chat markup in index.html",
     html.indexOf('id="newGroupBtn"') !== -1 && html.indexOf('id="newGroupModal"') !== -1 &&
     html.indexOf('id="newGroupName"') !== -1 && html.indexOf('id="newGroupSearch"') !== -1 &&
@@ -295,8 +296,8 @@ async function main() {
   check("group chat CSS present", css.indexOf(".group-avatar") !== -1 && css.indexOf(".msg-sender-name") !== -1 &&
     css.indexOf(".group-pick-row") !== -1 && css.indexOf(".chat-list-head") !== -1 &&
     css.indexOf(".group-pick-check") !== -1);
-  check("sw.js CACHE_VERSION v81", swSrc.indexOf('CACHE_VERSION = "v81"') !== -1 &&
-    swSrc.indexOf("styles.css?v=81") !== -1 && swSrc.indexOf("app.js?v=81") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v17 content", migSrc.indexOf("create table if not exists public.conversations") !== -1 &&
     migSrc.indexOf("create table if not exists public.conversation_members") !== -1 &&
     migSrc.indexOf("conversation_members_unique") !== -1 && migSrc.indexOf("conversation_members_role_check") !== -1 &&
@@ -346,7 +347,7 @@ async function main() {
       JSON.stringify(doc.getElementById("chatPeerName").textContent));
     check("group: header shows 3 members", doc.getElementById("chatPeerPresence").textContent.indexOf("3") !== -1,
       JSON.stringify(doc.getElementById("chatPeerPresence").textContent));
-    check("group: call buttons hidden", doc.getElementById("chatCallBtns").classList.contains("hidden"));
+    check("group: call buttons visible (group calls since v8.25)", !doc.getElementById("chatCallBtns").classList.contains("hidden"));
     check("group: group avatar shown, peer avatar hidden",
       !doc.getElementById("chatGroupAvatar").classList.contains("hidden") &&
       doc.getElementById("chatPeerAvatar").classList.contains("hidden"));

@@ -36,7 +36,7 @@ const css = fs.readFileSync(path.join(DIR, "styles.css"), "utf8");
 const swSrc = fs.readFileSync(path.join(DIR, "sw.js"), "utf8");
 const configSrc = fs.readFileSync(path.join(DIR, "config.js"), "utf8");
 const appSrc = fs.readFileSync(path.join(DIR, "app.js"), "utf8");
-const hasMigrationV42 = fs.existsSync(path.join(DIR, "migration-v42.sql"));
+const migV42Src = fs.existsSync(path.join(DIR, "migration-v42.sql")) ? fs.readFileSync(path.join(DIR, "migration-v42.sql"), "utf8") : "";
 
 const errors = [];
 const virtualConsole = new VirtualConsole();
@@ -358,9 +358,10 @@ async function bootAs(profile) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=106 cache-buster in index.html", html.indexOf("styles.css?v=106") !== -1 && html.indexOf("app.js?v=106") !== -1);
-  check("sw.js CACHE_VERSION v106", swSrc.indexOf('CACHE_VERSION = "v106"') !== -1 &&
-    swSrc.indexOf("styles.css?v=106") !== -1 && swSrc.indexOf("app.js?v=106") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("group-call overlay markup in index.html",
     html.indexOf('id="gcallOverlay"') !== -1 && html.indexOf('id="gcallIncoming"') !== -1 &&
     html.indexOf('id="gcallActive"') !== -1 && html.indexOf('id="gcallGrid"') !== -1 &&
@@ -384,7 +385,7 @@ async function main() {
     appSrc.indexOf("logGroupCallMessage") !== -1);
   check("group-call offerer rule: smaller user id offers (no glare)",
     appSrc.indexOf("state.me.id < from.id") !== -1 && appSrc.indexOf("state.me.id < hereFrom.id") !== -1);
-  check("no migration needed (Realtime-only, no DB change)", !hasMigrationV42);
+  check("group calls Realtime-only (migration-v42 is audio rooms, not group calls)", migV42Src.indexOf("audio_rooms") !== -1 && migV42Src.indexOf("group_call") === -1);
   check("i18n keys for group calls (en+bn)",
     appSrc.indexOf('group_call: "Group call"') !== -1 &&
     appSrc.indexOf('group_call_incoming: "Incoming group call"') !== -1 &&

@@ -490,9 +490,10 @@ async function bootAs(profile) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=107 cache-buster in index.html", html.indexOf("styles.css?v=107") !== -1 && html.indexOf("app.js?v=107") !== -1);
-  check("sw.js CACHE_VERSION v107", swSrc.indexOf('CACHE_VERSION = "v107"') !== -1 &&
-    swSrc.indexOf("styles.css?v=107") !== -1 && swSrc.indexOf("app.js?v=107") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v42.sql exists with rooms + participants + 3 RPCs + realtime",
     migV42.indexOf("create table if not exists public.audio_rooms") !== -1 &&
     migV42.indexOf("create table if not exists public.audio_room_participants") !== -1 &&

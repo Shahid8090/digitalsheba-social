@@ -322,7 +322,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=100 cache-buster in index.html", html.indexOf("styles.css?v=100") !== -1 && html.indexOf("app.js?v=100") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("chat settings markup in index.html",
     html.indexOf('id="chatSettingsBtn"') !== -1 && html.indexOf('id="chatSettingsModal"') !== -1 &&
     html.indexOf('id="chatSettingsTitle"') !== -1 && html.indexOf('id="chatNickSection"') !== -1 &&
@@ -355,8 +356,8 @@ async function main() {
     css.indexOf(".msg-row.mine .msg-bubble { background: var(--chat-accent, var(--blue));") !== -1 &&
     css.indexOf(".chat-color-swatch") !== -1 && css.indexOf(".chat-nick-row") !== -1 &&
     css.indexOf(".chat-nick-label") !== -1);
-  check("sw.js CACHE_VERSION v100", swSrc.indexOf('CACHE_VERSION = "v100"') !== -1 &&
-    swSrc.indexOf("styles.css?v=100") !== -1 && swSrc.indexOf("app.js?v=100") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v36 content",
     migSrc.indexOf("chat_nicknames") !== -1 &&
     migSrc.indexOf("chat_colors") !== -1 &&

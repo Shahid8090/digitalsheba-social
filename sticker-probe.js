@@ -307,7 +307,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=114 cache-buster in index.html", html.indexOf("styles.css?v=114") !== -1 && html.indexOf("app.js?v=114") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("Sticker attach menu item + picker in index.html",
     html.indexOf('id="chatStickerBtn"') !== -1 && html.indexOf(">Sticker<") !== -1 &&
     html.indexOf('id="stickerPicker"') !== -1 && html.indexOf('id="stickerGrid"') !== -1 &&
@@ -341,8 +342,8 @@ async function main() {
     css.indexOf(".sticker-picker") !== -1 && css.indexOf(".sticker-grid") !== -1 &&
     css.indexOf(".sticker-item") !== -1 && css.indexOf(".sticker-pack-tab") !== -1 &&
     css.indexOf(".msg-row.mine .msg-bubble .msg-quote") !== -1);
-  check("sw.js CACHE_VERSION v114", swSrc.indexOf('CACHE_VERSION = "v114"') !== -1 &&
-    swSrc.indexOf("styles.css?v=114") !== -1 && swSrc.indexOf("app.js?v=114") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v48 content",
     migSrc.indexOf("sticker_id") !== -1 &&
     migSrc.indexOf("messages_sticker_id_check") !== -1 &&

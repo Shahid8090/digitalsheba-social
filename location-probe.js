@@ -302,7 +302,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=101 cache-buster in index.html", html.indexOf("styles.css?v=101") !== -1 && html.indexOf("app.js?v=101") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("Location attach menu item in index.html",
     html.indexOf('id="chatLocBtn"') !== -1 && html.indexOf(">Location<") !== -1 &&
     html.indexOf('id="chatFile"') !== -1 && html.indexOf('id="chatVideoFile"') !== -1);
@@ -329,8 +330,8 @@ async function main() {
   check("location card CSS present",
     css.indexOf(".msg-location") !== -1 && css.indexOf(".msg-location-link") !== -1 &&
     css.indexOf(".msg-location-coords") !== -1 && css.indexOf("button.attach-menu-item") !== -1);
-  check("sw.js CACHE_VERSION v101", swSrc.indexOf('CACHE_VERSION = "v101"') !== -1 &&
-    swSrc.indexOf("styles.css?v=101") !== -1 && swSrc.indexOf("app.js?v=101") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v37 content",
     migSrc.indexOf("location_lat") !== -1 && migSrc.indexOf("location_lng") !== -1 &&
     migSrc.indexOf("messages_location_check") !== -1 &&
