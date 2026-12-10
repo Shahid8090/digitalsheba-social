@@ -45,7 +45,7 @@ const RAHIM = { id: "22222222-2222-3333-4444-555555555555", name: "Rahim Uddin",
 const SAKIB = { id: "33333333-3333-3333-4444-555555555555", name: "Sakib Hasan", username: "sakib_hasan", email: "sakib@test.local", avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, is_private: false, created_at: new Date().toISOString() };
 
 let CURRENT_USER, CURRENT_PROFILE, ALL_PROFILES;
-let FAKE_POSTS, FAKE_STORIES, FAKE_FOLLOWS, FAKE_FOLLOW_REQS, FAKE_NOTIFS, FAKE_PREFS;
+let FAKE_POSTS, FAKE_STORIES, FAKE_FOLLOWS, FAKE_FOLLOW_REQS, FAKE_NOTIFS, FAKE_PREFS, FAKE_FRIEND_REQS;
 const INSERTS = [], UPDATES = [], DELETES = [], RPC_CALLS = [];
 let frSeq = 100;
 
@@ -101,6 +101,8 @@ class Query {
         const row = { id: "fr-" + (frSeq++), created_at: new Date().toISOString(), status: "pending", ...this._row };
         FAKE_FOLLOW_REQS.push(row);
         singleRow = { ...row };
+      } else if (this.table === "friend_requests") {
+        FAKE_FRIEND_REQS.push({ id: "frq-" + (frSeq++), created_at: new Date().toISOString(), status: "pending", ...this._row });
       } else if (this.table === "follows") {
         FAKE_FOLLOWS.push({ ...this._row });
       } else if (this.table === "notifications") {
@@ -122,6 +124,8 @@ class Query {
         FAKE_FOLLOW_REQS = FAKE_FOLLOW_REQS.filter((r) => !applyFilters([r]).length);
       } else if (this.table === "follows") {
         FAKE_FOLLOWS = FAKE_FOLLOWS.filter((r) => !applyFilters([r]).length);
+      } else if (this.table === "friend_requests") {
+        FAKE_FRIEND_REQS = FAKE_FRIEND_REQS.filter((r) => !applyFilters([r]).length);
       }
     }
     let data = [];
@@ -144,7 +148,7 @@ class Query {
     } else if (this.table === "follow_requests") {
       data = applyFilters(FAKE_FOLLOW_REQS).map((r) => ({ ...r }));
     } else if (this.table === "friend_requests") {
-      data = [];
+      data = applyFilters(FAKE_FRIEND_REQS || []).map((r) => ({ ...r }));
     } else if (this.table === "notifications") {
       data = applyFilters(FAKE_NOTIFS).map((n) => ({ ...n, profiles: ALL_PROFILES.find((p) => p.id === n.actor_id) ? profileEmbed(ALL_PROFILES.find((p) => p.id === n.actor_id)) : { name: "Someone" } }));
     } else if (this.table === "notification_preferences") {
@@ -245,7 +249,11 @@ async function main() {
   const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
   check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
-  check("private markup in index.html", html.indexOf('id="privateToggle"') !== -1 && html.indexOf('id="profLocked"') !== -1 && html.indexOf('id="profileFollowBtn"') !== -1);
+  check("private markup in index.html", html.indexOf('id="privateToggle"') !== -1 && html.indexOf('id="profLocked"') !== -1);
+  // 2026-12-11: no user Follow button; header counts = followers+following only
+  check("no profile Follow button in markup", html.indexOf('id="profileFollowBtn"') === -1 && appSrc.indexOf("profileFollowBtn") === -1);
+  check("header counts only followers/following", html.indexOf('id="profFollowerCount"') !== -1 && html.indexOf('id="profFollowingCount"') !== -1 && html.indexOf('id="profPostCount"') === -1 && html.indexOf('id="profFriendCount"') === -1);
+  check("friend acceptance unlocks private profile (code)", appSrc.indexOf("!state.friends.has(p.id)") !== -1);
   check("app.js has private-account code",
     appSrc.indexOf("is_private") !== -1 && appSrc.indexOf("refreshFollowRequests") !== -1 &&
     appSrc.indexOf("acceptFollowRequest") !== -1 && appSrc.indexOf("declineFollowRequest") !== -1 &&
@@ -285,6 +293,7 @@ async function main() {
   FAKE_FOLLOW_REQS = [];
   FAKE_NOTIFS = [];
   FAKE_PREFS = [];
+  FAKE_FRIEND_REQS = [];
   INSERTS.length = 0; UPDATES.length = 0; DELETES.length = 0; RPC_CALLS.length = 0;
 
   let window = await boot();
@@ -310,36 +319,38 @@ async function main() {
   check("profile A: bio hidden when locked", (doc.getElementById("profBio").textContent || "") === "");
   check("profile A: no posts rendered when locked", (doc.getElementById("profilePosts").textContent || "").trim() === "");
   check("profile A: counts still visible", (doc.getElementById("profFollowerCount").textContent || "") !== "");
-  const followBtn = doc.getElementById("profileFollowBtn");
-  check("profile A: follow button visible on locked profile", followBtn && !followBtn.classList.contains("hidden"));
-  check("profile A: follow button marked private", followBtn && followBtn.getAttribute("data-private") === "1");
-  check("profile A: follow button says Follow", followBtn && followBtn.textContent.indexOf("Follow") !== -1 && followBtn.textContent.indexOf("Requested") === -1);
+  check("profile A: NO follow button on locked profile", !doc.getElementById("profileFollowBtn") && !doc.querySelector("[data-follow]"));
+  check("profile A: header counts are followers/following only", !doc.getElementById("profPostCount") && !doc.getElementById("profFriendCount") && !!doc.getElementById("profFollowingCount"));
+  const followBtn = doc.getElementById("friendBtn");
+  check("profile A: Add Friend visible on locked profile", followBtn && !followBtn.classList.contains("hidden") && followBtn.textContent.indexOf("Add Friend") !== -1, followBtn ? followBtn.textContent : "no button");
 
-  // Follow request flow: click -> insert + notification, button becomes Requested
-  if (followBtn) { followBtn.click(); await sleep(700); }
-  const frIns = INSERTS.find((i) => i.table === "follow_requests");
-  check("follow A: follow_requests insert recorded", !!frIns && frIns.row && frIns.row.requester_id === ME.id && frIns.row.target_id === RAHIM.id, frIns ? JSON.stringify(frIns.row) : "no insert");
-  check("follow A: NO direct follows insert for private account", !INSERTS.some((i) => i.table === "follows"));
-  const frNotif = INSERTS.find((i) => i.table === "notifications" && i.row && i.row.type === "follow_request");
-  check("follow A: follow_request notification sent", !!frNotif && frNotif.row.user_id === RAHIM.id, frNotif ? JSON.stringify(frNotif.row) : "no notification");
-  check("follow A: button now says Requested", followBtn && followBtn.textContent.indexOf("Requested") !== -1, followBtn ? followBtn.textContent : "no button");
+  // Add Friend flow: click -> friend_requests insert + notification, Request sent
+  if (followBtn) { followBtn.click(); await sleep(900); }
+  const frIns = INSERTS.find((i) => i.table === "friend_requests");
+  check("friend A: friend_requests insert recorded", !!frIns && frIns.row && frIns.row.sender_id === ME.id && frIns.row.receiver_id === RAHIM.id, frIns ? JSON.stringify(frIns.row) : "no insert");
+  check("friend A: NO follows/follow_requests insert", !INSERTS.some((i) => i.table === "follows" || i.table === "follow_requests"));
+  const frNotif = INSERTS.find((i) => i.table === "notifications" && i.row && i.row.type === "friend_request");
+  check("friend A: friend_request notification sent", !!frNotif && frNotif.row.user_id === RAHIM.id, frNotif ? JSON.stringify(frNotif.row) : "no notification");
+  check("friend A: button now says Request sent", followBtn && followBtn.textContent.indexOf("Request sent") !== -1, followBtn ? followBtn.textContent : "no button");
 
-  // Cancel the request: click again -> delete recorded, button back to Follow
-  if (followBtn) { followBtn.click(); await sleep(700); }
-  check("follow A: cancel deletes the follow request", DELETES.some((d) => d.table === "follow_requests"), JSON.stringify(DELETES));
-  check("follow A: button back to Follow after cancel", followBtn && followBtn.textContent.indexOf("Requested") === -1 && followBtn.textContent.indexOf("Follow") !== -1, followBtn ? followBtn.textContent : "no button");
+  // Cancel: click again -> delete recorded, button back to Add Friend
+  if (followBtn) { followBtn.click(); await sleep(900); }
+  check("friend A: cancel deletes the friend request", DELETES.some((d) => d.table === "friend_requests"), JSON.stringify(DELETES));
+  check("friend A: button back to Add Friend after cancel", followBtn && followBtn.textContent.indexOf("Add Friend") !== -1, followBtn ? followBtn.textContent : "no button");
 
   // Public profile follow still direct
   navTo(window, "#profile/" + SAKIB.id);
   await sleep(900);
-  const sakibBtn = doc.getElementById("profileFollowBtn");
+  const sakibBtn = doc.getElementById("friendBtn");
   check("profile A: public profile is NOT locked", doc.getElementById("profLocked").classList.contains("hidden"));
   check("profile A: public profile posts visible", (doc.getElementById("profilePosts").textContent || "").indexOf("Sakib public post") !== -1);
-  if (sakibBtn) { sakibBtn.click(); await sleep(700); }
-  check("follow A: public follow inserts follows row directly",
-    INSERTS.some((i) => i.table === "follows" && i.row && i.row.following_id === SAKIB.id));
-  check("follow A: public follow notifies 'follow'",
-    INSERTS.some((i) => i.table === "notifications" && i.row && i.row.type === "follow" && i.row.user_id === SAKIB.id));
+  check("profile A: public profile has Add Friend, no Follow", sakibBtn && sakibBtn.textContent.indexOf("Add Friend") !== -1 && !doc.querySelector("[data-follow]"));
+  if (sakibBtn) { sakibBtn.click(); await sleep(900); }
+  check("friend A: public Add Friend inserts friend_requests row",
+    INSERTS.some((i) => i.table === "friend_requests" && i.row && i.row.receiver_id === SAKIB.id));
+  check("friend A: public Add Friend notifies 'friend_request', no follows row",
+    INSERTS.some((i) => i.table === "notifications" && i.row && i.row.type === "friend_request" && i.row.user_id === SAKIB.id) &&
+    !INSERTS.some((i) => i.table === "follows"));
 
   // Settings toggle: turn my account private
   navTo(window, "#settings");
@@ -362,6 +373,7 @@ async function main() {
   FAKE_FOLLOW_REQS = [];
   FAKE_NOTIFS = [];
   FAKE_PREFS = [];
+  FAKE_FRIEND_REQS = [];
   INSERTS.length = 0; UPDATES.length = 0; DELETES.length = 0; RPC_CALLS.length = 0;
 
   window = await boot();
@@ -375,8 +387,29 @@ async function main() {
   check("profile B: tabs visible for follower", !doc.getElementById("profTabs").classList.contains("hidden"));
   check("profile B: posts visible for follower", (doc.getElementById("profilePosts").textContent || "").indexOf("Rahim private post") !== -1);
   check("profile B: bio visible for follower", (doc.getElementById("profBio").textContent || "").indexOf("Private person") !== -1);
-  const followBtnB = doc.getElementById("profileFollowBtn");
-  check("profile B: follow button says Following", followBtnB && followBtnB.textContent.indexOf("Following") !== -1, followBtnB ? followBtnB.textContent : "no button");
+  const followBtnB = doc.getElementById("friendBtn");
+  check("profile B: no Follow button; Add Friend shown (follower, not friend)", !doc.getElementById("profileFollowBtn") && followBtnB && followBtnB.textContent.indexOf("Add Friend") !== -1, followBtnB ? followBtnB.textContent : "no button");
+
+  // ---------- boot B2: friend (mutual follows) of the private author ----------
+  CURRENT_USER = { id: ME.id, email: ME.email, user_metadata: { name: ME.name, username: ME.username } };
+  CURRENT_PROFILE = { ...ME };
+  ALL_PROFILES = [{ ...ME }, { ...RAHIM }, { ...SAKIB }];
+  FAKE_POSTS = [makePost("p-rahim", RAHIM, "Rahim private post")];
+  FAKE_STORIES = [];
+  FAKE_FOLLOWS = [{ follower_id: ME.id, following_id: RAHIM.id }, { follower_id: RAHIM.id, following_id: ME.id }];
+  FAKE_FOLLOW_REQS = [];
+  FAKE_NOTIFS = [];
+  FAKE_PREFS = [];
+  FAKE_FRIEND_REQS = [{ id: "frq-b2", sender_id: ME.id, receiver_id: RAHIM.id, status: "accepted", created_at: new Date().toISOString() }];
+  INSERTS.length = 0; UPDATES.length = 0; DELETES.length = 0; RPC_CALLS.length = 0;
+  window = await boot();
+  doc = window.document;
+  check("boot B2: no window errors", errors.length === 0, errors.slice(0, 3).join(" | "));
+  navTo(window, "#profile/" + RAHIM.id);
+  await sleep(900);
+  check("profile B2: friend unlocks private profile", doc.getElementById("profLocked").classList.contains("hidden") && (doc.getElementById("profilePosts").textContent || "").indexOf("Rahim private post") !== -1);
+  const friendBtnB2 = doc.getElementById("friendBtn");
+  check("profile B2: Friends button, no Follow", friendBtnB2 && friendBtnB2.textContent.indexOf("Friends") !== -1 && !doc.querySelector("[data-follow]"), friendBtnB2 ? friendBtnB2.textContent : "no button");
 
   // ---------- boot C: the private account's owner ----------
   CURRENT_USER = { id: RAHIM.id, email: RAHIM.email, user_metadata: { name: RAHIM.name, username: RAHIM.username } };
@@ -388,6 +421,7 @@ async function main() {
   FAKE_FOLLOW_REQS = [{ id: "fr-1", requester_id: ME.id, target_id: RAHIM.id, status: "pending", created_at: new Date().toISOString() }];
   FAKE_NOTIFS = [{ id: "n-fr", user_id: RAHIM.id, actor_id: ME.id, type: "follow_request", post_id: null, detail: null, is_read: false, created_at: new Date().toISOString() }];
   FAKE_PREFS = [];
+  FAKE_FRIEND_REQS = [];
   INSERTS.length = 0; UPDATES.length = 0; DELETES.length = 0; RPC_CALLS.length = 0;
 
   window = await boot();
@@ -424,6 +458,7 @@ async function main() {
   FAKE_FOLLOW_REQS = [{ id: "fr-2", requester_id: ME.id, target_id: RAHIM.id, status: "pending", created_at: new Date().toISOString() }];
   FAKE_NOTIFS = [{ id: "n-fr2", user_id: RAHIM.id, actor_id: ME.id, type: "follow_request", post_id: null, detail: null, is_read: false, created_at: new Date().toISOString() }];
   FAKE_PREFS = [];
+  FAKE_FRIEND_REQS = [];
   INSERTS.length = 0; UPDATES.length = 0; DELETES.length = 0; RPC_CALLS.length = 0;
 
   window = await boot();

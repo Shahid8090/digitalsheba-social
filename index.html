@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=121">
+<link rel="stylesheet" href="styles.css?v=122">
 </head>
 <body>
 
@@ -368,14 +368,13 @@ try {
             <div class="profile-meta">
               <h2 id="profName">…</h2>
               <p class="username" id="profUsername">@…</p>
-              <p class="counts"><b id="profPostCount">0</b> posts · <b id="profFriendCount">0</b> friends · <b id="profFollowerCount">0</b> followers · <b id="profFollowingCount">0</b> following</p>
+              <p class="counts"><b id="profFollowerCount">0</b> followers · <b id="profFollowingCount">0</b> following</p>
               <p class="mutual-line hidden" id="profMutual"></p>
               <p class="bio" id="profBio"></p>
             </div>
             <div class="profile-actions">
               <button class="btn btn-primary hidden" id="friendBtn"></button>
               <button class="btn btn-light hidden" id="friendBtn2"></button>
-              <button class="btn btn-primary hidden" id="profileFollowBtn" type="button"></button>
               <button class="btn btn-light hidden" id="profileAskBtn" type="button"><span data-i18n="ask_title">Ask anonymously</span></button>
               <button class="btn btn-light hidden" id="profileAskInboxBtn" type="button"><span data-i18n="ask_inbox">Anonymous questions</span></button>
               <button class="btn btn-light hidden" id="friendshipBtn" type="button"><span data-i18n="see_friendship">See friendship</span></button>
@@ -400,7 +399,7 @@ try {
         <div id="profLocked" class="empty-state hidden">
           <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 3.1 3.1 3.1v2z"/></svg></div>
           <h3 data-i18n="private_profile_h">This account is private</h3>
-          <p data-i18n="private_profile_p">Follow this account to see their posts and details.</p>
+          <p data-i18n="private_profile_p">Add them as a friend to see their posts and details.</p>
         </div>
 
         <!-- Posts ভিউ: পরিচিতি + বন্ধু স্ট্রিপ + পোস্ট -->
@@ -2726,6 +2725,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=121"></script>
+<script src="app.js?v=122"></script>
 </body>
 </html>

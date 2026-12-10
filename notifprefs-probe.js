@@ -39,7 +39,9 @@ const FAKE_USER = { id: "11111111-2222-3333-4444-555555555555", email: "smoke@te
 const FAKE_PROFILE = { id: FAKE_USER.id, name: "Smoke Test", username: "smoke_test", email: FAKE_USER.email, avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, created_at: new Date().toISOString() };
 const SAKIB = { id: "22222222-3333-4444-5555-666666666666", name: "Sakib Hasan", username: "sakib_test", email: "sakib@test.local", avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, last_seen: new Date().toISOString(), created_at: new Date().toISOString() };
 const RAHIM = { id: "33333333-4444-5555-6666-777777777777", name: "Rahim Uddin", username: "rahim_test", email: "rahim@test.local", avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, last_seen: new Date().toISOString(), created_at: new Date().toISOString() };
-const ALL_PROFILES = [FAKE_PROFILE, SAKIB, RAHIM];
+const KARIM = { id: "44444444-5555-6666-7777-888888888888", name: "Karim Mia", username: "karim_test", email: "karim@test.local", avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, last_seen: new Date().toISOString(), created_at: new Date().toISOString() };
+const JAMAL = { id: "55555555-6666-7777-8888-999999999999", name: "Jamal Hossain", username: "jamal_test", email: "jamal@test.local", avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, last_seen: new Date().toISOString(), created_at: new Date().toISOString() };
+const ALL_PROFILES = [FAKE_PROFILE, SAKIB, RAHIM, KARIM, JAMAL];
 const NOW = Date.now();
 const H = 3600 * 1000;
 // Accepted friend requests: me<->Sakib, me<->Rahim, Sakib<->Rahim.
@@ -57,7 +59,7 @@ const FAKE_FOLLOWS = [
 // Preferences: I disabled "like"; Sakib disabled "follow" (for me, follow is on).
 const FAKE_PREFS = [
   { user_id: FAKE_USER.id, type: "like", enabled: false },
-  { user_id: SAKIB.id, type: "follow", enabled: false },
+  { user_id: KARIM.id, type: "friend_request", enabled: false },
 ];
 const FAKE_NOTIFICATIONS = [
   { id: "n1", user_id: FAKE_USER.id, actor_id: SAKIB.id, type: "like", post_id: "p1", detail: null, is_read: false, created_at: new Date(NOW - 2 * H).toISOString(), profiles: { id: SAKIB.id, name: SAKIB.name, username: SAKIB.username, avatar_url: null, verified: false } },
@@ -255,8 +257,9 @@ function mutualTexts(doc, scope) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=108 cache-buster in index.html", html.indexOf("styles.css?v=108") !== -1 && html.indexOf("app.js?v=108") !== -1);
-  check("sw.js CACHE_VERSION v108 + SHELL ?v=108", swSrc.indexOf('CACHE_VERSION = "v108"') !== -1 && swSrc.indexOf("styles.css?v=108") !== -1 && swSrc.indexOf("app.js?v=108") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("settings markup: notifPrefsList", html.indexOf("notifPrefsList") !== -1 && html.indexOf('data-i18n="notif_prefs_h"') !== -1);
   check("app.js has notif prefs code",
     appSrc.indexOf("NOTIF_TYPES") !== -1 && appSrc.indexOf("notif_type_enabled") !== -1 &&
@@ -335,24 +338,28 @@ async function main() {
     notifRows[0].textContent.indexOf("started following you") !== -1,
     notifRows.length ? notifRows[0].textContent.slice(0, 80) : "no rows");
 
-  // Follow gate: Sakib (follow disabled) -> follows insert but NO notification insert;
-  // Rahim (no pref row) -> notification insert happens. rpc was consulted.
+  // Add Friend gate (2026-12-11: no user Follow buttons): Karim
+  // (friend_request disabled) -> friend_requests insert but NO notification;
+  // Jamal (no pref row) -> notification insert happens. rpc was consulted.
   navTo(window, "people");
   await sleep(700);
-  const sakibBtn = doc.querySelector('[data-follow="' + SAKIB.id + '"]');
-  check("directory: Sakib follow button present", !!sakibBtn);
-  if (sakibBtn) { sakibBtn.click(); await sleep(600); }
-  check("follow Sakib: follows insert recorded",
-    INSERTS.some((i) => i.table === "follows" && i.row && i.row.following_id === SAKIB.id));
-  check("follow Sakib: NO notification insert (follow disabled for Sakib)",
-    !INSERTS.some((i) => i.table === "notifications" && i.row && i.row.user_id === SAKIB.id));
-  check("notify() consulted notif_type_enabled rpc for Sakib/follow",
-    RPC_CALLS.some((c) => c.fn === "notif_type_enabled" && c.args && c.args.p_recipient === SAKIB.id && c.args.p_type === "follow"));
-  const rahimBtn = doc.querySelector('[data-follow="' + RAHIM.id + '"]');
-  check("directory: Rahim follow button present", !!rahimBtn);
-  if (rahimBtn) { rahimBtn.click(); await sleep(600); }
-  check("follow Rahim: notification insert recorded (follow on by default)",
-    INSERTS.some((i) => i.table === "notifications" && i.row && i.row.user_id === RAHIM.id && i.row.type === "follow"));
+  check("directory: NO user follow buttons", !doc.querySelector("[data-follow]"));
+  const karimBtn = doc.querySelector('[data-friend-add="' + KARIM.id + '"]');
+  check("directory: Karim Add Friend button present", !!karimBtn);
+  if (karimBtn) { karimBtn.click(); await sleep(700); }
+  check("add Karim: friend_requests insert recorded",
+    INSERTS.some((i) => i.table === "friend_requests" && i.row && i.row.receiver_id === KARIM.id));
+  check("add Karim: NO notification insert (friend_request disabled for Karim)",
+    !INSERTS.some((i) => i.table === "notifications" && i.row && i.row.user_id === KARIM.id));
+  check("notify() consulted notif_type_enabled rpc for Karim/friend_request",
+    RPC_CALLS.some((c) => c.fn === "notif_type_enabled" && c.args && c.args.p_recipient === KARIM.id && c.args.p_type === "friend_request"));
+  navTo(window, "people");
+  await sleep(700);
+  const jamalBtn = doc.querySelector('[data-friend-add="' + JAMAL.id + '"]');
+  check("directory: Jamal Add Friend button present", !!jamalBtn);
+  if (jamalBtn) { jamalBtn.click(); await sleep(700); }
+  check("add Jamal: notification insert recorded (friend_request on by default)",
+    INSERTS.some((i) => i.table === "notifications" && i.row && i.row.user_id === JAMAL.id && i.row.type === "friend_request"));
 
   // Mutual: directory rows show "1 mutual friend" for both
   const dirMutual = mutualTexts(doc, doc.getElementById("peopleList"));

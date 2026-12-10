@@ -285,8 +285,9 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("index.html serves ?v=83", html.indexOf("app.js?v=83") !== -1 && html.indexOf("styles.css?v=83") !== -1);
-  check("sw.js CACHE_VERSION v83", swSrc.indexOf('"v83"') !== -1 && swSrc.indexOf("app.js?v=83") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('"v' + VM + '"') !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("markup: page-pages + page-page sections", html.indexOf('id="page-pages"') !== -1 && html.indexOf('id="page-page"') !== -1);
   check("markup: create form + lists + empties", ["createPageBtn", "pageCreateForm", "pageNameInput", "pageCategoryInput", "pageAboutInput", "pageAvatarInput", "pageCoverInput", "myPagesList", "followedPagesList", "allPagesList", "myPagesEmpty", "followedPagesEmpty", "allPagesEmpty"].every((id) => html.indexOf('id="' + id + '"') !== -1));
   check("markup: page view ids", ["pageCover", "pageAvatar", "pageName", "pageCategory", "pageCounts", "pageFollowBtn", "pageEditBtn", "pageDeleteBtn", "pageComposerCard", "pageComposerPill", "pagePostList", "pagePostEmpty", "pagePhotos", "pagePhotosEmpty", "pageAboutText", "pageAdminList", "pageAddAdminWrap", "pageAddAdminSelect", "pageAddAdminBtn", "pageEditForm"].every((id) => html.indexOf('id="' + id + '"') !== -1));
