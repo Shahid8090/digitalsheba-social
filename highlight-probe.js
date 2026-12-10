@@ -138,15 +138,17 @@ class Query {
   single() { this._single = true; return this; }
   maybeSingle() { this._single = true; return this; }
   then(res) {
+    let deletedRows = null;
     if (this._deleted) {
+      deletedRows = [];
       DELETES.push({ table: this.table, eqs: Object.assign({}, this._eqs) });
       if (this.table === "highlight_items") {
         for (let i = FAKE_HL_ITEMS.length - 1; i >= 0; i--) {
-          if (this._eqs.id && FAKE_HL_ITEMS[i].id === this._eqs.id) FAKE_HL_ITEMS.splice(i, 1);
+          if (this._eqs.id && FAKE_HL_ITEMS[i].id === this._eqs.id) deletedRows.push(...FAKE_HL_ITEMS.splice(i, 1));
         }
       } else if (this.table === "highlights") {
         for (let i = FAKE_HIGHLIGHTS.length - 1; i >= 0; i--) {
-          if (this._eqs.id && FAKE_HIGHLIGHTS[i].id === this._eqs.id) FAKE_HIGHLIGHTS.splice(i, 1);
+          if (this._eqs.id && FAKE_HIGHLIGHTS[i].id === this._eqs.id) deletedRows.push(...FAKE_HIGHLIGHTS.splice(i, 1));
         }
         for (let i = FAKE_HL_ITEMS.length - 1; i >= 0; i--) {
           if (this._eqs.id && FAKE_HL_ITEMS[i].highlight_id === this._eqs.id) FAKE_HL_ITEMS.splice(i, 1);
@@ -199,6 +201,7 @@ class Query {
     } else if (this.table === "follows") {
       data = applyEqs([{ follower_id: ME.id, following_id: SAKIB.id }]);
     } else data = [];
+    if (deletedRows) data = deletedRows;
     res({ data, error: null, count: Array.isArray(data) ? data.length : 0 });
     return undefined;
   }

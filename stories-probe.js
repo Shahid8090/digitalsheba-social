@@ -103,18 +103,29 @@ class Query {
   single() { this._single = true; return this; }
   maybeSingle() { this._single = true; return this; }
   then(res) {
+    let deletedRows = null;
     if (this._deleted) {
       DELETES.push({ table: this.table, eqs: Object.assign({}, this._eqs) });
+      deletedRows = [];
       if (this.table === "story_reactions") {
         for (let i = FAKE_STORY_REACTIONS.length - 1; i >= 0; i--) {
           const x = FAKE_STORY_REACTIONS[i];
-          if (x.story_id === this._eqs.story_id && x.user_id === this._eqs.user_id) FAKE_STORY_REACTIONS.splice(i, 1);
+          if (x.story_id === this._eqs.story_id && x.user_id === this._eqs.user_id) deletedRows.push(...FAKE_STORY_REACTIONS.splice(i, 1));
         }
+      } else if (this.table === "stories") {
+        deletedRows = [{ id: this._eqs.id }];
       }
     }
     let data = [];
-    if (this._single) {
-      if (this.table === "profiles") {
+    if (deletedRows) {
+      data = deletedRows;
+    } else if (this._single) {
+      if (this.table === "story_reactions") {
+        data = FAKE_STORY_REACTIONS.find((x) =>
+          (!this._eqs.story_id || x.story_id === this._eqs.story_id) &&
+          (!this._eqs.user_id || x.user_id === this._eqs.user_id)) || null;
+        if (data) data = { ...data };
+      } else if (this.table === "profiles") {
         if (this._eqs.username) data = ALL_PROFILES.find((p) => p.username === this._eqs.username) || null;
         else if (this._eqs.id) data = ALL_PROFILES.find((p) => p.id === this._eqs.id) || null;
         else data = { ...FAKE_PROFILE };
@@ -133,7 +144,10 @@ class Query {
         data = ids.filter((id) => (FAKE_VIEWS[id] || []).indexOf(this._eqs.viewer_id) !== -1).map((id) => ({ story_id: id }));
       }
     } else if (this.table === "story_reactions") {
-      data = FAKE_STORY_REACTIONS.filter((x) => !this._eqs.story_id || x.story_id === this._eqs.story_id).map((x) => ({ ...x }));
+      data = FAKE_STORY_REACTIONS.filter((x) =>
+        (!this._eqs.story_id || x.story_id === this._eqs.story_id) &&
+        (!this._eqs.type || x.type === this._eqs.type) &&
+        (!this._eqs.user_id || x.user_id === this._eqs.user_id)).map((x) => ({ ...x }));
     } else if (this.table === "friend_requests") {
       data = [{ id: "fr-1", sender_id: FAKE_USER.id, receiver_id: SAKIB.id, status: "accepted", created_at: new Date(NOW - 30 * 24 * H).toISOString() }];
     } else if (this.table === "follows") {

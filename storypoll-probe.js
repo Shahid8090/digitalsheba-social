@@ -241,7 +241,21 @@ function makeStubClient() {
       getUser: async () => ({ data: { user: FAKE_USER }, error: null }),
     },
     from: (table) => new Query(table),
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (fn, args) => {
+      if (fn === "story_poll_results") {
+        // migration-v51 RPC অনুকরণ: counts শুধু ভোটদাতা/মালিক পায়
+        const poll = FAKE_POLLS.find((p) => p.id === (args && args.p_poll_id));
+        if (!poll) return { data: null, error: null };
+        const st = FAKE_STORIES.find((s) => s.id === poll.story_id);
+        const mine = FAKE_POLL_VOTES.find((v) => v.poll_id === poll.id && v.voter_id === ME.id);
+        const isOwner = !!(st && st.user_id === ME.id);
+        if (!mine && !isOwner) return { data: { counts: null, total: null, my_option: null }, error: null };
+        const counts = poll.options.map((_, i) =>
+          FAKE_POLL_VOTES.filter((v) => v.poll_id === poll.id && v.option_index === i).length);
+        return { data: { counts, total: counts.reduce((a, b) => a + b, 0), my_option: mine ? mine.option_index : null }, error: null };
+      }
+      return { data: null, error: null };
+    },
     channel: (name) => channelStub(name),
     removeChannel: () => {},
     storage: { from: () => ({ upload: async () => ({ data: { path: "x" }, error: null }), getPublicUrl: () => ({ data: { publicUrl: "https://example.com/x" } }), remove: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), download: async () => ({ data: new Blob([]), error: null }) }) },
@@ -326,8 +340,10 @@ function pickStoryFile(doc, w) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=108 cache-buster in index.html", html.indexOf("styles.css?v=108") !== -1 && html.indexOf("app.js?v=108") !== -1);
-  check("sw.js CACHE_VERSION v108 + SHELL ?v=108", swSrc.indexOf('CACHE_VERSION = "v108"') !== -1 && swSrc.indexOf("styles.css?v=108") !== -1 && swSrc.indexOf("app.js?v=108") !== -1);
+  const vMatch = html.match(/styles\.css\?v=(\d+)/);
+  const vNum = vMatch && vMatch[1];
+  check("cache-buster in index.html", !!vNum && html.indexOf("app.js?v=" + vNum) !== -1);
+  check("sw.js CACHE_VERSION + SHELL match", !!vNum && swSrc.indexOf('CACHE_VERSION = "v' + vNum + '"') !== -1 && swSrc.indexOf("styles.css?v=" + vNum) !== -1 && swSrc.indexOf("app.js?v=" + vNum) !== -1);
   check("composer poll markup", html.indexOf('id="storyPollToggle"') !== -1 && html.indexOf('id="storyPollFields"') !== -1 && html.indexOf('id="storyPollQuestion"') !== -1 && html.indexOf('id="storyPollOptions"') !== -1 && html.indexOf('id="storyPollAddOption"') !== -1);
   check("app.js has poll code",
     appSrc.indexOf("renderStoryPoll") !== -1 && appSrc.indexOf("loadStoryPoll") !== -1 &&

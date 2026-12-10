@@ -3368,3 +3368,11 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 .admin-thread-list { border-radius: 20px; border: 1px solid var(--line); }
 .admin-thread-title { font-weight: 800; }
 #page-admin .person-row { border-radius: 20px; }
+
+/* Batch-4 B4: story poll finality note, foot scroll, reel caption clamp */
+.story-poll-final { font-size: 11px; opacity: .75; text-align: center; margin-top: 6px; }
+.story-foot { max-height: 62dvh; overflow-y: auto; }
+.reel-caption { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.reel-caption.expanded { -webkit-line-clamp: unset; max-height: 40dvh; overflow-y: auto; }
+.reel-error-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(6,16,38,.72); z-index: 3; font-size: 15px; padding: 24px; text-align: center; }
+.reel-group-name { opacity: .85; font-size: 13px; }

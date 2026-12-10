@@ -43,6 +43,8 @@
     state.chatPeer = null;
     document.body.classList.remove("chat-open");
     document.body.classList.remove("reels-open");
+    try { releaseReels(); $("reelsList").innerHTML = ""; } catch (e) { /* noop */ }
+    try { releaseFeedVideos($("watchList")); $("watchList").innerHTML = ""; } catch (e) { /* noop */ }
     showLoginScreen();
     toast("Your session has expired — please log in again", "error");
   });
@@ -1299,7 +1301,7 @@
       poll_question_required: "Add a question for your poll",
       poll_need_options: "Add at least 2 options",
       poll_voted: "You already voted", poll_your_vote: "Your vote",
-      poll_votes: "{n} votes", poll_vote_failed: "Couldn't save your vote",
+      poll_votes: "{n} votes", poll_vote_failed: "Couldn't save your vote", poll_vote_final: "Your vote is final — it can't be changed", retry_btn: "Retry",
       add_status: "add status...", status_title: "Your status", status_label: "Status (shows in the bubble above your photo)", status_ph: "add status...", clear_status: "Clear status", status_saved: "Status saved", status_cleared: "Status cleared",
       highlights: "Highlights", new_highlight: "New", highlight_title_ph: "Highlight title…",
       create_highlight: "Create highlight", add_to_highlight: "Add to highlight",
@@ -1820,7 +1822,7 @@
       poll_question_required: "পোলের জন্য একটি প্রশ্ন দিন",
       poll_need_options: "কমপক্ষে ২টি অপশন দিন",
       poll_voted: "আপনি আগেই ভোট দিয়েছেন", poll_your_vote: "আপনার ভোট",
-      poll_votes: "{n} ভোট", poll_vote_failed: "আপনার ভোট সংরক্ষণ করা যায়নি",
+      poll_votes: "{n} ভোট", poll_vote_failed: "আপনার ভোট সংরক্ষণ করা যায়নি", poll_vote_final: "ভোট চূড়ান্ত — পরে বদলানো যাবে না", retry_btn: "আবার চেষ্টা",
       add_status: "স্ট্যাটাস যোগ করুন...", status_title: "আপনার স্ট্যাটাস", status_label: "স্ট্যাটাস (ছবির উপরের বাবলে দেখাবে)", status_ph: "স্ট্যাটাস যোগ করুন...", clear_status: "স্ট্যাটাস মুছুন", status_saved: "স্ট্যাটাস সংরক্ষিত হয়েছে", status_cleared: "স্ট্যাটাস মোছা হয়েছে",
       highlights: "হাইলাইট", new_highlight: "নতুন", highlight_title_ph: "হাইলাইটের নাম…",
       create_highlight: "হাইলাইট তৈরি করুন", add_to_highlight: "হাইলাইটে যোগ করুন",
@@ -2754,6 +2756,8 @@
     stopChatViewportFit();
     stopChat();
     if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
+    releaseReels(); $("reelsList").innerHTML = "";
+    releaseFeedVideos($("watchList")); $("watchList").innerHTML = "";
     if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
     await sb.auth.signOut();
     state.user = null; state.me = null; state.following = new Set();
@@ -5122,6 +5126,17 @@
     return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
   }
 
+  // public media URL থেকে নিজের ফাইল মোছা (best-effort; অনাথ ফাইল রোধ)
+  function deleteMediaByUrl(url) {
+    try {
+      var m = /\/storage\/v1\/object\/public\/media\/(.+)$/.exec(url || "");
+      if (!m) return;
+      var path = decodeURIComponent(m[1]);
+      if (!state.me || path.indexOf(state.me.id + "/") !== 0) return;
+      sb.storage.from("media").remove([path]).then(function () {}, function () {});
+    } catch (e) { /* ঐচ্ছিক */ }
+  }
+
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
     "id, user_id, content, image_url, video_url, audio_url, audio_duration, created_at, visibility, shared_post_id, is_edited, is_pinned, status, scheduled_at, " +
@@ -5592,23 +5607,34 @@
     return false; // only_me
   }
 
+  var storiesSeq = 0;
   async function loadStories() {
     var row = $("storiesRow");
     if (!row || !state.me) return;
+    var seq = ++storiesSeq;
     try {
       var since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      // নতুন আগে এনে সীমা বাঁধি (আগে ascending + সার্ভার-ক্যাপে নতুনগুলোই
+      // বাদ পড়ত); গ্রুপের ভেতরের ক্রমের জন্য পরে উল্টে নিই
       var r = await sb.from("stories")
         .select("id, user_id, image_url, audience, created_at, profiles!stories_user_id_fkey ( id, name, username, avatar_url, verified, is_private )")
         .gt("created_at", since)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: false })
+        .limit(500);
       if (r.error) throw r.error;
-      var rows = (r.data || []).filter(function (s) { return canViewStory(s); });
+      if (seq !== storiesSeq) return;
+      var rows = (r.data || []).slice().reverse()
+        .filter(function (s) { return s.profiles && s.profiles.id && canViewStory(s); });
       var ids = rows.map(function (s) { return s.id; });
       var viewed = {};
-      if (ids.length) {
-        var vr = await sb.from("story_views").select("story_id").eq("viewer_id", state.me.id).in("story_id", ids);
+      for (var vi = 0; vi < ids.length; vi += 200) {
+        var vr = await sb.from("story_views").select("story_id").eq("viewer_id", state.me.id)
+          .in("story_id", ids.slice(vi, vi + 200));
+        if (vr.error) throw vr.error;
         (vr.data || []).forEach(function (v) { viewed[v.story_id] = true; });
       }
+      if (seq !== storiesSeq) return;
+      rows.forEach(function (s) { s._seen = !!viewed[s.id]; });
       var byUser = {};
       rows.forEach(function (s) {
         var g = byUser[s.user_id];
@@ -5627,9 +5653,13 @@
         if (a.viewedAll !== b.viewedAll) return a.viewedAll ? 1 : -1;
         return b.latest - a.latest;
       });
+      // ভিউয়ার খোলা থাকলে গ্রুপ বদলাই না — gi/si অন্য স্টোরিতে চলে যেত;
+      // বন্ধ করার সময় loadStories আবার ডাকা হয়
+      if (storyViewState || hlViewState) return;
       storyGroups = groups;
       renderStoriesRow();
     } catch (e) {
+      if (seq !== storiesSeq || !state.me) return;
       // স্টোরি লোড না হলেও ফিড চলবে
       row.innerHTML = "";
       renderStoriesRow();
@@ -5638,7 +5668,7 @@
 
   function renderStoriesRow() {
     var row = $("storiesRow");
-    if (!row) return;
+    if (!row || !state.me) return;
     row.innerHTML = "";
     var myGroup = null;
     storyGroups.forEach(function (g) { if (g.user.id === state.me.id) myGroup = g; });
@@ -5686,6 +5716,8 @@
   // স্টোরি কম্পোজার (v8.4) — ছবি বাছলেই সাথে সাথে আপলোড নয়; প্রিভিউ +
   // audience বেছে Post করলে আপলোড হয়। শেষ পছন্দ localStorage-এ থাকে।
   var storyPendingFile = null;
+  var storySubmitting = false;
+  var storyPreviewUrl = null;
   function paintStoryComposer() {
     var ti = $("storyComposerTitle"); if (ti) ti.textContent = t("story_composer_title");
     var lab = $("storyAudienceLabel"); if (lab) lab.textContent = t("story_audience");
@@ -5702,8 +5734,10 @@
     storyPendingFile = file;
     resetStoryPollFields();
     var img = $("storyComposerImg");
+    if (storyPreviewUrl) { try { URL.revokeObjectURL(storyPreviewUrl); } catch (e) {} storyPreviewUrl = null; }
     if (img) {
-      try { img.src = URL.createObjectURL(file); } catch (e) { img.removeAttribute("src"); }
+      try { storyPreviewUrl = URL.createObjectURL(file); img.src = storyPreviewUrl; }
+      catch (e) { img.removeAttribute("src"); }
     }
     var lastAud = "friends";
     try { lastAud = localStorage.getItem("ds_story_audience") || "friends"; } catch (e) {}
@@ -5714,7 +5748,9 @@
     $("storyComposerModal").classList.remove("hidden");
   }
   function closeStoryComposer() {
+    if (storySubmitting) return; // আপলোড চলাকালে বন্ধ নয় — পোস্ট হয়ে যেত
     storyPendingFile = null;
+    if (storyPreviewUrl) { try { URL.revokeObjectURL(storyPreviewUrl); } catch (e) {} storyPreviewUrl = null; }
     resetStoryPollFields();
     var m = $("storyComposerModal");
     if (m) m.classList.add("hidden");
@@ -5747,6 +5783,14 @@
       inp.placeholder = t("poll_option_ph").replace("{n}", String(i + 1));
       inp.setAttribute("aria-label", t("poll_option_ph").replace("{n}", String(i + 1)));
       inp.value = v;
+      inp.addEventListener("keydown", function (ev) {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();
+        var inputs = document.querySelectorAll("#storyPollOptions .story-poll-opt-input");
+        var nx = inputs[i + 1];
+        if (nx) nx.focus();
+        else if (vals.length < 4) $("storyPollAddOption").click();
+      });
       row.appendChild(inp);
       if (vals.length > 2) {
         var rm = el("button", "story-poll-opt-remove", "×");
@@ -5782,12 +5826,15 @@
     var q = (($("storyPollQuestion") && $("storyPollQuestion").value) || "").trim();
     if (!q) throw new Error(t("poll_question_required"));
     if (q.length > 140) q = q.slice(0, 140);
-    var opts = [];
-    storyPollOptionValues().forEach(function (v) {
-      var x = (v || "").trim();
-      if (x) opts.push(x.slice(0, 30));
-    });
-    if (opts.length < 2) throw new Error(t("poll_need_options"));
+    var raw = storyPollOptionValues().map(function (v) { return (v || "").trim().slice(0, 30); });
+    var opts = raw.filter(Boolean);
+    if (opts.length < 2 || opts.length !== raw.length) throw new Error(t("poll_need_options"));
+    var seenOpt = {};
+    for (var oi = 0; oi < opts.length; oi++) {
+      var k = opts[oi].toLowerCase();
+      if (seenOpt[k]) throw new Error(t("poll_need_options"));
+      seenOpt[k] = true;
+    }
     return { question: q, options: opts.slice(0, 4) };
   }
   $("storyPollToggle").addEventListener("change", function () {
@@ -5809,21 +5856,31 @@
     var f = this.files && this.files[0];
     this.value = "";
     if (!f) return;
+    // শুধু ব্রাউজারে চলা ছবি — SVG/HEIC ভাঙা প্রিভিউ/স্ক্রিপ্ট-ঝুঁকি
+    if (["image/jpeg", "image/png", "image/webp", "image/gif"].indexOf(f.type) === -1) {
+      toast(t("only_images_allowed"), "error");
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) { toast("Image is larger than 5 MB", "error"); return; }
     openStoryComposer(f);
   });
   $("storyComposerClose").addEventListener("click", closeStoryComposer);
   $("storyComposerCancel").addEventListener("click", closeStoryComposer);
   $("storyComposerForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
+    if (storySubmitting) return;
     var f = storyPendingFile;
     if (!f) { closeStoryComposer(); return; }
     var btn = $("storyComposerPost");
+    storySubmitting = true;
     btn.disabled = true;
+    var uploadedUrl = null;
     try {
       var aud = ($("storyComposerAudience") && $("storyComposerAudience").value) || "friends";
       if (["public", "friends", "only_me"].indexOf(aud) === -1) aud = "friends";
       var storyPoll = collectStoryPoll(); // ভুল থাকলে আপলোডের আগেই থামে
       var url = await uploadImageTo(f, "stories");
+      uploadedUrl = url;
       var ins = await sb.from("stories").insert({ user_id: state.me.id, image_url: url, audience: aud }).select("id").single();
       if (ins.error) throw ins.error;
       var storyId = ins.data && ins.data.id;
@@ -5838,17 +5895,29 @@
       }
       try { localStorage.setItem("ds_story_audience", aud); } catch (e) {}
       toast("Story added", "success");
+      storySubmitting = false;
       closeStoryComposer();
       loadStories();
     } catch (e) {
+      // ব্যর্থ হলে আপলোড হওয়া ফাইল অনাথ রাখি না
+      if (uploadedUrl) deleteMediaByUrl(uploadedUrl);
       toast(errMsg(e), "error");
     }
+    storySubmitting = false;
     btn.disabled = false;
   });
 
+  var storyRenderSeq = 0;
+  var hlRenderSeq = 0;
   function openStoryViewer(gi) {
     if (!storyGroups[gi]) return;
-    storyViewState = { gi: gi, si: 0, timer: null };
+    var g = storyGroups[gi];
+    var start = 0;
+    if (g.user.id !== state.me.id) {
+      var fu = g.stories.findIndex(function (st) { return !st._seen; });
+      if (fu > 0) start = fu;
+    }
+    storyViewState = { gi: gi, si: start, timer: null };
     $("storyViewer").classList.remove("hidden");
     showStory();
   }
@@ -5893,16 +5962,24 @@
     }
   }
   // এক স্টোরির রিঅ্যাকশন — ধরনভিত্তিক গোনা সংখ্যা + আমারটা (v8.4)
-  async function loadStoryReactions(storyId) {
+  async function loadStoryReactions(storyId, isOwner) {
     var out = { counts: {}, mine: null, total: 0 };
     try {
-      var r = await sb.from("story_reactions").select("user_id, type").eq("story_id", storyId);
-      if (r.error) throw r.error;
-      (r.data || []).forEach(function (x) {
-        out.counts[x.type] = (out.counts[x.type] || 0) + 1;
-        out.total++;
-        if (x.user_id === state.me.id) out.mine = x.type;
-      });
+      if (isOwner) {
+        // মালিকের সারাংশ: ধরনভিত্তিক exact count (সারি এনে গুনলে ১০০০-ক্যাপ)
+        for (var i = 0; i < REACTIONS.length; i++) {
+          var tp = REACTIONS[i].type;
+          var cr = await sb.from("story_reactions").select("user_id", { count: "exact", head: true })
+            .eq("story_id", storyId).eq("type", tp);
+          if (cr.error) throw cr.error;
+          if (cr.count) { out.counts[tp] = cr.count; out.total += cr.count; }
+        }
+      } else {
+        var r = await sb.from("story_reactions").select("type")
+          .eq("story_id", storyId).eq("user_id", state.me.id).maybeSingle();
+        if (r.error) throw r.error;
+        if (r.data) { out.mine = r.data.type; out.counts[r.data.type] = 1; out.total = 1; }
+      }
     } catch (e) { /* ঐচ্ছিক */ }
     return out;
   }
@@ -5913,10 +5990,32 @@
   }
   // ভিউয়ার খোলা থাকতে টাইমার আবার ৫ সেকেন্ড থেকে চালাই (রিপ্লাই লেখার
   // সময় থামানো টাইমার ফেরত আনার কাজে)
+  function storyReplyFocused() {
+    var a = document.activeElement;
+    return !!(a && a.classList && a.classList.contains("story-reply-input"));
+  }
+  function restartSegmentAnim() {
+    var fill = document.querySelector("#storySegments .story-segment.active .fill");
+    if (!fill) return;
+    fill.style.animation = "none";
+    void fill.offsetWidth;
+    fill.style.animation = "";
+  }
   function restartStoryTimer() {
     if (!storyViewState) return;
     if (storyViewState.timer) clearTimeout(storyViewState.timer);
+    storyViewState.timer = null;
+    restartSegmentAnim();
+    // রিপ্লাই লেখা চললে বা হাইলাইট পিকার খোলা থাকলে এগোই না
+    if (storyReplyFocused()) return;
+    if (!$("hlPickerModal").classList.contains("hidden")) return;
     storyViewState.timer = setTimeout(storyAdvance, 5000);
+  }
+  function pauseStoryTimers() {
+    if (storyViewState && storyViewState.timer) clearTimeout(storyViewState.timer);
+    if (hlViewState && hlViewState.timer) clearTimeout(hlViewState.timer);
+    var fill = document.querySelector("#storySegments .story-segment.active .fill");
+    if (fill) fill.style.animationPlayState = "paused";
   }
   function storyStillShowing(storyId) {
     if (!storyViewState) return false;
@@ -5929,18 +6028,16 @@
   // ফলাফল শুধু ভোটদাতা/মালিক/অ্যাডমিন পড়তে পারে (migration-v43),
   // তাই ভোট না দেওয়া দর্শক ভোটের বোতামই দেখে, ফলাফল নয়।
   async function loadStoryPoll(storyId) {
-    try {
-      var r = await sb.from("story_polls").select("id, question, options").eq("story_id", storyId).maybeSingle();
-      if (r.error) throw r.error;
-      return r.data || null;
-    } catch (e) { return null; }
+    var r = await sb.from("story_polls").select("id, question, options").eq("story_id", storyId).maybeSingle();
+    if (r.error) throw r.error;
+    return r.data || null;
   }
-  async function loadStoryPollVotes(pollId) {
-    try {
-      var r = await sb.from("story_poll_votes").select("voter_id, option_index").eq("poll_id", pollId);
-      if (r.error) throw r.error;
-      return r.data || [];
-    } catch (e) { return []; }
+  // ফলাফল RPC দিয়ে (v51): {counts,total,my_option}; ভোট না দিলে counts=null।
+  // এরর ছুড়ি — ব্যর্থ fetch-কে "০ ভোট" বলে চালাই না।
+  async function loadStoryPollResults(pollId) {
+    var r = await sb.rpc("story_poll_results", { p_poll_id: pollId });
+    if (r.error) throw r.error;
+    return r.data || null;
   }
   function storyPollStillShowing(storyId, kind) {
     if (kind === "hl") {
@@ -5954,16 +6051,24 @@
     else restartStoryTimer();
   }
   // ভোটের ফলাফল আঁকি (ভোটদাতা + মালিকের জন্য)
-  function paintStoryPollResults(box, poll, votes, myIdx) {
+  function paintStoryPollResults(box, poll, countsIn, myIdx) {
     box.innerHTML = "";
-    var counts = poll.options.map(function () { return 0; });
-    (votes || []).forEach(function (v) {
-      if (v.option_index >= 0 && v.option_index < counts.length) counts[v.option_index]++;
-    });
+    var counts = poll.options.map(function (_, i) { return (countsIn && countsIn[i]) || 0; });
     var total = counts.reduce(function (a, b) { return a + b; }, 0);
+    // largest-remainder: শতাংশের যোগফল ঠিক ১০০
+    var pcts = counts.map(function () { return 0; });
+    if (total) {
+      var raw = counts.map(function (c) { return 100 * c / total; });
+      pcts = raw.map(function (x) { return Math.floor(x); });
+      var left = 100 - pcts.reduce(function (a, b) { return a + b; }, 0);
+      raw.map(function (x, i) { return { i: i, frac: x - Math.floor(x) }; })
+        .sort(function (a, b) { return b.frac - a.frac; })
+        .slice(0, left)
+        .forEach(function (o) { pcts[o.i]++; });
+    }
     box.appendChild(el("div", "story-poll-q", poll.question));
     poll.options.forEach(function (opt, i) {
-      var pct = total ? Math.round(100 * counts[i] / total) : 0;
+      var pct = pcts[i];
       var row = el("div", "story-poll-result" + (myIdx === i ? " mine" : ""));
       row.innerHTML =
         '<span class="story-poll-bar"><span class="story-poll-fill" style="width:' + pct + '%"></span></span>' +
@@ -5984,22 +6089,38 @@
       b.addEventListener("click", function () { onVote(i, b); });
       box.appendChild(b);
     });
+    box.appendChild(el("div", "story-poll-final", t("poll_vote_final")));
   }
   // ফুটের উপরে পোল কার্ড বসাই; kind "story" | "hl" (টাইমার/চেক আলাদা)
   async function renderStoryPoll(foot, storyId, owner, kind) {
     if (!foot || !storyId) return;
-    var poll = await loadStoryPoll(storyId);
+    var poll;
+    try { poll = await loadStoryPoll(storyId); }
+    catch (e) { return; } // পোল লোড ব্যর্থ — ভিউয়ার আটকাই না
     if (!poll || !poll.options || !poll.options.length) return;
     if (!storyPollStillShowing(storyId, kind)) return;
     var isOwner = !!(owner && owner.id === state.me.id);
     var box = el("div", "story-poll");
     foot.insertBefore(box, foot.firstChild);
-    var votes = await loadStoryPollVotes(poll.id);
+    var res;
+    try { res = await loadStoryPollResults(poll.id); }
+    catch (e) {
+      // ব্যর্থ fetch-এ ভুল ফলাফল/আবার-ভোট দেখাই না — retry বাটন
+      if (!storyPollStillShowing(storyId, kind)) return;
+      box.innerHTML = "";
+      box.appendChild(el("div", "story-poll-q", poll.question));
+      var rb = el("button", "story-poll-opt", t("retry_btn") || "Retry");
+      rb.type = "button";
+      rb.addEventListener("click", function () {
+        box.remove();
+        renderStoryPoll(foot, storyId, owner, kind);
+      });
+      box.appendChild(rb);
+      return;
+    }
     if (!storyPollStillShowing(storyId, kind)) return;
-    var myVote = null;
-    (votes || []).forEach(function (v) { if (v.voter_id === state.me.id) myVote = v.option_index; });
-    if (isOwner || myVote !== null) {
-      paintStoryPollResults(box, poll, votes, myVote);
+    if (isOwner || (res && res.my_option !== null && res.my_option !== undefined)) {
+      paintStoryPollResults(box, poll, res && res.counts, res ? res.my_option : null);
       return;
     }
     var voteHandler = async function (idx) {
@@ -6010,23 +6131,28 @@
         if (ins.error) throw ins.error;
       } catch (e) {
         // ডুপ্লিকেট ভোট (আগেই দিয়েছি) হলে ফলাফল দেখাই; নইলে আবার চেষ্টা
-        var v3 = await loadStoryPollVotes(poll.id);
-        var mine3 = null;
-        (v3 || []).forEach(function (v) { if (v.voter_id === state.me.id) mine3 = v.option_index; });
-        if (mine3 !== null) {
-          if (storyPollStillShowing(storyId, kind)) paintStoryPollResults(box, poll, v3, mine3);
+        var r3 = null;
+        try { r3 = await loadStoryPollResults(poll.id); } catch (e2) { /* নিচে */ }
+        if (!storyPollStillShowing(storyId, kind)) return;
+        if (r3 && r3.my_option !== null && r3.my_option !== undefined) {
+          paintStoryPollResults(box, poll, r3.counts, r3.my_option);
         } else {
           toast(t("poll_vote_failed"), "error");
-          if (storyPollStillShowing(storyId, kind)) paintStoryPollVote(box, poll, voteHandler);
+          paintStoryPollVote(box, poll, voteHandler);
         }
         restartStoryPollTimer(kind);
         return;
       }
-      var v2 = await loadStoryPollVotes(poll.id);
+      var r2 = null;
+      try { r2 = await loadStoryPollResults(poll.id); } catch (e) { /* লোকাল হিসাব */ }
       if (!storyPollStillShowing(storyId, kind)) return;
-      var mine = idx;
-      (v2 || []).forEach(function (v) { if (v.voter_id === state.me.id) mine = v.option_index; });
-      paintStoryPollResults(box, poll, v2, mine);
+      if (r2 && r2.counts) {
+        paintStoryPollResults(box, poll, r2.counts,
+          (r2.my_option === null || r2.my_option === undefined) ? idx : r2.my_option);
+      } else {
+        var local = poll.options.map(function (_, i) { return i === idx ? 1 : 0; });
+        paintStoryPollResults(box, poll, local, idx);
+      }
       restartStoryPollTimer(kind);
     };
     paintStoryPollVote(box, poll, voteHandler);
@@ -6035,6 +6161,9 @@
   }
   async function showStory() {
     if (!storyViewState) return;
+    var gen = ++storyRenderSeq;
+    if (storyViewState.timer) clearTimeout(storyViewState.timer);
+    storyViewState.timer = null;
     var g = storyGroups[storyViewState.gi];
     if (!g) { closeStoryViewer(); return; }
     var s = g.stories[storyViewState.si];
@@ -6052,16 +6181,18 @@
     });
     var foot = $("storyFoot");
     foot.innerHTML = "";
+    // টাইমার এখনই — নেটওয়ার্ক অপেক্ষায় বার/অগ্রগতি আটকে থাকে না
+    restartStoryTimer();
     var mineStory = g.user.id === state.me.id;
     if (mineStory) {
       var seenN = null, myReactState = null;
       try {
-        var vr = await sb.from("story_views").select("viewer_id").eq("story_id", s.id);
-        seenN = (vr.data || []).length;
+        var vr = await sb.from("story_views").select("viewer_id", { count: "exact", head: true }).eq("story_id", s.id);
+        if (!vr.error) seenN = vr.count || 0;
       } catch (e) { /* ঐচ্ছিক */ }
-      try { myReactState = await loadStoryReactions(s.id); } catch (e) { /* ঐচ্ছিক */ }
+      try { myReactState = await loadStoryReactions(s.id, true); } catch (e) { /* ঐচ্ছিক */ }
       // অপেক্ষার মধ্যে অন্য স্টোরিতে চলে গেলে এই (পুরনো) ফল বাতিল
-      if (!storyStillShowing(s.id)) return;
+      if (gen !== storyRenderSeq || !storyStillShowing(s.id)) return;
       var mrow = el("div", "story-foot-row");
       if (seenN !== null) mrow.appendChild(el("span", null, t("story_seen_by").replace("{n}", bn(seenN))));
       if (myReactState && myReactState.total > 0) {
@@ -6078,8 +6209,16 @@
       del.addEventListener("click", async function (ev) {
         ev.stopPropagation();
         del.disabled = true;
-        var d = await sb.from("stories").delete().eq("id", s.id).eq("user_id", state.me.id);
-        if (d.error) { toast(errMsg(d.error), "error"); del.disabled = false; return; }
+        var d = await sb.from("stories").delete().eq("id", s.id).eq("user_id", state.me.id).select("id");
+        if (d.error || !d.data || !d.data.length) {
+          toast(d.error ? errMsg(d.error) : "Story could not be deleted", "error");
+          del.disabled = false; return;
+        }
+        // হাইলাইটে না থাকলে ছবির ফাইলও মোছা — মুছে ফেলা স্টোরি URL-এ বাঁচে না
+        try {
+          var hi = await sb.from("highlight_items").select("id").eq("story_id", s.id).limit(1);
+          if (!hi.error && !(hi.data || []).length) deleteMediaByUrl(s.image_url);
+        } catch (e2) { /* ঐচ্ছিক */ }
         g.stories.splice(storyViewState.si, 1);
         if (!g.stories.length) {
           storyGroups.splice(storyViewState.gi, 1);
@@ -6095,21 +6234,20 @@
     } else {
       // দেখা হয়েছে বলে চিহ্নিত করি
       try {
-        await sb.from("story_views").upsert(
+        var vu = await sb.from("story_views").upsert(
           { story_id: s.id, viewer_id: state.me.id },
           { onConflict: "story_id,viewer_id", ignoreDuplicates: true }
         );
-        var allViewed = g.stories.every(function (st, i) {
-          return i <= storyViewState.si || st._seen;
-        });
-        s._seen = true;
-        if (allViewed) g.viewedAll = true;
+        if (!vu.error) {
+          s._seen = true;
+          if (g.stories.every(function (st) { return st._seen; })) g.viewedAll = true;
+        }
       } catch (e) { /* ঐচ্ছিক */ }
-      if (!storyStillShowing(s.id)) return;
+      if (gen !== storyRenderSeq || !storyStillShowing(s.id)) return;
       var reactState;
-      try { reactState = await loadStoryReactions(s.id); }
+      try { reactState = await loadStoryReactions(s.id, false); }
       catch (e) { reactState = { counts: {}, mine: null, total: 0 }; }
-      if (!storyStillShowing(s.id)) return;
+      if (gen !== storyRenderSeq || !storyStillShowing(s.id)) return;
       // রিঅ্যাকশন সারি — ৬ ইমোজি, সংখ্যাসহ; আমারটা হাইলাইট; ট্যাপে টগল
       var reactRow = el("div", "story-react-row");
       foot.appendChild(reactRow);
@@ -6171,10 +6309,14 @@
       replyRow.appendChild(replyInput);
       replyRow.appendChild(replySend);
       foot.appendChild(replyRow);
+      var replyBusy = false;
       var sendReply = async function () {
         var text = replyInput.value.trim();
-        if (!text) return;
+        if (!text || replyBusy) return;
+        if (isBlockedEither(g.user.id)) { toast("You can't message this person", "error"); return; }
+        replyBusy = true;
         replySend.disabled = true;
+        replyInput.disabled = true;
         try {
           var ins = await sb.from("messages").insert({
             sender_id: state.me.id, receiver_id: g.user.id,
@@ -6183,11 +6325,14 @@
           if (ins.error) throw ins.error;
           replyInput.value = "";
           toast(t("story_reply_sent"), "success");
-          restartStoryTimer();
+          // ইনপুটে ফোকাস থাকলে টাইমার নয় — blur-এ চালু হবে
         } catch (e) {
           toast(errMsg(e), "error");
         }
+        replyBusy = false;
         replySend.disabled = false;
+        replyInput.disabled = false;
+        replyInput.focus();
       };
       replySend.addEventListener("click", sendReply);
       replyInput.addEventListener("keydown", function (ev) {
@@ -6202,16 +6347,35 @@
     }
     // পোল থাকলে ফুটের উপরে দেখাই (batch-3 item 20, v8.27)
     try { await renderStoryPoll(foot, s.id, g.user, "story"); } catch (e) { /* ঐচ্ছিক */ }
-    // টাইমার বসানোর আগে নিশ্চিত হই এখনো এই স্টোরিতেই আছি (নইলে দ্বিগুণ টাইমার চলত)
-    if (!storyViewState) return;
-    var curG2 = storyGroups[storyViewState.gi];
-    if (!curG2 || !curG2.stories[storyViewState.si] || curG2.stories[storyViewState.si].id !== s.id) return;
-    if (storyViewState.timer) clearTimeout(storyViewState.timer);
-    storyViewState.timer = setTimeout(storyAdvance, 5000);
+    if (gen !== storyRenderSeq || !storyStillShowing(s.id)) return;
+    // পোল না থাকলে শুরুর টাইমারই চলছে; থাকলে renderStoryPoll নতুন করে
+    // চালিয়েছে। রিপ্লাই ফোকাসে থাকলে restartStoryTimer নিজেই থামে।
+    if (storyViewState && !storyViewState.timer && !storyReplyFocused()) restartStoryTimer();
   }
   $("storyCloseBtn").addEventListener("click", function () { closeStoryViewer(); loadStories(); });
-  $("storyNext").addEventListener("click", function () { storyAdvance(); });
-  $("storyPrev").addEventListener("click", function () { storyBack(); });
+  var storyHoldSuppress = false;
+  [[$("storyNext"), storyAdvance, "Next story"], [$("storyPrev"), storyBack, "Previous story"]].forEach(function (cfg) {
+    var btn = cfg[0];
+    btn.setAttribute("aria-label", cfg[2]);
+    var holdTimer = null;
+    btn.addEventListener("pointerdown", function () {
+      holdTimer = setTimeout(function () { storyHoldSuppress = true; pauseStoryTimers(); }, 250);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (evName) {
+      btn.addEventListener(evName, function () {
+        if (holdTimer) clearTimeout(holdTimer);
+        if (storyHoldSuppress) {
+          if (hlViewState) hlRestartTimer(); else restartStoryTimer();
+          setTimeout(function () { storyHoldSuppress = false; }, 50);
+        }
+      });
+    });
+    btn.addEventListener("click", function () {
+      if (storyHoldSuppress) return;
+      cfg[1]();
+      btn.blur();
+    });
+  });
 
   // ---------------- স্টোরি হাইলাইট (batch-3 item 10, v8.17) ----------------
   // হাইলাইট = নিজের স্টোরির নাম দেওয়া সংগ্রহ; প্রোফাইলে বাবল আকারে দেখায়,
@@ -6282,8 +6446,10 @@
       state.profileHighlights = list;
       renderHighlightsRow(owner);
     } catch (e) {
-      // হাইলাইট লোড না হলেও প্রোফাইল চলবে
+      if (seq !== profileSeq) return;
+      // হাইলাইট লোড না হলেও প্রোফাইল চলবে; মালিকের New পিলটা থাকে
       state.profileHighlights = [];
+      renderHighlightsRow(owner);
     }
   }
   function renderHighlightsRow(owner) {
@@ -6291,11 +6457,18 @@
     if (!row) return;
     row.innerHTML = "";
     var mine = owner && owner.id === state.me.id;
-    var list = (state.profileHighlights || []).filter(function (h) { return (h.items || []).length > 0; });
+    var list = (state.profileHighlights || []).filter(function (h) {
+      if (mine) return true; // খালি হাইলাইটও মালিক দেখে/মুছতে পারে
+      return (h.items || []).some(function (it) { return canViewHighlightItem(it, owner); });
+    });
     if (!list.length && !mine) { row.classList.add("hidden"); return; }
     row.classList.remove("hidden");
     list.forEach(function (h) {
-      var cover = h.cover_url || (h.items[0] && h.items[0].image_url);
+      var visItems = (h.items || []).filter(function (it) { return canViewHighlightItem(it, owner); });
+      // অন্যের ক্ষেত্রে কভার শুধু দৃশ্যমান আইটেম থেকে — only_me ছবি ফাঁস নয়
+      var cover = mine
+        ? (h.cover_url || (h.items[0] && h.items[0].image_url))
+        : (visItems[0] && visItems[0].image_url);
       var b = el("button", "hl-bubble");
       b.type = "button";
       b.setAttribute("aria-label", h.title);
@@ -6306,7 +6479,13 @@
             : '<span class="hl-cover-fallback">' + esc((h.title || "?").trim().charAt(0).toUpperCase()) + "</span>") +
         "</span>" +
         '<span class="hl-name">' + esc(h.title) + "</span>";
-      b.addEventListener("click", function () { openHighlightViewer(h, owner); });
+      b.addEventListener("click", function () {
+        if (mine && !(h.items || []).length) {
+          if (confirm(t("confirm_delete_highlight"))) deleteHighlight(h.id);
+          return;
+        }
+        openHighlightViewer(h, owner);
+      });
       row.appendChild(b);
     });
     if (mine) {
@@ -6332,6 +6511,7 @@
   function hlRestartTimer() {
     if (!hlViewState) return;
     if (hlViewState.timer) clearTimeout(hlViewState.timer);
+    restartSegmentAnim();
     hlViewState.timer = setTimeout(hlAdvance, 5000);
   }
   function hlAdvance() {
@@ -6351,6 +6531,9 @@
   }
   async function showHighlightItem() {
     if (!hlViewState) return;
+    var gen = ++hlRenderSeq;
+    if (hlViewState.timer) clearTimeout(hlViewState.timer);
+    hlViewState.timer = null;
     var it = hlViewState.items[hlViewState.idx];
     if (!it) { closeStoryViewer(); return; }
     var owner = hlViewState.owner;
@@ -6367,6 +6550,7 @@
     });
     var foot = $("storyFoot");
     foot.innerHTML = "";
+    hlRestartTimer();
     if (owner.id === state.me.id) {
       var mrow = el("div", "story-foot-row");
       var rm = el("button", "btn btn-light", t("remove_from_highlight"));
@@ -6390,16 +6574,19 @@
     }
     // পোল থাকলে ফুটের উপরে দেখাই (batch-3 item 20, v8.27)
     try { await renderStoryPoll(foot, it.story_id, owner, "hl"); } catch (e) { /* ঐচ্ছিক */ }
-    if (!hlViewState) return;
+    if (gen !== hlRenderSeq || !hlViewState) return;
     var cur = hlViewState.items[hlViewState.idx];
     if (!cur || cur.id !== it.id) return;
-    hlRestartTimer();
+    if (!hlViewState.timer) hlRestartTimer();
   }
   // হাইলাইট থেকে এক আইটেম সরাই; শেষ আইটেম গেলে হাইলাইটটাই মুছে যায়
   async function removeHighlightItem(itemId, highlightId) {
     try {
-      var d = await sb.from("highlight_items").delete().eq("id", itemId);
+      var hPre = (state.profileHighlights || []).find(function (x) { return x.id === highlightId; });
+      var removedItem = hPre && (hPre.items || []).find(function (x) { return x.id === itemId; });
+      var d = await sb.from("highlight_items").delete().eq("id", itemId).select("id");
       if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error("Item could not be removed");
       var h = (state.profileHighlights || []).find(function (x) { return x.id === highlightId; });
       if (h) h.items = (h.items || []).filter(function (x) { return x.id !== itemId; });
       if (hlViewState && hlViewState.highlightId === highlightId) {
@@ -6407,10 +6594,12 @@
       }
       toast(t("removed_from_highlight"), "success");
       if (h && !h.items.length) {
-        await deleteHighlight(highlightId, true);
+        var okDel = await deleteHighlight(highlightId, true);
+        if (!okDel && hlViewState && hlViewState.highlightId === highlightId) closeStoryViewer();
         return;
       }
-      if (h && h.items.length && h.cover_url && h.items[0].image_url !== h.cover_url) {
+      if (h && h.items.length && removedItem && h.cover_url === removedItem.image_url
+          && h.items[0].image_url !== h.cover_url) {
         // কভার ছিল মুছে যাওয়া আইটেমের ছবি — প্রথম আইটেমের ছবি বসাই
         h.cover_url = h.items[0].image_url;
         try { await sb.from("highlights").update({ cover_url: h.cover_url }).eq("id", highlightId); } catch (e2) { /* ঐচ্ছিক */ }
@@ -6429,8 +6618,9 @@
   }
   async function deleteHighlight(highlightId, silent) {
     try {
-      var d = await sb.from("highlights").delete().eq("id", highlightId);
+      var d = await sb.from("highlights").delete().eq("id", highlightId).select("id");
       if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error("Highlight could not be deleted");
       state.profileHighlights = (state.profileHighlights || []).filter(function (x) { return x.id !== highlightId; });
       if (hlViewState && hlViewState.highlightId === highlightId) closeStoryViewer();
       if (!silent) toast(t("highlight_deleted"), "success");
@@ -6443,10 +6633,13 @@
   }
   // হাইলাইট বাছাই মোডাল — নিজের স্টোরি থেকে যোগ করার সময়
   var hlPickerStory = null;
-  function paintHlPickerList() {
+  var hlPickerHighlights = [];
+  var hlPickerSeq = 0;
+  var hlPickerBusy = false;
+  function paintHlPickerList(keepTitle) {
     var list = $("hlPickerList");
     list.innerHTML = "";
-    (state.profileHighlights || []).forEach(function (h) {
+    (hlPickerHighlights || []).forEach(function (h) {
       var row = el("button", "hl-pick-row");
       row.type = "button";
       var cover = h.cover_url || (h.items[0] && h.items[0].image_url);
@@ -6457,37 +6650,49 @@
         '<span class="hl-pick-name">' + esc(h.title) + "</span>" +
         '<span class="hl-pick-count">' + bn((h.items || []).length) + "</span>";
       row.addEventListener("click", async function () {
-        row.disabled = true;
+        if (hlPickerBusy) return;
+        hlPickerBusy = true;
+        list.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
         await addStoryToHighlight(h.id, hlPickerStory);
-        row.disabled = false;
+        hlPickerBusy = false;
+        list.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
       });
       list.appendChild(row);
     });
     var title = $("hlPickerNewTitle");
-    if (title) title.value = "";
+    if (title && !keepTitle) title.value = "";
   }
   async function openHlPicker(story) {
     hlPickerStory = story;
+    var seq = ++hlPickerSeq;
+    // পিকার সবসময় আমার হাইলাইট — প্রোফাইলের state ছুঁই না
+    hlPickerHighlights = (state.profileId === state.me.id && state.profileHighlights)
+      ? state.profileHighlights : [];
     paintHlPickerList();
     $("hlPickerModal").classList.remove("hidden");
-    // আমার হাইলাইট সবসময় টাটকা থাকুক (ফিড থেকে খুললেও)
+    pauseStoryTimers();
     try {
-      state.profileHighlights = await fetchHighlights(state.me.id);
-      paintHlPickerList();
+      var fresh = await fetchHighlights(state.me.id);
+      if (seq !== hlPickerSeq || $("hlPickerModal").classList.contains("hidden")) return;
+      hlPickerHighlights = fresh;
+      paintHlPickerList(true); // টাইপ করা নাম মুছি না
     } catch (e) { /* ঐচ্ছিক — পুরনো তালিকাই দেখাই */ }
   }
   function closeHlPicker() {
+    hlPickerSeq++;
     hlPickerStory = null;
     $("hlPickerModal").classList.add("hidden");
+    if (hlViewState) hlRestartTimer();
+    else if (storyViewState) restartStoryTimer();
   }
   async function addStoryToHighlight(highlightId, story) {
     if (!story) return;
     try {
-      var h = (state.profileHighlights || []).find(function (x) { return x.id === highlightId; });
+      var h = (hlPickerHighlights || []).find(function (x) { return x.id === highlightId; });
       if (!h) return;
-      if ((h.items || []).length >= HL_MAX_ITEMS) { toast(t("highlight_full"), "error"); return; }
       var ex = await sb.from("highlight_items").select("id, story_id").eq("highlight_id", highlightId);
       if (ex.error) throw ex.error;
+      if ((ex.data || []).length >= HL_MAX_ITEMS) { toast(t("highlight_full"), "error"); return; }
       if ((ex.data || []).some(function (it) { return it.story_id === story.id; })) {
         toast(t("already_in_highlight"), "error");
         return;
@@ -6499,7 +6704,17 @@
         audience: story.audience || "friends",
         story_created_at: story.created_at,
       });
-      if (ins.error) throw ins.error;
+      if (ins.error) {
+        if (String(ins.error.code) === "23505" || /duplicate|unique/i.test(ins.error.message || "")) {
+          toast(t("already_in_highlight"), "error");
+          return;
+        }
+        throw ins.error;
+      }
+      h.items = h.items || [];
+      h.items.push({ id: null, highlight_id: highlightId, story_id: story.id,
+        image_url: story.image_url, audience: story.audience || "friends",
+        story_created_at: story.created_at });
       if (!h.cover_url) {
         h.cover_url = story.image_url;
         try { await sb.from("highlights").update({ cover_url: story.image_url }).eq("id", highlightId); } catch (e2) { /* ঐচ্ছিক */ }
@@ -6529,7 +6744,10 @@
         highlight_id: hid, story_id: story.id, image_url: story.image_url,
         audience: story.audience || "friends", story_created_at: story.created_at,
       });
-      if (ins.error) throw ins.error;
+      if (ins.error) {
+        try { await sb.from("highlights").delete().eq("id", hid); } catch (e2) { /* ঐচ্ছিক */ }
+        throw ins.error;
+      }
       toast(t("highlight_created"), "success");
       closeHlPicker();
       if (state.profileId) loadHighlights(state.profileId, state.profileHighlightsOwner);
@@ -6539,7 +6757,9 @@
     btn.disabled = false;
   }
   // নতুন হাইলাইট তৈরি — নিজের সব স্টোরি (সক্রিয় + মেয়াদোত্তীর্ণ) থেকে বাছাই
+  var hlCreateSeq = 0;
   async function openHlCreate() {
+    var seq = ++hlCreateSeq;
     var title = $("hlCreateTitle");
     if (title) title.value = "";
     var list = $("hlCreateStories");
@@ -6555,9 +6775,8 @@
         .order("created_at", { ascending: false })
         .limit(50);
       if (r.error) throw r.error;
+      if (seq !== hlCreateSeq) return;
       var rows = r.data || [];
-      if (seq !== reactorsSeq) return; // পুরনো অনুরোধ নতুন তালিকা ঢাকবে না (B3)
-      rows = rows.filter(function (x) { return x.profiles && x.profiles.id && !isBlockedEither(x.profiles.id); });
       list.innerHTML = "";
       if (!rows.length) { $("hlCreateEmpty").classList.remove("hidden"); return; }
       rows.forEach(function (s) {
@@ -6580,8 +6799,10 @@
     }
   }
   function closeHlCreate() { $("hlCreateModal").classList.add("hidden"); }
+  var hlCreateBusy = false;
   async function submitHlCreate(ev) {
     ev.preventDefault();
+    if (hlCreateBusy) return;
     var title = ($("hlCreateTitle").value || "").trim();
     if (!title) { toast(t("highlight_title_required"), "error"); return; }
     var checked = Array.prototype.slice.call(
@@ -6591,13 +6812,15 @@
     // পুরনো স্টোরি আগে — ভিউয়ারে কালানুক্রমে চলে
     checked.sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
     var btn = $("hlCreateSubmit");
+    hlCreateBusy = true;
     btn.disabled = true;
+    var hid = null;
     try {
       var cr = await sb.from("highlights").insert({
         user_id: state.me.id, title: title, cover_url: checked[0].image_url,
       }).select("id").single();
       if (cr.error) throw cr.error;
-      var hid = cr.data && cr.data.id;
+      hid = cr.data && cr.data.id;
       if (!hid) throw new Error("no id");
       for (var i = 0; i < checked.length; i++) {
         var s = checked[i];
@@ -6611,8 +6834,11 @@
       closeHlCreate();
       if (state.profileId) loadHighlights(state.profileId, state.profileHighlightsOwner);
     } catch (e) {
+      // আংশিক তৈরি হাইলাইট অনাথ রাখি না — retry-তে ডুপ্লিকেটও হয় না
+      if (hid) { try { await sb.from("highlights").delete().eq("id", hid); } catch (e2) { /* ঐচ্ছিক */ } }
       toast(errMsg(e), "error");
     }
+    hlCreateBusy = false;
     btn.disabled = false;
   }
   $("hlPickerClose").addEventListener("click", closeHlPicker);
@@ -8515,32 +8741,62 @@
     }
   }
 
-  // ফিড/প্রোফাইল ভিডিও: ≥৫০% দেখা গেলে অটোপ্লে, সরে গেলে পজ (FB-ধাঁচে)
+  // ফিড/প্রোফাইল ভিডিও: ≥৫০% দেখা গেলে অটোপ্লে, সরে গেলে পজ (FB-ধাঁচে)।
+  // একসাথে একটাই চলে; ব্যবহারকারী নিজে পজ করলে স্ক্রলে আবার চালু হয় না।
   var feedVideoObserver = null;
+  var currentAutoVideo = null;
   function observeFeedVideo(vid) {
     if (!vid || !("IntersectionObserver" in window)) return;
     wireSoundSync(vid);
+    if (!vid._manualPauseWired) {
+      vid._manualPauseWired = true;
+      vid.addEventListener("pause", function () {
+        if (vid._autoPausing) { vid._autoPausing = false; return; }
+        if (!vid.ended) vid._userPaused = true;
+      });
+      vid.addEventListener("play", function () {
+        vid._userPaused = false;
+        if (currentAutoVideo && currentAutoVideo !== vid && !currentAutoVideo.paused) {
+          currentAutoVideo._autoPausing = true;
+          try { currentAutoVideo.pause(); } catch (e) { /* noop */ }
+        }
+        currentAutoVideo = vid;
+      });
+    }
     if (!feedVideoObserver) {
       feedVideoObserver = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
           var v = en.target;
           if (en.intersectionRatio >= 0.5) {
-            playVideoSmart(v);
+            if (!v._userPaused) playVideoSmart(v);
           } else {
+            v._autoPausing = true;
             try { v.pause(); } catch (e) { /* noop */ }
+            if (currentAutoVideo === v) currentAutoVideo = null;
           }
         });
       }, { threshold: [0, 0.5, 1] });
     }
     feedVideoObserver.observe(vid);
   }
-  // তালিকা ফের আঁকার আগে পুরনো ভিডিওগুলো observer থেকে ছাড়ি (মেমরি লিক রোধ)
+  // তালিকা ফের আঁকার আগে পুরনো ভিডিও ছাড়ি: পজ + src খালি + unobserve
+  // (ghost-audio ও মেমরি লিক রোধ)
   function releaseFeedVideos(container) {
-    if (!feedVideoObserver || !container) return;
+    if (!container) return;
     container.querySelectorAll("video").forEach(function (v) {
-      try { feedVideoObserver.unobserve(v); } catch (e) { /* noop */ }
+      v._autoPausing = true;
+      try { v.pause(); } catch (e) { /* noop */ }
+      if (feedVideoObserver) { try { feedVideoObserver.unobserve(v); } catch (e) { /* noop */ } }
+      if (currentAutoVideo === v) currentAutoVideo = null;
     });
   }
+  // ট্যাব লুকালে সব অটো-ভিডিও পজ (পেছনে শব্দ চলবে না)
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) return;
+    document.querySelectorAll("video[data-sound-managed]").forEach(function (v) {
+      if (!v.paused) { v._autoPausing = true; try { v.pause(); } catch (e) { /* noop */ } }
+    });
+  });
 
   // ---------------- পোল (ভোট) ----------------
   // পোলের গণনা: প্রতি অপশনে ভোট, মোট, আমার ভোট
@@ -9102,7 +9358,9 @@
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") {
       closeLightbox();
+      var wasStoryOpen = !$("storyViewer").classList.contains("hidden");
       closeStoryViewer();
+      if (wasStoryOpen) loadStories();
       closeQrModal();
       closeHlPicker();
       closeHlCreate();
@@ -9114,6 +9372,10 @@
     } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
         !$("lightbox").classList.contains("hidden")) {
       lightboxStep(ev.key === "ArrowLeft" ? -1 : 1);
+    } else if ((ev.key === "ArrowLeft" || ev.key === "ArrowRight") &&
+        !$("storyViewer").classList.contains("hidden") &&
+        !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) {
+      if (ev.key === "ArrowLeft") storyBack(); else storyAdvance();
     }
   });
 
@@ -11187,8 +11449,15 @@
         var v = en.target.querySelector("video");
         if (!v) return;
         if (en.intersectionRatio >= 0.6) {
-          playVideoSmart(v);
+          if (!v._userPaused) playVideoSmart(v);
+          var pid = en.target.getAttribute("data-reel-id");
+          var puid = en.target.getAttribute("data-reel-author");
+          if (pid && !en.target._viewLogged) {
+            en.target._viewLogged = true;
+            logPostView({ id: pid, user_id: puid });
+          }
         } else {
+          v._autoPausing = true;
           try { v.pause(); } catch (e) { /* noop */ }
         }
       });
@@ -11198,21 +11467,46 @@
     setupReelObserver();
     if (reelObserver) reelObserver.observe(slide);
   }
+  function releaseReels() {
+    var list = $("reelsList");
+    if (reelObserver) { try { reelObserver.disconnect(); } catch (e) { /* noop */ } reelObserver = null; }
+    if (list) list.querySelectorAll("video").forEach(function (v) {
+      v._autoPausing = true;
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) { /* noop */ }
+    });
+  }
+  // ভিডিও পোস্ট ব্যাচে ব্যাচে এনে দৃশ্যমান ৫০টা ভরি (ফিল্টারে স্লট নষ্ট নয়)
+  async function fetchVideoPosts() {
+    var out = [];
+    var seen = {};
+    for (var batch = 0; batch < 6 && out.length < 50; batch++) {
+      var res = await sb.from("posts").select(POST_SELECT)
+        .not("video_url", "is", null)
+        .order("created_at", { ascending: false })
+        .range(batch * 50, batch * 50 + 49);
+      if (res.error) throw res.error;
+      var raw = res.data || [];
+      if (!raw.length) break;
+      var posts = await enrichPosts(raw.map(normalizePost));
+      posts.forEach(function (p) {
+        if (!seen[p.id] && canViewPost(p) && !isHiddenPost(p.id)) {
+          seen[p.id] = true;
+          out.push(p);
+        }
+      });
+      if (raw.length < 50) break;
+    }
+    return out.slice(0, 50);
+  }
   async function loadReels() {
     var seq = ++reelsSeq;
     $("reelsLoading").classList.remove("hidden");
     $("reelsEmpty").classList.add("hidden");
     var list = $("reelsList");
+    releaseReels();
     list.innerHTML = "";
     try {
-      // সব ভিডিও পোস্ট (৫০টা) — visibility ফিল্টার canViewPost দিয়ে:
-      // friends/only_me রিল বন্ধু নয় এমন কারো কাছে ফাঁস হয় না
-      var res = await sb.from("posts").select(POST_SELECT)
-        .not("video_url", "is", null)
-        .order("created_at", { ascending: false }).limit(50);
-      if (res.error) throw res.error;
-      var posts = await enrichPosts((res.data || []).map(normalizePost));
-      posts = posts.filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+      var posts = await fetchVideoPosts();
       if (seq !== reelsSeq) return;
       $("reelsLoading").classList.add("hidden");
       if (!posts.length) {
@@ -12237,16 +12531,12 @@
     $("watchLoading").classList.remove("hidden");
     $("watchEmpty").classList.add("hidden");
     var wrap = $("watchList");
+    // পুরনো কার্ড আগে সরাই — অ্যাকাউন্ট বদলালে আগের জনের ভিডিও দেখা যাবে না
+    releaseFeedVideos(wrap);
+    wrap.innerHTML = "";
     try {
-      var res = await sb.from("posts").select(POST_SELECT)
-        .not("video_url", "is", null)
-        .order("created_at", { ascending: false }).limit(50);
-      if (res.error) throw res.error;
-      var posts = await enrichPosts((res.data || []).map(normalizePost));
-      posts = posts.filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+      var posts = await fetchVideoPosts();
       if (seq !== watchSeq) return;
-      releaseFeedVideos(wrap);
-      wrap.innerHTML = "";
       $("watchLoading").classList.add("hidden");
       if (!posts.length) {
         $("watchEmpty").classList.remove("hidden");
@@ -12256,6 +12546,7 @@
     } catch (e) {
       if (seq !== watchSeq) return;
       $("watchLoading").classList.add("hidden");
+      releaseFeedVideos(wrap);
       wrap.innerHTML = '<div class="empty-note">Could not load videos. ' + esc(errMsg(e)) + "</div>";
     }
   }
@@ -12283,6 +12574,7 @@
   function reelSlide(p) {
     var slide = el("div", "reel-slide");
     slide.setAttribute("data-reel-id", p.id);
+    slide.setAttribute("data-reel-author", p.user_id);
     var author = p.author || {};
     var isMine = p.user_id === state.me.id;
 
@@ -12295,16 +12587,24 @@
     wireSoundSync(vid); // গ্লোবাল সাউন্ড সেটিং (item 5)
     slide.appendChild(vid);
 
-    // ট্যাপে play/pause
+    // ট্যাপে play/pause (নিজে পজ করলে অটোপ্লে আবার চালু করে না)
     vid.addEventListener("click", function () {
-      if (vid.paused) playVideoSmart(vid); else vid.pause();
+      if (vid.paused) { vid._userPaused = false; playVideoSmart(vid); }
+      else { vid._userPaused = true; vid.pause(); }
     });
+    vid.addEventListener("error", function () {
+      slide.classList.add("reel-video-error");
+      if (!slide.querySelector(".reel-error-note")) {
+        slide.appendChild(el("div", "reel-error-note", "Video could not be loaded"));
+      }
+    }, true);
 
     // মিউট বাটন (বাঁ-উপরে) — গ্লোবাল সাউন্ড অবস্থা বদলায়
     var muteBtn = el("button", "reel-mute-btn");
     muteBtn.type = "button";
     muteBtn.innerHTML = icon(soundOn ? "speaker" : "speakerOff", 20);
     muteBtn.title = soundOn ? "Mute" : "Unmute";
+    muteBtn.setAttribute("aria-label", muteBtn.title);
     muteBtn.addEventListener("click", function (ev) {
       ev.stopPropagation();
       setSoundOn(!soundOn);
@@ -12317,6 +12617,7 @@
     var reactWrap = el("div", "reel-action-wrap");
     var likeBtn = el("button", "reel-action-btn");
     likeBtn.type = "button";
+    likeBtn.setAttribute("aria-label", "React");
     function paintReelLike() {
       likeBtn.innerHTML = reelFaceHtml(p.myReaction) +
         '<span class="reel-count" data-reel-like-count>' + bn(p.likeCount) + "</span>";
@@ -12341,6 +12642,7 @@
     var cmtWrap = el("div", "reel-action-wrap");
     var cmtBtn = el("button", "reel-action-btn");
     cmtBtn.type = "button";
+    cmtBtn.setAttribute("aria-label", "Comments");
     cmtBtn.innerHTML = icon("comment", 28) +
       '<span class="reel-count" data-reel-comment-count>' + bn(p.commentCount) + "</span>";
     cmtBtn.addEventListener("click", function () { navTo("post", p.id); });
@@ -12350,6 +12652,7 @@
     var shrWrap = el("div", "reel-action-wrap");
     var shrBtn = el("button", "reel-action-btn");
     shrBtn.type = "button";
+    shrBtn.setAttribute("aria-label", "Share");
     shrBtn.innerHTML = icon("share", 28) +
       '<span class="reel-count" data-reel-share-count>' + bn(p.shareCount || 0) + "</span>";
     shrBtn.addEventListener("click", function () { openShareSheet(p); });
@@ -12363,26 +12666,42 @@
     var authorRow = el("div", "reel-author-row");
     var authorBtn = el("button", "reel-author");
     authorBtn.type = "button";
-    authorBtn.innerHTML = avatarHTML(author) +
-      '<span class="reel-author-name">' + nameHtml(author) + "</span>";
-    authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    if (p.page) {
+      // পেজের রিলে পেজই লেখক (ব্যক্তিগত প্রোফাইল নয়)
+      authorBtn.innerHTML = avatarHTML({ name: p.page.name, avatar_url: p.page.avatar_url }) +
+        '<span class="reel-author-name">' + esc(p.page.name || "Page") + "</span>";
+      authorBtn.addEventListener("click", function () { navTo("page", p.page_id); });
+    } else {
+      authorBtn.innerHTML = avatarHTML(author) +
+        '<span class="reel-author-name">' + nameHtml(author) + "</span>" +
+        (p.group ? '<span class="reel-group-name"> · ' + esc(p.group.name || "") + "</span>" : "");
+      authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
+    }
     authorRow.appendChild(authorBtn);
-    if (!isMine && !state.friends.has(p.user_id)) {
+    if (!p.page && !isMine && !state.friends.has(p.user_id)) {
       // Follow বাটন নেই (2026-12-11) — রিলেও শুধু Add Friend
       var followBtn = el("button", "reel-follow-btn" + (state.friendReqOut[p.user_id] ? " following" : ""));
       followBtn.type = "button";
       followBtn.textContent = state.friendReqOut[p.user_id] ? "Request sent"
         : (state.friendReqIn[p.user_id] ? "Accept" : "Add Friend");
+      followBtn.setAttribute("data-reel-friend", p.user_id);
       followBtn.addEventListener("click", function (ev) {
         ev.stopPropagation();
-        if (state.friendReqOut[p.user_id]) return;
-        if (state.friendReqIn[p.user_id]) {
-          guardBtn(followBtn, acceptFriendRequest(state.friendReqIn[p.user_id]));
-          followBtn.textContent = "Friends"; followBtn.classList.add("following");
-          return;
-        }
-        guardBtn(followBtn, sendFriendRequest(p.user_id));
-        followBtn.textContent = "Request sent"; followBtn.classList.add("following");
+        if (state.friendReqOut[p.user_id] || state.friends.has(p.user_id)) return;
+        var paintAll = function () {
+          document.querySelectorAll('[data-reel-friend="' + p.user_id + '"]').forEach(function (b) {
+            b.textContent = state.friends.has(p.user_id) ? "Friends"
+              : (state.friendReqOut[p.user_id] ? "Request sent" : "Add Friend");
+            b.classList.toggle("following", !!(state.friends.has(p.user_id) || state.friendReqOut[p.user_id]));
+          });
+        };
+        var done = state.friendReqIn[p.user_id]
+          ? acceptFriendRequest(state.friendReqIn[p.user_id])
+          : sendFriendRequest(p.user_id);
+        guardBtn(followBtn, done.then(function () {
+          // afterFriendChange স্টেট তাজা করে — তারপর সত্যি অবস্থা আঁকি
+          setTimeout(paintAll, 600);
+        }));
       });
       authorRow.appendChild(followBtn);
     }
@@ -12390,6 +12709,8 @@
     if (p.content) {
       var cap = el("div", "reel-caption");
       cap.innerHTML = richTextHtml(p.content);
+      cap.title = "Tap to expand";
+      cap.addEventListener("click", function () { cap.classList.toggle("expanded"); });
       meta.appendChild(cap);
     }
     slide.appendChild(meta);
@@ -12402,7 +12723,10 @@
       try { v.pause(); } catch (e) { /* noop */ }
     });
   }
+  var reelSubmitting = false;
+  var reelPreviewUrl = null;
   function closeReelModal() {
+    if (reelSubmitting) return; // আপলোড চলাকালে বন্ধ নয়
     $("reelModal").classList.add("hidden");
     reelPendingFile = null;
     $("reelForm").reset();
@@ -12411,6 +12735,7 @@
     pv.classList.add("hidden");
     pv.removeAttribute("src");
     if (pv.load) pv.load();
+    if (reelPreviewUrl) { try { URL.revokeObjectURL(reelPreviewUrl); } catch (e) {} reelPreviewUrl = null; }
   }
   $("reelCloseBtn").addEventListener("click", closeReelModal);
   $("reelCancelBtn").addEventListener("click", closeReelModal);
@@ -12420,13 +12745,17 @@
   // রিল তৈরি: টপবারের "+" মেনুর "Reel post" থেকে ফাইল বাছাই → কম্পোজার মোডাল
   function handleReelFile(f) {
     if (!f) return;
+    if (!/^video\//.test(f.type || "")) { toast("Only video files are allowed", "error"); return; }
     if (f.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
+    pauseAllReels();
     reelPendingFile = f;
     $("reelFileName").textContent = "Video: " + f.name;
     $("reelCaption").value = "";
     $("reelAudience").value = "public";
     var pv = $("reelPreview");
-    pv.src = URL.createObjectURL(f);
+    if (reelPreviewUrl) { try { URL.revokeObjectURL(reelPreviewUrl); } catch (e) {} }
+    reelPreviewUrl = URL.createObjectURL(f);
+    pv.src = reelPreviewUrl;
     pv.classList.remove("hidden");
     $("reelModal").classList.remove("hidden");
   }
@@ -12436,25 +12765,38 @@
   });
   $("reelForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
+    if (reelSubmitting) return;
     if (!reelPendingFile) { toast("Choose a video first", "error"); return; }
+    // আপলোডের আগেই সব snapshot — মাঝপথে ফর্ম বদলালে/বন্ধ হলে
+    // only_me রিল public হয়ে যাবে না
+    var file = reelPendingFile;
+    var caption = $("reelCaption").value.trim();
+    var audience = $("reelAudience").value || "public";
+    if (["public", "friends", "only_me"].indexOf(audience) === -1) audience = "public";
     var btn = $("reelSubmitBtn");
+    reelSubmitting = true;
     btn.disabled = true; btn.textContent = "Posting…";
+    var uploadedUrl = null;
     try {
-      var url = await uploadMediaFile(reelPendingFile, "videos", 50);
+      var url = await uploadMediaFile(file, "videos", 50);
+      uploadedUrl = url;
       var ins = await sb.from("posts").insert({
         user_id: state.me.id,
-        content: $("reelCaption").value.trim(),
+        content: caption,
         image_url: null, video_url: url,
-        visibility: $("reelAudience").value || "public",
+        visibility: audience,
       });
       if (ins.error) throw ins.error;
+      reelSubmitting = false;
       closeReelModal();
       toast("Reel posted", "success");
       if (state.page === "reels") loadReels();
       else if (state.page === "feed") loadFeed();
     } catch (e) {
+      if (uploadedUrl) deleteMediaByUrl(uploadedUrl);
       toast(errMsg(e), "error");
     } finally {
+      reelSubmitting = false;
       btn.disabled = false; btn.textContent = "Post reel";
     }
   });
