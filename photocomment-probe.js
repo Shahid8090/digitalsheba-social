@@ -321,8 +321,9 @@ async function openComments(doc, postId) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=96 cache-buster in index.html", html.indexOf("styles.css?v=96") !== -1 && html.indexOf("app.js?v=96") !== -1);
-  check("sw.js CACHE_VERSION v96", swSrc.indexOf('CACHE_VERSION = "v96"') !== -1 && swSrc.indexOf("styles.css?v=96") !== -1 && swSrc.indexOf("app.js?v=96") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("current ?v= cache-buster in index.html", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("migration-v33 content",
     migSrc.indexOf("alter table public.comments") !== -1 &&
     migSrc.indexOf("add column if not exists image_url text") !== -1);

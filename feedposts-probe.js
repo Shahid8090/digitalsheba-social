@@ -332,8 +332,9 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("index.html serves ?v=84", html.indexOf("app.js?v=84") !== -1 && html.indexOf("styles.css?v=84") !== -1);
-  check("sw.js CACHE_VERSION v84", swSrc.indexOf('"v84"') !== -1 && swSrc.indexOf("app.js?v=84") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('"v' + VM + '"') !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("markup: feed tabs (5) + load more", html.indexOf('id="feedTabs"') !== -1 && (html.match(/data-ftab="/g) || []).length === 5 && html.indexOf('id="feedMoreBtn"') !== -1 && html.indexOf('id="feedMoreWrap"') !== -1);
   check("markup: composer multi-photo", html.indexOf('id="ncPhotoFile" accept="image/*" multiple') !== -1 && html.indexOf('id="ncPhotoThumbs"') !== -1);
   check("markup: lightbox gallery controls", html.indexOf('id="lightboxPrev"') !== -1 && html.indexOf('id="lightboxNext"') !== -1 && html.indexOf('id="lightboxCount"') !== -1);

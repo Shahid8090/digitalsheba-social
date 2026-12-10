@@ -232,8 +232,9 @@ function reactBtn(doc, label) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=85 cache-buster in index.html", html.indexOf("styles.css?v=85") !== -1 && html.indexOf("app.js?v=85") !== -1);
-  check("sw.js CACHE_VERSION v85 + SHELL ?v=85", swSrc.indexOf('CACHE_VERSION = "v85"') !== -1 && swSrc.indexOf("styles.css?v=85") !== -1 && swSrc.indexOf("app.js?v=85") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("current ?v= cache-buster in index.html", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION + SHELL match ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("story composer modal markup", html.indexOf("storyComposerModal") !== -1 && html.indexOf("storyComposerAudience") !== -1 && html.indexOf("storyComposerImg") !== -1 && html.indexOf("storyComposerForm") !== -1);
   check("app.js has story audience + reactions + reply code",
     appSrc.indexOf("canViewStory") !== -1 && appSrc.indexOf("audience") !== -1 &&
