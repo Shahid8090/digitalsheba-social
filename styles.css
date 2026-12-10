@@ -367,22 +367,22 @@ img { max-width: 100%; }
 .me-name { font-weight: 650; font-size: 15px; white-space: nowrap; }
 
 /* ---------- মোবাইল বটম নেভ (batch-4 R2: ভাসমান পিল বার) ---------- */
-.bottom-nav {
+.top-nav {
   display: none; position: fixed; z-index: 100;
   left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   height: 60px; padding: 6px; gap: 2px;
   background: var(--card); border: 1px solid var(--line); border-radius: 22px;
   box-shadow: 0 14px 34px rgba(12, 32, 72, 0.28);
 }
-.bn-item {
+.tn-item {
   flex: 1; border: none; background: none; color: var(--text-2); position: relative;
   display: flex; align-items: center; justify-content: center; height: 100%;
   border-radius: 16px; transition: background 0.15s, color 0.15s;
 }
-.bn-item.active { background: var(--primary-soft); color: var(--primary); }
-.bn-item .badge { top: 3px; right: calc(50% - 24px); box-shadow: 0 0 0 2px var(--card); }
-.bn-item .avatar-img, .bn-item .avatar-fallback { width: 29px; height: 29px; font-size: 13px; }
-.bn-item.active .avatar-img, .bn-item.active .avatar-fallback { box-shadow: 0 0 0 2px var(--primary); }
+.tn-item.active { background: var(--primary-soft); color: var(--primary); }
+.tn-item .badge { top: 3px; right: calc(50% - 24px); box-shadow: 0 0 0 2px var(--card); }
+.tn-item .avatar-img, .tn-item .avatar-fallback { width: 29px; height: 29px; font-size: 13px; }
+.tn-item.active .avatar-img, .tn-item.active .avatar-fallback { box-shadow: 0 0 0 2px var(--primary); }
 
 /* ---------- লেআউট ---------- */
 .layout {
@@ -1366,7 +1366,7 @@ button.attach-menu-item { background: transparent; border: 0; font: inherit; tex
   .topbar-right { display: none; }
   .mobile-actions { display: flex; }
   .mobile-actions .icon-btn { width: 38px; height: 38px; }
-  .bottom-nav { display: flex; }
+  .top-nav { display: flex; }
   #toastWrap { bottom: 84px; }
   /* অথ: এক কলাম, ওয়ার্ডমার্ক মাঝখানে */
   .auth-wrap { flex-direction: column; gap: 20px; align-items: stretch; }
@@ -1386,7 +1386,7 @@ button.attach-menu-item { background: transparent; border: 0; font: inherit; tex
   /* কথোপকথন খোলা থাকলে (body.chat-open): বটম নেভ লুকিয়ে চ্যাট পুরো স্ক্রিন —
      শেল ফিক্সড, মেসেজ এলাকা flex:1, ইনপুট বার একদম নিচে (Messenger-আচরণ)।
      কিবোর্ড উঠলে JS visualViewport দিয়ে top/height মিলিয়ে দেয়। */
-  body.chat-open .bottom-nav { display: none; }
+  body.chat-open .top-nav { display: none; }
   body.chat-open .chat-shell {
     position: fixed; top: var(--topbar-h); left: 0; right: 0; bottom: 0;
     height: auto; min-height: 0; z-index: 85; border-radius: 0; margin-bottom: 0;
@@ -2233,7 +2233,7 @@ body.reels-open .topbar { display: none; }
 .ludo-invite-row select { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--input-bg); color: var(--text); font-size: 14px; }
 
 /* বেনামে প্রশ্ন (NGL-ধাঁচে; batch-3 item 17, v8.24) */
-body.guest-ask .topbar, body.guest-ask .bottom-nav, body.guest-ask .col-left, body.guest-ask .col-right { display: none !important; }
+body.guest-ask .topbar, body.guest-ask .top-nav, body.guest-ask .col-left, body.guest-ask .col-right { display: none !important; }
 .ask-card { padding: 16px; }
 .ask-who { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .ask-who .avatar-img, .ask-who .avatar-fallback { width: 52px; height: 52px; font-size: 22px; }
@@ -2990,4 +2990,48 @@ body.guest-ask .topbar, body.guest-ask .bottom-nav, body.guest-ask .col-left, bo
   .call-ctl-btn { width: 52px; height: 52px; }
   .call-ctl-end { width: 68px; }
   .room-speakers { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+}
+
+
+/* ==================== URGENT 3-6 (শাহিদ ভাই, 2026-12-11 01:44-01:50) ==================== */
+/* 5) পোস্ট হেডার ও কনটেন্টের মাঝে হালকা ফাঁক — সব ভ্যারিয়েন্টে */
+.post-head { padding-bottom: 4px; }
+.post-content { padding-top: 12px; }
+.post-image, .post-gallery, .post-video { margin-top: 12px; }
+.post-bg-block { margin-top: 12px; }
+.post-audio-wrap { margin-top: 12px; }
+.shared-embed { margin-top: 12px; }
+.shared-embed-head { padding-bottom: 4px; }
+.shared-embed .post-content { padding-top: 10px; }
+.shared-embed .post-image { margin-top: 10px; }
+
+/* 6) প্রোফাইল অ্যাকশন বাটন: সমান উচ্চতা, এক লাইনে, সাজানো সারি */
+.profile-actions { flex-wrap: wrap; align-items: stretch; width: 100%; }
+.profile-actions .btn {
+  flex: 1 1 30%; min-width: 0; height: 44px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px;
+}
+.profile-actions .btn svg { flex: none; }
+.profile-actions .btn span { overflow: hidden; text-overflow: ellipsis; }
+.profile-actions .icon-btn {
+  flex: 0 0 44px; width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#editProfileBtn { flex: 1 1 30%; max-width: none; }
+
+@media (max-width: 760px) {
+  /* 3) ন্যাভ বার এখন উপরে: টপবারের ঠিক নিচে, পুরো স্ক্রিন জুড়ে লম্বা করে —
+     ফিডে "What's on your mind" কম্পোজারের উপরে বসে */
+  .top-nav {
+    display: flex; position: fixed; z-index: 99;
+    top: var(--topbar-h); left: 0; right: 0; width: 100%;
+    height: 58px; padding: 6px 8px; gap: 2px;
+    background: var(--card); border: none; border-bottom: 1px solid var(--line);
+    border-radius: 0 0 18px 18px;
+    box-shadow: 0 10px 24px rgba(12, 32, 72, 0.16);
+  }
+  .layout { padding: 68px 8px 24px; }
+  #toastWrap { bottom: 22px; }
+  .reels-list { height: calc(100dvh - 132px); }
 }

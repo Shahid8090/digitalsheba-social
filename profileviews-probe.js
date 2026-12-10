@@ -192,7 +192,7 @@ async function main() {
   w.dispatchEvent(new w.Event("hashchange"));
   await sleep(1200);
   check("other profile: page visible", !doc.getElementById("page-profile").classList.contains("hidden"));
-  check("other profile: profUsername is @sakib_test", doc.getElementById("profUsername").textContent === "@sakib_test", doc.getElementById("profUsername").textContent);
+  check("other profile: username hidden in UI", !doc.getElementById("profUsername"));
   check("other profile: Viewers tab hidden", doc.getElementById("profViewersTab").classList.contains("hidden"));
   const viewUpserts = UPSERTS.filter((x) => x.table === "profile_views");
   check("other profile: exactly one profile_views upsert", viewUpserts.length === 1, JSON.stringify(UPSERTS.map((x) => x.table)));
@@ -228,7 +228,7 @@ async function main() {
   if (rows.length === 2) {
     check("viewers list: latest viewer first (Rahim, 30m)", rows[0].textContent.indexOf("Rahim Uddin") !== -1 && rows[0].textContent.indexOf("30m") !== -1, rows[0].textContent);
     check("viewers list: second row is Sakib (2h)", rows[1].textContent.indexOf("Sakib Hasan") !== -1 && rows[1].textContent.indexOf("2h") !== -1, rows[1].textContent);
-    check("viewers list: usernames shown", rows[0].textContent.indexOf("@rahim_test") !== -1 && rows[1].textContent.indexOf("@sakib_test") !== -1);
+    check("viewers list: usernames hidden", rows[0].textContent.indexOf("@rahim_test") === -1 && rows[1].textContent.indexOf("@sakib_test") === -1);
   }
   check("viewers empty state hidden when rows exist", doc.getElementById("profileViewersEmpty").classList.contains("hidden"));
 

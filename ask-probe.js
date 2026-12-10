@@ -285,8 +285,9 @@ function setUser(profile) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=105 cache-buster in index.html", html.indexOf("styles.css?v=105") !== -1 && html.indexOf("app.js?v=105") !== -1);
-  check("sw.js CACHE_VERSION v105", swSrc.indexOf('CACHE_VERSION = "v105"') !== -1 && swSrc.indexOf("styles.css?v=105") !== -1 && swSrc.indexOf("app.js?v=105") !== -1);
+  const VM=(html.match(/styles\.css\?v=(\d+)/)||[])[1];
+  check("cache-buster in index.html", !!VM && html.indexOf("app.js?v="+VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v'+VM+'"') !== -1 && swSrc.indexOf("styles.css?v="+VM) !== -1 && swSrc.indexOf("app.js?v="+VM) !== -1);
   check("ask markup in index.html",
     html.indexOf('id="page-ask"') !== -1 && html.indexOf('id="page-askinbox"') !== -1 &&
     html.indexOf('id="askInput"') !== -1 && html.indexOf('id="askSendBtn"') !== -1 &&
@@ -343,7 +344,7 @@ async function main() {
   check("boot A: authView hidden for guest", doc.getElementById("authView").classList.contains("hidden"));
   check("boot A: guest-ask body class hides chrome", doc.body.classList.contains("guest-ask"));
   check("boot A: ask page visible", !doc.getElementById("page-ask").classList.contains("hidden"));
-  check("boot A: Sakib shown on ask page", (doc.getElementById("askName").textContent || "").indexOf("Sakib Hasan") !== -1 && (doc.getElementById("askUsername").textContent || "").indexOf("sakib_hasan") !== -1);
+  check("boot A: Sakib shown on ask page, username hidden", (doc.getElementById("askName").textContent || "").indexOf("Sakib Hasan") !== -1 && !doc.getElementById("askUsername"));
   check("boot A: form visible, own-link card hidden", !doc.getElementById("askFormWrap").classList.contains("hidden") && doc.getElementById("askOwnWrap").classList.contains("hidden"));
   check("boot A: Log in button visible for guest", !doc.getElementById("askLoginBtn").classList.contains("hidden"));
   const askInput = doc.getElementById("askInput");
@@ -485,7 +486,7 @@ async function main() {
   const askBtn = doc.getElementById("profileAskBtn");
   check("boot E: Ask button visible on other's profile", askBtn && !askBtn.classList.contains("hidden"));
   if (askBtn) { askBtn.click(); await sleep(900); }
-  check("boot E: Ask button opens the ask page", !doc.getElementById("page-ask").classList.contains("hidden") && (doc.getElementById("askUsername").textContent || "").indexOf("sakib_hasan") !== -1);
+  check("boot E: Ask button opens the ask page", !doc.getElementById("page-ask").classList.contains("hidden") && (doc.getElementById("askName").textContent || "").indexOf("Sakib Hasan") !== -1 && !doc.getElementById("askUsername"));
   navTo(w, "#profile/" + ME.id);
   await sleep(1000);
   const inboxBtn = doc.getElementById("profileAskInboxBtn");

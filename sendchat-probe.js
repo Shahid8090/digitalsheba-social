@@ -168,7 +168,7 @@ async function main() {
   const pickerRows = () => [...doc.querySelectorAll("#sendChatList .person-row")];
   check("picker lists 1 person", pickerRows().length === 1, "got " + pickerRows().length);
   check("picker row is Test Peer", pickerRows()[0] && pickerRows()[0].textContent.indexOf("Test Peer") !== -1);
-  check("picker row shows @test_peer", pickerRows()[0] && pickerRows()[0].textContent.indexOf("@test_peer") !== -1);
+  check("picker row hides username", pickerRows()[0] && pickerRows()[0].textContent.indexOf("@test_peer") === -1);
 
   // search filters
   const search = doc.getElementById("sendChatSearch");

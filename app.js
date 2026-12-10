@@ -229,8 +229,7 @@
       b.className = "mention-suggest-item" + (i === st.active ? " active" : "");
       if (it.kind === "person") {
         b.innerHTML = avatarHTML(it.profile, "avatar-img") +
-          '<span><span class="ms-name">' + esc(it.profile.name || "User") + "</span><br>" +
-          '<span class="ms-user">@' + esc(it.profile.username || "") + "</span></span>";
+          '<span><span class="ms-name">' + esc(it.profile.name || "User") + "</span></span>";
       } else {
         b.innerHTML = '<span class="ms-tag">#' + esc(it.tag) + "</span>";
       }
@@ -2667,7 +2666,6 @@
     $("meNameTop").textContent = state.me.name;
     $("sideName").textContent = state.me.name;
     $("menuName").innerHTML = nameHtml(state.me);
-    $("menuUsername").textContent = "@" + state.me.username;
     // অ্যাডমিন প্যানেলের মেনু সারি শুধু অ্যাডমিনদেরই দেখাই
     var admBtn = $("menuAdminBtn");
     if (admBtn) admBtn.classList.toggle("hidden", !isAdmin());
@@ -4906,7 +4904,7 @@
         var av = el("span"); av.innerHTML = avatarHTML(p);
         row.appendChild(av);
         var info = el("div", "person-info");
-        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>";
+        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>';
         row.appendChild(info);
         var acts = el("div", "person-actions");
         var ub = el("button", "btn btn-light", "Unblock");
@@ -7463,7 +7461,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var infoEl = el("button", "person-info");
-    infoEl.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    infoEl.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       '<div class="p-bio">' + esc(t("turns").replace("{n}", bn(age))) + "</div>";
     infoEl.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(infoEl);
@@ -8151,7 +8149,7 @@
           if (!p) return;
           var opt = document.createElement("option");
           opt.value = fid;
-          opt.textContent = p.name + " (@" + (p.username || "") + ")";
+          opt.textContent = p.name;
           sel.appendChild(opt);
         });
       });
@@ -8830,7 +8828,7 @@
         var prof = x.profiles || { name: "User", username: "", avatar_url: null };
         var row = el("button", "menu-user-row reactor-row");
         row.innerHTML = avatarHTML(prof) +
-          '<span class="menu-user-meta"><b>' + nameHtml(prof) + "</b><small>@" + esc(prof.username || "") + "</small></span>" +
+          '<span class="menu-user-meta"><b>' + nameHtml(prof) + "</b></span>" +
           '<span class="reactor-emoji">' + reactionEmojiHtml(x.type || "like", 22) + "</span>";
         row.addEventListener("click", function () {
           $("reactorsModal").classList.add("hidden");
@@ -9208,7 +9206,7 @@
       var av = el("span"); av.innerHTML = avatarHTML(p);
       row.appendChild(av);
       var info = el("div", "person-info");
-      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username || "") + "</div>";
+      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>';
       row.appendChild(info);
       var acts = el("div", "person-actions");
       var sendBtn = el("button", "btn btn-light", t("send"));
@@ -10095,7 +10093,7 @@
       var av = el("span"); av.innerHTML = avatarHTML(p);
       row.appendChild(av);
       var meta = el("span", "tag-row-meta");
-      meta.innerHTML = "<b>" + esc(p.name || "User") + "</b><small>@" + esc(p.username || "") + "</small>";
+      meta.innerHTML = "<b>" + esc(p.name || "User") + "</b>";
       row.appendChild(meta);
       list.appendChild(row);
     });
@@ -11162,8 +11160,8 @@
         var av = el("span"); av.innerHTML = avatarHTML(p);
         row.appendChild(av);
         var info = el("div", "person-info");
-        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' +
-          esc(p.username || "") + " · " + esc(timeAgo(req.created_at)) + "</div>";
+        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">' +
+          esc(timeAgo(req.created_at)) + "</div>";
         row.appendChild(info);
         var acts = el("div", "person-actions wrap");
         var okBtn = el("button", "btn btn-primary", t("approve"));
@@ -11337,7 +11335,7 @@
       var av = el("span"); av.innerHTML = avatarHTML(p);
       row.appendChild(av);
       var info = el("div", "person-info");
-      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username || "") + "</div>";
+      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>';
       row.appendChild(info);
       var acts = el("div", "person-actions");
       var addBtn = el("button", "btn btn-light", t("add"));
@@ -11783,7 +11781,7 @@
       var p = f.profiles || {};
       var opt = document.createElement("option");
       opt.value = f.user_id;
-      opt.textContent = (p.name || "User") + (p.username ? " (@" + p.username + ")" : "");
+      opt.textContent = (p.name || "User");
       sel.appendChild(opt);
     });
     $("pageAddAdminEmpty").classList.toggle("hidden", cands.length > 0);
@@ -12170,7 +12168,6 @@
       mutEl.classList.add("hidden"); mutEl.textContent = "";
       if (p.id !== state.me.id) paintMutual(mutEl, p.id);
       $("profName").innerHTML = nameHtml(p);
-      $("profUsername").textContent = "@" + p.username;
       // লক করা প্রোফাইলে জীবনী/নোট দেখাই না — শুধু নাম, ছবি, গণনা
       $("profBio").classList.toggle("hidden", locked);
       $("profBio").innerHTML = locked ? "" : richTextHtml(p.bio || "");
@@ -12689,18 +12686,19 @@
   }
   // ---- QR ENCODER END ----
 
-  function profileLink(userId) {
-    return location.origin + location.pathname + "#profile/" + userId;
+  function profileLink(p) {
+    // ইউজারনেম UI-তে কোথাও দেখা যায় না — শুধু প্রোফাইল লিংকেই থাকে
+    var seg = (p && p.username) ? "@" + p.username : (p && p.id) || p;
+    return location.origin + location.pathname + "#profile/" + seg;
   }
   var qrProfile = null;
   function openQrModal(p) {
     if (!p) return;
     qrProfile = p;
-    var url = profileLink(p.id);
+    var url = profileLink(p);
     var enc = qrEncodeText(url);
     $("qrAvatarWrap").innerHTML = avatarHTML(p);
     $("qrName").textContent = p.name || "";
-    $("qrUsername").textContent = "@" + (p.username || "");
     $("qrUrlText").textContent = url;
     var ok = qrDraw($("qrCanvas"), enc);
     $("qrCanvas").classList.toggle("hidden", !ok);
@@ -12731,14 +12729,14 @@
   }
   function qrCopyLink() {
     if (!qrProfile) return;
-    var url = profileLink(qrProfile.id);
+    var url = profileLink(qrProfile);
     function done() { toast(t("qr_link_copied"), "success"); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
     else { fallbackCopy(url); done(); }
   }
   async function qrShare() {
     if (!qrProfile) return;
-    var url = profileLink(qrProfile.id);
+    var url = profileLink(qrProfile);
     if (navigator.share) {
       try {
         var blob = await new Promise(function (resolve) {
@@ -12802,7 +12800,6 @@
       if (askTarget.ask_enabled === false) { showAskState("off"); return; }
       setAvatar("askAvatar", "askAvatarFallback", askTarget);
       $("askName").innerHTML = nameHtml(askTarget);
-      $("askUsername").textContent = "@" + (askTarget.username || "");
       var mine = !!(state.me && askTarget.id === state.me.id);
       $("askOwnWrap").classList.toggle("hidden", !mine);
       if (mine) $("askOwnLink").textContent = askLink(askTarget.username);
@@ -13036,7 +13033,7 @@
         var av = el("span"); av.innerHTML = avatarWithDot(p);
         row.appendChild(av);
         var info = el("button", "person-info");
-        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+        info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
           '<div class="p-user">' + icon("eye", 14) + " " + esc(timeAgo(latest[id].viewed_at)) + "</div>" +
           '<div class="p-mutual hidden"></div>';
         info.addEventListener("click", function () { navTo("profile", p.id); });
@@ -13293,7 +13290,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
@@ -13540,7 +13537,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       '<div class="p-bio">' + esc(t("follow_req_label")) + " · " + esc(timeAgo(req.created_at)) + "</div>" +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
@@ -13560,7 +13557,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       '<div class="p-bio">' + esc(timeAgo(req.created_at)) + "</div>" +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
@@ -13599,7 +13596,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var infoEl = el("button", "person-info");
-    infoEl.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    infoEl.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       '<div class="p-bio">' + esc(birthdayLabel(info)) + "</div>";
     infoEl.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(infoEl);
@@ -13649,7 +13646,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
@@ -13715,7 +13712,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
@@ -13735,7 +13732,7 @@
     var av = el("span"); av.innerHTML = avatarWithDot(p);
     row.appendChild(av);
     var info = el("button", "person-info");
-    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username) + "</div>" +
+    info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
       (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
@@ -14535,10 +14532,8 @@
     $("chatListCol").classList.add("mobile-hidden");
     $("chatGroupAvatar").classList.add("hidden");
     $("chatCallBtns").classList.remove("hidden");
-    $("chatPeerUsername").classList.remove("hidden");
     setAvatar("chatPeerAvatar", "chatPeerFallback", profile);
     $("chatPeerName").innerHTML = chatNameHtml(profile, null);
-    $("chatPeerUsername").textContent = "@" + profile.username;
     paintChatPresence(profile);
     applyChatColor(chatColorForPeer(profile.id));
     $("chatPeerName").style.cursor = "pointer";
@@ -14585,7 +14580,6 @@
     $("chatPeerName").textContent = g.name || t("group_chat");
     $("chatPeerName").style.cursor = "pointer";
     $("chatPeerName").onclick = function () { openGroupMembersModal(); };
-    $("chatPeerUsername").classList.add("hidden");
     var pres = $("chatPeerPresence");
     pres.textContent = t("members_count").replace("{n}", bn((g.members || []).length));
     pres.classList.remove("hidden");
@@ -14681,7 +14675,7 @@
       row.innerHTML = '<input type="checkbox" class="group-pick-check"' +
         (newGroupPicked.has(p.id) ? " checked" : "") + ">" +
         avatarHTML(p) +
-        '<span class="person-info"><span class="p-name">' + nameHtml(p) + '</span><br><span class="p-user">@' + esc(p.username || "") + "</span></span>";
+        '<span class="person-info"><span class="p-name">' + nameHtml(p) + "</span></span>";
       var box = row.querySelector("input");
       box.addEventListener("change", function () {
         if (box.checked) newGroupPicked.add(p.id); else newGroupPicked.delete(p.id);
@@ -14875,7 +14869,7 @@
       var av = el("span"); av.innerHTML = avatarHTML(p);
       row.appendChild(av);
       var info = el("div", "person-info");
-      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div><div class="p-user">@' + esc(p.username || "") + "</div>";
+      info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>';
       row.appendChild(info);
       var acts = el("div", "person-actions");
       var addBtn = el("button", "btn btn-light", t("add"));
@@ -18361,7 +18355,6 @@
     var p = state.me;
     setAvatar("accAvatar", "accAvatarFallback", p);
     $("accName").innerHTML = nameHtml(p);
-    $("accUsername").textContent = "@" + p.username;
     $("accEmail").textContent = (state.user && state.user.email) || "—";
     $("accBio").textContent = p.bio || "—";
     $("accCity").textContent = p.city || "—";

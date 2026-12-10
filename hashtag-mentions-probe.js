@@ -157,7 +157,7 @@ function mentionNotif(detail) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=76 cache-buster in index.html", html.indexOf("styles.css?v=76") !== -1 && html.indexOf("app.js?v=76") !== -1);
+  const VM=(html.match(/styles\.css\?v=(\d+)/)||[])[1]; check("cache-buster in index.html", !!VM && html.indexOf("app.js?v="+VM) !== -1);
   check("hashtag page section in index.html", html.indexOf('id="page-hashtag"') !== -1 && html.indexOf('id="hashtagTitle"') !== -1 && html.indexOf('id="hashtagList"') !== -1);
   check("hashtag/mention CSS exists", css.indexOf(".hashtag-link") !== -1 && css.indexOf(".mention-link") !== -1 && css.indexOf(".mention-suggest") !== -1 && css.indexOf(".hashtag-head") !== -1);
   check("app.js has hashtag + mention code", appSrc.indexOf("loadHashtag") !== -1 && appSrc.indexOf("notifyMentions") !== -1 && appSrc.indexOf("attachMentionAutocomplete") !== -1 && appSrc.indexOf("knownHashtags") !== -1);
@@ -195,7 +195,7 @@ async function main() {
   await sleep(900);
   check("mention click: hash is #profile/@sakib_test", (w.location.hash || "").indexOf("profile/@sakib_test") !== -1, w.location.hash);
   check("mention click: profile page visible", !doc.getElementById("page-profile").classList.contains("hidden"));
-  check("mention click: profile resolved by username", doc.getElementById("profUsername").textContent === "@sakib_test", doc.getElementById("profUsername").textContent);
+  check("mention click: profile resolved by username, username hidden in UI", !doc.getElementById("profUsername") && (doc.getElementById("profName").textContent || "").length > 0, doc.getElementById("profName").textContent);
 
   // ---------- composer @ autocomplete ----------
   doc.getElementById("composerPill").click();
@@ -208,11 +208,11 @@ async function main() {
   await sleep(700);
   let sugg = doc.querySelector(".mention-suggest");
   check("@ autocomplete: dropdown appears", !!sugg, sugg ? sugg.textContent : "(none)");
-  check("@ autocomplete: sakib_test suggested", !!sugg && sugg.textContent.indexOf("@sakib_test") !== -1, sugg ? sugg.textContent : "(none)");
+  check("@ autocomplete: Sakib suggested by name, username hidden", !!sugg && sugg.textContent.indexOf("Sakib Hasan") !== -1 && sugg.textContent.indexOf("@sakib_test") === -1, sugg ? sugg.textContent : "(none)");
   if (sugg) {
     const items = [...sugg.querySelectorAll(".mention-suggest-item")];
-    const item = items.find((x) => x.textContent.indexOf("@sakib_test") !== -1);
-    check("@ autocomplete: sakib_test is a pickable item", !!item);
+    const item = items.find((x) => x.textContent.indexOf("Sakib Hasan") !== -1);
+    check("@ autocomplete: Sakib is a pickable item", !!item);
     if (item) item.dispatchEvent(new w.MouseEvent("mousedown", { bubbles: true }));
     await sleep(200);
   }

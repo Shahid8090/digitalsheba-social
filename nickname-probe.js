@@ -428,7 +428,7 @@ async function main() {
     check("boot A: nickname rpc recorded (target Sakib, 1-1, 'Saku')", !!nickRpc, JSON.stringify(rpcCalls));
     check("boot A: header shows nickname", doc.getElementById("chatPeerName").textContent === "Saku",
       JSON.stringify(doc.getElementById("chatPeerName").textContent));
-    check("boot A: @username still real", doc.getElementById("chatPeerUsername").textContent === "@sakib_test");
+    check("boot A: @username hidden in chat header", !doc.getElementById("chatPeerUsername"));
     check("boot A: toast says nickname saved", lastToast(doc).indexOf("Nickname saved") !== -1, JSON.stringify(lastToast(doc)));
     check("boot A: inbox row shows nickname",
       [...doc.querySelectorAll("#convList .conv-row")].some((r) => r.querySelector(".conv-name") && r.querySelector(".conv-name").textContent === "Saku"));
