@@ -326,8 +326,9 @@ async function gotoFriendship(window, id) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=110 cache-buster in index.html", html.indexOf("styles.css?v=110") !== -1 && html.indexOf("app.js?v=110") !== -1);
-  check("sw.js CACHE_VERSION v110 + SHELL ?v=110", swSrc.indexOf('CACHE_VERSION = "v110"') !== -1 && swSrc.indexOf("styles.css?v=110") !== -1 && swSrc.indexOf("app.js?v=110") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("friendship page markup",
     html.indexOf('id="page-friendship"') !== -1 && html.indexOf('id="fsBackBtn"') !== -1 &&
     html.indexOf('id="fsLoading"') !== -1 && html.indexOf('id="fsNotFriends"') !== -1 &&

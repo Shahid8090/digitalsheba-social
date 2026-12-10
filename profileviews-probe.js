@@ -162,7 +162,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=77 cache-buster in index.html", html.indexOf("styles.css?v=77") !== -1 && html.indexOf("app.js?v=77") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("viewers markup in index.html", html.indexOf('id="profViewersTab"') !== -1 && html.indexOf('id="profViewViewers"') !== -1 &&
     html.indexOf('id="profileViewers"') !== -1 && html.indexOf('id="profileViewersEmpty"') !== -1 && html.indexOf('id="viewersSummary"') !== -1);
   check("viewers tab is a profile sub-tab (data-ptab-view)", html.indexOf('data-ptab-view="viewers"') !== -1);

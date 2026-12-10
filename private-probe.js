@@ -242,8 +242,9 @@ async function boot() {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=90 cache-buster in index.html", html.indexOf("styles.css?v=90") !== -1 && html.indexOf("app.js?v=90") !== -1);
-  check("sw.js CACHE_VERSION v90", swSrc.indexOf('CACHE_VERSION = "v90"') !== -1 && swSrc.indexOf("styles.css?v=90") !== -1 && swSrc.indexOf("app.js?v=90") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("private markup in index.html", html.indexOf('id="privateToggle"') !== -1 && html.indexOf('id="profLocked"') !== -1 && html.indexOf('id="profileFollowBtn"') !== -1);
   check("app.js has private-account code",
     appSrc.indexOf("is_private") !== -1 && appSrc.indexOf("refreshFollowRequests") !== -1 &&

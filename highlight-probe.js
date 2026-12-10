@@ -295,8 +295,9 @@ function footBtn(doc, label) { return [...doc.querySelectorAll("#storyFoot .btn"
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=98 cache-buster in index.html", html.indexOf("styles.css?v=98") !== -1 && html.indexOf("app.js?v=98") !== -1);
-  check("sw.js CACHE_VERSION v98 + SHELL ?v=98", swSrc.indexOf('CACHE_VERSION = "v98"') !== -1 && swSrc.indexOf("styles.css?v=98") !== -1 && swSrc.indexOf("app.js?v=98") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("profile highlights row markup", html.indexOf('id="profHighlights"') !== -1 && html.indexOf("hl-row") !== -1);
   check("hl picker + create modal markup",
     html.indexOf('id="hlPickerModal"') !== -1 && html.indexOf('id="hlPickerList"') !== -1 &&

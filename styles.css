@@ -2365,3 +2365,282 @@ body.guest-ask .topbar, body.guest-ask .bottom-nav, body.guest-ask .col-left, bo
 @media (max-width: 760px) {
   .ins-stats { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ==========================================================================
+   Batch-4 R4 (2026-12-11): Profile + friends/followers + photos/albums/
+   highlights + about + QR + friendship + profile views in the new
+   teal+amber identity. CSS-only overrides — no markup/ID/feature changes.
+   ========================================================================== */
+
+/* ----- প্রোফাইল কার্ড / কভার / হেডার ----- */
+.profile-card { border-radius: 24px; }
+.cover-wrap {
+  height: 218px;
+  background:
+    radial-gradient(420px 200px at 88% -30%, rgba(233, 161, 59, 0.55), transparent 65%),
+    radial-gradient(520px 240px at 8% 115%, rgba(20, 160, 133, 0.65), transparent 65%),
+    linear-gradient(120deg, var(--primary-dark), var(--primary) 55%, #14a085);
+}
+.cover-wrap::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 64px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(7, 35, 29, 0.28));
+}
+.profile-head { padding: 0 18px 16px; }
+.profile-avatar-wrap { margin-top: -88px; z-index: 2; }
+.avatar-img-lg, .avatar-fallback-lg {
+  border: 5px solid var(--card);
+  box-shadow: 0 0 0 3px var(--accent), 0 14px 30px rgba(10, 60, 48, 0.28);
+}
+.profile-meta h2 { font-size: 30px; letter-spacing: -0.02em; margin-top: 12px; }
+.profile-meta .username {
+  display: inline-block; margin-top: 5px; padding: 2px 12px;
+  background: var(--primary-soft); color: var(--primary-dark);
+  border-radius: var(--radius-pill); font-size: 14px; font-weight: 650;
+}
+[data-theme="dark"] .profile-meta .username { color: #3ec9a7; }
+.profile-meta .counts {
+  display: inline-block; margin-top: 12px; padding: 7px 16px;
+  background: var(--input-bg); border: 1px solid var(--line);
+  border-radius: var(--radius-pill); font-size: 14.5px;
+}
+.profile-meta .counts b { color: var(--primary-dark); font-size: 16px; }
+[data-theme="dark"] .profile-meta .counts b { color: #3ec9a7; }
+.mutual-line {
+  display: inline-block; margin-top: 10px; padding: 3px 12px;
+  background: var(--accent-soft); color: var(--accent-dark);
+  border-radius: var(--radius-pill); font-size: 13.5px; font-weight: 600;
+}
+[data-theme="dark"] .mutual-line { color: var(--accent); }
+.profile-meta .bio { margin-top: 12px; font-size: 15.5px; line-height: 1.5; }
+.profile-actions { margin-top: 16px; gap: 9px; }
+.profile-actions .btn { padding: 9px 22px; font-weight: 700; }
+.profile-actions .btn-primary { background: linear-gradient(120deg, var(--primary), var(--primary-dark)); }
+.profile-actions .btn-light { border: 1.5px solid var(--line); background: var(--card); }
+.profile-actions .btn-light:hover { border-color: var(--primary); background: var(--primary-soft); }
+.profile-actions .icon-btn { border: 1.5px solid var(--line); background: var(--card); }
+.profile-actions .icon-btn:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
+.cam-btn {
+  background: var(--accent); color: #3d2703; border: 2.5px solid var(--card);
+  box-shadow: 0 6px 16px rgba(120, 74, 10, 0.35);
+}
+.cam-btn:hover { background: var(--accent-dark); color: #fff; }
+.cover-cam { right: 14px; bottom: 14px; z-index: 3; }
+.note-bubble {
+  background: var(--accent-soft); border: 1px solid var(--accent);
+  border-radius: 16px 16px 16px 5px; font-weight: 600;
+}
+.note-bubble::after { border-top-color: var(--accent-soft); }
+
+/* ----- প্রোফাইল ট্যাব (পিল-বার) ----- */
+.profile-tabs {
+  border-top: none; margin: 2px 14px 14px; padding: 4px; gap: 4px;
+  background: var(--input-bg); border: 1px solid var(--line);
+  border-radius: var(--radius-pill); overflow-x: auto; scrollbar-width: none;
+}
+.profile-tabs::-webkit-scrollbar { display: none; }
+.ptab {
+  flex: 1 1 0; background: transparent; padding: 8px 14px;
+  white-space: nowrap; transition: background 0.15s, color 0.15s;
+}
+.ptab:hover { background: var(--primary-soft); }
+.ptab.active {
+  background: linear-gradient(120deg, var(--primary), var(--primary-dark));
+  color: #fff; box-shadow: 0 4px 12px rgba(14, 124, 102, 0.3);
+}
+
+/* ----- হাইলাইট বাবল ----- */
+.hl-row { gap: 16px; padding: 8px 18px 16px; scrollbar-width: none; }
+.hl-row::-webkit-scrollbar { display: none; }
+.hl-bubble { width: 80px; transition: transform 0.15s; }
+.hl-bubble:hover { transform: translateY(-2px); }
+.hl-cover {
+  width: 72px; height: 72px; border: 3px solid var(--card);
+  box-shadow: 0 0 0 2.5px var(--accent), 0 8px 18px rgba(10, 60, 48, 0.2);
+}
+.hl-add-cover {
+  background: var(--primary-soft); color: var(--primary-dark);
+  border: 3px dashed var(--primary); box-shadow: none;
+}
+[data-theme="dark"] .hl-add-cover { color: #3ec9a7; }
+.hl-name { font-size: 12.5px; margin-top: 2px; }
+.hl-pick-row, .hl-story-pick {
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 9px 11px;
+}
+.hl-pick-row:hover, .hl-story-pick:hover { border-color: var(--primary); background: var(--primary-soft); }
+.hl-pick-cover { box-shadow: 0 0 0 2px var(--accent); }
+.hl-story-thumb { border-radius: 11px; }
+.hl-story-pick input[type="checkbox"] { accent-color: var(--primary); }
+
+/* ----- পরিচিতি (intro / about) ----- */
+.intro-card .section-title, .friends-strip .section-title,
+#profViewAbout .section-title {
+  display: flex; align-items: center; gap: 9px;
+}
+.intro-card .section-title::before, .friends-strip .section-title::before,
+#profViewAbout .section-title::before {
+  content: ""; width: 5px; height: 20px; border-radius: 99px; flex: none;
+  background: linear-gradient(to bottom, var(--accent), var(--primary));
+}
+.intro-row { padding: 7px 0; gap: 12px; }
+.intro-ico {
+  width: 36px; height: 36px; border-radius: 12px; flex: none;
+  background: var(--primary-soft); color: var(--primary-dark);
+  align-items: center; justify-content: center;
+}
+[data-theme="dark"] .intro-ico { color: #3ec9a7; }
+.intro-row a { color: var(--primary-dark); font-weight: 600; }
+[data-theme="dark"] .intro-row a { color: #3ec9a7; }
+.info-rows { border-top: none; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.info-row {
+  border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px;
+  background: var(--input-bg); align-items: center;
+}
+.info-row:last-child { border-bottom: 1px solid var(--line); }
+.info-label {
+  width: 148px; color: var(--primary-dark); background: var(--primary-soft);
+  border-radius: var(--radius-pill); padding: 4px 11px; font-size: 13.5px;
+}
+[data-theme="dark"] .info-label { color: #3ec9a7; }
+.info-value a { color: var(--primary-dark); font-weight: 600; }
+[data-theme="dark"] .info-value a { color: #3ec9a7; }
+
+/* ----- বন্ধু স্ট্রিপ + মানুষের সারি (বন্ধু/ফলোয়ার/ভিউয়ার) ----- */
+.strip-count { font-weight: 600; }
+.strip-grid { gap: 10px; }
+.strip-item { gap: 7px; transition: transform 0.15s; }
+.strip-item:hover { transform: translateY(-2px); }
+.strip-item .avatar-img, .strip-item .avatar-fallback {
+  height: 98px; border-radius: 16px;
+  border: 2px solid var(--line); box-shadow: var(--shadow);
+}
+.strip-item:hover .avatar-img, .strip-item:hover .avatar-fallback { border-color: var(--accent); }
+.strip-item span.strip-name { font-size: 13.5px; font-weight: 650; padding: 0 2px; }
+.person-row {
+  border: 1px solid var(--line); border-radius: 20px; padding: 12px 14px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.person-row:hover { border-color: var(--primary); box-shadow: 0 8px 22px rgba(10, 60, 48, 0.13); }
+.person-row .avatar-img, .person-row .avatar-fallback {
+  box-shadow: 0 0 0 2.5px var(--card), 0 0 0 4.5px var(--accent);
+}
+.person-info .p-name { font-weight: 700; }
+.person-info .p-user { font-size: 13.5px; }
+.p-mutual { color: var(--accent-dark); font-weight: 600; }
+[data-theme="dark"] .p-mutual { color: var(--accent); }
+#viewersSummary {
+  display: inline-block; padding: 4px 14px; margin-bottom: 12px;
+  background: var(--accent-soft); color: var(--accent-dark);
+  border-radius: var(--radius-pill); font-weight: 650;
+}
+[data-theme="dark"] #viewersSummary { color: var(--accent); }
+#viewersSummary:empty, .mutual-line:empty { display: none; }
+#profLocked {
+  background: var(--card); border: 2px dashed var(--accent);
+  border-radius: 20px; margin-bottom: 14px;
+}
+#profLocked .empty-ico { color: var(--accent-dark); opacity: 1; }
+[data-theme="dark"] #profLocked .empty-ico { color: var(--accent); }
+
+/* ----- ছবি / অ্যালবাম ----- */
+.gallery-grid { gap: 8px; }
+.gallery-item { border-radius: 15px; border: 1px solid var(--line); }
+.gallery-item img { transition: transform 0.2s, opacity 0.2s; }
+.gallery-item:hover img { transform: scale(1.05); opacity: 0.92; }
+.album-grid { gap: 12px; }
+.album-card {
+  border-radius: 18px; box-shadow: var(--shadow);
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.album-card:hover {
+  transform: translateY(-3px); border-color: var(--accent);
+  box-shadow: 0 12px 26px rgba(10, 60, 48, 0.18);
+}
+.album-cover img { transition: transform 0.2s, opacity 0.2s; }
+.album-card:hover .album-cover img { transform: scale(1.05); opacity: 0.94; }
+.album-cover-fallback {
+  background:
+    radial-gradient(160px 90px at 85% 0%, rgba(233, 161, 59, 0.6), transparent 65%),
+    linear-gradient(140deg, var(--primary-dark), var(--primary) 60%, #14a085);
+}
+.album-meta { padding: 10px 12px 12px; }
+.album-title { font-size: 14.5px; font-weight: 750; }
+.album-sub { color: var(--accent-dark); font-weight: 650; }
+[data-theme="dark"] .album-sub { color: var(--accent); }
+.album-view-grid { gap: 8px; }
+.album-view-item { border-radius: 13px; border: 1px solid var(--line); }
+.album-view-item img { transition: transform 0.2s, opacity 0.2s; }
+.album-view-item:hover img { transform: scale(1.05); opacity: 0.94; }
+.album-item-btn {
+  background: rgba(7, 35, 29, 0.62); backdrop-filter: blur(3px);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+}
+.album-item-cover.active { background: var(--accent); color: #3d2703; }
+.album-picker-list { gap: 8px; }
+.album-pick-row { border-radius: 13px; border: 1px solid var(--line); }
+.album-pick-row input[type="checkbox"] { accent-color: var(--primary); }
+.album-pick-row:has(input:checked) .album-pick-thumb {
+  outline: 3.5px solid var(--accent); outline-offset: -3.5px; opacity: 0.8;
+}
+
+/* ----- QR কোড ----- */
+.qr-card { border-radius: 24px; overflow: hidden; }
+.qr-who {
+  background: linear-gradient(120deg, var(--primary-soft), var(--accent-soft));
+  border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px;
+}
+.qr-who .avatar-img, .qr-who .avatar-fallback {
+  box-shadow: 0 0 0 2.5px var(--card), 0 0 0 4.5px var(--accent);
+}
+.qr-name { font-size: 16px; font-weight: 750; }
+#qrCanvas {
+  padding: 12px; border: 2px solid var(--accent); border-radius: 20px;
+  box-shadow: 0 12px 28px rgba(10, 60, 48, 0.18);
+}
+.qr-hint {
+  padding: 3px 13px; background: var(--primary-soft); color: var(--primary-dark);
+  border-radius: var(--radius-pill); font-weight: 650;
+}
+[data-theme="dark"] .qr-hint { color: #3ec9a7; }
+.qr-url {
+  padding: 5px 12px; background: var(--input-bg); border: 1px dashed var(--divider);
+  border-radius: var(--radius-pill); max-width: 100%;
+}
+
+/* ----- বন্ধুত্ব পেজ ----- */
+.fs-head {
+  border-radius: 24px; padding: 26px 16px 20px;
+  background:
+    radial-gradient(340px 160px at 50% -40%, rgba(233, 161, 59, 0.4), transparent 65%),
+    linear-gradient(150deg, var(--primary-soft), var(--card) 70%);
+}
+.fs-avatars { gap: 14px; margin-bottom: 14px; }
+.fs-avatars .avatar-img, .fs-avatars .avatar-fallback {
+  width: 76px; height: 76px; font-size: 32px;
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 5.5px var(--accent), 0 10px 24px rgba(10, 60, 48, 0.22);
+}
+.fs-amp {
+  width: 38px; height: 38px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #3d2703; font-size: 21px;
+  box-shadow: 0 6px 16px rgba(120, 74, 10, 0.35);
+}
+.fs-names { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.fs-since {
+  display: inline-block; margin-top: 9px; padding: 3px 14px;
+  background: var(--primary-soft); color: var(--primary-dark);
+  border-radius: var(--radius-pill); font-weight: 650;
+}
+[data-theme="dark"] .fs-since { color: #3ec9a7; }
+
+/* ----- মোবাইল ----- */
+@media (max-width: 760px) {
+  .cover-wrap { height: 168px; }
+  .profile-avatar-wrap { margin-top: -70px; }
+  .profile-meta h2 { font-size: 25px; }
+  .profile-meta .counts { font-size: 13.5px; padding: 6px 13px; }
+  .profile-tabs { margin: 2px 10px 12px; }
+  .ptab { padding: 8px 10px; font-size: 13.5px; }
+  .strip-item .avatar-img, .strip-item .avatar-fallback { height: 80px; }
+  .info-label { width: 118px; }
+  .fs-avatars .avatar-img, .fs-avatars .avatar-fallback { width: 66px; height: 66px; font-size: 28px; }
+}

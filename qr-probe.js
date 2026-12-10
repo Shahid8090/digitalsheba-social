@@ -287,8 +287,9 @@ function matrixFromRects(window, doc) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=97 cache-buster in index.html", html.indexOf("styles.css?v=97") !== -1 && html.indexOf("app.js?v=97") !== -1);
-  check("sw.js CACHE_VERSION v97", swSrc.indexOf('CACHE_VERSION = "v97"') !== -1 && swSrc.indexOf("styles.css?v=97") !== -1 && swSrc.indexOf("app.js?v=97") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("no external QR API", appSrc.indexOf("api.qrserver") === -1 && html.indexOf("api.qrserver") === -1 && appSrc.indexOf("chart.googleapis") === -1);
   check("app.js has vendored QR encoder",
     appSrc.indexOf("// ---- QR ENCODER START ----") !== -1 &&

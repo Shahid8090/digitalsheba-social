@@ -343,8 +343,9 @@ async function openPhotosTab(doc) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=109 cache-buster in index.html", html.indexOf("styles.css?v=109") !== -1 && html.indexOf("app.js?v=109") !== -1);
-  check("sw.js CACHE_VERSION v109 + SHELL ?v=109", swSrc.indexOf('CACHE_VERSION = "v109"') !== -1 && swSrc.indexOf("styles.css?v=109") !== -1 && swSrc.indexOf("app.js?v=109") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("profile albums section markup",
     html.indexOf('id="profileAlbumsWrap"') !== -1 && html.indexOf('id="profileAlbums"') !== -1 &&
     html.indexOf('id="albumNewBtn"') !== -1 && html.indexOf('id="profileAlbumsEmpty"') !== -1 &&
