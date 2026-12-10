@@ -147,6 +147,14 @@ class Query {
         applyFilters(FAKE_MESSAGES).forEach((x) => Object.assign(x, this._row));
       }
     }
+    let affected = null;
+    if (this._op === "delete" || this._op === "update") {
+      // PostgREST .select() after delete/update returns the affected rows
+      const src = this.table === "conversation_members" ? FAKE_MEMBERS
+        : this.table === "conversations" ? FAKE_CONVS
+        : this.table === "messages" ? FAKE_MESSAGES : [];
+      affected = applyFilters(src).map((x) => ({ ...x }));
+    }
     if (this._op === "delete") {
       deletedRows.push({ table: this.table, filters: this._filters });
       if (this.table === "conversation_members") {
@@ -190,6 +198,7 @@ class Query {
     } else if (this.table === "message_reactions") {
       data = [];
     } else data = [];
+    if (affected) data = affected;
     res({ data, error: null, count: Array.isArray(data) ? data.length : 0 });
     return undefined;
   }

@@ -282,8 +282,9 @@ function convBadge(row) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=113 cache-buster in index.html", html.indexOf("styles.css?v=113") !== -1 && html.indexOf("app.js?v=113") !== -1);
-  check("sw.js CACHE_VERSION v113 + SHELL ?v=113", swSrc.indexOf('CACHE_VERSION = "v113"') !== -1 && swSrc.indexOf("styles.css?v=113") !== -1 && swSrc.indexOf("app.js?v=113") !== -1);
+  const VM = (html.match(/styles\.css\?v=(\d+)/) || [])[1];
+  check("cache-buster in index.html", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
+  check("sw.js CACHE_VERSION + SHELL match", !!VM && swSrc.indexOf('CACHE_VERSION = "v' + VM + '"') !== -1 && swSrc.indexOf("styles.css?v=" + VM) !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("app.js has privacy-toggle code", appSrc.indexOf("hide_read_receipts") !== -1 && appSrc.indexOf("markLocalRead1to1") !== -1 &&
     appSrc.indexOf("markLocalReadGroup") !== -1 && appSrc.indexOf("effectiveGroupRead") !== -1 &&
     appSrc.indexOf("loadLocalReads") !== -1 && appSrc.indexOf("ds_local_reads_") !== -1 &&

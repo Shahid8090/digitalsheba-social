@@ -3376,3 +3376,15 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 .reel-caption.expanded { -webkit-line-clamp: unset; max-height: 40dvh; overflow-y: auto; }
 .reel-error-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(6,16,38,.72); z-index: 3; font-size: 15px; padding: 24px; text-align: center; }
 .reel-group-name { opacity: .85; font-size: 13px; }
+
+/* ===== Batch-4 B5 chat fixes ===== */
+.conv-last { display: block; max-width: 100%; }
+.conv-time { float: right; font-size: 11px; color: var(--text-2); margin-left: 8px; padding-top: 2px; }
+.chat-load-older {
+  display: block; margin: 4px auto 12px; padding: 7px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-pill, 999px);
+  background: var(--card); color: var(--primary-dark); font-size: 13px; font-weight: 600;
+  cursor: pointer;
+}
+.chat-load-older:disabled { opacity: .55; cursor: default; }
+.msg-bubble.msg-blocked { color: var(--text-2); }

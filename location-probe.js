@@ -312,7 +312,7 @@ async function main() {
     appSrc.indexOf("locationCardHtml") !== -1 && appSrc.indexOf("locationMapsUrl") !== -1 &&
     appSrc.indexOf("getCurrentPosition") !== -1 && appSrc.indexOf(".watchPosition(") === -1 && appSrc.indexOf("geolocation.watchPosition") === -1 &&
     appSrc.indexOf("location_lat") !== -1 && appSrc.indexOf("location_lng") !== -1 &&
-    appSrc.indexOf('sb.from("messages").insert(chatInsertRow({') !== -1);
+    appSrc.indexOf('insertChatMessage(target, {') !== -1);
   check("location card rendered in both message renderers",
     (appSrc.match(/locationCardHtml\(m\)/g) || []).length >= 2);
   check("i18n keys for location share (en+bn)",

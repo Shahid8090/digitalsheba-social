@@ -181,10 +181,10 @@ async function main() {
   check("big PNG stays image/png (transparency kept)", !!up && up.file.type === "image/png", up ? up.file.type : "");
   check("big PNG storage path keeps .png", !!up && /\.png$/.test(up.path), up ? up.path : "");
 
-  // 5. Oversize: 6 MB -> rejected, no upload
+  // 5. B5: 6 MB phone photo compresses first, then uploads (was rejected
+  //    before compression — most phone photos failed to send)
   up = await uploadFile(makeFile(6144, "huge.jpg", "image/jpeg"));
-  check("6 MB image rejected with no upload", !up, up ? "uploaded " + up.file.size + " bytes" : "no upload (good)");
-  check("oversize error toast shown", /5 MB/.test(toastText()), JSON.stringify(toastText().slice(0, 120)));
+  check("6 MB image compresses and uploads", !!up && up.file.size === COMPRESSED_BYTES, up ? "uploaded " + up.file.size + " bytes" : "no upload");
 
   // 6. Static check: compression wired into both image uploaders, videos untouched
   check("compressBeforeUpload called by uploadImage + uploadImageTo", (appSrc.match(/await compressBeforeUpload\(file\)/g) || []).length === 2);

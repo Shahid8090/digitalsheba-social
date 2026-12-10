@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=132">
+<link rel="stylesheet" href="styles.css?v=133">
 </head>
 <body>
 
@@ -597,7 +597,7 @@ try {
                   <div class="sticker-grid" id="stickerGrid"></div>
                 </div>
               </div>
-              <input type="text" id="chatInput" placeholder="Type a message…" autocomplete="off">
+              <input type="text" id="chatInput" placeholder="Type a message…" autocomplete="off" maxlength="4000">
               <button type="button" class="icon-btn chat-mic" id="chatMicBtn" title="Record a voice message" aria-label="Record a voice message"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
               <button type="submit" class="icon-btn chat-send hidden" id="chatSendBtn" title="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>
             </form>
@@ -2291,7 +2291,7 @@ try {
       <button class="icon-btn" id="newGroupCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="modal-form">
-      <input type="text" id="newGroupName" data-i18n-ph="group_name_ph" placeholder="Group name" aria-label="Group name">
+      <input type="text" id="newGroupName" maxlength="100" data-i18n-ph="group_name_ph" placeholder="Group name" aria-label="Group name">
       <input type="text" id="newGroupSearch" data-i18n-ph="search_friends" placeholder="Search friends…" aria-label="Search friends">
     </div>
     <div id="newGroupList"></div>
@@ -2729,6 +2729,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=132"></script>
+<script src="app.js?v=133"></script>
 </body>
 </html>
