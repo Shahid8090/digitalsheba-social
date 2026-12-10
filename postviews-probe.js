@@ -178,7 +178,7 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=112 cache-buster in index.html", html.indexOf("styles.css?v=112") !== -1 && html.indexOf("app.js?v=112") !== -1);
+  const VM=(html.match(/styles\.css\?v=(\d+)/)||[])[1]; check("cache-buster in index.html", !!VM && html.indexOf("app.js?v="+VM)!==-1);
   check("app.js has post-view code", appSrc.indexOf("logPostView") !== -1 && appSrc.indexOf("post_view_counts") !== -1 &&
     appSrc.indexOf("post_views") !== -1 && appSrc.indexOf('onConflict: "viewer_id,post_id,view_day"') !== -1 &&
     appSrc.indexOf("paintViewStat") !== -1 && appSrc.indexOf('data-view-stat') !== -1);

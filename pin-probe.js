@@ -288,8 +288,8 @@ function commentRowFor(doc, text) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=92 cache-buster in index.html", html.indexOf("styles.css?v=92") !== -1 && html.indexOf("app.js?v=92") !== -1);
-  check("sw.js CACHE_VERSION v92", swSrc.indexOf('CACHE_VERSION = "v92"') !== -1 && swSrc.indexOf("styles.css?v=92") !== -1 && swSrc.indexOf("app.js?v=92") !== -1);
+  const VM=(html.match(/styles\.css\?v=(\d+)/)||[])[1]; check("cache-buster in index.html", !!VM && html.indexOf("app.js?v="+VM)!==-1);
+  check("sw.js CACHE_VERSION matches", !!VM && swSrc.indexOf('CACHE_VERSION = "v'+VM+'"')!==-1 && swSrc.indexOf("app.js?v="+VM)!==-1);
   check("migration-v29 content",
     migSrc.indexOf("alter table public.posts    add column if not exists is_pinned") !== -1 &&
     migSrc.indexOf("alter table public.comments add column if not exists is_pinned") !== -1 &&

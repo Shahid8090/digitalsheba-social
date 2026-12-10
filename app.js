@@ -774,9 +774,19 @@
 
   // ---------------- গ্লোবাল স্টেট ----------------
   // লুকানো পোস্ট — শুধু এই ডিভাইসে থাকে (localStorage), সার্ভারে যায় না
+  function hiddenPostsKey() { return "ds_hidden_posts_" + (state.me ? state.me.id : "anon"); }
   function loadHiddenPostIds() {
     try {
-      var raw = JSON.parse(localStorage.getItem("ds_hidden_posts") || "[]");
+      var rawStr = localStorage.getItem(hiddenPostsKey());
+      if (rawStr === null) {
+        // পুরনো (ব্যবহারকারী-বিহীন) কী প্রথম ব্যবহারকারীর জন্য মাইগ্রেট করি
+        rawStr = localStorage.getItem("ds_hidden_posts");
+        if (rawStr !== null && state.me) {
+          localStorage.setItem(hiddenPostsKey(), rawStr);
+          localStorage.removeItem("ds_hidden_posts");
+        }
+      }
+      var raw = JSON.parse(rawStr || "[]");
       if (!Array.isArray(raw)) return new Set();
       return new Set(raw.filter(function (x) { return typeof x === "string"; }));
     } catch (e) { return new Set(); }
@@ -799,7 +809,7 @@
     blockedByMe: new Set(), // যাদের আমি ব্লক করেছি
     blockedMe: new Set(),   // যারা আমাকে ব্লক করেছে
     savedPosts: new Set(),  // সংরক্ষিত পোস্টের id
-    hiddenPosts: loadHiddenPostIds(), // এই ডিভাইসে লুকানো পোস্টের id
+    hiddenPosts: new Set(), // এই ডিভাইসে লুকানো পোস্টের id (enterApp-এ ব্যবহারকারী অনুযায়ী লোড)
     peopleTab: "all",       // মানুষ পেজের সক্রিয় ট্যাব
     profileTab: "posts",    // প্রোফাইল পেজের সক্রিয় সাব-ট্যাব
     presenceTimer: null,
@@ -2649,6 +2659,7 @@
     // অ্যাডমিন ছাড়া কেউ ঢুকতে পারে না (migration v11-এর সেটিংস)
     if (state.me.is_banned) { showGate("banned"); return; }
     if (state.siteSettings.maintenance === "on" && !isAdmin()) { showGate("maintenance"); return; }
+    state.hiddenPosts = loadHiddenPostIds(); // লুকানো পোস্ট ব্যবহারকারী-ভিত্তিক
     paintMe();
     loadLocalReads(); // রিসিট-বন্ধ অবস্থায় এই ডিভাইসে পড়া চিহ্ন (v47)
     try {
@@ -4016,6 +4027,7 @@
     else if (page === "room") loadRoom(param);
     else if (page === "friendship") loadFriendshipPage(param);
     else if (page === "admin") loadAdmin();
+    else if (page === "composer") initComposerRoute();
     // মোবাইলে কথোপকথন খোলা থাকলে চ্যাট পূর্ণস্ক্রিন মোড: বটম নেভ লুকানো,
     // ইনপুট বার স্ক্রিনের একদম নিচে (Messenger-আচরণ)
     if (page === "messages" && (state.chatPeer || state.chatGroup)) {
@@ -4867,20 +4879,38 @@
   }
   // ---------------- লুকানো পোস্ট ----------------
   function saveHiddenPosts() {
-    try { localStorage.setItem("ds_hidden_posts", JSON.stringify(Array.from(state.hiddenPosts))); } catch (e) { /* noop */ }
+    try { localStorage.setItem(hiddenPostsKey(), JSON.stringify(Array.from(state.hiddenPosts))); } catch (e) { /* noop */ }
   }
   function isHiddenPost(id) { return state.hiddenPosts.has(id); }
+  var lastHiddenCard = null; // { id, card, parent, next, cacheIdx }
   function hidePost(id, card) {
     state.hiddenPosts.add(id);
     saveHiddenPosts();
+    var cacheIdx = -1;
+    if (typeof feedCache !== "undefined") {
+      cacheIdx = feedCache.findIndex(function (x) { return x.id === id; });
+      if (cacheIdx !== -1) feedCache.splice(cacheIdx, 1);
+    }
+    lastHiddenCard = (card && card.parentNode)
+      ? { id: id, card: card, parent: card.parentNode, next: card.nextSibling, cacheIdx: cacheIdx } : null;
     if (card && card.remove) card.remove();
     toast("Post hidden", "success", { label: "Undo", fn: function () { unhidePost(id, true); } });
   }
   function unhidePost(id, reloadList) {
     state.hiddenPosts.delete(id);
     saveHiddenPosts();
-    if (state.page === "hidden") loadHiddenPage();
-    else if (reloadList && state.page === "feed") loadFeed();
+    if (state.page === "hidden") { loadHiddenPage(); return; }
+    if (reloadList && lastHiddenCard && lastHiddenCard.id === id && lastHiddenCard.parent) {
+      var h = lastHiddenCard; lastHiddenCard = null;
+      if (h.cacheIdx !== -1 && typeof feedCache !== "undefined" &&
+          !feedCache.some(function (x) { return x.id === id; })) {
+        feedCache.splice(Math.min(h.cacheIdx, feedCache.length), 0, h.card._post);
+      }
+      if (h.next && h.next.parentNode === h.parent) h.parent.insertBefore(h.card, h.next);
+      else h.parent.appendChild(h.card);
+      return;
+    }
+    if (reloadList && state.page === "feed") loadFeed();
     else if (reloadList && state.page === "watch") loadWatch();
   }
   async function loadHiddenPage() {
@@ -5151,11 +5181,11 @@
   // পোস্টটি আমি দেখতে পারি কি না — visibility + ব্লক + ব্যক্তিগত অ্যাকাউন্ট মিলিয়ে
   function canViewPost(p) {
     if (!p) return false;
+    // নির্ধারিত পোস্ট: সময় না আসা পর্যন্ত কেউই (লেখকও নয়) সাধারণ
+    // সারফেসে দেখে না — লেখকের জায়গা শুধু "Scheduled" তালিকা (v30/B2)।
+    if (!isDuePost(p)) return false;
     if (p.user_id === state.me.id) return true;
     if (isBlockedEither(p.user_id)) return false;
-    // নির্ধারিত পোস্ট: সময় না আসা পর্যন্ত লেখক ছাড়া কেউ দেখে না (v30;
-    // RLS-ও একই নিয়মে বাঁধা — এটি ক্লায়েন্ট-পাশের দ্বিতীয় স্তর)।
-    if (!isDuePost(p)) return false;
     // ব্যক্তিগত অ্যাকাউন্টের ব্যক্তিগত পোস্ট শুধু ফলোয়ার/অ্যাডমিন দেখে (v27)।
     // গ্রুপ/পেজের পোস্টে এই নিয়ম খাটে না — সর্বজনীন গ্রুপে বা পেজে লেখক
     // নিজে পোস্টটি সবার জন্য দিয়েছেন (RLS-ও একই নিয়মে বাঁধা)।
@@ -5172,7 +5202,8 @@
   }
 
   // শেয়ার-সংখ্যা ও শেয়ার করা আসল পোস্ট জুড়ে দিই
-  async function enrichPosts(posts) {
+  async function enrichPosts(posts, depth) {
+    depth = depth || 0;
     if (!posts.length) return posts;
     var ids = posts.map(function (p) { return p.id; });
     try {
@@ -5209,6 +5240,12 @@
         var sr = await sb.from("posts").select(POST_SELECT).in("id", sharedIds);
         var map = {};
         (sr.data || []).forEach(function (x) { map[x.id] = normalizePost(x); });
+        // আসল পোস্টকেও enrich করি (গ্যালারি/পেজ/গ্রুপ-গোপনীয়তা) — নইলে
+        // ব্যক্তিগত গ্রুপের পোস্ট শেয়ার-এমবেডে ফাঁস হতো (B2)
+        if (depth < 2) {
+          var sharedList = Object.keys(map).map(function (k) { return map[k]; });
+          if (sharedList.length) await enrichPosts(sharedList, depth + 1);
+        }
         posts.forEach(function (p) {
           if (p.shared_post_id) p.shared = map[p.shared_post_id] || null;
         });
@@ -5244,7 +5281,7 @@
           if (p.group_id) {
             p.group = gmap[p.group_id] || null;
             // v8.6: canViewPost ব্যক্তিগত গ্রুপের পোস্ট ছাঁকতে privacy জানে
-            p.groupPrivacy = p.group ? (p.group.privacy || "public") : undefined;
+            p.groupPrivacy = p.group ? (p.group.privacy || "public") : "private"; // গ্রুপ না পেলে fail-closed
           }
         });
       } catch (e) { /* গ্রুপের নাম না পেলে চিপ ছাড়াই চলবে */ }
@@ -5252,7 +5289,11 @@
       try {
         var gm = await sb.from("group_members").select("group_id")
           .eq("user_id", state.me.id).in("group_id", groupIds);
-        (gm.data || []).forEach(function (x) { myGroupIds.add(x.group_id); });
+        if (!gm.error) {
+          var memberOf = {};
+          (gm.data || []).forEach(function (x) { memberOf[x.group_id] = true; myGroupIds.add(x.group_id); });
+          groupIds.forEach(function (gid) { if (!memberOf[gid]) myGroupIds.delete(gid); });
+        }
       } catch (e) { /* সদস্যপদ না জানলে public ধরে চলি */ }
     }
     // পেজের পোস্ট হলে পেজ জুড়ে দিই (পোস্ট-কার্ডে পেজই লেখক হিসেবে দেখায়)
@@ -5291,7 +5332,13 @@
     if (r.error) throw r.error;
     // নির্ধারিত-কিন্তু-সময়-না-আসা পোস্ট এখানেই ছাঁকি (v30) — লেখকের
     // নিজেরটাও: সেটা শুধু "Scheduled" তালিকায় থাকে, ফিড/প্রোফাইলে নয়।
-    return enrichPosts((r.data || []).map(normalizePost).filter(isDuePost));
+    var raw = r.data || [];
+    var out = await enrichPosts(raw.map(normalizePost).filter(isDuePost));
+    // পেজিনেশনের জন্য কাঁচা তথ্য: ফিল্টারের আগের সংখ্যা + সবচেয়ে পুরনো
+    // কাঁচা created_at (কার্সর) — ফিল্টারে পাতা ছোট হলেও Load more বাঁচে (B2)
+    out.rawCount = raw.length;
+    out.rawCursor = raw.length ? raw[raw.length - 1].created_at : null;
+    return out;
   }
 
   // সময় পার হওয়া নির্ধারিত পোস্ট 'published'-এ ফ্লিপ করি (v30) — যাতে
@@ -5406,14 +5453,19 @@
   var feedHasMore = false;
   var feedLoadingMore = false;
   function feedEngagement(p) { return (p.likeCount || 0) + 2 * (p.commentCount || 0); } // Explore trending ranking
-  function renderFeedPosts() {
+  var feedFallback = false; // খালি ফিডে সবার পোস্ট দেখালে পেজিনেশনও সেভাবেই
+  function renderFeedPosts(appended) {
     var wrap = $("feedList");
-    releaseFeedVideos(wrap);
-    wrap.innerHTML = "";
-    var posts = feedCache.slice();
-    posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
     var empty = $("feedEmpty");
-    empty.classList.toggle("hidden", posts.length > 0);
+    if (appended && appended.length && wrap.children.length) {
+      // Load more: শুধু নতুন কার্ড যোগ — খোলা কমেন্ট/চলমান ভিডিও থাকে
+      appended.forEach(function (p) { wrap.appendChild(postCard(p)); });
+    } else {
+      releaseFeedVideos(wrap);
+      wrap.innerHTML = "";
+      feedCache.forEach(function (p) { wrap.appendChild(postCard(p)); });
+    }
+    empty.classList.toggle("hidden", feedCache.length > 0);
     paintFeedMore();
   }
   function paintFeedMore() {
@@ -5424,12 +5476,21 @@
     btn.textContent = feedLoadingMore ? t("loading_more") : t("load_more");
   }
   $("feedMoreBtn").addEventListener("click", function () { loadFeedPage(true); });
-  // এক পাতা ফিড আনি — ফলো করা পেজের পোস্টও
-  // মেশাই (v8.2); user-কুয়েরি + page-কুয়েরি দুটোতেই একই কার্সর চলে
+  // এক পাতা ফিড: ফিল্টার (hidden/visibility/নির্ধারিত) পাতা ছোট করে
+  // দিলে আরও ব্যাচ টেনে পাতা ভরি — নইলে Load more আগেই মরে যেত (B2)
   async function fetchFeedPage(ids, cursor, limit) {
-    var posts = (await fetchPosts(ids, limit, null, cursor))
-      .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-    if (state.myPageIds.size) {
+    var posts = [], cur = cursor, hasMore = false, guard = 0;
+    while (posts.length < limit && guard++ < 6) {
+      var batch = await fetchPosts(ids, limit, null, cur);
+      var visible = batch.filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+      var seen = {};
+      posts.forEach(function (p) { seen[p.id] = true; });
+      visible.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; posts.push(p); } });
+      cur = batch.rawCursor || cur;
+      hasMore = (batch.rawCount || 0) >= limit;
+      if (!hasMore || !batch.rawCursor) break;
+    }
+    if (ids && state.myPageIds.size) {
       try {
         var pq = sb.from("posts").select(POST_SELECT)
           .in("page_id", Array.from(state.myPageIds))
@@ -5439,54 +5500,56 @@
         if (!pr.error) {
           var pagePosts = (await enrichPosts((pr.data || []).map(normalizePost)))
             .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-          var seen = {};
-          posts.forEach(function (p) { seen[p.id] = true; });
-          pagePosts.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; posts.push(p); } });
+          var seen2 = {};
+          posts.forEach(function (p) { seen2[p.id] = true; });
+          pagePosts.forEach(function (p) { if (!seen2[p.id]) { seen2[p.id] = true; posts.push(p); } });
           posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
-          posts = posts.slice(0, limit);
+          if (posts.length > limit) { posts = posts.slice(0, limit); hasMore = true; }
         }
       } catch (e) { /* পেজের পোস্ট না পেলেও ফিড চলবে */ }
     }
-    return posts;
+    return { posts: posts, cursor: posts.length ? posts[posts.length - 1].created_at : cur, hasMore: hasMore };
   }
   async function loadFeedPage(append) {
-    if (feedLoadingMore) return;
+    if (append && feedLoadingMore) return;
     var seq = ++feedSeq;
-    if (!append) {
-      feedCursor = null; feedHasMore = false;
-    } else {
-      feedLoadingMore = true;
-      paintFeedMore();
-    }
+    if (!append) { feedCursor = null; feedHasMore = false; feedFallback = false; }
+    else { feedLoadingMore = true; paintFeedMore(); }
     if (!append) {
       $("feedLoading").classList.remove("hidden");
       $("feedEmpty").classList.add("hidden");
     }
     try {
-      var ids = [state.me.id].concat(Array.from(state.following));
-      var page = await fetchFeedPage(ids, feedCursor, FEED_PAGE_SIZE);
-      if (!append && !page.length) {
+      var ids = feedFallback ? null : [state.me.id].concat(Array.from(state.following));
+      var res = await fetchFeedPage(ids, feedCursor, FEED_PAGE_SIZE);
+      if (!append && !res.posts.length) {
         // নতুন ব্যবহারকারীর ফিড খালি থাকলে সবার সাম্প্রতিক পোস্ট দেখাই
-        page = (await fetchPosts(null, FEED_PAGE_SIZE))
-          .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+        feedFallback = true;
+        res = await fetchFeedPage(null, null, FEED_PAGE_SIZE);
       }
-      if (page.length) feedCursor = page[page.length - 1].created_at;
-      feedHasMore = page.length >= FEED_PAGE_SIZE;
-      if (seq !== feedSeq) return; // পুরনো লোড — এর মধ্যে নতুন লোড শুরু হয়েছে
+      if (seq !== feedSeq) return; // পুরনো লোড — কার্সর/ক্যাশ ছোঁব না
+      feedCursor = res.cursor;
+      feedHasMore = res.hasMore;
+      var appended = [];
       if (append) {
         var have = {};
         feedCache.forEach(function (p) { have[p.id] = true; });
-        page.forEach(function (p) { if (!have[p.id]) { have[p.id] = true; feedCache.push(p); } });
+        res.posts.forEach(function (p) { if (!have[p.id]) { have[p.id] = true; feedCache.push(p); appended.push(p); } });
       } else {
-        feedCache = page;
+        feedCache = res.posts;
       }
-      renderFeedPosts();
+      renderFeedPosts(append ? appended : null);
     } catch (e) {
-      toast("Couldn't load feed: " + errMsg(e), "error");
+      if (seq === feedSeq) {
+        toast("Couldn't load feed: " + errMsg(e), "error");
+        if (!append && !feedCache.length) $("feedEmpty").classList.remove("hidden");
+      }
     } finally {
-      if (!append) $("feedLoading").classList.add("hidden");
-      feedLoadingMore = false;
-      paintFeedMore();
+      if (seq === feedSeq) {
+        if (!append) $("feedLoading").classList.add("hidden");
+        feedLoadingMore = false;
+        paintFeedMore();
+      }
     }
   }
   async function loadFeed() {
@@ -8358,10 +8421,20 @@
       '<span><span class="post-author-name">' + nameHtml(oa) + "</span><br>" +
       '<span class="post-sub">' + esc(timeAgo(orig.created_at)) + " · " + icon(audienceIconName(orig.visibility), 12) + "</span></span></button>";
     if (orig.anon_question) inner += '<div class="qa-card"><div class="qa-q-label">' + icon("help", 14) + "<span>" + esc(t("ask_q_label")) + '</span></div><div class="qa-q-text">' + esc(orig.anon_question.question || "") + "</div></div>";
-    if (orig.content) inner += '<div class="post-content">' + richTextHtml(orig.content) + "</div>";
-    if (orig.image_url) inner += '<img class="post-image" src="' + esc(orig.image_url) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(orig.image_url) + '">';
+    if (orig.content && orig.bg_color && !orig.image_url && !orig.video_url && !orig.audio_url) {
+      inner += '<div class="post-bg-block" style="background:' + esc(orig.bg_color) + '">' + richTextHtml(orig.content) + "</div>";
+    } else if (orig.content) inner += '<div class="post-content">' + richTextHtml(orig.content) + "</div>";
+    var ogal = (orig.images && orig.images.length) ? orig.images : (orig.image_url ? [orig.image_url] : []);
+    if (ogal.length === 1) inner += '<img class="post-image" src="' + esc(ogal[0]) + '" alt="Post photo" loading="lazy" data-lightbox="' + esc(ogal[0]) + '">';
+    else if (ogal.length > 1) {
+      inner += '<div class="post-gallery ' + ("pg-" + Math.min(ogal.length, 4)) + '">' + ogal.slice(0, 4).map(function (u, i) {
+        return '<div class="pg-cell"><img src="' + esc(u) + '" alt="Post photo ' + (i + 1) + '" loading="lazy" data-lightbox="' + esc(u) + '">' +
+          (i === 3 && ogal.length > 4 ? '<span class="pg-more">+' + (ogal.length - 4) + "</span>" : "") + "</div>";
+      }).join("") + "</div>";
+    }
     if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '" controls preload="metadata" playsinline></video>';
     if (orig.audio_url) inner += '<div class="post-audio-wrap"><span class="post-audio-ic">' + icon("mic", 18) + '</span><audio class="post-audio" src="' + esc(orig.audio_url) + '" controls preload="metadata"></audio>' + (orig.audio_duration != null ? '<span class="post-audio-dur">' + esc(fmtRecTime(orig.audio_duration * 1000)) + '</span>' : '') + '</div>';
+    if (orig.is_poll && orig.pollOptions && orig.pollOptions.length) inner += '<div data-embed-poll="' + orig.id + '"></div>';
     inner += '<div class="shared-embed-stats">' + reactionSummaryHtml(orig.reactionCounts, orig.likeCount) +
       '<span>' + esc(countsText(orig)) + "</span></div></div>";
     return inner;
@@ -8489,13 +8562,15 @@
   // ভোট দিই (প্রথমবার insert, বদলাতে update — unique (post_id, user_id) তাই
   // এক ব্যবহারকারীর একটি পোলে একটি ভোটই থাকে); আশাবাদী UI, ব্যর্থতায় rollback
   async function castPollVote(p, optionId, block) {
-    if (!state.me) return;
+    if (!state.me || block._voting) return;
+    block._voting = true;
     var before = pollTallies(p);
     if (before.mine === optionId) return; // একই অপশনে আবার — কিছু করার নেই
     var hadVote = !!before.mine;
     p.pollVotes = (p.pollVotes || []).filter(function (v) { return v.user_id !== state.me.id; });
     p.pollVotes.push({ user_id: state.me.id, option_id: optionId });
     paintPollBlock(p, block);
+    block.querySelectorAll(".poll-opt").forEach(function (b) { b.disabled = true; });
     try {
       var res;
       if (hadVote) {
@@ -8511,6 +8586,9 @@
       if (before.mine) p.pollVotes.push({ user_id: state.me.id, option_id: before.mine });
       paintPollBlock(p, block);
       toast("Couldn't save your vote: " + errMsg(e), "error");
+    } finally {
+      block._voting = false;
+      block.querySelectorAll(".poll-opt").forEach(function (b) { b.disabled = false; });
     }
   }
 
@@ -8579,6 +8657,7 @@
       menuList.appendChild(pinItem);
     }
     var saveItem = el("button");
+    saveItem.setAttribute("data-save-menu", "");
     saveItem.innerHTML = icon(state.savedPosts.has(p.id) ? "bookmarkFill" : "bookmark", 18) +
       (state.savedPosts.has(p.id) ? " Unsave post" : " Save post");
     saveItem.addEventListener("click", function () {
@@ -8725,8 +8804,13 @@
       var embedNode = embedWrap.firstChild;
       var embedHead = embedNode.querySelector(".shared-embed-head");
       if (embedHead && p.shared) {
-        embedHead.addEventListener("click", function () { navTo("profile", p.shared.user_id); });
+        embedHead.addEventListener("click", function () {
+          if (p.shared.page) navTo("page", p.shared.page.id);
+          else navTo("profile", p.shared.user_id);
+        });
       }
+      var embedPoll = embedNode.querySelector("[data-embed-poll]");
+      if (embedPoll && p.shared) embedPoll.appendChild(pollBlock(p.shared));
       var embedImg = embedNode.querySelector("[data-lightbox]");
       if (embedImg) embedImg.addEventListener("click", function () { openLightbox(embedImg.getAttribute("data-lightbox")); });
       card.appendChild(embedNode);
@@ -9001,6 +9085,9 @@
     editingPost = { p: p, card: card };
     $("editPostText").value = p.content || "";
     $("editPostAudience").value = p.visibility || "public";
+    // গ্রুপ/পেজ পোস্টের অডিয়েন্স বদলানো যায় না (সদস্য/ফলোয়ারদের জন্য)
+    var audLabel = $("editPostAudience").parentElement;
+    if (audLabel) audLabel.classList.toggle("hidden", !!(p.group_id || p.page_id));
     $("editPostModal").classList.remove("hidden");
   }
   function closeEditPost() {
@@ -9017,15 +9104,18 @@
     if (!editingPost) return;
     var p = editingPost.p, card = editingPost.card;
     var text = $("editPostText").value.trim();
-    var vis = $("editPostAudience").value;
+    var vis = (p.group_id || p.page_id) ? (p.visibility || "public") : $("editPostAudience").value;
+    var hasMedia = !!(p.image_url || (p.images && p.images.length) || p.video_url || p.audio_url || p.shared_post_id || p.is_poll || p.anon_question);
+    if (!text && !hasMedia) { toast("Write something first", "error"); return; }
     var btn = $("editPostSaveBtn");
     btn.disabled = true; btn.textContent = "Saving…";
     (async function () {
       try {
         var r = await sb.from("posts")
           .update({ content: text, visibility: vis, is_edited: true })
-          .eq("id", p.id).eq("user_id", state.me.id);
+          .eq("id", p.id).eq("user_id", state.me.id).select("id");
         if (r.error) throw r.error;
+        if (!(r.data && r.data.length)) throw new Error("Post no longer exists");
         p.content = text; p.visibility = vis; p.is_edited = true;
         if (card) {
           var body = card.querySelector("[data-post-content]");
@@ -9042,7 +9132,7 @@
           var sub = card.querySelector("[data-post-sub]");
           if (sub) sub.innerHTML = postSubHtml(p);
         }
-        closeEditPost();
+        if (editingPost && editingPost.p === p) closeEditPost();
         toast("Post updated", "success");
       } catch (e) {
         toast(errMsg(e), "error");
@@ -9055,10 +9145,12 @@
   // ---------------- শেয়ার (রিপোস্ট) ----------------
   var sharingPost = null;
   function openShare(p) {
-    sharingPost = p;
+    sharingPost = (p && p.shared) ? p.shared : p; // শেয়ারের শেয়ার নয় — আসল পোস্ট
     $("shareText").value = "";
     $("shareAudience").value = "public";
-    $("sharePreview").innerHTML = sharedEmbedHtml(p);
+    $("sharePreview").innerHTML = sharedEmbedHtml(sharingPost.shared ? { shared: sharingPost } : { shared: sharingPost });
+    var sp = $("sharePreview").querySelector("[data-embed-poll]");
+    if (sp) sp.appendChild(pollBlock(sharingPost));
     $("shareModal").classList.remove("hidden");
   }
   function closeShare() {
@@ -9187,9 +9279,7 @@
           text: (p.content || "").slice(0, 140),
           url: postLink(p.id),
         });
-        // শেয়ার সম্পন্ন হলেই সংখ্যা বাড়ে (বাতিল করলে promise reject হয়)
-        p.shareCount = (p.shareCount || 0) + 1;
-        repaintShareCounts(p);
+        // native share সার্ভারে রেকর্ড হয় না — ভুয়া সংখ্যা বাড়াই না (B2)
       } catch (e) { /* ব্যবহারকারী শেয়ার বাতিল করেছেন — কিছু করার নেই */ }
     } else {
       sharePost(p.id); // native share না থাকলে লিংক কপিই ফলব্যাক
@@ -9397,9 +9487,11 @@
   async function deletePost(postId, card) {
     if (!confirm("Delete this post? This can't be undone.")) return;
     try {
-      var d = await sb.from("posts").delete().eq("id", postId).eq("user_id", state.me.id);
+      var d = await sb.from("posts").delete().eq("id", postId).select("id");
       if (d.error) throw d.error;
-      card.remove();
+      if (!(d.data && d.data.length)) throw new Error("Could not delete this post");
+      feedCache = feedCache.filter(function (x) { return x.id !== postId; });
+      if (card) card.remove();
       toast("Post deleted");
       if (state.page === "profile") loadProfile(state.profileId);
     } catch (e) {
@@ -9444,8 +9536,9 @@
     } catch (e) { /* ঐচ্ছিক */ }
   }
   async function toggleSave(p, btn) {
+    if (btn && btn.disabled) return;
     var was = state.savedPosts.has(p.id);
-    btn.disabled = true;
+    document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) { x.disabled = true; });
     try {
       if (was) {
         var d = await sb.from("saves").delete().eq("user_id", state.me.id).eq("post_id", p.id);
@@ -9463,12 +9556,15 @@
         var on = state.savedPosts.has(p.id);
         x.innerHTML = saveLabel(on);
         x.classList.toggle("saved", on);
+        var cardEl = x.closest ? x.closest("[data-post-id]") : null;
+        var menuItem = cardEl ? cardEl.querySelector("[data-save-menu]") : null;
+        if (menuItem) menuItem.innerHTML = icon(on ? "bookmarkFill" : "bookmark", 18) + (on ? " Unsave post" : " Save post");
       });
       if (state.page === "saved" && was) loadSaved();
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
-      btn.disabled = false;
+      document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) { x.disabled = false; });
     }
   }
   async function loadSaved() {
@@ -9480,7 +9576,7 @@
         .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(100);
       if (r.error) throw r.error;
       var order = (r.data || []).map(function (x) { return x.post_id; });
-      state.savedPosts = new Set(order);
+      order.forEach(function (id) { state.savedPosts.add(id); }); // ১০০-র বেশি সেভ থাকলেও সেট ছোট করি না
       var posts = [];
       if (order.length) {
         var pr = await sb.from("posts").select(POST_SELECT).in("id", order);
@@ -9936,7 +10032,25 @@
   // ---------------- কম্পোজার (ফুল-স্ক্রিন "New post" পেজ) ----------------
   // ফিডের পিল বা টপবারের "+" মেনু থেকে খোলে। অবস্থা একটাই অবজেক্টে থাকে।
   var ncState = null;
+  var ncBusy = false; // পোস্ট/ড্রাফট/শিডিউল চলাকালীন দ্বিতীয় সাবমিট আটকাই (B2)
   var composerReturn = null; // { page, param } — ✕ চাপলে এখানে ফিরে যাই
+  function clearComposerDom() {
+    $("ncText").value = ""; $("ncText").style.height = "";
+    $("ncLocationInput").value = "";
+    $("ncLocationRow").classList.add("hidden");
+    $("ncFeelingList").classList.add("hidden");
+    $("ncSwatchRow").classList.add("hidden");
+    $("ncAudienceMenu").classList.add("hidden");
+    paintNcAudience(); paintNcChips(); paintNcPreview(); paintNcBg(); paintNcPoll();
+    syncNcPostBtn();
+  }
+  // সরাসরি #composer রাউট/রিফ্রেশ: খালি কিন্তু কাজের কম্পোজার (B2)
+  function initComposerRoute() {
+    if (ncState) return;
+    ncState = ncFreshState();
+    if (!composerReturn) composerReturn = { page: "feed", param: undefined };
+    clearComposerDom();
+  }
   var NC_FEELINGS = ["happy", "blessed", "excited", "sad", "tired", "grateful", "in love", "celebrating"];
   var NC_BACKGROUNDS = ["#e41e3f", "#f5533d", "#ff8a00", "#7c4dff", "#1b4fb8", "#00a400", "#ec407a", "#242526"];
   var NC_AUDIENCE_LABELS = { public: "Public", friends: "Friends", only_me: "Only me" };
@@ -9968,21 +10082,11 @@
       composerReturn = (r && r.page !== "composer") ? r
         : { page: state.page, param: state.page === "profile" ? state.profileId : undefined };
     }
+    if (ncVoiceRec) cancelPostVoiceRecording();
     ncState = ncFreshState();
-    if (opts.groupId) { ncState.groupId = opts.groupId; ncState.groupName = opts.groupName || ""; }
+    if (opts.groupId) { ncState.groupId = opts.groupId; ncState.groupName = opts.groupName || ""; ncState.audience = "public"; }
     if (opts.pageId) { ncState.pageId = opts.pageId; ncState.pageName = opts.pageName || ""; ncState.audience = "public"; }
-    $("ncText").value = "";
-    $("ncText").style.height = "";
-    $("ncLocationInput").value = "";
-    $("ncLocationRow").classList.add("hidden");
-    $("ncFeelingList").classList.add("hidden");
-    $("ncSwatchRow").classList.add("hidden");
-    paintNcAudience();
-    paintNcChips();
-    paintNcPreview();
-    paintNcBg();
-    paintNcPoll();
-    syncNcPostBtn();
+    clearComposerDom();
     navTo("composer");
     if (opts.media === "photo") $("ncPhotoFile").click();
     else if (opts.media === "video") $("ncVideoFile").click();
@@ -9991,7 +10095,9 @@
   }
   function closeComposer() {
     if (ncVoiceRec) cancelPostVoiceRecording(); // মাইক ধরে রেখে কম্পোজার বন্ধ নয়
-    ncState = ncFreshState();
+    ncVoiceStarting++;
+    ncState = null;
+    clearComposerDom();
     var r = composerReturn || { page: "feed", param: undefined };
     composerReturn = null;
     if (r.page === "messages" && r.param) { routeToPage(r); return; }
@@ -10007,7 +10113,11 @@
 
   // --- অডিয়েন্স পিল (Public / Friends / Only me) ---
   function paintNcAudience() {
-    if (!ncState) return;
+    var locked = !!(ncState && (ncState.groupId || ncState.pageId));
+    $("ncAudienceBtn").disabled = locked;
+    $("ncAudienceBtn").style.opacity = locked ? "0.75" : "";
+    if (!ncState) { $("ncAudienceLabel").textContent = t("public_a"); return; }
+    if (locked) ncState.audience = "public";
     var ncAudKey = { public: "public_a", friends: "friends_a", only_me: "only_me" }[ncState.audience] || "public_a";
     $("ncAudienceLabel").textContent = t(ncAudKey);
     $("ncAudienceIcon").innerHTML = icon(audienceIconName(ncState.audience), 14);
@@ -10017,6 +10127,7 @@
   }
   $("ncAudienceBtn").addEventListener("click", function (ev) {
     ev.stopPropagation();
+    if (ncState && (ncState.groupId || ncState.pageId)) return; // গ্রুপ/পেজে অডিয়েন্স Public-ই
     togglePopover($("ncAudienceMenu"), this);
   });
   document.querySelectorAll("#ncAudienceMenu [data-nc-audience]").forEach(function (b) {
@@ -10289,6 +10400,8 @@
   }
   function ncSetMedia(kind, file) {
     if (!ncState || !file) return;
+    if (Array.isArray(file) && !file.length) return;
+    if (ncVoiceRec) { toast(t("voice_media_conflict"), "error"); return; }
     if (kind === "photo") {
       var arr = Array.isArray(file) ? file : [file];
       var room = NC_MAX_PHOTOS - ncState.imageFiles.length - ncState.imageUrls.length;
@@ -10309,8 +10422,15 @@
   }
   $("ncPhotoTile").addEventListener("click", function () { $("ncPhotoFile").click(); });
   $("ncVideoTile").addEventListener("click", function () { $("ncVideoFile").click(); });
+  function ncValidPhotos(files) {
+    var ok = files.filter(function (f) {
+      return f.type && f.type.indexOf("image/") === 0 && f.type !== "image/svg+xml" && f.size <= 5 * 1024 * 1024;
+    });
+    if (ok.length !== files.length) toast("Only images up to 5 MB can be posted", "error");
+    return ok;
+  }
   $("ncPhotoFile").addEventListener("change", function () {
-    var files = this.files ? Array.prototype.slice.call(this.files) : [];
+    var files = ncValidPhotos(this.files ? Array.prototype.slice.call(this.files) : []);
     if (files.length) ncSetMedia("photo", files);
     this.value = ""; // একই ফাইল আবার বেছে নেওয়া যায় (আরও ছবি যোগ করতে)
   });
@@ -10322,14 +10442,17 @@
     var vid = files.filter(function (f) { return f.type && f.type.indexOf("video/") === 0; })[0];
     if (vid) {
       if (vid.size > 50 * 1024 * 1024) { toast("Video is larger than 50 MB", "error"); return; }
+      if (files.length > 1) toast("Only the video was added — post photos separately", "info");
       ncSetMedia("video", vid);
     } else {
-      ncSetMedia("photo", files.filter(function (f) { return !f.type || f.type.indexOf("image/") === 0; }));
+      var photos = ncValidPhotos(files);
+      if (photos.length) ncSetMedia("photo", photos);
     }
   });
   $("ncVideoFile").addEventListener("change", function () {
     var f = this.files && this.files[0];
     if (!f) return;
+    if (!f.type || f.type.indexOf("video/") !== 0) { toast("Only video files are allowed", "error"); this.value = ""; return; }
     if (f.size > 50 * 1024 * 1024) {
       toast("Video is larger than 50 MB", "error");
       this.value = "";
@@ -10383,7 +10506,8 @@
       s.title = "Background color";
       s.addEventListener("click", function () {
         if (!ncState) return;
-        if ((ncState.imageFiles && ncState.imageFiles.length) || ncState.videoFile) {
+        if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) ||
+            ncState.videoFile || ncState.videoUrl || ncState.audioFile || ncState.audioUrl || ncVoiceRec) {
           toast("Backgrounds work with text-only posts — remove the photo or video first", "error");
           return;
         }
@@ -10401,8 +10525,15 @@
   // --- পোল (২–৪টি অপশন; টেক্সট-পোস্টে — মিডিয়া/ব্যাকগ্রাউন্ডের সঙ্গে নয়) ---
   function ncPollValid() {
     if (!ncState || !ncState.poll) return false;
-    var filled = ncState.poll.options.filter(function (o) { return (o || "").trim().length > 0; });
-    return filled.length >= 2;
+    var filled = ncState.poll.options.map(function (o) { return (o || "").trim().toLowerCase(); })
+      .filter(function (o) { return o.length > 0; });
+    if (filled.length < 2) return false;
+    return new Set(filled).size === filled.length; // একই অপশন দুবার নয়
+  }
+  // পোল থাকলে তা বৈধ হতেই হবে — অর্ধেক পোল নীরবে ফেলে দিই না (B2)
+  function ncPollBlocksSubmit() {
+    if (ncState && ncState.poll && !ncPollValid()) { toast(t("poll_need_options"), "error"); return true; }
+    return false;
   }
   function paintNcPoll() {
     var row = $("ncPollRow");
@@ -10440,6 +10571,7 @@
   }
   $("ncPollTile").addEventListener("click", function () {
     if (!ncState) return;
+    if (ncVoiceRec) { toast(t("voice_media_conflict"), "error"); return; }
     if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) || ncState.videoFile || ncState.videoUrl || ncState.audioFile || ncState.audioUrl) {
       toast("Polls work with text posts — remove the photo or video first", "error");
       return;
@@ -10475,7 +10607,7 @@
       has = $("ncText").value.trim().length > 0 || (ncState.imageFiles && ncState.imageFiles.length > 0) ||
         (ncState.imageUrls && ncState.imageUrls.length > 0) || !!ncState.videoFile || !!ncState.videoUrl || !!ncState.audioFile || !!ncState.audioUrl || ncPollValid();
     }
-    btn.disabled = !has;
+    btn.disabled = !has || ncBusy;
   }
   $("ncText").addEventListener("input", function () {
     this.style.height = "auto";
@@ -10485,83 +10617,87 @@
   attachMentionAutocomplete($("ncText"));
 
   $("composerPostBtn").addEventListener("click", async function () {
-    if (!ncState) return;
+    if (!ncState || ncBusy) return;
+    if (ncVoiceRec) { toast(t("voice_media_conflict"), "error"); return; }
+    if (ncPollBlocksSubmit()) return;
+    var snap = ncState; // স্ন্যাপশট: আপলোডের মধ্যে কম্পোজার বদলালেও এই পোস্টই যাবে
     var text = $("ncText").value.trim();
-    var files = (ncState.imageFiles || []).slice(), vfile = ncState.videoFile;
+    var files = (snap.imageFiles || []).slice(), vfile = snap.videoFile;
     var wantPoll = ncPollValid();
-    if (!text && !files.length && !vfile && !wantPoll && !ncState.audioFile && !ncState.audioUrl) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
+    if (wantPoll && !text) { toast(t("poll_question_required"), "error"); return; }
+    if (!text && !files.length && !(snap.imageUrls || []).length && !vfile && !snap.videoUrl && !wantPoll && !snap.audioFile && !snap.audioUrl) { toast("Write something, add a photo or video, or create a poll", "error"); return; }
     var btn = this;
+    ncBusy = true;
     btn.disabled = true; btn.textContent = "Posting…";
     try {
-      // ড্রাফট থেকে ফেরানো ছবি/ভিডিও (v30) আগেই আপলোড করা — নতুন ফাইলের
-      // সঙ্গে মিলিয়ে প্রকাশ করি; নতুন ফাইল থাকলে সেগুলো এখন আপলোড হয়।
-      var imageUrls = (ncState.imageUrls || []).slice(), videoUrl = ncState.videoUrl || null;
+      var imageUrls = (snap.imageUrls || []).slice(), videoUrl = snap.videoUrl || null;
       for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
       if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
-      // ভয়েস পোস্ট (v35): রেকর্ড করা অডিও এখন আপলোড হয় (ড্রাফটের URL থাকলে সেটাই)
-      var audioUrl = ncState.audioUrl || null, audioDuration = ncState.audioDuration || null;
-      if (ncState.audioFile) {
-        audioUrl = await uploadMediaFile(ncState.audioFile, "voice-posts", 25);
-        audioDuration = ncState.audioDuration || null;
+      var audioUrl = snap.audioUrl || null, audioDuration = snap.audioDuration || null;
+      if (snap.audioFile) {
+        audioUrl = await uploadMediaFile(snap.audioFile, "voice-posts", 25);
+        audioDuration = snap.audioDuration || null;
       }
-      // image_url = প্রথম ছবি (পুরনো ক্লায়েন্ট/Explore/Photos-ট্যাবের জন্য)
       var imageUrl = imageUrls.length ? imageUrls[0] : null;
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
         audio_url: audioUrl, audio_duration: audioDuration,
-        visibility: ncState.pageId ? "public" : (ncState.audience || "public"),
-        tagged: ncState.tags.map(function (t) { return t.id; }),
-        location: ncState.location ? ncState.location.trim() : null,
-        feeling: ncState.feeling || null,
-        bg_color: (!files.length && !(ncState.imageUrls || []).length && !vfile && !ncState.videoUrl && !ncState.audioFile && !ncState.audioUrl && text && ncState.bg) ? ncState.bg : null,
+        visibility: (snap.pageId || snap.groupId) ? "public" : (snap.audience || "public"),
+        tagged: snap.tags.map(function (t) { return t.id; }),
+        location: snap.location ? snap.location.trim() : null,
+        feeling: snap.feeling || null,
+        bg_color: (!imageUrls.length && !videoUrl && !audioUrl && text && snap.bg) ? snap.bg : null,
         is_poll: wantPoll,
-        group_id: ncState.groupId || null,
-        page_id: ncState.pageId || null,
+        group_id: snap.groupId || null,
+        page_id: snap.pageId || null,
       }).select("id").single();
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
       if (newId) {
-        // মাল্টি-ছবি (v8.3): সব ছবি post_images-এ; ১টি ছবি হলে image_url-ই যথেষ্ট
         if (imageUrls.length > 1) {
           var imIns = await sb.from("post_images").insert(
             imageUrls.map(function (u, i) { return { post_id: newId, image_url: u, position: i }; }));
-          if (imIns.error) toast(t("photos_upload_failed"), "error");
+          if (imIns.error) {
+            // ছবি হারিয়ে "Posted" বলি না — পোস্ট ফিরিয়ে নিই, ড্রাফট থাকে
+            await sb.from("posts").delete().eq("id", newId);
+            throw imIns.error;
+          }
         }
-        for (var i = 0; i < ncState.tags.length; i++) {
-          await notify(ncState.tags[i].id, "tag", newId);
-        }
-        await notifyMentions(text, newId, "post",
-          ncState.tags.map(function (tg) { return tg.id; }));
         if (wantPoll) {
-          var pollTexts = ncState.poll.options
+          var pollTexts = snap.poll.options
             .map(function (o) { return (o || "").trim(); })
             .filter(function (o) { return o.length > 0; });
           var oins = await sb.from("poll_options").insert(
             pollTexts.map(function (txt, i) { return { post_id: newId, option_text: txt, position: i }; }));
           if (oins.error) {
-            // অপশন না বসলে অসম্পূর্ণ পোল পোস্ট রাখি না — পোস্টটাই মুছে ফেলি
             await sb.from("posts").delete().eq("id", newId);
             throw oins.error;
           }
         }
+        // নোটিফিকেশন ব্যর্থ হলে পোস্ট ডুপ্লিকেট হয় না — best-effort
+        try {
+          for (var i = 0; i < snap.tags.length; i++) {
+            if (snap.audience !== "only_me") await notify(snap.tags[i].id, "tag", newId);
+          }
+          await notifyMentions(text, newId, "post", snap.tags.map(function (tg) { return tg.id; }));
+        } catch (e) { /* পোস্ট হয়ে গেছে */ }
       }
-      var postGroupId = ncState.groupId || null;
-      var postPageId = ncState.pageId || null;
-      var publishedDraftId = ncState.draftId || null;
-      ncState = ncFreshState();
-      // ড্রাফট থেকে প্রকাশ করলে মূল ড্রাফট মুছে যায় (v30) — দুবার প্রকাশ নয়
-      if (publishedDraftId) {
-        try { await sb.from("post_drafts").delete().eq("id", publishedDraftId); } catch (e) { /* ড্রাফট মোছা ঐচ্ছিক */ }
+      if (snap.draftId) {
+        try { await sb.from("post_drafts").delete().eq("id", snap.draftId); } catch (e) { /* ড্রাফট মোছা ঐচ্ছিক */ }
       }
       toast("Posted", "success");
-      if (postPageId) navTo("page", postPageId);
-      else if (postGroupId) navTo("group", postGroupId);
-      else navTo("feed");
+      if (ncState === snap) {
+        ncState = null; clearComposerDom();
+        if (snap.pageId) navTo("page", snap.pageId);
+        else if (snap.groupId) navTo("group", snap.groupId);
+        else navTo("feed");
+      }
     } catch (e) {
       toast(errMsg(e), "error");
-      btn.disabled = false;
     } finally {
+      ncBusy = false;
       btn.textContent = t("post");
+      syncNcPostBtn();
     }
   });
 
@@ -10587,9 +10723,10 @@
         { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     } catch (e) { return iso || ""; }
   }
-  function ncPollTexts() {
-    if (!ncState || !ncState.poll) return [];
-    return ncState.poll.options.map(function (o) { return (o || "").trim(); })
+  function ncPollTexts(snap) {
+    snap = snap || ncState;
+    if (!snap || !snap.poll) return [];
+    return snap.poll.options.map(function (o) { return (o || "").trim(); })
       .filter(function (o) { return o.length > 0; });
   }
   function ncHasContent() {
@@ -10600,17 +10737,17 @@
       !!ncState.videoFile || !!ncState.videoUrl || !!ncState.audioFile || !!ncState.audioUrl || ncPollValid();
   }
   // কম্পোজারের নতুন মিডিয়া আপলোড করে ড্রাফটের পুরনো URL-এর সঙ্গে মিলিয়ে দেয়
-  async function collectNcMedia() {
-    var imageUrls = (ncState.imageUrls || []).slice();
-    var files = (ncState.imageFiles || []).slice();
+  async function collectNcMedia(snap) {
+    snap = snap || ncState;
+    var imageUrls = (snap.imageUrls || []).slice();
+    var files = (snap.imageFiles || []).slice();
     for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
-    var videoUrl = ncState.videoUrl || null;
-    if (ncState.videoFile) videoUrl = await uploadMediaFile(ncState.videoFile, "videos", 50);
-    // ভয়েস পোস্ট (v35): রেকর্ড করা অডিও এখন আপলোড হয়; ড্রাফটের URL থাকলে সেটাই
-    var audioUrl = ncState.audioUrl || null, audioDuration = ncState.audioDuration || null;
-    if (ncState.audioFile) {
-      audioUrl = await uploadMediaFile(ncState.audioFile, "voice-posts", 25);
-      audioDuration = ncState.audioDuration || null;
+    var videoUrl = snap.videoUrl || null;
+    if (snap.videoFile) videoUrl = await uploadMediaFile(snap.videoFile, "videos", 50);
+    var audioUrl = snap.audioUrl || null, audioDuration = snap.audioDuration || null;
+    if (snap.audioFile) {
+      audioUrl = await uploadMediaFile(snap.audioFile, "voice-posts", 25);
+      audioDuration = snap.audioDuration || null;
     }
     return { imageUrls: imageUrls, videoUrl: videoUrl, audioUrl: audioUrl, audioDuration: audioDuration };
   }
@@ -10623,48 +10760,54 @@
 
   // --- ড্রাফট সংরক্ষণ ---
   async function saveDraftFromComposer() {
-    if (!ncState) return;
+    if (!ncState || ncBusy) return;
+    if (ncVoiceRec) { toast(t("voice_media_conflict"), "error"); return; }
+    if (ncPollBlocksSubmit()) return;
     if (!ncHasContent()) { toast(t("draft_empty"), "error"); return; }
+    var snap = ncState, text = $("ncText").value.trim();
     var btn = $("ncSaveDraftBtn");
-    btn.disabled = true;
+    ncBusy = true; btn.disabled = true;
     try {
-      var media = await collectNcMedia();
+      var media = await collectNcMedia(snap);
       var row = {
-        user_id: state.me.id, content: $("ncText").value.trim(),
+        user_id: state.me.id, content: text,
         image_urls: media.imageUrls, video_url: media.videoUrl,
         audio_url: media.audioUrl, audio_duration: media.audioDuration,
-        visibility: ncState.pageId ? "public" : (ncState.audience || "public"),
-        tagged: ncState.tags.map(function (tg) { return tg.id; }),
-        location: ncState.location ? ncState.location.trim() : null,
-        feeling: ncState.feeling || null,
-        bg_color: (!ncState.imageFiles.length && !media.imageUrls.length && !ncState.videoFile && !media.videoUrl && !ncState.audioFile && !media.audioUrl && $("ncText").value.trim() && ncState.bg) ? ncState.bg : null,
-        is_poll: ncPollValid(),
-        poll_options: ncPollTexts(),
-        group_id: ncState.groupId || null,
-        page_id: ncState.pageId || null,
+        visibility: (snap.pageId || snap.groupId) ? "public" : (snap.audience || "public"),
+        tagged: snap.tags.map(function (tg) { return tg.id; }),
+        location: snap.location ? snap.location.trim() : null,
+        feeling: snap.feeling || null,
+        bg_color: (!media.imageUrls.length && !media.videoUrl && !media.audioUrl && text && snap.bg) ? snap.bg : null,
+        is_poll: !!(snap.poll && ncPollTexts(snap).length >= 2),
+        poll_options: ncPollTexts(snap),
+        group_id: snap.groupId || null,
+        page_id: snap.pageId || null,
         updated_at: new Date().toISOString(),
       };
       var res;
-      if (ncState.draftId) {
-        res = await sb.from("post_drafts").update(row).eq("id", ncState.draftId).select("id").single();
+      if (snap.draftId) {
+        res = await sb.from("post_drafts").update(row).eq("id", snap.draftId).select("id").single();
       } else {
         res = await sb.from("post_drafts").insert(row).select("id").single();
       }
       if (res.error) throw res.error;
       toast(t("draft_saved"), "success");
-      closeComposer();
+      if (ncState === snap) closeComposer();
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
-      btn.disabled = false;
+      ncBusy = false; btn.disabled = false; syncNcPostBtn();
     }
   }
   $("ncSaveDraftBtn").addEventListener("click", saveDraftFromComposer);
 
   // --- নির্ধারিত পোস্ট (Schedule) ---
   $("ncScheduleBtn").addEventListener("click", function () {
-    if (!ncState) return;
+    if (!ncState || ncBusy) return;
+    if (ncVoiceRec) { toast(t("voice_media_conflict"), "error"); return; }
+    if (ncPollBlocksSubmit()) return;
     if (ncState.groupId || ncState.pageId) { toast(t("schedule_personal_only"), "error"); return; }
+    if (ncState.poll && !$("ncText").value.trim()) { toast(t("poll_question_required"), "error"); return; }
     if (!ncHasContent()) { toast(t("draft_empty"), "error"); return; }
     var d = new Date(Date.now() + 24 * 3600 * 1000); // ডিফল্ট: আগামীকাল সকাল ৯টা
     d.setHours(9, 0, 0, 0);
@@ -10678,7 +10821,7 @@
   $("schedCancelBtn").addEventListener("click", function () { $("scheduleModal").classList.add("hidden"); });
   $("schedForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
-    if (!ncState) return;
+    if (!ncState || ncBusy) return;
     var errEl = $("schedError");
     var val = $("schedInput").value;
     var at = val ? new Date(val) : null;
@@ -10687,54 +10830,56 @@
       errEl.classList.remove("hidden");
       return;
     }
+    var snap = ncState, text = $("ncText").value.trim();
     var btn = $("schedSaveBtn");
-    btn.disabled = true;
+    ncBusy = true; btn.disabled = true;
     try {
-      var media = await collectNcMedia();
-      var text = $("ncText").value.trim();
+      var media = await collectNcMedia(snap);
+      // আপলোডে সময় পেরিয়ে গেলে অতীতে শিডিউল নয় (B2)
+      if (at.getTime() <= Date.now()) throw new Error(t("schedule_in_past"));
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: media.imageUrls.length ? media.imageUrls[0] : null,
         video_url: media.videoUrl,
         audio_url: media.audioUrl, audio_duration: media.audioDuration,
-        visibility: ncState.audience || "public",
-        tagged: ncState.tags.map(function (tg) { return tg.id; }),
-        location: ncState.location ? ncState.location.trim() : null,
-        feeling: ncState.feeling || null,
-        bg_color: (!media.imageUrls.length && !media.videoUrl && !media.audioUrl && text && ncState.bg) ? ncState.bg : null,
-        is_poll: ncPollValid(),
+        visibility: snap.audience || "public",
+        tagged: snap.tags.map(function (tg) { return tg.id; }),
+        location: snap.location ? snap.location.trim() : null,
+        feeling: snap.feeling || null,
+        bg_color: (!media.imageUrls.length && !media.videoUrl && !media.audioUrl && text && snap.bg) ? snap.bg : null,
+        is_poll: !!(snap.poll && ncPollTexts(snap).length >= 2),
         group_id: null, page_id: null,
         status: "scheduled",
         scheduled_at: at.toISOString(),
-        created_at: at.toISOString(), // সময় এলে ফিডে ঠিক জায়গায় (নতুন-থেকে-পুরনো) বসে
+        created_at: at.toISOString(),
       }).select("id").single();
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
       if (newId) {
         if (media.imageUrls.length > 1) {
-          await sb.from("post_images").insert(
+          var imIns = await sb.from("post_images").insert(
             media.imageUrls.map(function (u, i) { return { post_id: newId, image_url: u, position: i }; }));
+          if (imIns.error) { await sb.from("posts").delete().eq("id", newId); throw imIns.error; }
         }
-        if (ncPollValid()) {
+        if (snap.poll && ncPollTexts(snap).length >= 2) {
           var oins = await sb.from("poll_options").insert(
-            ncPollTexts().map(function (txt, i) { return { post_id: newId, option_text: txt, position: i }; }));
+            ncPollTexts(snap).map(function (txt, i) { return { post_id: newId, option_text: txt, position: i }; }));
           if (oins.error) {
             await sb.from("posts").delete().eq("id", newId);
             throw oins.error;
           }
         }
       }
-      // ড্রাফট থেকে নির্ধারণ করলে মূল ড্রাফট মুছে যায় (v30)
-      if (ncState.draftId) {
-        try { await sb.from("post_drafts").delete().eq("id", ncState.draftId); } catch (e) { /* noop */ }
+      if (snap.draftId) {
+        try { await sb.from("post_drafts").delete().eq("id", snap.draftId); } catch (e) { /* noop */ }
       }
       $("scheduleModal").classList.add("hidden");
       toast(t("post_scheduled") + " • " + fmtSchedTime(at.toISOString()), "success");
-      closeComposer();
+      if (ncState === snap) closeComposer();
     } catch (e) {
       errEl.textContent = errMsg(e);
       errEl.classList.remove("hidden");
     } finally {
-      btn.disabled = false;
+      ncBusy = false; btn.disabled = false; syncNcPostBtn();
     }
   });
 
@@ -10756,13 +10901,17 @@
     if (p.image_url) return t("draft_photo");
     if (p.video_url) return t("draft_video");
     if (p.audio_url) return t("draft_voice");
+    if (p.is_poll) return t("poll");
     return "";
   }
   async function openDraftsModal() {
     $("draftsModal").classList.remove("hidden");
     await loadDraftsModal();
   }
+  var draftsSeq = 0;
   async function loadDraftsModal() {
+    var seq = ++draftsSeq;
+    await publishDueScheduled(); // মেয়াদ পেরোনো শিডিউল আগে প্রকাশ — তালিকায় নয়
     var dList = $("draftsList"), sList = $("schedList");
     dList.innerHTML = '<div class="loading-row">Loading…</div>';
     sList.innerHTML = '<div class="loading-row">Loading…</div>';
@@ -10770,6 +10919,7 @@
       var dr = await sb.from("post_drafts").select("*").eq("user_id", state.me.id)
         .order("updated_at", { ascending: false });
       if (dr.error) throw dr.error;
+      if (seq !== draftsSeq) return;
       var drafts = dr.data || [];
       dList.innerHTML = "";
       if (!drafts.length) {
@@ -10803,11 +10953,12 @@
     }
     try {
       var sr = await sb.from("posts")
-        .select("id, content, image_url, video_url, scheduled_at, created_at")
+        .select("id, content, image_url, video_url, audio_url, is_poll, scheduled_at, created_at")
         .eq("user_id", state.me.id).eq("status", "scheduled")
         .order("scheduled_at", { ascending: true });
       if (sr.error) throw sr.error;
-      var sched = sr.data || [];
+      if (seq !== draftsSeq) return;
+      var sched = (sr.data || []).filter(function (x) { return new Date(x.scheduled_at).getTime() > Date.now(); });
       sList.innerHTML = "";
       if (!sched.length) {
         sList.innerHTML = '<div class="empty-note">' + esc(t("no_scheduled")) + "</div>";
@@ -10824,8 +10975,8 @@
         nowBtn.addEventListener("click", async function () {
           var r = await sb.from("posts").update(
             { status: "published", scheduled_at: null, created_at: new Date().toISOString() })
-            .eq("id", p.id);
-          if (r.error) { toast(errMsg(r.error), "error"); return; }
+            .eq("id", p.id).eq("status", "scheduled").select("id");
+          if (r.error || !(r.data && r.data.length)) { toast(r.error ? errMsg(r.error) : t("schedule_in_past"), "error"); loadDraftsModal(); return; }
           toast(t("posted_now"), "success");
           loadDraftsModal();
         });
@@ -10844,8 +10995,9 @@
             return;
           }
           var r = await sb.from("posts").update(
-            { scheduled_at: at.toISOString(), created_at: at.toISOString() }).eq("id", p.id);
-          if (r.error) { toast(errMsg(r.error), "error"); return; }
+            { scheduled_at: at.toISOString(), created_at: at.toISOString() })
+            .eq("id", p.id).eq("status", "scheduled").select("id");
+          if (r.error || !(r.data && r.data.length)) { toast(r.error ? errMsg(r.error) : t("schedule_in_past"), "error"); loadDraftsModal(); return; }
           toast(t("time_updated"), "success");
           loadDraftsModal();
         });
@@ -10853,8 +11005,8 @@
         cancel.textContent = t("cancel_btn");
         cancel.addEventListener("click", async function () {
           if (!confirm(t("cancel_scheduled_confirm"))) return;
-          var r = await sb.from("posts").delete().eq("id", p.id);
-          if (r.error) { toast(errMsg(r.error), "error"); return; }
+          var r = await sb.from("posts").delete().eq("id", p.id).eq("status", "scheduled").select("id");
+          if (r.error || !(r.data && r.data.length)) { toast(r.error ? errMsg(r.error) : t("schedule_in_past"), "error"); loadDraftsModal(); return; }
           toast(t("scheduled_cancelled"), "success");
           loadDraftsModal();
         });
@@ -10869,6 +11021,7 @@
   // ড্রাফট কম্পোজারে ফেরানো — ড্রাফট সারি তখনই মোছে না; প্রকাশ/আবার
   // সংরক্ষণের সময় মোছে, যাতে কম্পোজার বন্ধ করলেও ড্রাফট হারায় না (v30)
   async function resumeDraft(d) {
+    if (ncVoiceRec) cancelPostVoiceRecording();
     var tagMap = {};
     if (d.tagged && d.tagged.length) {
       try { tagMap = await fetchProfilesByIds(d.tagged); } catch (e) { /* নাম না পেলে ট্যাগ বাদ */ }
@@ -10899,7 +11052,7 @@
     ncState.videoUrl = d.video_url || null;
     ncState.audioUrl = d.audio_url || null;
     ncState.audioDuration = (d.audio_duration != null) ? d.audio_duration : null;
-    if (d.is_poll && Array.isArray(d.poll_options) && d.poll_options.length) {
+    if (Array.isArray(d.poll_options) && d.poll_options.length) {
       ncState.poll = { options: d.poll_options.slice() };
       while (ncState.poll.options.length < 2) ncState.poll.options.push("");
     }
@@ -13018,7 +13171,8 @@
     try {
       var followers = await sb.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", userId);
       var following = await sb.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", userId);
-      var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId);
+      var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId)
+        .or("status.eq.published,scheduled_at.lte." + new Date().toISOString());
       $("profFollowerCount").textContent = fmtCompact(followers.count || 0);
       $("profFollowingCount").textContent = fmtCompact(following.count || 0);
       $("profPostCount").textContent = fmtCompact(posts.count || 0);
@@ -13254,7 +13408,7 @@
       var togetherPosts = [];
       try {
         var all = await fetchPosts([me, other], 50);
-        togetherPosts = all.filter(function (post) {
+        togetherPosts = all.filter(function (post) { return canViewPost(post) && !isHiddenPost(post.id); }).filter(function (post) {
           if (post.user_id === me) return friendshipMentions(post, p);
           if (post.user_id === other) return friendshipMentions(post, state.me);
           return false;
@@ -14142,7 +14296,7 @@
     refreshGroupUnread();
   }
   // আমার গ্রুপগুলোর last_read_at — loadConversations ভরে, refreshBadges পড়ে
-  var myGroupIds = new Set();
+  var myGroupChatIds = new Set();
   var myGroupReads = {};
   var groupUnreadTotal = 0;
   // রিড রিসিট বন্ধ থাকলে (v47) নিজের পড়া শুধু এই ডিভাইসে মনে রাখি
@@ -14182,15 +14336,15 @@
   async function refreshGroupUnread() {
     if (!state.me) return;
     try {
-      if (myGroupIds.size === 0) {
+      if (myGroupChatIds.size === 0) {
         var mem = await sb.from("conversation_members").select("conversation_id, last_read_at").eq("user_id", state.me.id);
         (mem.data || []).forEach(function (x) {
-          myGroupIds.add(x.conversation_id);
+          myGroupChatIds.add(x.conversation_id);
           myGroupReads[x.conversation_id] = x.last_read_at;
         });
       }
-      if (myGroupIds.size === 0) { groupUnreadTotal = 0; return; }
-      var ids = Array.from(myGroupIds);
+      if (myGroupChatIds.size === 0) { groupUnreadTotal = 0; return; }
+      var ids = Array.from(myGroupChatIds);
       var earliest = null;
       ids.forEach(function (id) {
         var lr = effectiveGroupRead(id);
@@ -14252,10 +14406,10 @@
       // ---- গ্রুপ চ্যাট: আমার সদস্যপদ + প্রতিটি গ্রুপের শেষ মেসেজ ----
       var memR = await sb.from("conversation_members").select("conversation_id, role, last_read_at").eq("user_id", state.me.id);
       var mems = memR.data || [];
-      myGroupIds = new Set();
+      myGroupChatIds = new Set();
       myGroupReads = {};
       mems.forEach(function (x) {
-        myGroupIds.add(x.conversation_id);
+        myGroupChatIds.add(x.conversation_id);
         myGroupReads[x.conversation_id] = x.last_read_at;
       });
       if (mems.length) {
@@ -14826,7 +14980,7 @@
       conv.members = rows.map(function (x) { return { user_id: x.user_id, role: x.role }; });
       conv.myRole = "admin";
       conv.myLastRead = new Date().toISOString();
-      myGroupIds.add(conv.id);
+      myGroupChatIds.add(conv.id);
       myGroupReads[conv.id] = conv.myLastRead;
       openGroupChat(conv);
     } catch (e) {
@@ -15516,7 +15670,7 @@
             if (!m) return;
             // গ্রুপ মেসেজ: আমার গ্রুপের হলে খোলা গ্রুপ থাকলে রিফ্রেশ, তালিকা হালনাগাদ
             if (m.conversation_id) {
-              if (!myGroupIds.has(m.conversation_id)) return;
+              if (!myGroupChatIds.has(m.conversation_id)) return;
               if (state.chatGroup && state.chatGroup.id === m.conversation_id) {
                 loadChatMessages(false);
               }
@@ -16088,6 +16242,7 @@
   // আপলোড হয়ে posts.audio_url + audio_duration হয়। সর্বোচ্চ ৫ মিনিট —
   // সময় শেষ হলে আপনা-আপনি থেমে রেকর্ডিংটি রেখে দেওয়া হয়।
   var ncVoiceRec = null; // { recorder, stream, chunks, mime, timer, startedAt }
+  var ncVoiceStarting = 0; // getUserMedia অপেক্ষার টোকেন (বন্ধ করলে বাতিল)
   var VOICE_POST_MAX_MS = 5 * 60 * 1000;
   function paintNcVoiceRec() {
     var row = $("ncVoiceRecRow");
@@ -16107,7 +16262,7 @@
     if (!ncState) return;
     if (ncVoiceRec) return;
     if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) ||
-        ncState.videoFile || ncState.videoUrl || ncState.audioFile || ncState.audioUrl || ncPollValid()) {
+        ncState.videoFile || ncState.videoUrl || ncState.audioFile || ncState.audioUrl || ncState.poll) {
       toast(t("voice_media_conflict"), "error");
       return;
     }
@@ -16115,11 +16270,16 @@
       toast(t("mic_not_supported"), "error");
       return;
     }
+    var startToken = ++ncVoiceStarting;
     var stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
       toast(t("mic_denied"), "error");
+      return;
+    }
+    if (startToken !== ncVoiceStarting || state.page !== "composer" || !ncState) {
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
       return;
     }
     var mime = pickAudioMime();
@@ -16175,6 +16335,10 @@
     var blob = new Blob(vr.chunks, { type: vr.mime });
     if (!blob.size) { toast(t("voice_empty"), "error"); return; }
     if (!ncState) return;
+    if ((ncState.imageFiles && ncState.imageFiles.length) || (ncState.imageUrls && ncState.imageUrls.length) ||
+        ncState.videoFile || ncState.videoUrl || ncState.poll) {
+      toast(t("voice_media_conflict"), "error"); return;
+    }
     ncState.audioFile = new File([blob], "voice-post-" + Date.now() + "." + voiceExt(vr.mime), { type: vr.mime });
     ncState.audioUrl = null;
     ncState.audioDuration = Math.max(1, Math.round((Date.now() - vr.startedAt) / 1000));

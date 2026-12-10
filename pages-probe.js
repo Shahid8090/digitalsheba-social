@@ -297,7 +297,7 @@ async function main() {
   check("app.js: PAGES + routeFor page", appSrc.indexOf('"pages", "page"') !== -1 && appSrc.indexOf('if (page === "page") return param ? "page/" + param : "pages";') !== -1);
   check("app.js: POST_SELECT + normalizePost carry page_id", appSrc.indexOf("group_id, page_id,") !== -1 && appSrc.indexOf("page_id: p.page_id || null,") !== -1);
   check("app.js: enrichPosts fetches pages", appSrc.indexOf('sb.from("pages").select("id, name, category, avatar_url")') !== -1);
-  check("app.js: composer pageId + chip + forced public", appSrc.indexOf("pageId: null, pageName:") !== -1 && appSrc.indexOf('ncState.pageId ? "public"') !== -1);
+  check("app.js: composer pageId + chip + forced public", appSrc.indexOf("pageId: null, pageName:") !== -1 && appSrc.indexOf('(snap.pageId || snap.groupId) ? "public"') !== -1);
   check("app.js: feed merges followed pages", appSrc.indexOf('.in("page_id", Array.from(state.myPageIds))') !== -1);
   check("app.js: refreshMyPages at boot", appSrc.indexOf("await refreshMyPages();") !== -1);
   check("app.js: admin Pages tab loader", appSrc.indexOf("function loadAdminPages()") !== -1 && appSrc.indexOf('tab === "pages"') !== -1);

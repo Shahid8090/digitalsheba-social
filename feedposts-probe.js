@@ -188,6 +188,9 @@ class Query {
         rows.forEach((r) => FAKE_NOTIFICATIONS.push({ ...r }));
       }
     }
+    if (this._op === "update" || this._op === "delete") {
+      this._affected = this.table === "posts" ? applyEqs(FAKE_POSTS.map((p) => ({ ...p }))) : [];
+    }
     if (this._op === "update") {
       updatedRows.push({ table: this.table, row: this._row, filters: this._filters });
       if (this.table === "posts") {
@@ -204,6 +207,9 @@ class Query {
       }
     }
     let data = [];
+    if ((this._op === "update" || this._op === "delete") && this.table === "posts" && !this._single) {
+      res({ data: this._affected || [], error: null, count: (this._affected || []).length }); return undefined;
+    }
     if (this._single) {
       if (this.table === "profiles") {
         if (eqVal("username")) data = ALL_PROFILES.find((p) => p.username === eqVal("username")) || null;

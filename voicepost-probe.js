@@ -331,8 +331,8 @@ function rowButton(row, label) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=99 cache-buster in index.html", html.indexOf("styles.css?v=99") !== -1 && html.indexOf("app.js?v=99") !== -1);
-  check("sw.js CACHE_VERSION v99", swSrc.indexOf('CACHE_VERSION = "v99"') !== -1 && swSrc.indexOf("styles.css?v=99") !== -1 && swSrc.indexOf("app.js?v=99") !== -1);
+  const VM=(html.match(/styles\.css\?v=(\d+)/)||[])[1]; check("cache-buster in index.html", !!VM && html.indexOf("app.js?v="+VM)!==-1);
+  check("sw.js CACHE_VERSION matches", !!VM && swSrc.indexOf('CACHE_VERSION = "v'+VM+'"')!==-1 && swSrc.indexOf("app.js?v="+VM)!==-1);
   check("migration-v35 content",
     migSrc.indexOf("alter table public.posts") !== -1 &&
     migSrc.indexOf("add column if not exists audio_url text") !== -1 &&
@@ -341,7 +341,7 @@ async function main() {
   check("app.js has voice-post code",
     appSrc.indexOf("startPostVoiceRecording") !== -1 && appSrc.indexOf("stopPostVoiceRecording") !== -1 &&
     appSrc.indexOf("cancelPostVoiceRecording") !== -1 && appSrc.indexOf("pickAudioMime") !== -1 &&
-    appSrc.indexOf('uploadMediaFile(ncState.audioFile, "voice-posts", 25)') !== -1 &&
+    appSrc.indexOf('uploadMediaFile(snap.audioFile, "voice-posts", 25)') !== -1 &&
     appSrc.indexOf("audio_url, audio_duration") !== -1 && appSrc.indexOf("audio_url: p.audio_url") !== -1 &&
     appSrc.indexOf("VOICE_POST_MAX_MS") !== -1 && appSrc.indexOf("post-audio") !== -1);
   check("markup has voice tile + recording row + preview audio",

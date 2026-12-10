@@ -97,6 +97,10 @@ class Query {
       });
     };
     let singleRow = null;
+    if (this._op === "update" || this._op === "delete") {
+      const src = this.table === "posts" ? FAKE_POSTS : (this.table === "post_drafts" ? FAKE_DRAFTS : []);
+      this._affected = applyFilters(src).map((r) => ({ ...r }));
+    }
     if (this._op === "insert") {
       INSERTS.push({ table: this.table, row: this._row, filters: this._filters });
       if (this.table === "notifications") {
@@ -140,6 +144,9 @@ class Query {
       INSERTS.push({ table: this.table, row: this._row, filters: this._filters });
     }
     let data = [];
+    if ((this._op === "update" || this._op === "delete") && !this._single && this._affected) {
+      res({ data: this._affected, error: null, count: this._affected.length }); return undefined;
+    }
     if (this._single) {
       if (singleRow) data = singleRow;
       else if (this.table === "profiles") {
