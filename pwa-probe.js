@@ -53,7 +53,7 @@ check("manifest short_name is DigitalSheba", manifest.short_name === "DigitalShe
 check("manifest display is standalone", manifest.display === "standalone");
 check("manifest start_url is /", manifest.start_url === "/");
 check("manifest scope is /", manifest.scope === "/");
-check("manifest theme_color is #0e7c66", manifest.theme_color === "#0e7c66");
+check("manifest theme_color is #1b4fb8", manifest.theme_color === "#1b4fb8");
 const bySizePurpose = {};
 for (const ic of manifest.icons || []) bySizePurpose[ic.sizes + "/" + ic.purpose] = ic;
 check("manifest has 192 any icon", !!bySizePurpose["192x192/any"]);
