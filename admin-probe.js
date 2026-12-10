@@ -384,7 +384,7 @@ async function main() {
     doc.getElementById("setSiteNameSave").click();
     await sleep(400);
     check("A: site_name upsert saved", hasMutation(log, "site_settings", "upsert", { key: "site_name", value: "MySite" }));
-    check("A: brand repainted in topbar", doc.getElementById("logoBtn").textContent === "MySite", doc.getElementById("logoBtn").textContent);
+    check("A: brand repainted in topbar", doc.querySelector("[data-brand]").textContent === "MySite", doc.getElementById("logoBtn").textContent);
     doc.getElementById("setAnnouncement").value = "Hello everyone";
     doc.getElementById("setAnnouncementSave").click();
     await sleep(400);

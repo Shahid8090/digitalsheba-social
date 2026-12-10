@@ -253,8 +253,10 @@ function auditInsert(action) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=88 cache-buster in index.html", html.indexOf("styles.css?v=88") !== -1 && html.indexOf("app.js?v=88") !== -1);
-  check("sw.js CACHE_VERSION v88 + SHELL ?v=88", swSrc.indexOf('CACHE_VERSION = "v88"') !== -1 && swSrc.indexOf("styles.css?v=88") !== -1 && swSrc.indexOf("app.js?v=88") !== -1);
+  const vm = html.match(/styles\.css\?v=(\d+)/);
+  const ver = vm && vm[1];
+  check("?v= cache-buster in index.html", !!ver && html.indexOf("app.js?v=" + ver) !== -1);
+  check("sw.js CACHE_VERSION + SHELL ?v= match index", !!ver && swSrc.indexOf('CACHE_VERSION = "v' + ver + '"') !== -1 && swSrc.indexOf("styles.css?v=" + ver) !== -1 && swSrc.indexOf("app.js?v=" + ver) !== -1);
   check("admin markup: audit tab + view + storage card",
     html.indexOf('id="adminAuditTabBtn"') !== -1 && html.indexOf('data-atab="audit"') !== -1 &&
     html.indexOf('id="adminViewAudit"') !== -1 && html.indexOf('id="adminAuditList"') !== -1 &&
