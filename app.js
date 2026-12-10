@@ -43,10 +43,7 @@
     state.chatPeer = null;
     document.body.classList.remove("chat-open");
     document.body.classList.remove("reels-open");
-    $("appView").classList.add("hidden");
-    $("bootLoader").classList.add("hidden");
-    $("authView").classList.remove("hidden");
-    showAuthTab("login");
+    showLoginScreen();
     toast("Your session has expired — please log in again", "error");
   });
 
@@ -2182,6 +2179,7 @@
     pendingVerifyEmail = email;
     $("loginForm").classList.add("hidden");
     $("signupForm").classList.add("hidden");
+    $("signupClosed").classList.add("hidden");
     $("verifyForm").classList.remove("hidden");
     $("verifyEmailText").textContent = email;
   }
@@ -2242,9 +2240,9 @@
   $("showLoginBtn").addEventListener("click", function () { showAuthTab("login"); });
   // পাসওয়ার্ড ভুলে গেলে — Supabase-এর আসল রিসেট ইমেইল পাঠায়
   $("forgotBtn").addEventListener("click", async function () {
-    var email = $("loginEmail").value.trim();
-    if (!email) {
-      setAuthMsg("Enter your email address above first, then tap “Forgotten password?” again.", false);
+    var email = $("loginEmail").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAuthMsg("Please enter a valid email address above first, then tap “Forgotten password?” again.", false);
       $("loginEmail").focus();
       return;
     }
@@ -2328,7 +2326,7 @@
     var nav = $("wizNav");
     if (nav) nav.classList.toggle("hidden", wzState.step === WZ_TOTAL);
     var next = $("wizNextBtn");
-    if (next && document.activeElement !== next) next.textContent = wzState.step === 5 ? t("wz_create") : t("wz_next");
+    if (next) next.textContent = wzState.step === 5 ? t("wz_create") : t("wz_next");
     if (wzState.step === 4) wizSuggestUsername();
   }
   function wizGoTo(step) {
@@ -2344,13 +2342,15 @@
     } else if (wzState.step === 2) {
       var dob = $("wzDob").value;
       if (!dob) { wizShowError("Please select your date of birth."); return false; }
-      if (dob > new Date().toISOString().slice(0, 10)) {
+      var dobDate = parseDateOnly(dob), today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (!dobDate || dobDate > today) {
         wizShowError("Date of birth can't be in the future."); return false;
       }
     } else if (wzState.step === 3) {
       if (!wzState.gender) { wizShowError("Please select your gender."); return false; }
     } else if (wzState.step === 4) {
-      var email = $("wzEmail").value.trim();
+      var email = $("wzEmail").value.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         wizShowError("Please enter a valid email address."); return false;
       }
@@ -2377,6 +2377,7 @@
     btn.disabled = true; btn.textContent = "Please wait…";
     try {
       var taken = await sb.from("profiles").select("id").eq("username", username).maybeSingle();
+      if (taken.error) throw taken.error;
       if (taken.data) throw new Error("This username is already taken");
       var res = await sb.auth.signUp({
         email: email, password: password,
@@ -2386,8 +2387,15 @@
         },
       });
       if (res.error) throw res.error;
-      // অনবোর্ডিং পতাকা: প্রথম লগইনে স্বাগত-ধাপগুলো দেখাবে
-      try { localStorage.setItem("ds_onboard", "1"); } catch (e) { /* noop */ }
+      // ইমেইল নিশ্চিতকরণ চালু থাকলে আগে থেকে থাকা ইমেইলে Supabase ভুল না
+      // দিয়ে identities-শূন্য user ফেরায় — সেটা নতুন অ্যাকাউন্ট নয়, তাই
+      // "ইমেইল দেখুন" ধাপে না পাঠিয়ে সরাসরি জানিয়ে দিই।
+      if (res.data.user && Array.isArray(res.data.user.identities) && res.data.user.identities.length === 0) {
+        throw new Error("An account with this email already exists — log in instead, or use “Forgotten password?” if you can't get in.");
+      }
+      // অনবোর্ডিং পতাকা এই ইমেইলের জন্যই — অন্য অ্যাকাউন্ট লগইন করলে
+      // যেন তার গায়ে স্বাগত-ধাপ না ওঠে (maybeStartOnboarding যাচাই করে)।
+      try { localStorage.setItem("ds_onboard", email); } catch (e) { /* noop */ }
       wzState.email = email;
       if (res.data.session) {
         // ট্রিগার প্রোফাইল বানিয়ে দেয়; নিশ্চিত হতে upsert
@@ -2489,9 +2497,16 @@
     }
   }
   function maybeStartOnboarding() {
-    var flag = false;
-    try { flag = localStorage.getItem("ds_onboard") === "1"; } catch (e) { /* noop */ }
+    var flag = "";
+    try { flag = localStorage.getItem("ds_onboard") || ""; } catch (e) { /* noop */ }
     if (!flag || !state.me) return;
+    // পতাকায় সাইনআপের ইমেইল থাকে ("1" পুরনো মান — একবারের জন্য মানি);
+    // অন্য অ্যাকাউন্ট হলে পতাকা মুছে ফেলি, স্বাগত-ধাপ দেখাই না।
+    var myEmail = ((state.user && state.user.email) || "").toLowerCase();
+    if (flag !== "1" && flag.toLowerCase() !== myEmail) {
+      try { localStorage.removeItem("ds_onboard"); } catch (e) { /* noop */ }
+      return;
+    }
     $("onboardView").classList.remove("hidden");
     obShow("avatar");
   }
@@ -2584,6 +2599,9 @@
 
   async function ensureProfile(user) {
     var r = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    // query ব্যর্থ (নেটওয়ার্ক/RLS) মানেই প্রোফাইল নেই নয় — ভুল করে
+    // "account gone" গেট দেখানো যাবে না, আসল ভুলটাই উপরে পাঠাই।
+    if (r.error) throw r.error;
     if (r.data) return r.data;
     // প্রোফাইল নেই, অথচ auth অ্যাকাউন্টটি পুরনো (২৪ ঘণ্টার বেশি): সাইনআপের
     // ট্রিগার অ্যাকাউন্ট তৈরির মুহূর্তেই প্রোফাইল বানিয়ে দেয়, তাই পুরনো
@@ -2598,8 +2616,10 @@
     var username = base, i = 1;
     while (true) {
       var chk = await sb.from("profiles").select("id").eq("username", username).maybeSingle();
+      if (chk.error) throw chk.error;
       if (!chk.data) break;
-      username = base + "_" + i; i++;
+      var suffix = "_" + i;
+      username = base.slice(0, 24 - suffix.length) + suffix; i++;
     }
     var ins = await sb.from("profiles").insert({
       id: user.id,
@@ -2631,6 +2651,7 @@
     if (state.siteSettings.maintenance === "on" && !isAdmin()) { showGate("maintenance"); return; }
     paintMe();
     loadLocalReads(); // রিসিট-বন্ধ অবস্থায় এই ডিভাইসে পড়া চিহ্ন (v47)
+    try {
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
     await refreshMyPages();
@@ -2644,6 +2665,7 @@
     await refreshSaved();
     await refreshNotifPrefs(); // আমার নোটিফিকেশন পছন্দ (v24) — ব্যাজ/তালিকা ফিল্টারে লাগে
     await checkDailyNotifications(); // জন্মদিন + স্মৃতি নোটিফিকেশন (v32, batch-3 item 7)
+    } catch (e) { /* একটি refresh ব্যর্থ হলেও অ্যাপে ঢোকা আটকাবে না */ }
     startPresence();
     // বুট/লগইনের সময় ঠিকানা বারের রাউট থাকলে সেই ভিউই খুলি (রিফ্রেশে হোমে যায় না)।
     // গুরুত্বপূর্ণ: রাউট প্রয়োগের আগে অ্যাপ দেখাই না — নইলে রিফ্রেশে আগে ফিড
@@ -2685,6 +2707,19 @@
     if (admBtn) admBtn.classList.toggle("hidden", !isAdmin());
   }
 
+  // লগআউট/সেশন-মেয়াদ/গেট থেকে অথ স্ক্রিনে ফেরা — আগের রাউটের হ্যাশ
+  // মুছে ফেলি যেন পরের লগইনে (অন্য অ্যাকাউন্ট হলেও) পুরনো পেজে না যায়।
+  function showLoginScreen() {
+    $("onboardView").classList.add("hidden");
+    $("gateView").classList.add("hidden");
+    $("appView").classList.add("hidden");
+    $("bootLoader").classList.add("hidden");
+    $("authView").classList.remove("hidden");
+    lastRoute = "";
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* noop */ }
+    showAuthTab("login");
+  }
+
   async function doLogout() {
     userInitiatedLogout = true;
     teardownCallOnExit();
@@ -2700,9 +2735,7 @@
     state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
     localRead1to1 = {}; localReadGroup = {}; // এই ডিভাইসের পড়া-চিহ্ন মুছি (v47)
-    $("onboardView").classList.add("hidden");
-    $("appView").classList.add("hidden");
-    $("authView").classList.remove("hidden");
+    showLoginScreen();
     userInitiatedLogout = false;
   }
   $("logoutBtnSide").addEventListener("click", doLogout);
@@ -2765,9 +2798,7 @@
     userInitiatedLogout = true;
     try { await sb.auth.signOut(); } catch (e) { /* noop */ }
     state.user = null; state.me = null;
-    $("gateView").classList.add("hidden");
-    $("authView").classList.remove("hidden");
-    showAuthTab("login");
+    showLoginScreen();
     userInitiatedLogout = false;
   });
 
@@ -3899,7 +3930,9 @@
     var h = location.hash || "";
     return h.indexOf("access_token") !== -1 ||
       h.indexOf("type=recovery") !== -1 ||
-      h.indexOf("type=signup") !== -1;
+      h.indexOf("type=signup") !== -1 ||
+      h.indexOf("error=") !== -1 ||
+      h.indexOf("error_code=") !== -1;
   }
   var PEOPLE_TABS = ["all", "requests", "friends", "suggest"];
   var LEGAL_SECTIONS = ["terms", "privacy", "standards"];
@@ -18480,9 +18513,7 @@
     state.user = null; state.me = null; state.following = new Set();
     state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
     state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
-    $("onboardView").classList.add("hidden");
-    $("appView").classList.add("hidden");
-    $("authView").classList.remove("hidden");
+    showLoginScreen();
     toast("Logged out of all devices");
     userInitiatedLogout = false;
   });
@@ -18520,6 +18551,9 @@
       // হ্যাশটি খেতে দিই, তারপর URL পরিষ্কার করি যেন রাউটারের সঙ্গে ধাক্কা না লাগে।
       var authCb = isAuthCallbackHash();
       var authRecovery = authCb && (location.hash || "").indexOf("type=recovery") !== -1;
+      // মেয়াদোত্তীর্ণ/অবৈধ ইমেইল লিংক (#error=...&error_code=otp_expired):
+      // সেশন আসে না — নীরব লগইন স্ক্রিন না দেখিয়ে কারণটা জানাই।
+      var authLinkError = /(?:^|[#?&])error(_code)?=/.test((location.hash || "") + (location.search || ""));
       // সাইট সেটিংস আগে লোড করি — ব্র্যান্ড নাম প্রথম পেইন্ট থেকেই ঠিক থাকে,
       // আর enterApp-এর রক্ষণাবেক্ষণ/সাইনআপ গেট সঠিক মান পায়
       await loadSiteSettings();
@@ -18533,6 +18567,9 @@
       var session = res.data && res.data.session;
       if (session && session.user) {
         await enterApp(session.user); // enterApp ঠিকানা বারের রাউট নিজেই প্রয়োগ করে
+        if (authRecovery && !$("appView").classList.contains("hidden")) {
+          toast("Set a new password below to finish resetting your password", "success");
+        }
       } else {
         $("bootLoader").classList.add("hidden");
         var r = parseHashRoute();
@@ -18543,8 +18580,12 @@
           lastRoute = currentHashRoute();
           showGuestAsk(r.param);
         } else {
-          if (r) pendingRoute = r; // লগইনের পর এই ভিউতেই যাবে
+          if (r && !authCb) pendingRoute = r; // লগইনের পর এই ভিউতেই যাবে
           $("authView").classList.remove("hidden");
+          showAuthTab("login");
+          if (authLinkError) {
+            setAuthMsg("That email link is invalid or has expired. Log in below — or tap “Forgotten password?” to get a new reset link.", false);
+          }
         }
       }
     } catch (e) {
