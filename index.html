@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=145">
+<link rel="stylesheet" href="styles.css?v=146">
 </head>
 <body>
 
@@ -1320,6 +1320,11 @@ try {
           <div id="grpRequestsList"></div>
           <div id="grpRequestsEmpty" class="empty-state small hidden"><p data-i18n="no_join_requests">No pending join requests</p></div>
         </div>
+        <div id="grpPendingCard" class="card hidden">
+          <h3 class="section-title" data-i18n="pending_posts">Pending posts</h3>
+          <div id="grpPendingList"></div>
+          <div id="grpPendingEmpty" class="empty-state small hidden"><p data-i18n="no_pending_posts">No posts waiting for approval</p></div>
+        </div>
         <div class="card composer-entry" id="grpComposerCard">
           <div class="composer-top">
             <img id="grpComposerAvatar" class="avatar-img hidden" alt="">
@@ -2441,6 +2446,10 @@ try {
           <option value="private" data-i18n="group_private_opt">Private — only members can see posts; joining needs admin approval</option>
         </select>
       </label>
+      <label><span data-i18n="post_approval">Post approval</span>
+        <span class="check-row"><input type="checkbox" id="grpEditPostApproval">
+        <span data-i18n="post_approval_opt">Members' posts need admin/moderator approval first</span></span>
+      </label>
       <label><span data-i18n="group_rules">Group rules</span>
         <textarea id="grpEditRules" rows="4" maxlength="2000" data-i18n-ph="group_rules_ph" placeholder="e.g. Be kind. No spam. No selling."></textarea>
       </label>
@@ -2898,6 +2907,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=145"></script>
+<script src="app.js?v=146"></script>
 </body>
 </html>

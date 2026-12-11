@@ -1321,6 +1321,16 @@
       cancel_request: "Cancel request", request_cancelled: "Request cancelled",
       group_requested: "Join request sent — an admin will review it",
       join_requests: "Join requests", no_join_requests: "No pending join requests",
+      moderator: "Moderator", make_moderator: "Make moderator",
+      remove_moderator: "Remove moderator",
+      moderator_added: "{name} is now a moderator",
+      moderator_removed: "{name} is no longer a moderator",
+      post_approval: "Post approval",
+      post_approval_opt: "Members' posts need admin/moderator approval first",
+      pending_posts: "Pending posts", no_pending_posts: "No posts waiting for approval",
+      post_waiting_approval: "Waiting for admin/moderator approval — only you and group staff can see this post.",
+      post_submitted_pending: "Post submitted — it will appear after an admin or moderator approves it",
+      post_approved: "Post approved", post_declined: "Post declined",
       approve: "Approve", decline: "Decline",
       request_approved: "Request approved — {name} is now a member",
       request_declined: "Request declined",
@@ -1926,6 +1936,16 @@
       cancel_request: "অনুরোধ বাতিল করুন", request_cancelled: "অনুরোধ বাতিল হয়েছে",
       group_requested: "যোগদানের অনুরোধ পাঠানো হয়েছে — অ্যাডমিন দেখবেন",
       join_requests: "যোগদানের অনুরোধ", no_join_requests: "কোনো মুলতুবি যোগদানের অনুরোধ নেই",
+      moderator: "মডারেটর", make_moderator: "মডারেটর করুন",
+      remove_moderator: "মডারেটর সরান",
+      moderator_added: "{name} এখন মডারেটর",
+      moderator_removed: "{name} আর মডারেটর নন",
+      post_approval: "পোস্ট অনুমোদন",
+      post_approval_opt: "সদস্যদের পোস্ট আগে অ্যাডমিন/মডারেটরের অনুমোদন লাগবে",
+      pending_posts: "অনুমোদনের অপেক্ষায় পোস্ট", no_pending_posts: "অনুমোদনের অপেক্ষায় কোনো পোস্ট নেই",
+      post_waiting_approval: "অ্যাডমিন/মডারেটরের অনুমোদনের অপেক্ষায় — এই পোস্ট শুধু আপনি ও গ্রুপের staff দেখতে পাচ্ছেন।",
+      post_submitted_pending: "পোস্ট জমা হয়েছে — অ্যাডমিন বা মডারেটর অনুমোদন করলেই দেখা যাবে",
+      post_approved: "পোস্ট অনুমোদিত হয়েছে", post_declined: "পোস্ট প্রত্যাখ্যান করা হয়েছে",
       approve: "অনুমোদন করুন", decline: "প্রত্যাখ্যান করুন",
       request_approved: "অনুরোধ অনুমোদিত হয়েছে — {name} এখন সদস্য",
       request_declined: "অনুরোধ প্রত্যাখ্যান করা হয়েছে",
@@ -5630,13 +5650,19 @@
     var meId = state.me.id;
     try {
       var rows = await fetchAllRows(function () {
-        return sb.from("group_members").select("group_id").eq("user_id", meId);
+        return sb.from("group_members").select("group_id, role").eq("user_id", meId);
       });
-      if (state.me && state.me.id === meId)
+      if (state.me && state.me.id === meId) {
         myGroupIds = new Set(rows.map(function (x) { return x.group_id; }));
+        myGroupRoles = {};
+        rows.forEach(function (x) { myGroupRoles[x.group_id] = x.role || "member"; });
+      }
     } catch (e) { /* error-এ শেষ ভালো state থাকে */ }
   }
   function isPageAdmin(pageId) { return !!pageId && state.myPageAdminIds.has(pageId); }
+  function isGroupStaffId(gid) {
+    return !!gid && (myGroupRoles[gid] === "admin" || myGroupRoles[gid] === "moderator");
+  }
   function isPageFollower(pageId) { return !!pageId && state.myPageIds.has(pageId); }
 
   async function notify(recipientId, type, postId, detail) {
@@ -6811,6 +6837,9 @@
     // নির্ধারিত পোস্ট: সময় না আসা পর্যন্ত কেউই (লেখকও নয়) সাধারণ
     // সারফেসে দেখে না — লেখকের জায়গা শুধু "Scheduled" তালিকা (v30/B2)।
     if (!isDuePost(p)) return false;
+    // অনুমোদনের অপেক্ষায় গ্রুপ পোস্ট (P6): সাধারণ সারফেসে কারো নয় —
+    // গ্রুপের pending তালিকাই তার জায়গা (লেখক/staff সেখানে দেখে)
+    if (p.status === "pending") return false;
     if (p.user_id === state.me.id) return true;
     if (p.author && (p.author.is_banned || p.author.deactivated_at) && !isAdmin()) return false; // B9: banned লেখক কোথাও নয়
     if (isBlockedEither(p.user_id)) return false;
@@ -10769,6 +10798,7 @@
     // পেজের পোস্ট: লেখক হিসেবে পেজই দেখায় (প্রোফাইল নয়) — FB-ধাঁচে
     var isPagePost = !!p.page;
     var canDeletePagePost = !!(p.page_id && state.myPageAdminIds && state.myPageAdminIds.has(p.page_id));
+    var canDeleteGroupPost = isGroupStaffId(p.group_id); // P6: admin/moderator গ্রুপ পোস্ট সরাতে পারে
     var author = isPagePost
       ? { name: p.page.name, username: p.page.category || "", avatar_url: p.page.avatar_url || null, verified: false }
       : (p.author || { name: "User", username: "", avatar_url: null });
@@ -10871,7 +10901,7 @@
       reportItem.addEventListener("click", function () { menuList.classList.add("hidden"); openReport(p); });
       menuList.appendChild(reportItem);
     }
-    if (mine || canDeletePagePost) {
+    if (mine || canDeletePagePost || canDeleteGroupPost) {
       var delItem = el("button", "danger");
       delItem.innerHTML = icon("trash", 18) + " Delete post";
       delItem.addEventListener("click", function () {
@@ -11671,8 +11701,15 @@
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: "", image_url: null,
         shared_post_id: p.id, visibility: "public", group_id: g.id,
-      });
+      }).select("id, status").single();
       if (ins.error) throw ins.error;
+      if (ins.data && ins.data.status === "pending") {
+        try { await notifyGroupStaffOfPending(g.id, ins.data.id); } catch (e) { /* শেয়ার হয়ে গেছে */ }
+        closeShareGroupPicker();
+        shareSheetPost = null;
+        toast(t("post_submitted_pending"), "success");
+        return;
+      }
       await notify(p.user_id, "share", p.id);
       p.shareCount = (p.shareCount || 0) + 1;
       repaintShareCounts(p);
@@ -13208,7 +13245,7 @@
         is_poll: wantPoll,
         group_id: snap.groupId || null,
         page_id: snap.pageId || null,
-      }).select("id").single();
+      }).select("id, status").single();
       if (ins.error) throw ins.error;
       var newId = ins.data && ins.data.id;
       if (newId) {
@@ -13245,7 +13282,11 @@
       if (snap.draftId) {
         try { await sb.from("post_drafts").delete().eq("id", snap.draftId); } catch (e) { /* ড্রাফট মোছা ঐচ্ছিক */ }
       }
-      toast("Posted", "success");
+      var wentPending = !!(ins.data && ins.data.status === "pending");
+      if (wentPending && newId) {
+        try { await notifyGroupStaffOfPending(snap.groupId, newId); } catch (e) { /* পোস্ট হয়ে গেছে */ }
+      }
+      toast(wentPending ? t("post_submitted_pending") : "Posted", "success");
       if (ncState === snap) {
         ncState = null; clearComposerDom();
         if (snap.pageId) navTo("page", snap.pageId);
@@ -13716,6 +13757,7 @@
   var currentGroup = null;        // খোলা গ্রুপ { id, name, description, privacy, rules, created_by, ... }
   var currentGroupMembers = [];   // [{ user_id, role, profiles }]
   var myGroupIds = new Set();
+  var myGroupRoles = {};   // groupId -> 'admin'|'moderator'|'member' (P6)
   var myJoinRequestId = null;     // খোলা ব্যক্তিগত গ্রুপে আমার মুলতুবি অনুরোধের id (না থাকলে null)
 
   async function groupMemberCounts(ids) {
@@ -13833,7 +13875,7 @@
     var seq = ++groupSeq;
     if (!gid) { navTo("groups"); return; }
     try {
-      var r = await sb.from("groups").select("id, name, description, privacy, rules, created_by, created_at").eq("id", gid).single();
+      var r = await sb.from("groups").select("id, name, description, privacy, rules, post_approval, created_by, created_at").eq("id", gid).single();
       if (r.error) throw r.error;
       var g = r.data;
       if (!g) { toast("Group not found", "error"); navTo("groups"); return; }
@@ -13845,6 +13887,8 @@
       var isMember = memberRows.some(function (x) { return x.user_id === state.me.id; });
       var isCreator = g.created_by === state.me.id;
       var isAdmin = memberRows.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+      var isModerator = memberRows.some(function (x) { return x.user_id === state.me.id && x.role === "moderator"; });
+      var isStaff = isAdmin || isModerator; // P6
       var isPrivate = g.privacy === "private";
       // ব্যক্তিগত গ্রুপের ভেতর (পোস্ট/সদস্য-তালিকা) শুধু সদস্যরাই দেখে
       var siteAdmin = !!(state.me && !state.me.is_banned &&
@@ -13862,6 +13906,7 @@
       var posts = [];
       if (canSeeInside) {
         var pr = await sb.from("posts").select(POST_SELECT).eq("group_id", gid)
+          .eq("status", "published")
           .order("created_at", { ascending: false }).limit(50);
         if (pr.error) throw pr.error;
         posts = await enrichPosts((pr.data || []).map(normalizePost));
@@ -13872,6 +13917,8 @@
       currentGroupMembers = memberRows;
       myJoinRequestId = pendingReqId;
       if (isMember) myGroupIds.add(gid); else myGroupIds.delete(gid);
+      var myRow = memberRows.filter(function (x) { return x.user_id === state.me.id; })[0];
+      if (myRow) myGroupRoles[gid] = myRow.role || "member"; else delete myGroupRoles[gid];
       $("grpName").textContent = g.name;
       $("grpDesc").textContent = g.description || "";
       paintGrpMeta();
@@ -13920,23 +13967,44 @@
       releaseFeedVideos(wrap);
       wrap.innerHTML = "";
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
-      // অ্যাডমিনের কাছে মুলতুবি যোগদানের অনুরোধের তালিকা (v8.6)
-      if (isAdmin) loadGroupJoinRequests(gid, seq);
+      // staff-এর কাছে মুলতুবি যোগদানের অনুরোধের তালিকা (v8.6 + P6 moderator)
+      if (isStaff) loadGroupJoinRequests(gid, seq);
       else { $("grpRequestsCard").classList.add("hidden"); }
+      // অনুমোদনের অপেক্ষায় পোস্ট (P6): staff সব, লেখক নিজেরটা দেখে
+      if (canSeeInside && (isStaff || g.post_approval)) loadPendingGroupPosts(gid, seq, isStaff);
+      else { $("grpPendingCard").classList.add("hidden"); }
     } catch (e) {
       toast("Couldn't load group: " + errMsg(e), "error");
       navTo("groups");
     }
   }
   // গ্রুপ-অনুরোধের নোটিফিকেশন: detail "request:<group-id>" / "approved:<group-id>"
-  async function notifyGroupRequest(recipientId, kind, groupId) {
-    await notify(recipientId, "group_request", null, kind + ":" + groupId);
+  async function notifyGroupRequest(recipientId, kind, groupId, postId) {
+    await notify(recipientId, "group_request", postId || null, kind + ":" + groupId);
+  }
+  async function notifyGroupStaffOfPending(groupId, postId) {
+    // pending পোস্টের খবর staff + নির্মাতাকে (সদস্য-তালিকা হাতে না থাকলে টেনে আনি)
+    var rows = (currentGroup && currentGroup.id === groupId) ? currentGroupMembers : null;
+    if (!rows) {
+      var r = await sb.from("group_members").select("user_id, role").eq("group_id", groupId);
+      rows = (r && r.data) || [];
+    }
+    var ids = {};
+    rows.forEach(function (x) {
+      if ((x.role === "admin" || x.role === "moderator") && x.user_id && x.user_id !== state.me.id) ids[x.user_id] = true;
+    });
+    if (currentGroup && currentGroup.id === groupId && currentGroup.created_by &&
+        currentGroup.created_by !== state.me.id) ids[currentGroup.created_by] = true;
+    var list = Object.keys(ids);
+    for (var i = 0; i < list.length; i++) {
+      await notifyGroupRequest(list[i], "post_pending", groupId, postId);
+    }
   }
   async function notifyGroupAdminsOfRequest(groupId) {
-    // অ্যাডমিন + নির্মাতা সবাইকে (নিজেকে নয়) — একজনের বেশি অ্যাডমিন থাকতে পারে
+    // staff (admin+moderator) + নির্মাতা সবাইকে (নিজেকে নয়)
     var ids = {};
     currentGroupMembers.forEach(function (x) {
-      if (x.role === "admin" && x.user_id && x.user_id !== state.me.id) ids[x.user_id] = true;
+      if ((x.role === "admin" || x.role === "moderator") && x.user_id && x.user_id !== state.me.id) ids[x.user_id] = true;
     });
     if (currentGroup && currentGroup.created_by && currentGroup.created_by !== state.me.id) ids[currentGroup.created_by] = true;
     var list = Object.keys(ids);
@@ -14071,6 +14139,7 @@
     $("grpEditDesc").value = currentGroup.description || "";
     $("grpEditPrivacy").value = currentGroup.privacy === "private" ? "private" : "public";
     $("grpEditRules").value = currentGroup.rules || "";
+    $("grpEditPostApproval").checked = !!currentGroup.post_approval;
     $("groupEditModal").classList.remove("hidden");
     $("grpEditName").focus();
   }
@@ -14092,6 +14161,7 @@
         description: $("grpEditDesc").value.trim(),
         privacy: $("grpEditPrivacy").value === "private" ? "private" : "public",
         rules: $("grpEditRules").value.trim(),
+        post_approval: !!$("grpEditPostApproval").checked,
       }).eq("id", currentGroup.id).select("id");
       if (upd.error) throw upd.error;
       if (!upd.data || !upd.data.length) throw new Error("Group not found");
@@ -14113,19 +14183,127 @@
     var row = el("button", "member-row");
     row.type = "button";
     row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
-      '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") + "</span></span>";
+      '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" :
+        (mm.role === "moderator" ? esc(t("moderator")) : "Member")) + "</span></span>";
     row.addEventListener("click", function () { navTo("profile", p.id); });
     wrap.appendChild(row);
-    // নির্মাতা যেকোনো সদস্য, অ্যাডমিন শুধু সাধারণ সদস্য সরাতে পারে (B8)
+    // নির্মাতা যেকোনো সদস্য, admin member+moderator, moderator শুধু member
+    // সরাতে পারে (B8 + P6); admin member<->moderator ভূমিকাও বদলায়
     var iAmAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+    var iAmModerator = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "moderator"; });
     var iAmCreator = currentGroup && currentGroup.created_by === state.me.id;
     if (p.id && p.id !== state.me.id && currentGroup && p.id !== currentGroup.created_by &&
-        (iAmCreator || (iAmAdmin && mm.role !== "admin"))) {
+        (iAmCreator || iAmAdmin) && mm.role !== "admin") {
+      var roleBtn = el("button", "btn btn-light",
+        mm.role === "moderator" ? t("remove_moderator") : t("make_moderator"));
+      roleBtn.type = "button";
+      roleBtn.setAttribute("data-group-role-btn", p.id);
+      roleBtn.addEventListener("click", function () { toggleGroupModerator(mm, roleBtn); });
+      wrap.appendChild(roleBtn);
+    }
+    if (p.id && p.id !== state.me.id && currentGroup && p.id !== currentGroup.created_by &&
+        (iAmCreator || (iAmAdmin && mm.role !== "admin") ||
+         (iAmModerator && mm.role === "member"))) {
       var rmBtn = el("button", "btn btn-light", t("remove_member"));
       rmBtn.addEventListener("click", function () { removeMemberFromGroup(mm, wrap, rmBtn); });
       wrap.appendChild(rmBtn);
     }
     $("grpMemberList").appendChild(wrap);
+  }
+
+  async function toggleGroupModerator(mm, btn) {
+    if (!currentGroup || !mm || !mm.profiles || !mm.profiles.id) return;
+    var next = mm.role === "moderator" ? "member" : "moderator";
+    btn.disabled = true;
+    try {
+      var rpc = await sb.rpc("set_group_member_role", {
+        p_group_id: currentGroup.id, p_user_id: mm.profiles.id, p_role: next,
+      });
+      if (rpc.error) throw rpc.error;
+      if (rpc.data !== true) throw new Error("Member no longer exists");
+      if (next === "moderator")
+        await notifyGroupRequest(mm.profiles.id, "moderator", currentGroup.id);
+      toast(t(next === "moderator" ? "moderator_added" : "moderator_removed")
+        .replace("{name}", mm.profiles.name || "User"), "success");
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      btn.disabled = false;
+      toast(errMsg(e), "error");
+    }
+  }
+
+  // অনুমোদনের অপেক্ষায় গ্রুপ পোস্ট (P6): staff অনুমোদন/প্রত্যাখ্যান করে,
+  // লেখক নিজের pending পোস্ট দেখে (মুছতেও পারে)
+  async function loadPendingGroupPosts(gid, seq, isStaff) {
+    var card = $("grpPendingCard"), list = $("grpPendingList");
+    try {
+      var pr = await sb.from("posts").select(POST_SELECT).eq("group_id", gid)
+        .eq("status", "pending").order("created_at", { ascending: true }).limit(50);
+      if (pr.error) throw pr.error;
+      var posts = await enrichPosts((pr.data || []).map(normalizePost));
+      if (!currentGroup || currentGroup.id !== gid) return;
+      if (seq != null && seq !== groupSeq) return;
+      list.innerHTML = "";
+      if (!posts.length) {
+        card.classList.toggle("hidden", !isStaff);
+        $("grpPendingEmpty").classList.toggle("hidden", !isStaff);
+        return;
+      }
+      card.classList.remove("hidden");
+      $("grpPendingEmpty").classList.add("hidden");
+      posts.forEach(function (p) {
+        var wrap = el("div", "pending-post-wrap");
+        var note = el("p", "pending-post-note", t("post_waiting_approval"));
+        wrap.appendChild(note);
+        wrap.appendChild(postCard(p));
+        if (isStaff) {
+          var acts = el("p", "pending-post-actions");
+          var okBtn = el("button", "btn btn-primary", t("approve"));
+          okBtn.type = "button";
+          okBtn.setAttribute("data-pending-approve", p.id);
+          okBtn.addEventListener("click", function () { approvePendingPost(p, okBtn); });
+          acts.appendChild(okBtn);
+          var noBtn = el("button", "btn btn-light", t("decline"));
+          noBtn.type = "button";
+          noBtn.setAttribute("data-pending-decline", p.id);
+          noBtn.addEventListener("click", function () { declinePendingPost(p, noBtn); });
+          acts.appendChild(noBtn);
+          wrap.appendChild(acts);
+        }
+        list.appendChild(wrap);
+      });
+    } catch (e) {
+      card.classList.add("hidden");
+    }
+  }
+  async function approvePendingPost(p, btn) {
+    if (!currentGroup || !p) return;
+    btn.disabled = true;
+    try {
+      var rpc = await sb.rpc("approve_group_post", { p_post_id: p.id });
+      if (rpc.error) throw rpc.error;
+      if (rpc.data !== true) throw new Error("Post no longer exists");
+      await notifyGroupRequest(p.user_id, "post_approved", currentGroup.id, p.id);
+      toast(t("post_approved"), "success");
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      btn.disabled = false;
+      toast(errMsg(e), "error");
+    }
+  }
+  async function declinePendingPost(p, btn) {
+    if (!currentGroup || !p) return;
+    btn.disabled = true;
+    try {
+      var del = await sb.from("posts").delete().eq("id", p.id).select("id");
+      if (del.error) throw del.error;
+      if (!del.data || !del.data.length) throw new Error("Post no longer exists");
+      toast(t("post_declined"));
+      loadGroup(currentGroup.id);
+    } catch (e) {
+      btn.disabled = false;
+      toast(errMsg(e), "error");
+    }
   }
 
   async function removeMemberFromGroup(mm, wrap, btn) {
@@ -17218,6 +17396,9 @@
       // detail: "request:<group-id>" (অ্যাডমিনকে) বা "approved:<group-id>" (অনুরোধকারীকে)
       var gd = (n.detail || "").split(":");
       if (gd[0] === "approved") return "approved your request to join the group";
+      if (gd[0] === "moderator") return "made you a moderator of the group";
+      if (gd[0] === "post_pending") return "submitted a post that needs approval in your group";
+      if (gd[0] === "post_approved") return "approved your post in the group";
       return "requested to join your group";
     }
     if (n.type === "verification") {

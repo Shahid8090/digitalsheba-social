@@ -10,13 +10,13 @@
  *   it, and 'notificationclick' opens/focuses the app at the payload URL.
  * Bump CACHE_VERSION together with the ?v= cache-buster in index.html.
  */
-var CACHE_VERSION = "v145";
+var CACHE_VERSION = "v146";
 var CACHE_NAME = "digitalsheba-shell-" + CACHE_VERSION;
 var SHELL = [
   "/",
   "index.html",
-  "styles.css?v=145",
-  "app.js?v=145",
+  "styles.css?v=146",
+  "app.js?v=146",
   "config.js",
   "favicon.svg",
   "manifest.json",

@@ -3530,3 +3530,12 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
   font-size: 18px; line-height: 1; cursor: pointer; padding: 6px 10px; flex: none;
 }
 .search-suggest-remove:hover { color: var(--text); }
+
+/* Batch-4 P6: group moderator + pending post approval */
+.pending-post-wrap { margin-bottom: 14px; }
+.pending-post-note { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px;
+  background: var(--accent-soft, rgba(14,165,216,.12)); color: var(--text);
+  font-size: .9rem; }
+.pending-post-actions { display: flex; gap: 8px; margin: 8px 0 0; }
+.check-row { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.check-row input { margin-top: 3px; flex-shrink: 0; }

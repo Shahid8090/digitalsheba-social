@@ -58,7 +58,7 @@ function fakePost(id, groupId, author, content) {
   return {
     id, user_id: author.id, content, image_url: null, video_url: null,
     created_at: new Date(now - 60000).toISOString(), visibility: "public",
-    shared_post_id: null, is_edited: false, tagged: [], location: null,
+    shared_post_id: null, is_edited: false, status: "published", tagged: [], location: null,
     feeling: null, bg_color: null, is_poll: false, group_id: groupId,
     poll_options: [], poll_votes: [],
     profiles: { id: author.id, name: author.name, username: author.username, avatar_url: null, verified: false },
