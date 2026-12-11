@@ -166,7 +166,7 @@ function submit(doc, formId) {
 
 async function main() {
   // static
-  check("version bumped", html.includes("app.js?v=142") && html.includes("styles.css?v=142"));
+  const _v=(html.match(/app\.js\?v=(\d+)/)||[])[1]; check("version bumped", !!_v && html.includes("styles.css?v="+_v));
   check("i18n en+bn", (appSrc.match(/two_factor:/g) || []).length >= 2 &&
     (appSrc.match(/mfa_login_title:/g) || []).length >= 2);
   check("google verification intact", html.includes("google-site-verification"));

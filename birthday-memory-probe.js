@@ -412,7 +412,7 @@ async function main() {
   check("boot B: settings birthday toggle OFF", !!bdayCb && bdayCb.checked === false);
   check("boot B: settings memory toggle ON", !!memCb && memCb.checked === true);
   const allToggles = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("boot B: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
+  check("boot B: 18 notif pref toggles", allToggles.length === 18, "got " + allToggles.length);
 
   // ---------- boot C: rendering + navigation ----------
   FAKE_NOTIFICATIONS = [
@@ -449,6 +449,7 @@ async function main() {
     process.exit(1);
   }
   console.log("\nPASS: birthday-memory probe — all checks passed");
+  process.exit(0); // app timers would otherwise keep the probe alive (B13)
 }
 
 main().catch((e) => { console.error("probe crashed: " + (e && e.stack ? e.stack : e)); process.exit(1); });

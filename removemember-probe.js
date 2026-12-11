@@ -74,11 +74,14 @@ class Query {
         rows.forEach((r) => memberships.push({ id: "m" + Date.now() + Math.random(), group_id: r.group_id, user_id: r.user_id, role: r.role || "member", created_at: new Date().toISOString(), profiles: r.user_id === FAKE_USER.id ? { ...FAKE_PROFILE } : (r.user_id === FAKE_FRIEND.id ? { ...FAKE_FRIEND } : { ...FAKE_PEER }) }));
       }
     }
+    let deletedData = null;
     if (this._op === "delete") {
       deletedRows.push({ table: this.table, filters: this._filters });
       if (this.table === "group_members") {
         const gid = (this._filters.find((f) => f[0] === "group_id") || [])[1];
         const uid = (this._filters.find((f) => f[0] === "user_id") || [])[1];
+        // Real Supabase delete().select() returns the deleted rows (B8 row-check)
+        deletedData = memberships.filter((m) => m.group_id === gid && m.user_id === uid).map((m) => ({ id: m.id }));
         memberships = memberships.filter((m) => !(m.group_id === gid && m.user_id === uid));
       }
     }
@@ -92,6 +95,7 @@ class Query {
     else if (this.table === "profiles") data = [{ ...FAKE_PROFILE }, { ...FAKE_PEER }, { ...FAKE_FRIEND }];
     else if (this.table === "friend_requests") data = [{ id: "fr1", sender_id: FAKE_USER.id, receiver_id: FAKE_FRIEND.id, status: "accepted", created_at: new Date(now - 86400000).toISOString() }];
     else if (this.table === "groups") data = [{ ...FAKE_GROUP }];
+    else if (this.table === "group_members" && deletedData) data = deletedData;
     else if (this.table === "group_members") data = memberships
       .filter((m) => this._filters.every((f) => {
         if (f[0] === "user_id") return m.user_id === f[1];
@@ -198,7 +202,7 @@ async function main() {
   check("Remove button on friend row", friendWrap && [...friendWrap.querySelectorAll("button")].some((b) => b.textContent.trim() === "Remove"));
   check("no Remove on my own row", meWrap && ![...meWrap.querySelectorAll("button")].some((b) => b.textContent.trim() === "Remove"));
   check("no Remove on creator row", peerWrap && ![...peerWrap.querySelectorAll("button")].some((b) => b.textContent.trim() === "Remove"));
-  check("exactly one Remove button in list", doc.querySelectorAll("#grpMemberList .member-row-wrap .btn").length === 1, "got " + doc.querySelectorAll("#grpMemberList .member-row-wrap .btn").length);
+  check("exactly one Remove button in list", [...doc.querySelectorAll("#grpMemberList .member-row-wrap button")].filter((b)=>b.textContent.trim()==="Remove").length === 1);
 
   // ---- member row click still opens profile ----
   const peerRow = peerWrap && peerWrap.querySelector(".member-row");

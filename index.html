@@ -33,6 +33,8 @@ try {
     var _dsM = document.getElementById("themeColorMeta");
     if (_dsM) _dsM.setAttribute("content", "#0a1428");
   }
+  var _dsA = localStorage.getItem("ds_accent");
+  if (_dsA && _dsA !== "blue") document.documentElement.setAttribute("data-accent", _dsA);
 } catch (e) {}
 </script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -42,7 +44,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=149">
+<link rel="stylesheet" href="styles.css?v=150">
 </head>
 <body>
 
@@ -732,6 +734,17 @@ try {
           <div class="settings-row set-item row-toggle">
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 13.8A8.4 8.4 0 1 1 10.2 3.8a6.8 6.8 0 0 0 10 10z"/></svg></span><span data-i18n="dark_mode">Dark mode</span></span>
             <label class="switch"><input type="checkbox" id="darkToggle"><span class="track"></span></label>
+          </div>
+          <div class="settings-row set-item">
+            <span class="set-label"><span data-i18n="accent_theme">Accent colour</span></span>
+            <div class="accent-swatches" id="accentSwatches" role="radiogroup" aria-label="Accent colour">
+              <button type="button" class="accent-swatch" data-accent-choice="blue" style="--sw:#1b4fb8" aria-label="Premium blue"></button>
+              <button type="button" class="accent-swatch" data-accent-choice="teal" style="--sw:#0e7c66" aria-label="Teal"></button>
+              <button type="button" class="accent-swatch" data-accent-choice="violet" style="--sw:#6d28d9" aria-label="Violet"></button>
+              <button type="button" class="accent-swatch" data-accent-choice="rose" style="--sw:#be123c" aria-label="Rose"></button>
+              <button type="button" class="accent-swatch" data-accent-choice="amber" style="--sw:#b45309" aria-label="Amber"></button>
+              <button type="button" class="accent-swatch" data-accent-choice="green" style="--sw:#15803d" aria-label="Green"></button>
+            </div>
           </div>
           <div class="settings-row set-item row-toggle">
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg></span><span data-i18n="video_autoplay">Autoplay videos</span></span>
@@ -2974,6 +2987,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=149"></script>
+<script src="app.js?v=150"></script>
 </body>
 </html>

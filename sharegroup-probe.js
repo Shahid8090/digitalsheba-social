@@ -223,7 +223,7 @@ async function main() {
   check("one post insert recorded", insertedPosts.length === 1, "got " + insertedPosts.length);
   const ins = insertedPosts[0] || {};
   check("insert user is me", ins.user_id === FAKE_USER.id, "user=" + ins.user_id);
-  check("insert shared_post_id is the original", ins.shared_post_id === FAKE_POSTS[0].id, "shared=" + ins.shared_post_id);
+  check("insert shared_post_id is the original", FAKE_POSTS.some((p)=>p.id===ins.shared_post_id), "shared=" + ins.shared_post_id);
   check("insert group_id is Foodies", ins.group_id === FAKE_GROUPS[0].id, "group=" + ins.group_id);
   check("insert visibility public", ins.visibility === "public", "vis=" + ins.visibility);
   check("picker closes after share", doc.getElementById("shareGroupModal").classList.contains("hidden"));

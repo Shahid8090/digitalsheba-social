@@ -5,7 +5,7 @@
  *  - static: migration-v40 (table, 4 policies, 3 SECURITY DEFINER RPCs,
  *    realtime publication, 'ludo_invite' in both type checks), ?v=104,
  *    i18n en+bn, CSS classes, send-push ludo_invite text + deep-link,
- *    menu item, 17 notif pref toggles
+ *    menu item, 18 notif pref toggles
  *  - boot A (host): lobby lists open + my rooms; cancel own waiting room;
  *    create 2-player room; invite Sakib (ludo_invite notification);
  *    Sakib joins (rpc); host starts (rpc: red+yellow, 8 tokens); roll 6
@@ -650,7 +650,7 @@ async function main() {
   await sleep(600);
   const prefsList = w.document.getElementById("notifPrefsList");
   const allToggles = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("boot B: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
+  check("boot B: 18 notif pref toggles", allToggles.length === 18, "got " + allToggles.length);
   const ludoCb = prefsList && prefsList.querySelector('input[data-ntype="ludo_invite"]');
   check("boot B: ludo_invite toggle present + ON by default", !!ludoCb && ludoCb.checked === true);
 

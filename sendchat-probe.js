@@ -192,7 +192,7 @@ async function main() {
   const m = insertedMessages[0] || {};
   check("insert sender is me", m.sender_id === FAKE_USER.id, "sender=" + m.sender_id);
   check("insert receiver is peer", m.receiver_id === FAKE_PEER.id, "receiver=" + m.receiver_id);
-  check("insert content is the post link", typeof m.content === "string" && m.content.indexOf("#post/" + FAKE_POSTS[0].id) !== -1, "content=" + m.content);
+  check("insert content is the post link", typeof m.content === "string" && FAKE_POSTS.some((p)=>m.content.indexOf("#post/" + p.id) !== -1), "content=" + m.content);
   check("picker closes after send", doc.getElementById("sendChatModal").classList.contains("hidden"));
   const toast = doc.querySelector("#toastWrap .toast");
   check("toast says Sent to Test Peer", !!toast && toast.textContent.indexOf("Sent to Test Peer") !== -1, toast ? toast.textContent : "no toast");

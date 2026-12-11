@@ -381,7 +381,7 @@ async function main() {
   const evCb = prefsList && prefsList.querySelector('input[data-ntype="event_reminder"]');
   check("boot B: settings event_reminder toggle OFF", !!evCb && evCb.checked === false);
   const allToggles = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("boot B: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
+  check("boot B: 18 notif pref toggles", allToggles.length === 18, "got " + allToggles.length);
 
   // ---------- boot C: rendering + navigation ----------
   FAKE_NOTIFICATIONS = [
@@ -409,6 +409,7 @@ async function main() {
     process.exit(1);
   }
   console.log("\nPASS: event-reminder probe — all checks passed");
+  process.exit(0); // app timers would otherwise keep the probe alive (B13)
 }
 
 main().catch((e) => { console.error("probe crashed: " + (e && e.stack ? e.stack : e)); process.exit(1); });

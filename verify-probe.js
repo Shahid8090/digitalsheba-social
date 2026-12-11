@@ -320,7 +320,7 @@ async function main() {
   const verifToggle = [...doc.querySelectorAll('#notifPrefsList input[data-ntype="verification"]')];
   check("settings A: verification notif pref toggle present + ON", verifToggle.length === 1 && verifToggle[0].checked === true);
   const allToggles = [...doc.querySelectorAll('#notifPrefsList input[data-ntype]')];
-  check("settings A: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
+  check("settings A: 18 notif pref toggles", allToggles.length === 18, "got " + allToggles.length);
 
   // Open modal and submit a request
   if (reqBtn) { reqBtn.click(); await sleep(400); }

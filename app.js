@@ -461,7 +461,7 @@
   // অবতার HTML (ছবি থাকলে ছবি, নাহলে নামের প্রথম অক্ষর)
   function avatarHTML(profile, cls) {
     if (profile && profile.avatar_url) {
-      return '<img class="' + (cls || "avatar-img") + '" src="' + esc(profile.avatar_url) + '" alt="">';
+      return '<img loading="lazy" decoding="async" class="' + (cls || "avatar-img") + '" src="' + esc(profile.avatar_url) + '" alt="">';
     }
     var ch = profile && profile.name ? profile.name.trim().charAt(0).toUpperCase() : "?";
     var big = (cls || "").indexOf("lg") !== -1;
@@ -957,6 +957,58 @@
     tg.checked = videoAutoplay;
     tg.addEventListener("change", function () { setVideoAutoplay(this.checked); });
   })();
+  // P10: customisable accent theme (device-persisted, applied pre-paint too)
+  var ACCENTS = ["blue", "teal", "violet", "rose", "amber", "green"];
+  function applyAccent(name) {
+    if (ACCENTS.indexOf(name) < 0) name = "blue";
+    if (name === "blue") document.documentElement.removeAttribute("data-accent");
+    else document.documentElement.setAttribute("data-accent", name);
+    try { localStorage.setItem("ds_accent", name); } catch (e) { /* noop */ }
+    document.querySelectorAll("[data-accent-choice]").forEach(function (b) {
+      var on = b.getAttribute("data-accent-choice") === name;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      b.setAttribute("role", "radio");
+    });
+    return name;
+  }
+  applyAccent((function () { try { return localStorage.getItem("ds_accent") || "blue"; } catch (e) { return "blue"; } })());
+  document.querySelectorAll("[data-accent-choice]").forEach(function (b) {
+    b.addEventListener("click", function () { applyAccent(b.getAttribute("data-accent-choice")); });
+  });
+  // P10 accessibility: icon-only buttons get an accessible name from title,
+  // including ones rendered later (menus, post cards, modals).
+  function labelIconButtons(root) {
+    (root || document).querySelectorAll("button[title]:not([aria-label])").forEach(function (b) {
+      if (!b.textContent.trim()) b.setAttribute("aria-label", b.getAttribute("title"));
+    });
+  }
+  labelIconButtons(document);
+  if ("MutationObserver" in window) {
+    var _lblTimer = null;
+    new MutationObserver(function () {
+      if (_lblTimer) return;
+      _lblTimer = setTimeout(function () { _lblTimer = null; labelIconButtons(document); }, 300);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  // P10 performance: infinite scroll — Load-more buttons auto-trigger when
+  // they near the viewport; the button stays as a manual fallback.
+  function watchLoadMore(btnId, wrapId) {
+    var btn = $(btnId);
+    if (!btn || !("IntersectionObserver" in window)) return;
+    var target = (wrapId && $(wrapId)) || btn;
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        if (btn.disabled || btn.classList.contains("hidden")) return;
+        if (wrapId && $(wrapId).classList.contains("hidden")) return;
+        btn.click();
+      });
+    }, { rootMargin: "600px 0px" }).observe(target);
+  }
+  watchLoadMore("feedMoreBtn", "feedMoreWrap");
+  watchLoadMore("profilePostsMore");
+  watchLoadMore("notifLoadMoreBtn");
 
   // ---------------- ভাষা (i18n) — v5.2 ----------------
   // মূল ইন্টারফেসের সীমিত পরিসর অনুবাদ হয়: অথ স্ক্রিন, মেনু, সেটিংস,
@@ -987,7 +1039,7 @@
       auto_flagged: "Auto-flagged", auto_flag_by: "Flagged automatically for review",
       search_for: "Search for \"{q}\"", remove_recent: "Remove",
       dark_mode: "Dark mode", view_profile: "View profile",
-      video_autoplay: "Autoplay videos", uploading_video: "Uploading video…",
+      video_autoplay: "Autoplay videos", accent_theme: "Accent colour", uploading_video: "Uploading video…",
       install_app: "Install app", install_app_sub: "Add DigitalSheba to your home screen for quick access",
       app_installed: "Installed", install_hint: "Use your browser menu → Add to Home screen",
       push_notifications: "Push notifications", push_on: "On — this device gets push notifications",
@@ -1625,7 +1677,7 @@
       auto_flagged: "স্বয়ংক্রিয় ফ্ল্যাগ", auto_flag_by: "পর্যালোচনার জন্য স্বয়ংক্রিয়ভাবে ফ্ল্যাগ করা হয়েছে",
       search_for: "\"{q}\" খুঁজুন", remove_recent: "মুছুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
-      video_autoplay: "ভিডিও অটোপ্লে", uploading_video: "ভিডিও আপলোড হচ্ছে…",
+      video_autoplay: "ভিডিও অটোপ্লে", accent_theme: "অ্যাকসেন্ট রঙ", uploading_video: "ভিডিও আপলোড হচ্ছে…",
       install_app: "অ্যাপ ইনস্টল করুন", install_app_sub: "দ্রুত ব্যবহারের জন্য DigitalSheba হোম স্ক্রিনে যোগ করুন",
       app_installed: "ইনস্টল করা আছে", install_hint: "ব্রাউজারের মেনু থেকে Add to Home screen বেছে নিন",
       push_notifications: "পুশ নোটিফিকেশন", push_on: "চালু — এই ডিভাইসে পুশ নোটিফিকেশন আসবে",
@@ -4897,7 +4949,7 @@
         var row = el("div", "person-row");
         var av = el("span");
         av.innerHTML = pg.avatar_url
-          ? '<img class="avatar-img" src="' + esc(pg.avatar_url) + '" alt="">'
+          ? '<img loading="lazy" decoding="async" class="avatar-img" src="' + esc(pg.avatar_url) + '" alt="">'
           : '<span class="group-row-ico">' + icon("flag", 22) + "</span>";
         row.appendChild(av);
         var info = el("div", "person-info");
@@ -8006,7 +8058,7 @@
       ? myGroup.stories[myGroup.stories.length - 1].image_url
       : (state.me && state.me.avatar_url) || null;
     var photoHtml = myCover
-      ? '<img class="story-create-img" src="' + esc(myCover) + '" alt="">'
+      ? '<img loading="lazy" decoding="async" class="story-create-img" src="' + esc(myCover) + '" alt="">'
       : '<span class="story-create-fallback">' + esc(state.me && state.me.name ? state.me.name.trim().charAt(0).toUpperCase() : "?") + "</span>";
     mine.innerHTML =
       '<span class="story-create-photo">' + photoHtml + "</span>" +
@@ -8031,7 +8083,7 @@
       var tile = el("button", "story-card" + (g.viewedAll ? " viewed" : ""));
       tile.type = "button";
       tile.innerHTML =
-        '<img class="story-card-cover" src="' + esc(latest.image_url) + '" alt="">' +
+        '<img loading="lazy" decoding="async" class="story-card-cover" src="' + esc(latest.image_url) + '" alt="">' +
         '<span class="story-card-scrim"></span>' +
         '<span class="story-card-avatar">' + avatarHTML(g.user) + "</span>" +
         '<span class="story-card-name">' + esc(g.user.name || "User") + "</span>";
@@ -8807,7 +8859,7 @@
       b.innerHTML =
         '<span class="hl-cover">' +
           (cover
-            ? '<img src="' + esc(cover) + '" alt="">'
+            ? '<img loading="lazy" decoding="async" src="' + esc(cover) + '" alt="">'
             : '<span class="hl-cover-fallback">' + esc((h.title || "?").trim().charAt(0).toUpperCase()) + "</span>") +
         "</span>" +
         '<span class="hl-name">' + esc(h.title) + "</span>";
@@ -8976,7 +9028,7 @@
       var cover = h.cover_url || (h.items[0] && h.items[0].image_url);
       row.innerHTML =
         '<span class="hl-pick-cover">' +
-          (cover ? '<img src="' + esc(cover) + '" alt="">' : '<span class="hl-cover-fallback">?</span>') +
+          (cover ? '<img loading="lazy" decoding="async" src="' + esc(cover) + '" alt="">' : '<span class="hl-cover-fallback">?</span>') +
         "</span>" +
         '<span class="hl-pick-name">' + esc(h.title) + "</span>" +
         '<span class="hl-pick-count">' + bn((h.items || []).length) + "</span>";
@@ -9845,7 +9897,7 @@
     row.type = "button";
     var ct = eventRsvpCountsText(counts, false);
     var inner = "";
-    if (ev.cover_url) inner += '<span class="event-row-thumb"><img src="' + esc(ev.cover_url) + '" alt=""></span>';
+    if (ev.cover_url) inner += '<span class="event-row-thumb"><img loading="lazy" decoding="async" src="' + esc(ev.cover_url) + '" alt=""></span>';
     else inner += '<span class="event-row-ico">' + icon("calendar", 22) + "</span>";
     inner += '<span class="event-row-meta"><span class="event-row-name">' + esc(ev.title) + "</span><br>" +
       '<span class="event-row-sub">' + icon("clock", 13) + " " + esc(fmtEventWhen(ev)) + "</span>";
@@ -15133,7 +15185,7 @@
       row.type = "button";
       var n = counts[pg.id] || 0;
       var av = pg.avatar_url
-        ? '<img class="avatar-img" src="' + esc(pg.avatar_url) + '" alt="">'
+        ? '<img loading="lazy" decoding="async" class="avatar-img" src="' + esc(pg.avatar_url) + '" alt="">'
         : '<span class="group-row-ico">' + icon("flag", 22) + "</span>";
       row.innerHTML = av +
         '<span class="group-row-meta"><span class="group-row-name">' + esc(pg.name) + "</span><br>" +
