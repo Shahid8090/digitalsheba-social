@@ -326,9 +326,11 @@ const dailyCalls = () => RPC_CALLS.filter((c) => c.fn === "create_daily_notifica
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=95 cache-buster in index.html", html.indexOf("styles.css?v=95") !== -1 && html.indexOf("app.js?v=95") !== -1);
-  check("sw.js CACHE_VERSION v95", swSrc.indexOf('CACHE_VERSION = "v95"') !== -1 &&
-    swSrc.indexOf("styles.css?v=95") !== -1 && swSrc.indexOf("app.js?v=95") !== -1);
+  const vMatch = html.match(/styles\.css\?v=(\d+)/);
+  const vNum = vMatch && vMatch[1];
+  check("cache-buster in index.html", !!vNum && html.indexOf("app.js?v=" + vNum) !== -1);
+  check("sw.js CACHE_VERSION matches", !!vNum && swSrc.indexOf('CACHE_VERSION = "v' + vNum + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + vNum) !== -1 && swSrc.indexOf("app.js?v=" + vNum) !== -1);
   check("app.js has daily-notifications code",
     appSrc.indexOf("checkDailyNotifications") !== -1 &&
     appSrc.indexOf('sb.rpc("create_daily_notification"') !== -1 &&
@@ -410,7 +412,7 @@ async function main() {
   check("boot B: settings birthday toggle OFF", !!bdayCb && bdayCb.checked === false);
   check("boot B: settings memory toggle ON", !!memCb && memCb.checked === true);
   const allToggles = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("boot B: 15 notif pref toggles", allToggles.length === 15, "got " + allToggles.length);
+  check("boot B: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
 
   // ---------- boot C: rendering + navigation ----------
   FAKE_NOTIFICATIONS = [

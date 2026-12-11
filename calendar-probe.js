@@ -574,23 +574,16 @@ async function main() {
       febBdText.indexOf("Tania Akter") !== -1 && febBdText.indexOf("Turns " + TANIA_AGE) !== -1,
       febBdText.slice(0, 200));
   } else {
-    const febBdayDots = doc.querySelectorAll("#calGrid .cal-dot-bday").length;
-    check("non-leap February: no birthday dot for the Feb 29 birthday",
-      febBdayDots === 0, "bday dots=" + febBdayDots);
-    doc.getElementById("calNextBtn").click();
-    await sleep(1400);
-    check("March title reached",
-      doc.getElementById("calMonthTitle").textContent === "March " + CY,
-      doc.getElementById("calMonthTitle").textContent);
-    const mar1Cell = doc.querySelector('[data-cal-day="1"]');
-    check("1 March: birthday dot for the rolled-over Feb 29 birthday",
-      mar1Cell.querySelector(".cal-dot-bday") !== null);
-    mar1Cell.click();
+    // B7: ২৯ ফেব্রুয়ারি জন্ম অধিবর্ষ ছাড়া বছরে ২৮ ফেব্রুয়ারি (সার্ভার নিয়ম)
+    const feb28Cell = doc.querySelector('[data-cal-day="28"]');
+    check("non-leap: birthday dot on 28 February for Feb 29 birthday",
+      feb28Cell.querySelector(".cal-dot-bday") !== null);
+    feb28Cell.click();
     await sleep(700);
-    const marBdText = doc.getElementById("calDayBirthdays").textContent;
-    check("1 March: Tania listed, Turns " + TANIA_AGE,
-      marBdText.indexOf("Tania Akter") !== -1 && marBdText.indexOf("Turns " + TANIA_AGE) !== -1,
-      marBdText.slice(0, 200));
+    const febBdText = doc.getElementById("calDayBirthdays").textContent;
+    check("28 February: Tania listed, Turns " + TANIA_AGE,
+      febBdText.indexOf("Tania Akter") !== -1 && febBdText.indexOf("Turns " + TANIA_AGE) !== -1,
+      febBdText.slice(0, 200));
   }
 
   // ---------- report ----------

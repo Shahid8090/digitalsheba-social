@@ -37,9 +37,8 @@
       feedVideoObserver = null;
     }
     state.user = null; state.me = null;
-    state.following = new Set(); state.friends = new Set();
-    state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
-    state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    try { resetFriendState(); } catch (e) { /* noop */ }
+    state.savedPosts = new Set();
     document.body.classList.remove("chat-open");
     document.body.classList.remove("reels-open");
     try { releaseReels(); $("reelsList").innerHTML = ""; } catch (e) { /* noop */ }
@@ -108,7 +107,11 @@
   function parseDateOnly(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ""));
     if (!m) return null;
-    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    // অবৈধ তারিখ (৩০ ফেব্রুয়ারি) JS overflow-এ অন্য দিন হয়ে যেত (B7)
+    if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 ||
+        d.getDate() !== Number(m[3])) return null;
+    return d;
   }
   function fmtFullDate(s) {
     var d = parseDateOnly(s) || new Date(s);
@@ -389,7 +392,8 @@
     if (/invalid login credentials/i.test(m)) return "Incorrect email or password";
     if (/already registered/i.test(m)) return "An account with this email already exists";
     if (/email not confirmed/i.test(m)) return "Please confirm your email first, then log in";
-    if (/duplicate key|username/i.test(m)) return "This username is already taken";
+    if (/username/i.test(m) && /duplicate|unique|taken/i.test(m)) return "This username is already taken";
+    if (/duplicate key|unique constraint/i.test(m)) return "This already exists";
     return m;
   }
 
@@ -2679,6 +2683,7 @@
     if (state.me.is_banned) { showGate("banned"); return; }
     if (state.siteSettings.maintenance === "on" && !isAdmin()) { showGate("maintenance"); return; }
     resetChatState(); // আগের অ্যাকাউন্টের চ্যাট/ড্রাফট/ব্যাজ কিছুই থাকবে না (B5)
+    resetFriendState(); // আগের অ্যাকাউন্টের বন্ধু/ব্লক/অনুরোধ/mutual-cache নয় (B7)
     state.hiddenPosts = loadHiddenPostIds(); // লুকানো পোস্ট ব্যবহারকারী-ভিত্তিক
     paintMe();
     loadLocalReads(); // রিসিট-বন্ধ অবস্থায় এই ডিভাইসে পড়া চিহ্ন (v47)
@@ -2764,9 +2769,7 @@
     releaseFeedVideos($("watchList")); $("watchList").innerHTML = "";
     if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
     await sb.auth.signOut();
-    state.user = null; state.me = null; state.following = new Set();
-    state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
-    state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set();
     localRead1to1 = {}; localReadGroup = {}; // এই ডিভাইসের পড়া-চিহ্ন মুছি (v47)
     showLoginScreen();
     userInitiatedLogout = false;
@@ -3199,6 +3202,8 @@
     await del("follows", "following_id", id);
     await del("friend_requests", "sender_id", id);
     await del("friend_requests", "receiver_id", id);
+    await del("follow_requests", "requester_id", id);
+    await del("follow_requests", "target_id", id);
     await del("reports", "reporter_id", id);
     await del("story_views", "viewer_id", id);
     await del("stories", "user_id", id);
@@ -4129,7 +4134,7 @@
       fetchProfilesByIds([r.param]).then(function (map) {
         var p = map[r.param];
         if (p && !isBlockedEither(p.id)) openChatWith(p, true);
-      });
+      }).catch(function () { /* প্রোফাইল না এলে চ্যাট খোলে না */ });
       return;
     }
     if (r.page === "messages") {
@@ -4223,7 +4228,8 @@
   var searchTimer = null;
   function onSearchInput(value) {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(function () { navTo("people"); }, 350);
+    // গ্লোবাল সার্চ সবসময় All ট্যাবে ফলাফল দেখায় (B7: আগে শেষ ট্যাবেই আটকে থাকত)
+    searchTimer = setTimeout(function () { state.peopleTab = "all"; navTo("people", "all"); }, 350);
   }
   $("globalSearch").addEventListener("input", function () {
     $("peopleSearch").value = this.value;
@@ -4239,23 +4245,61 @@
   });
 
   // ---------------- ফলো ----------------
+  // PostgREST-এর ১০০০-সারি cap পেরিয়ে সব সারি আনি (B7): makeQuery প্রতিবার
+  // নতুন query builder দেয়, আমরা range দিয়ে পেজ করি। error হলে throw —
+  // ডাকার জায়গা পুরনো (শেষ ভালো) state ধরে রাখে, মুছে ফেলে না।
+  async function fetchAllRows(makeQuery) {
+    var out = [], from = 0, PAGE = 1000;
+    for (;;) {
+      var r = await makeQuery().range(from, from + PAGE - 1);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      out = out.concat(rows);
+      if (rows.length < PAGE) return out;
+      from += PAGE;
+    }
+  }
+  // লগআউট/অ্যাকাউন্ট বদলে বন্ধু-সংক্রান্ত সব state মুছি (B7) — নইলে পরের
+  // অ্যাকাউন্ট আগের জনের অনুরোধ-ব্যাজ/mutual count দেখত
+  function resetFriendState() {
+    state.following = new Set(); state.friends = new Set();
+    state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
+    state.followReqIn = {}; state.followReqOut = {}; state.followReqById = {};
+    state.blockedByMe = new Set(); state.blockedMe = new Set();
+    state.myPageIds = new Set(); state.myPageAdminIds = new Set();
+    state._mutualCache = {}; state._mutualInflight = {};
+    try { paintReqBadge(); } catch (e) { /* DOM তৈরি না হলে noop */ }
+  }
   async function refreshFollowing() {
-    var r = await sb.from("follows").select("following_id").eq("follower_id", state.me.id);
-    state.following = new Set((r.data || []).map(function (x) { return x.following_id; }));
+    if (!state.me) return;
+    var meId = state.me.id;
+    var rows = await fetchAllRows(function () {
+      return sb.from("follows").select("following_id").eq("follower_id", meId);
+    });
+    if (!state.me || state.me.id !== meId) return; // মাঝপথে অ্যাকাউন্ট বদল
+    state.following = new Set(rows.map(function (x) { return x.following_id; }));
   }
   function isFollowing(id) { return state.following.has(id); }
 
   // ফলো করা পেজ + আমি অ্যাডমিন এমন পেজ — বুটে একবার, ফলো/অ্যাডমিন
   // বদলের পর আবার (ফিড ও পোস্ট-কার্ডের অনুমতি এর ওপর নির্ভর করে)
   async function refreshMyPages() {
+    if (!state.me) return;
+    var meId = state.me.id;
     try {
-      var f = await sb.from("page_followers").select("page_id").eq("user_id", state.me.id);
-      state.myPageIds = new Set((f.data || []).map(function (x) { return x.page_id; }));
-    } catch (e) { state.myPageIds = new Set(); }
+      var f = await fetchAllRows(function () {
+        return sb.from("page_followers").select("page_id").eq("user_id", meId);
+      });
+      if (state.me && state.me.id === meId)
+        state.myPageIds = new Set(f.map(function (x) { return x.page_id; }));
+    } catch (e) { /* error-এ শেষ ভালো state থাকে (B7) */ }
     try {
-      var a = await sb.from("page_admins").select("page_id").eq("user_id", state.me.id);
-      state.myPageAdminIds = new Set((a.data || []).map(function (x) { return x.page_id; }));
-    } catch (e) { state.myPageAdminIds = new Set(); }
+      var a = await fetchAllRows(function () {
+        return sb.from("page_admins").select("page_id").eq("user_id", meId);
+      });
+      if (state.me && state.me.id === meId)
+        state.myPageAdminIds = new Set(a.map(function (x) { return x.page_id; }));
+    } catch (e) { /* error-এ শেষ ভালো state থাকে (B7) */ }
   }
   function isPageAdmin(pageId) { return !!pageId && state.myPageAdminIds.has(pageId); }
   function isPageFollower(pageId) { return !!pageId && state.myPageIds.has(pageId); }
@@ -4314,7 +4358,8 @@
     if (st === "outgoing") return '<button class="btn btn-light" data-friend-cancel="' + profile.id + '">' + icon("clock", 16) + " Request sent</button>";
     if (st === "incoming") {
       var req = state.friendReqIn[profile.id];
-      return '<button class="btn btn-primary" data-req-accept="' + (req ? req.id : "") + '">' + icon("check", 16) + " Accept</button>";
+      if (!req) return "";
+      return '<button class="btn btn-primary" data-req-accept="' + req.id + '">' + icon("check", 16) + " Accept</button>";
     }
     if (st === "blocked") return "";
     return '<button class="btn btn-primary" data-friend-add="' + profile.id + '">' + icon("plus", 16) + " Add Friend</button>";
@@ -4322,7 +4367,7 @@
   // ফলো অনুরোধ গ্রহণ — approve_follow_request rpc (migration v27):
   // মালিকের এক কলেই follows সারি বসে + অনুরোধ approved হয়
   async function acceptFollowRequest(req) {
-    if (!req) return;
+    if (!req) { toast("This request is no longer available"); return; }
     try {
       var r = await sb.rpc("approve_follow_request", { p_request_id: req.id });
       if (r.error) throw r.error;
@@ -4331,79 +4376,97 @@
         // অনুমোদনে অনুরোধকারী মালিককে ফলো করে — মালিকের following বদলায় না
         toast(t("follow_req_accepted"), "success");
       }
+      delete state.followReqIn[req.requester_id];
+      delete state.followReqById[req.id];
+      paintReqBadge();
     } catch (e) {
-      toast(errMsg(e), "error");
+      toast(errMsg(e), "error"); // ব্যর্থ হলে state থাকে — অনুরোধ হারায় না (B7)
     }
-    delete state.followReqIn[req.requester_id];
-    delete state.followReqById[req.id];
-    paintReqBadge();
-    afterFriendChange();
+    await afterFriendChange();
   }
   async function declineFollowRequest(req) {
-    if (!req) return;
+    if (!req) { toast("This request is no longer available"); return; }
     try {
-      var d = await sb.from("follow_requests").delete().eq("id", req.id);
+      var d = await sb.from("follow_requests").delete().eq("id", req.id).select("id");
       if (d.error) throw d.error;
-      toast(t("follow_req_declined"));
+      if (!d.data || !d.data.length) toast("This request is no longer available");
+      else toast(t("follow_req_declined"));
+      delete state.followReqIn[req.requester_id];
+      delete state.followReqById[req.id];
+      paintReqBadge();
     } catch (e) {
       toast(errMsg(e), "error");
     }
-    delete state.followReqIn[req.requester_id];
-    delete state.followReqById[req.id];
-    paintReqBadge();
-    afterFriendChange();
+    await afterFriendChange();
   }
 
   // ---------------- বন্ধু-ব্যবস্থা (ফলো-র উপর ভিত্তি করে) ----------------
   async function refreshFriends() {
     if (!state.me) return;
+    var me = state.me.id;
     try {
-      var me = state.me.id;
-      var r = await sb.from("friend_requests").select("*")
-        .or("sender_id.eq." + me + ",receiver_id.eq." + me);
-      state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
-      state.friends = new Set();
-      (r.data || []).forEach(function (fr) {
+      var reqRows = await fetchAllRows(function () {
+        return sb.from("friend_requests").select("*")
+          .or("sender_id.eq." + me + ",receiver_id.eq." + me);
+      });
+      var followerRows = await fetchAllRows(function () {
+        return sb.from("follows").select("follower_id").eq("following_id", me);
+      });
+      if (!state.me || state.me.id !== me) return;
+      var friendReqIn = {}, friendReqOut = {}, friendReqById = {};
+      var friends = new Set();
+      reqRows.forEach(function (fr) {
         if (fr.status === "accepted") {
-          state.friends.add(fr.sender_id === me ? fr.receiver_id : fr.sender_id);
+          friends.add(fr.sender_id === me ? fr.receiver_id : fr.sender_id);
         } else if (fr.status === "pending") {
-          state.friendReqById[fr.id] = fr;
-          if (fr.receiver_id === me) state.friendReqIn[fr.sender_id] = fr;
-          else if (fr.sender_id === me) state.friendReqOut[fr.receiver_id] = fr;
+          friendReqById[fr.id] = fr;
+          if (fr.receiver_id === me) friendReqIn[fr.sender_id] = fr;
+          else if (fr.sender_id === me) friendReqOut[fr.receiver_id] = fr;
         }
       });
       // পারস্পরিক ফলোও বন্ধুত্ব হিসেবে ধরা হয়
-      var f2 = await sb.from("follows").select("follower_id").eq("following_id", me);
-      var followersOfMe = new Set((f2.data || []).map(function (x) { return x.follower_id; }));
+      var followersOfMe = new Set(followerRows.map(function (x) { return x.follower_id; }));
       state.following.forEach(function (id) {
-        if (followersOfMe.has(id)) state.friends.add(id);
+        if (followersOfMe.has(id)) friends.add(id);
       });
+      // ব্লক করা/ব্লক করেছে এমন কেউ বন্ধু নয় (সার্ভার sever করলেও পুরনো ডেটা)
+      friends.forEach(function (id) { if (isBlockedEither(id)) friends.delete(id); });
+      state.friendReqIn = friendReqIn; state.friendReqOut = friendReqOut;
+      state.friendReqById = friendReqById; state.friends = friends;
       paintReqBadge();
-    } catch (e) { /* বন্ধু তালিকা ঐচ্ছিকভাবে ব্যর্থ হতে পারে */ }
+    } catch (e) { /* error-এ শেষ ভালো state থাকে — বন্ধু মুছে যায় না (B7) */ }
   }
-  // অনুরোধের ব্যাজ — বন্ধুত্ব + ফলো অনুরোধ দুটোই গুনি (v27)
+  // অনুরোধের ব্যাজ — বন্ধুত্ব + ফলো অনুরোধ; ব্লক-সম্পর্কিত গুনি না (B7:
+  // সারি লুকানো থাকলে ব্যাজ চিরদিন আটকে থাকত)
   function paintReqBadge() {
-    var reqTotal = Object.keys(state.friendReqIn).length + Object.keys(state.followReqIn).length;
-    paintBadge($("reqBadge"), reqTotal);
-    paintBadge($("reqBadgeB"), reqTotal); // মোবাইল ট্যাব বারের Friends ট্যাব
+    var n = 0;
+    Object.keys(state.friendReqIn).forEach(function (id) { if (!isBlockedEither(id)) n++; });
+    Object.keys(state.followReqIn).forEach(function (id) { if (!isBlockedEither(id)) n++; });
+    paintBadge($("reqBadge"), n);
+    paintBadge($("reqBadgeB"), n); // মোবাইল ট্যাব বারের Friends ট্যাব
   }
   // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, migration v27) — বুটে একবার,
   // ফলো-সংক্রান্ত বদলের পর আবার
   async function refreshFollowRequests() {
     if (!state.me) return;
+    var me = state.me.id;
     try {
-      var me = state.me.id;
-      var r = await sb.from("follow_requests").select("*")
-        .or("requester_id.eq." + me + ",target_id.eq." + me);
-      state.followReqIn = {}; state.followReqOut = {}; state.followReqById = {};
-      (r.data || []).forEach(function (fr) {
-        if (fr.status !== "pending") return;
-        state.followReqById[fr.id] = fr;
-        if (fr.target_id === me) state.followReqIn[fr.requester_id] = fr;
-        else if (fr.requester_id === me) state.followReqOut[fr.target_id] = fr;
+      var rows = await fetchAllRows(function () {
+        return sb.from("follow_requests").select("*")
+          .or("requester_id.eq." + me + ",target_id.eq." + me);
       });
+      if (!state.me || state.me.id !== me) return;
+      var followReqIn = {}, followReqOut = {}, followReqById = {};
+      rows.forEach(function (fr) {
+        if (fr.status !== "pending") return;
+        followReqById[fr.id] = fr;
+        if (fr.target_id === me) followReqIn[fr.requester_id] = fr;
+        else if (fr.requester_id === me) followReqOut[fr.target_id] = fr;
+      });
+      state.followReqIn = followReqIn; state.followReqOut = followReqOut;
+      state.followReqById = followReqById;
       paintReqBadge();
-    } catch (e) { /* ফলো অনুরোধ ঐচ্ছিকভাবে ব্যর্থ হতে পারে */ }
+    } catch (e) { /* error-এ শেষ ভালো state থাকে (B7) */ }
   }
 
   // ---- যাচাইয়ের অনুরোধ (migration v28, batch-3 item 3) ----
@@ -4698,7 +4761,7 @@
 
   function isFriend(id) { return state.friends.has(id); }
   function friendState(otherId) {
-    if (state.blockedByMe.has(otherId)) return "blocked";
+    if (isBlockedEither(otherId)) return "blocked";
     if (state.friends.has(otherId)) return "friends";
     if (state.friendReqIn[otherId]) return "incoming";
     if (state.friendReqOut[otherId]) return "outgoing";
@@ -4706,78 +4769,96 @@
   }
 
   async function sendFriendRequest(targetId) {
+    if (!state.me || !targetId || targetId === state.me.id) return;
+    var st = friendState(targetId);
+    if (st === "friends") { toast("You are already friends"); return; }
+    if (st === "outgoing") { toast("Friend request already sent"); return; }
+    if (st === "incoming") { toast("They already sent you a request — accept it from Friends"); return; }
+    if (st === "blocked") { toast("You can't send a request to this person", "error"); return; }
     try {
       var ins = await sb.from("friend_requests")
-        .insert({ sender_id: state.me.id, receiver_id: targetId });
+        .insert({ sender_id: state.me.id, receiver_id: targetId }).select("id");
       if (ins.error) throw ins.error;
       await notify(targetId, "friend_request", null);
       toast("Friend request sent", "success");
     } catch (e) {
-      toast(errMsg(e), "error");
+      var msg = errMsg(e);
+      if (/duplicate|unique/i.test(msg)) toast("Friend request already sent");
+      else toast(msg, "error");
     }
-    afterFriendChange();
+    await afterFriendChange();
   }
   async function acceptFriendRequest(req) {
-    if (!req) return;
+    if (!req) { toast("This request is no longer available"); return; }
     try {
-      var up = await sb.from("friend_requests")
-        .update({ status: "accepted" }).eq("id", req.id);
-      if (up.error) throw up.error;
-      // দুই দিকেই ফলো (বন্ধুত্ব মানেই পারস্পরিক ফলো)
-      var rows = [
-        { follower_id: req.sender_id, following_id: req.receiver_id },
-        { follower_id: req.receiver_id, following_id: req.sender_id },
-      ];
-      var fu = await sb.from("follows").upsert(rows, { ignoreDuplicates: true });
-      if (fu.error) throw fu.error;
-      await notify(req.sender_id, "friend_accept", null);
-      toast("You are now friends", "success");
+      // accept_friend_request RPC (v54): atomic accepted + দুই দিকের follow।
+      // আগের update+upsert পথে upsert RLS-এ ব্যর্থ হয়ে error toast আসত,
+      // নোটিফিকেশন যেত না; বাতিল করা অনুরোধও "বন্ধু" হয়ে যেত (B7)।
+      var r = await sb.rpc("accept_friend_request", { p_request_id: req.id });
+      if (r.error) throw r.error;
+      if (!r.data) { toast("This request is no longer available"); }
+      else {
+        await notify(req.sender_id, "friend_accept", null);
+        toast("You are now friends", "success");
+      }
     } catch (e) {
       toast(errMsg(e), "error");
     }
-    afterFriendChange();
+    await afterFriendChange();
   }
   async function declineFriendRequest(req) {
-    if (!req) return;
+    if (!req) { toast("This request is no longer available"); return; }
     try {
-      // সারি মুছে ফেলি — পরে আবার অনুরোধ পাঠানো যাবে
-      var d = await sb.from("friend_requests").delete().eq("id", req.id);
+      // শুধু pending সারি মোছা যায় — গৃহীত বন্ধুত্ব ভুল করে মোছা নয় (B7)
+      var d = await sb.from("friend_requests").delete()
+        .eq("id", req.id).eq("status", "pending").select("id");
       if (d.error) throw d.error;
-      toast("Request deleted");
+      if (!d.data || !d.data.length) toast("This request is no longer available");
+      else toast("Request deleted");
     } catch (e) {
       toast(errMsg(e), "error");
     }
-    afterFriendChange();
+    await afterFriendChange();
   }
   async function cancelFriendRequest(targetId) {
     var req = state.friendReqOut[targetId];
-    if (!req) return;
+    if (!req) { toast("This request is no longer available"); await afterFriendChange(); return; }
     try {
-      var d = await sb.from("friend_requests").delete().eq("id", req.id);
+      var d = await sb.from("friend_requests").delete()
+        .eq("id", req.id).eq("status", "pending").select("id");
       if (d.error) throw d.error;
-      toast("Request cancelled");
+      if (!d.data || !d.data.length) toast("This request is no longer available");
+      else toast("Request cancelled");
     } catch (e) {
       toast(errMsg(e), "error");
     }
-    afterFriendChange();
+    await afterFriendChange();
   }
   async function unfriend(targetId) {
     if (!confirm("Remove this friend? You will also unfollow each other.")) return;
     try {
       var me = state.me.id;
+      // accepted সারি আগে মোছা — সার্ভার trigger (v54) follows+follow_requests
+      // নিজেই sever করে; ক্লায়েন্টের delete গুলো পুরনো mutual-follow-শুধু
+      // বন্ধুত্বের জন্য। ব্যর্থ হলে কোনো আংশিক অবস্থা থাকে না (B7)।
+      var d3 = await sb.from("friend_requests").delete()
+        .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
+            ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")")
+        .select("id");
+      if (d3.error) throw d3.error;
       var d1 = await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
       if (d1.error) throw d1.error;
       var d2 = await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
       if (d2.error) throw d2.error;
-      var d3 = await sb.from("friend_requests").delete()
-        .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
-            ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
-      if (d3.error) throw d3.error;
+      var d4 = await sb.from("follow_requests").delete()
+        .or("and(requester_id.eq." + me + ",target_id.eq." + targetId + ")" +
+            ",and(requester_id.eq." + targetId + ",target_id.eq." + me + ")");
+      if (d4.error) throw d4.error;
       toast("Friend removed");
     } catch (e) {
       toast(errMsg(e), "error");
     }
-    afterFriendChange();
+    await afterFriendChange();
   }
   // অ্যাকশন চলাকালে ট্রিগার বাটন নিষ্ক্রিয় রাখি (ডাবল-ক্লিক/ডাবল-সাবমিট রোধ)
   function guardBtn(btn, promise) {
@@ -4788,19 +4869,19 @@
     return promise;
   }
 
-  // বন্ধু-সংক্রান্ত যেকোনো বদলের পর স্টেট ও বর্তমান পেজ রিফ্রেশ
-  function afterFriendChange() {
+  // বন্ধু-সংক্রান্ত যেকোনো বদলের পর স্টেট ও বর্তমান পেজ রিফ্রেশ।
+  // await করা যায় — বাটন state হালনাগাদ হওয়ার আগেই ছাড়া পায় না (B7)।
+  async function afterFriendChange() {
     state._mutualCache = {};
-    refreshFollowing().then(function () {
-      return refreshFriends();
-    }).then(function () {
-      return refreshFollowRequests();
-    }).then(function () {
-      refreshBadges();
-      if (state.page === "people") loadPeople($("peopleSearch").value.trim());
-      else if (state.page === "notifications") loadNotifications();
-      else if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
-    });
+    try {
+      await refreshFollowing();
+      await refreshFriends();
+      await refreshFollowRequests();
+    } catch (e) { /* refresh ব্যর্থ হলে শেষ ভালো state থাকে */ }
+    try { refreshBadges(); } catch (e) { /* noop */ }
+    if (state.page === "people") loadPeople($("peopleSearch").value.trim());
+    else if (state.page === "notifications") loadNotifications();
+    else if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
   }
 
   // বন্ধু-অ্যাকশনের ডেলিগেটেড হ্যান্ডলার (মানুষ পেজ, নোটিফিকেশন, প্রোফাইল)
@@ -4861,59 +4942,77 @@
   // ---------------- ব্লক ----------------
   async function loadBlockSets() {
     if (!state.me) return;
+    var meId = state.me.id;
     try {
-      var a = await sb.from("blocks").select("blocked_id").eq("blocker_id", state.me.id);
-      state.blockedByMe = new Set((a.data || []).map(function (x) { return x.blocked_id; }));
+      var a = await fetchAllRows(function () {
+        return sb.from("blocks").select("blocked_id").eq("blocker_id", meId);
+      });
       // কে আমাকে ব্লক করেছে তা blocks-এর RLS সরাসরি দেখতে দেয় না —
       // my_blockers() RPC (v52) শুধু id গুলো ফেরত দেয়
       var b = await sb.rpc("my_blockers");
       if (b.error) throw b.error;
+      if (!state.me || state.me.id !== meId) return;
+      // দুটোই সফল হলেই state বদলাই — অর্ধেক হালনাগাদ নয় (B7)
+      state.blockedByMe = new Set(a.map(function (x) { return x.blocked_id; }));
       state.blockedMe = new Set((b.data || []).map(function (x) {
         return typeof x === "string" ? x : (x.my_blockers || x.blocker_id || x.id);
       }).filter(Boolean));
-    } catch (e) { /* ব্লক তালিকা লোড ব্যর্থ হলে নীরব */ }
+    } catch (e) { /* error-এ শেষ ভালো block state থাকে (B7) */ }
   }
   function isBlockedEither(id) {
     return state.blockedByMe.has(id) || state.blockedMe.has(id);
   }
   async function blockUser(targetId) {
+    if (!state.me || !targetId || targetId === state.me.id) return;
+    if (state.blockedByMe.has(targetId)) { toast("Already blocked"); return; }
     if (!confirm("Block this person? You will no longer see their posts or profile, and they won't see yours.")) return;
     try {
+      // upsert ignoreDuplicates: আগেই ব্লক থাকলে duplicate error নয় (B7)।
+      // সার্ভার trigger (v54) follows/friend/follow-request নিজেই sever করে।
       var ins = await sb.from("blocks")
-        .insert({ blocker_id: state.me.id, blocked_id: targetId });
+        .upsert({ blocker_id: state.me.id, blocked_id: targetId },
+                { onConflict: "blocker_id,blocked_id", ignoreDuplicates: true });
       if (ins.error) throw ins.error;
-      // ব্লক মানেই বন্ধুত্ব/ফলো/অনুরোধ সব শেষ
-      var me = state.me.id;
-      var b1 = await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
-      if (b1.error) throw b1.error;
-      var b2 = await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
-      if (b2.error) throw b2.error;
-      var b3 = await sb.from("friend_requests").delete()
-        .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
-            ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
-      if (b3.error) throw b3.error;
-      await loadBlockSets();
-      // ব্লক করলে চলমান কল/রুমেও সেই ব্যক্তির সঙ্গে সংযোগ সঙ্গে সঙ্গে শেষ (B6)
-      try {
-        if (typeof call !== "undefined" && call && call.peer && call.peer.id === targetId) endCallFromControl();
-        if (typeof gcall !== "undefined" && gcall && gcall.peers && gcall.peers[targetId]) gcallRemovePeer(targetId);
-        if (typeof room !== "undefined" && room && room.peers && room.peers[targetId]) { roomRemovePeer(targetId); paintRoom(); }
-      } catch (e) { /* noop */ }
-      await refreshFollowing();
-      await refreshFriends();
-      toast("Blocked");
-      navTo("feed");
     } catch (e) {
       toast(errMsg(e), "error");
+      return;
     }
+    // ব্লক বসে গেছে — এরপরের পরিষ্কার best-effort, ব্যর্থ হলেও "Blocked" সত্য
+    var me = state.me.id;
+    try {
+      await sb.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
+      await sb.from("follows").delete().eq("follower_id", targetId).eq("following_id", me);
+      await sb.from("friend_requests").delete()
+        .or("and(sender_id.eq." + me + ",receiver_id.eq." + targetId + ")" +
+            ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
+      await sb.from("follow_requests").delete()
+        .or("and(requester_id.eq." + me + ",target_id.eq." + targetId + ")" +
+            ",and(requester_id.eq." + targetId + ",target_id.eq." + me + ")");
+    } catch (e) { /* সার্ভার trigger-ই আসল sever; এটা শুধু পুরনো ডেটার জন্য */ }
+    state.blockedByMe.add(targetId);
+    state._mutualCache = {};
+    await loadBlockSets();
+    // ব্লক করলে চলমান কল/রুমেও সেই ব্যক্তির সঙ্গে সংযোগ সঙ্গে সঙ্গে শেষ (B6)
+    try {
+      if (typeof call !== "undefined" && call && call.peer && call.peer.id === targetId) endCallFromControl();
+      if (typeof gcall !== "undefined" && gcall && gcall.peers && gcall.peers[targetId]) gcallRemovePeer(targetId);
+      if (typeof room !== "undefined" && room && room.peers && room.peers[targetId]) { roomRemovePeer(targetId); paintRoom(); }
+    } catch (e) { /* noop */ }
+    try { await refreshFollowing(); await refreshFriends(); await refreshFollowRequests(); }
+    catch (e) { /* শেষ ভালো state থাকে */ }
+    toast("Blocked");
+    navTo("feed");
+    loadContacts();
   }
   async function unblockUser(targetId) {
     try {
       var d = await sb.from("blocks").delete()
-        .eq("blocker_id", state.me.id).eq("blocked_id", targetId);
+        .eq("blocker_id", state.me.id).eq("blocked_id", targetId).select("blocked_id");
       if (d.error) throw d.error;
+      if (!d.data || !d.data.length) { toast("This person is not blocked"); }
+      else toast("Unblocked", "success");
+      state._mutualCache = {};
       await loadBlockSets();
-      toast("Unblocked", "success");
       if (state.page === "blocks") loadBlocksPage();
       else if (state.page === "profile" && state.profileId) loadProfile(state.profileId);
       loadContacts();
@@ -5443,10 +5542,11 @@
           var profs = await fetchProfilesByIds(ids);
           for (var i = 0; i < ids.length; i++) {
             var p = profs[ids[i]];
-            if (!p || !p.dob) continue;
+            if (!p || !p.dob || p.is_banned) continue;
             var b = parseDateOnly(p.dob);
             if (!b) continue;
-            if (b.getMonth() === today.getMonth() && b.getDate() === today.getDate()) {
+            var bd = birthdayInYear(b, today.getFullYear());
+            if (bd.getMonth() === today.getMonth() && bd.getDate() === today.getDate()) {
               try {
                 await sb.rpc("create_daily_notification",
                   { p_type: "birthday", p_actor_id: p.id, p_post_id: null, p_detail: null });
@@ -7736,7 +7836,7 @@
   function calBirthdayInYear(dobStr, year) {
     var b = parseDateOnly(dobStr);
     if (!b) return null;
-    return { date: new Date(year, b.getMonth(), b.getDate()), age: year - b.getFullYear() };
+    return { date: birthdayInYear(b, year), age: year - b.getFullYear() };
   }
   function calDateOnly(d) {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -7774,7 +7874,7 @@
         var fprofs = await fetchProfilesByIds(fids);
         fids.forEach(function (id) {
           var p = fprofs[id];
-          if (!p || !p.dob) return;
+          if (!p || !p.dob || p.is_banned) return;
           var bd = calBirthdayInYear(p.dob, calYear);
           if (bd && bd.date.getMonth() === calMonth) bdays.push({ p: p, date: bd.date, age: bd.age });
         });
@@ -8542,7 +8642,7 @@
           opt.textContent = p.name;
           sel.appendChild(opt);
         });
-      });
+      }).catch(function () { /* noop */ });
     }
     $("ludoInviteBtn").disabled = friendIds.length === 0;
     $("ludoStartBtn").classList.toggle("hidden", !isHost);
@@ -12705,7 +12805,8 @@
       authorBtn.addEventListener("click", function () { navTo("profile", p.user_id); });
     }
     authorRow.appendChild(authorBtn);
-    if (!p.page && !isMine && !state.friends.has(p.user_id)) {
+    if (!p.page && !isMine && !state.friends.has(p.user_id) &&
+        !isBlockedEither(p.user_id) && !(author && author.is_banned)) {
       // Follow বাটন নেই (2026-12-11) — রিলেও শুধু Add Friend
       var followBtn = el("button", "reel-follow-btn" + (state.friendReqOut[p.user_id] ? " following" : ""));
       followBtn.type = "button";
@@ -12725,10 +12826,8 @@
         var done = state.friendReqIn[p.user_id]
           ? acceptFriendRequest(state.friendReqIn[p.user_id])
           : sendFriendRequest(p.user_id);
-        guardBtn(followBtn, done.then(function () {
-          // afterFriendChange স্টেট তাজা করে — তারপর সত্যি অবস্থা আঁকি
-          setTimeout(paintAll, 600);
-        }));
+        // action এখন afterFriendChange await করে — শেষ হলেই সত্যি অবস্থা (B7)
+        guardBtn(followBtn, done.then(paintAll));
       });
       authorRow.appendChild(followBtn);
     }
@@ -12864,7 +12963,7 @@
       // পারস্পরিক বন্ধু (অন্যের প্রোফাইলে, FB-ধাঁচে নামের নিচে)
       var mutEl = $("profMutual");
       mutEl.classList.add("hidden"); mutEl.textContent = "";
-      if (p.id !== state.me.id) paintMutual(mutEl, p.id);
+      if (p.id !== state.me.id && !locked && !isBlockedEither(p.id)) paintMutual(mutEl, p.id);
       $("profName").innerHTML = nameHtml(p);
       // লক করা প্রোফাইলে জীবনী/নোট দেখাই না — শুধু নাম, ছবি, গণনা
       $("profBio").classList.toggle("hidden", locked);
@@ -13644,21 +13743,27 @@
   $("askLoginBtn").addEventListener("click", askBackToAuth);
 
   async function loadProfileCounts(userId) {
+    // আগের প্রোফাইলের সংখ্যা যেন ঝলক না দেয় / ব্যর্থ হলে থেকে না যায় (B7)
+    $("profFollowerCount").textContent = "0";
+    $("profFollowingCount").textContent = "0";
+    $("profPostCount").textContent = "0";
     try {
       var followers = await sb.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", userId);
       var following = await sb.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", userId);
       var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId)
         .or("status.eq.published,scheduled_at.lte." + new Date().toISOString());
-      $("profFollowerCount").textContent = fmtCompact(followers.count || 0);
-      $("profFollowingCount").textContent = fmtCompact(following.count || 0);
-      $("profPostCount").textContent = fmtCompact(posts.count || 0);
+      if (state.profileId !== userId) return; // অন্য প্রোফাইলে চলে গেছে
+      if (!followers.error) $("profFollowerCount").textContent = fmtCompact(followers.count || 0);
+      if (!following.error) $("profFollowingCount").textContent = fmtCompact(following.count || 0);
+      if (!posts.error) $("profPostCount").textContent = fmtCompact(posts.count || 0);
       // নিজের প্রোফাইলে Viewers ট্যাবে মোট ভিউয়ের সংখ্যা দেখাই
       if (state.me && userId === state.me.id) {
         var views = await sb.from("profile_views").select("viewer_id", { count: "exact", head: true }).eq("profile_id", userId);
-        var n = views.count || 0;
+        if (state.profileId !== userId) return;
+        var n = views.error ? 0 : (views.count || 0);
         $("profViewersTab").textContent = t("viewers_tab") + (n ? " (" + bn(n) + ")" : "");
       }
-    } catch (e) { /* গণনা ব্যর্থ হলে নীরব */ }
+    } catch (e) { /* গণনা ব্যর্থ হলে 0 থাকে — আগের জনের সংখ্যা নয় */ }
   }
 
   // অন্যের প্রোফাইল দেখলে ভিউ লিখি — fire-and-forget, দিনে একবারই
@@ -13749,18 +13854,25 @@
   // (অন্যের প্রোফাইলে RLS-এর কারণে দর্শকের কাছে দৃশ্যমান অংশটুকুই পাওয়া যায়)
   async function fetchProfileFriendIds(userId) {
     var ids = new Set();
-    var fr = await sb.from("friend_requests").select("sender_id, receiver_id")
-      .eq("status", "accepted")
-      .or("sender_id.eq." + userId + ",receiver_id.eq." + userId);
-    (fr.data || []).forEach(function (x) {
+    var fr = await fetchAllRows(function () {
+      return sb.from("friend_requests").select("sender_id, receiver_id")
+        .eq("status", "accepted")
+        .or("sender_id.eq." + userId + ",receiver_id.eq." + userId);
+    });
+    fr.forEach(function (x) {
       ids.add(x.sender_id === userId ? x.receiver_id : x.sender_id);
     });
-    var f1 = await sb.from("follows").select("following_id").eq("follower_id", userId);
-    var f2 = await sb.from("follows").select("follower_id").eq("following_id", userId);
-    var followers = new Set((f2.data || []).map(function (x) { return x.follower_id; }));
-    (f1.data || []).forEach(function (x) {
+    var f1 = await fetchAllRows(function () {
+      return sb.from("follows").select("following_id").eq("follower_id", userId);
+    });
+    var f2 = await fetchAllRows(function () {
+      return sb.from("follows").select("follower_id").eq("following_id", userId);
+    });
+    var followers = new Set(f2.map(function (x) { return x.follower_id; }));
+    f1.forEach(function (x) {
       if (followers.has(x.following_id)) ids.add(x.following_id);
     });
+    ids.delete(userId);
     return Array.from(ids);
   }
 
@@ -13770,33 +13882,53 @@
   async function mutualFriendCount(targetId) {
     if (!state.me || !targetId || targetId === state.me.id) return 0;
     state._mutualCache = state._mutualCache || {};
+    state._mutualInflight = state._mutualInflight || {};
     if (state._mutualCache[targetId] != null) return state._mutualCache[targetId];
-    var n = 0;
-    try {
+    if (state._mutualInflight[targetId]) return state._mutualInflight[targetId];
+    var meId = state.me.id;
+    var job = (async function () {
       var ids = await fetchProfileFriendIds(targetId);
-      ids.forEach(function (id) { if (state.friends.has(id)) n++; });
-    } catch (e) { /* গণনা ব্যর্থ হলে 0 */ }
-    state._mutualCache[targetId] = n;
-    return n;
+      var cand = ids.filter(function (id) {
+        return id !== meId && state.friends.has(id) && !isBlockedEither(id);
+      });
+      var profs = cand.length ? await fetchProfilesByIds(cand) : {};
+      return cand.filter(function (id) { return profs[id] && !profs[id].is_banned; }).length;
+    })();
+    state._mutualInflight[targetId] = job;
+    try {
+      var n = await job;
+      // অ্যাকাউন্ট বদলে গেলে পুরনো গণনা cache করি না (B7)
+      if (state.me && state.me.id === meId) state._mutualCache[targetId] = n;
+      return n;
+    } catch (e) {
+      return 0; // ব্যর্থ গণনা cache নয় — পরে আবার চেষ্টা হবে (B7)
+    } finally {
+      delete state._mutualInflight[targetId];
+    }
   }
   async function paintMutual(elm, targetId) {
     if (!elm) return;
+    elm.setAttribute("data-mutual-for", targetId);
     var n = await mutualFriendCount(targetId);
-    if (n > 0 && document.contains(elm)) {
+    // একই element অন্য প্রোফাইলের জন্য পুনঃব্যবহার হলে পুরনো গণনা নয় (B7)
+    if (n > 0 && document.contains(elm) && elm.getAttribute("data-mutual-for") === targetId) {
       elm.textContent = bn(n) + (n === 1 ? " mutual friend" : " mutual friends");
       elm.classList.remove("hidden");
     }
   }
 
   // বন্ধু সংখ্যা + Friends স্ট্রিপ + Friends সাব-ট্যাবের তালিকা
+  var profileFriendsSeq = 0;
   async function loadProfileFriends(userId) {
+    var seq = ++profileFriendsSeq;
     try {
       $("profileFriends").innerHTML = '<div class="loading-row">Loading…</div>';
       var ids = await fetchProfileFriendIds(userId);
       var visible = ids.filter(function (id) { return !isBlockedEither(id); });
       var profiles = await fetchProfilesByIds(visible);
+      if (seq !== profileFriendsSeq || state.profileId !== userId) return;
       var ordered = visible.map(function (id) { return profiles[id]; })
-        .filter(function (p) { return !!p; });
+        .filter(function (p) { return !!p && !p.is_banned; });
       // স্ট্রিপ: সর্বোচ্চ ৬ জন (৩ কলাম × ২ সারি)
       var strip = $("stripGrid");
       strip.innerHTML = "";
@@ -13806,7 +13938,8 @@
         item.addEventListener("click", function () { navTo("profile", p.id); });
         strip.appendChild(item);
       });
-      $("stripCount").textContent = ids.length + (ids.length === 1 ? " friend" : " friends");
+      // count তালিকার সঙ্গেই মেলে — ব্লক/banned/মুছে-যাওয়া বাদ (B7)
+      $("stripCount").textContent = ordered.length + (ordered.length === 1 ? " friend" : " friends");
       $("friendsStrip").classList.toggle("hidden", ordered.length === 0);
       // Friends সাব-ট্যাব: পূর্ণ তালিকা
       var list = $("profileFriends");
@@ -13814,6 +13947,7 @@
       ordered.forEach(function (p) { list.appendChild(profileFriendRow(p)); });
       $("profileFriendsEmpty").classList.toggle("hidden", ordered.length > 0);
     } catch (e) {
+      if (seq !== profileFriendsSeq) return;
       // লোড ব্যর্থ হলে "Loading…" আটকে রাখি না
       $("profileFriends").innerHTML = "";
       $("profileFriendsEmpty").classList.remove("hidden");
@@ -14079,6 +14213,15 @@
     var btn = $("editSaveBtn");
     btn.disabled = true; btn.textContent = "Saving…";
     try {
+      var dobVal = $("editDob").value || null;
+      if (dobVal) {
+        var dobDate = parseDateOnly(dobVal);
+        var todayD = new Date(); todayD.setHours(23, 59, 59, 999);
+        if (!dobDate || dobDate.getTime() > todayD.getTime()) {
+          toast("Date of birth can't be in the future", "error");
+          return;
+        }
+      }
       var patch = {
         name: $("editName").value.trim(),
         bio: $("editBio").value.trim(),
@@ -14087,7 +14230,7 @@
         education: $("editEducation").value.trim() || null,
         website: $("editWebsite").value.trim() || null,
         status_note: $("editNote").value.trim() || null,
-        dob: $("editDob").value || null,
+        dob: dobVal,
         gender: $("editGender").value || null,
       };
       var avFile = $("editAvatarFile").files[0];
@@ -14159,51 +14302,78 @@
     });
   });
   async function countOnlineFriends() {
-    var ids = Array.from(state.friends);
+    var ids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
     if (!ids.length) return 0;
     try {
-      var r = await sb.from("profiles").select("id, last_seen, show_active").in("id", ids);
-      return (r.data || []).filter(isOnline).length;
+      var n = 0;
+      for (var i = 0; i < ids.length; i += 200) {
+        var r = await sb.from("profiles").select("id, last_seen, show_active, is_banned")
+          .in("id", ids.slice(i, i + 200));
+        if (r.error) throw r.error;
+        n += (r.data || []).filter(function (x) { return !x.is_banned && isOnline(x); }).length;
+      }
+      return n;
     } catch (e) { return 0; }
   }
   async function paintOnlineChip() {
     if (state.peopleTab !== "requests" && state.peopleTab !== "friends") return;
+    var tab = state.peopleTab;
     var n = await countOnlineFriends();
+    if (state.peopleTab !== tab) return; // ট্যাব বদলে গেছে (B7)
     $("peopleOnlineChip").innerHTML = '<span class="dot"></span> ' + bn(n) + " friends online";
   }
 
+  // ilike প্যাটার্ন escape (B7): %/_ wildcard নয়, or() grammar ভাঙে না
+  function ilikePat(q) {
+    return "%" + String(q).replace(/[\\%_]/g, "\\$&").replace(/[,()"]/g, " ") + "%";
+  }
+  var peopleSeq = 0;
   async function loadPeople(query) {
     paintPeopleTabs();
-    if (state.peopleTab === "requests") return loadFriendRequestsTab();
-    if (state.peopleTab === "friends") return loadFriendsTab();
-    if (state.peopleTab === "suggest") return loadSuggestionsTab();
-    return loadDirectory(query);
+    var seq = ++peopleSeq;
+    if (state.peopleTab === "requests") return loadFriendRequestsTab(seq);
+    if (state.peopleTab === "friends") return loadFriendsTab(seq);
+    if (state.peopleTab === "suggest") return loadSuggestionsTab(seq);
+    return loadDirectory(query, seq);
   }
 
-  async function loadDirectory(query) {
+  async function loadDirectory(query, seq) {
     var list = $("peopleList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
-      var q = sb.from("profiles").select("*").neq("id", state.me.id)
-        .order("created_at", { ascending: false }).limit(60);
-      if (query) q = q.or("name.ilike.%" + query + "%,username.ilike.%" + query + "%");
-      var r = await q;
-      if (r.error) throw r.error;
-      var rows = (r.data || []).filter(function (p) { return !isBlockedEither(p.id); });
+      // ব্লক/banned বাদ দিয়ে ৬০ জন পূর্ণ না হওয়া পর্যন্ত ব্যাচে আনি (B7:
+      // আগে limit-এর পর filter হতো — পুরনো মিল কখনো আসত না)
+      var rows = [], offset = 0;
+      while (rows.length < 60 && offset < 600) {
+        var q = sb.from("profiles").select("*").neq("id", state.me.id)
+          .order("created_at", { ascending: false }).range(offset, offset + 59);
+        if (query) q = q.or("name.ilike." + ilikePat(query) + ",username.ilike." + ilikePat(query));
+        var r = await q;
+        if (r.error) throw r.error;
+        var batch = r.data || [];
+        batch.forEach(function (pr) {
+          if (!isBlockedEither(pr.id) && !pr.is_banned && rows.length < 60) rows.push(pr);
+        });
+        offset += batch.length;
+        if (batch.length < 60) break;
+      }
+      if (seq !== peopleSeq) return;
       list.innerHTML = "";
-      rows.forEach(function (p) { list.appendChild(personRow(p)); });
+      rows.forEach(function (pr) { list.appendChild(personRow(pr)); });
       var postCount = 0;
       var pageCount = 0;
       if (query) {
         // খোঁজা শব্দে মিলে এমন পেজও দেখাই (নাম/বিভাগ)
         try {
           var pgr = await sb.from("pages").select("id, name, category, about, avatar_url")
-            .or("name.ilike.%" + query + "%,category.ilike.%" + query + "%")
+            .or("name.ilike." + ilikePat(query) + ",category.ilike." + ilikePat(query))
             .order("created_at", { ascending: false }).limit(10);
+          if (seq !== peopleSeq) return;
           if (!pgr.error && (pgr.data || []).length) {
             var foundPages = pgr.data;
             pageCount = foundPages.length;
             var pcounts = await pageFollowerCounts(foundPages.map(function (pg) { return pg.id; }));
+            if (seq !== peopleSeq) return;
             var ptitle = el("h3", "search-section-title", t("pages"));
             list.appendChild(ptitle);
             var pwrap = el("div");
@@ -14213,21 +14383,24 @@
         } catch (e) { /* পেজ খোঁজা ঐচ্ছিক */ }
         // খোঁজা শব্দে মিলে এমন পোস্টও দেখাই (visibility মেনে)
         try {
-          var pr = await sb.from("posts").select(POST_SELECT)
-            .ilike("content", "%" + query + "%")
+          var pr2 = await sb.from("posts").select(POST_SELECT)
+            .ilike("content", ilikePat(query))
             .order("created_at", { ascending: false }).limit(20);
-          if (!pr.error) {
-            var found = (await enrichPosts((pr.data || []).map(normalizePost)))
-              .filter(function (p) { return canViewPost(p); });
+          if (seq !== peopleSeq) return;
+          if (!pr2.error) {
+            var found = (await enrichPosts((pr2.data || []).map(normalizePost)))
+              .filter(function (post) { return canViewPost(post); });
+            if (seq !== peopleSeq) return;
             postCount = found.length;
             if (found.length) {
               var title = el("h3", "search-section-title", "Posts");
               list.appendChild(title);
-              found.forEach(function (p) { list.appendChild(postCard(p)); });
+              found.forEach(function (post) { list.appendChild(postCard(post)); });
             }
           }
         } catch (e) { /* পোস্ট খোঁজা ঐচ্ছিক */ }
       }
+      if (seq !== peopleSeq) return;
       if (rows.length === 0 && postCount === 0 && pageCount === 0) {
         // অন্য ট্যাবের বদলে দেওয়া লেখা থাকলে ডিফল্টে ফেরত আনি
         $("peopleEmpty").querySelector("h3").textContent = "No one found";
@@ -14235,20 +14408,26 @@
       }
       $("peopleEmpty").classList.toggle("hidden", rows.length > 0 || postCount > 0 || pageCount > 0);
     } catch (e) {
+      if (seq !== peopleSeq) return;
       list.innerHTML = "";
+      $("peopleEmpty").classList.add("hidden");
       toast("Couldn't load: " + errMsg(e), "error");
     }
   }
 
   async function fetchProfilesByIds(ids) {
     var map = {};
-    if (!ids.length) return map;
-    var r = await sb.from("profiles").select("*").in("id", ids);
-    (r.data || []).forEach(function (p) { map[p.id] = p; });
+    var uniq = Array.from(new Set(ids.filter(Boolean)));
+    // chunk: .in() URL দৈর্ঘ্য + ১০০০-সারি cap দুটোই এড়াই (B7)
+    for (var i = 0; i < uniq.length; i += 200) {
+      var r = await sb.from("profiles").select("*").in("id", uniq.slice(i, i + 200));
+      if (r.error) throw r.error;
+      (r.data || []).forEach(function (p) { map[p.id] = p; });
+    }
     return map;
   }
 
-  async function loadFriendRequestsTab() {
+  async function loadFriendRequestsTab(seq) {
     var list = $("peopleList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     paintOnlineChip();
@@ -14256,32 +14435,41 @@
       var reqs = Object.keys(state.friendReqIn).map(function (k) { return state.friendReqIn[k]; });
       reqs.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
       var profiles = await fetchProfilesByIds(reqs.map(function (x) { return x.sender_id; }));
-      list.innerHTML = "";
-      reqs.forEach(function (req) {
-        var p = profiles[req.sender_id];
-        if (!p || isBlockedEither(p.id)) return;
-        list.appendChild(requestRow(p, req));
-      });
-      // ফলো অনুরোধ (ব্যক্তিগত অ্যাকাউন্ট, v27) — একই ট্যাবে আলাদা ভাগে
       var freqs = Object.keys(state.followReqIn).map(function (k) { return state.followReqIn[k]; });
       freqs.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
       var fprofiles = await fetchProfilesByIds(freqs.map(function (x) { return x.requester_id; }));
-      if (freqs.length) {
+      if (seq !== peopleSeq) return;
+      list.innerHTML = "";
+      var rendered = 0;
+      reqs.forEach(function (req) {
+        var pr = profiles[req.sender_id];
+        if (!pr || pr.is_banned || isBlockedEither(pr.id)) return;
+        list.appendChild(requestRow(pr, req));
+        rendered++;
+      });
+      // ফলো অনুরোধ (ব্যক্তিগত অ্যাকাউন্ট, v27) — একই ট্যাবে আলাদা ভাগে;
+      // heading শুধু সারি থাকলেই (B7: খালি heading ঝুলে থাকত)
+      var frows = freqs.filter(function (req) {
+        var fp = fprofiles[req.requester_id];
+        return fp && !fp.is_banned && !isBlockedEither(fp.id);
+      });
+      if (frows.length) {
         list.appendChild(el("h3", "section-title", t("follow_requests_h")));
-        freqs.forEach(function (req) {
-          var fp = fprofiles[req.requester_id];
-          if (!fp || isBlockedEither(fp.id)) return;
-          list.appendChild(followReqRow(fp, req));
+        frows.forEach(function (req) {
+          list.appendChild(followReqRow(fprofiles[req.requester_id], req));
+          rendered++;
         });
       }
-      var empty = reqs.length === 0 && freqs.length === 0;
+      var empty = rendered === 0;
       $("peopleEmpty").classList.toggle("hidden", !empty);
       if (empty) {
         $("peopleEmpty").querySelector("h3").textContent = "No requests";
         $("peopleEmpty").querySelector("p").textContent = "Friend and follow requests you receive will appear here.";
       }
     } catch (e) {
+      if (seq !== peopleSeq) return;
       list.innerHTML = "";
+      $("peopleEmpty").classList.add("hidden");
       toast("Couldn't load: " + errMsg(e), "error");
     }
   }
@@ -14328,13 +14516,21 @@
   }
 
   // ---------------- জন্মদিন (আগামী ৩০ দিন) ----------------
+  function birthdayInYear(birth, year) {
+    // ২৯ ফেব্রুয়ারি জন্ম: অধিবর্ষ ছাড়া বছরে ২৮ ফেব্রুয়ারি (সার্ভার v54-এর
+    // নোটিফিকেশন নিয়মের সঙ্গে একই; আগে JS overflow-এ ১ মার্চ হতো — B7)
+    var day = birth.getDate();
+    if (birth.getMonth() === 1 && day === 29 &&
+        !(year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0))) day = 28;
+    return new Date(year, birth.getMonth(), day);
+  }
   function nextBirthday(dobStr) {
     var birth = parseDateOnly(dobStr);
-    if (!birth) return null;
+    if (!birth || birth.getTime() > Date.now()) return null;
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var cand = new Date(today.getFullYear(), birth.getMonth(), birth.getDate());
-    if (cand.getTime() < today.getTime()) cand = new Date(today.getFullYear() + 1, birth.getMonth(), birth.getDate());
+    var cand = birthdayInYear(birth, today.getFullYear());
+    if (cand.getTime() < today.getTime()) cand = birthdayInYear(birth, today.getFullYear() + 1);
     var days = Math.round((cand.getTime() - today.getTime()) / 86400000);
     return { days: days, age: cand.getFullYear() - birth.getFullYear(), date: cand };
   }
@@ -14362,16 +14558,20 @@
     return row;
   }
 
-  async function loadFriendsTab() {
+  async function loadFriendsTab(seq) {
     var list = $("peopleList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     paintOnlineChip();
     try {
       var ids = Array.from(state.friends).filter(function (id) { return !isBlockedEither(id); });
       var profiles = await fetchProfilesByIds(ids);
+      if (seq !== peopleSeq) return;
+      var visibleIds = ids.filter(function (id) {
+        return profiles[id] && !profiles[id].is_banned;
+      });
       list.innerHTML = "";
-      var bdays = ids.map(function (id) { return profiles[id]; }).filter(Boolean)
-        .map(function (p) { return { p: p, info: nextBirthday(p.dob) }; })
+      var bdays = visibleIds.map(function (id) { return profiles[id]; })
+        .map(function (pr) { return { p: pr, info: nextBirthday(pr.dob) }; })
         .filter(function (x) { return x.info && x.info.days <= 30; })
         .sort(function (a, b) { return a.info.days - b.info.days; });
       if (bdays.length) {
@@ -14380,18 +14580,17 @@
         list.appendChild(bTitle);
         bdays.forEach(function (x) { list.appendChild(birthdayRow(x.p, x.info)); });
       }
-      ids.forEach(function (id) {
-        var p = profiles[id];
-        if (p) list.appendChild(friendRow(p));
-      });
-      var empty = ids.length === 0;
+      visibleIds.forEach(function (id) { list.appendChild(friendRow(profiles[id])); });
+      var empty = visibleIds.length === 0;
       $("peopleEmpty").classList.toggle("hidden", !empty);
       if (empty) {
         $("peopleEmpty").querySelector("h3").textContent = "No friends yet";
         $("peopleEmpty").querySelector("p").textContent = "Add friends from the Suggestions tab.";
       }
     } catch (e) {
+      if (seq !== peopleSeq) return;
       list.innerHTML = "";
+      $("peopleEmpty").classList.add("hidden");
       toast("Couldn't load: " + errMsg(e), "error");
     }
   }
@@ -14416,21 +14615,33 @@
     return row;
   }
 
-  async function loadSuggestionsTab() {
+  async function loadSuggestionsTab(seq) {
     var list = $("peopleList");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
-      var r = await sb.from("profiles").select("*").neq("id", state.me.id)
-        .order("created_at", { ascending: false }).limit(60);
-      if (r.error) throw r.error;
-      var rows = (r.data || []).filter(function (p) {
-        return !isBlockedEither(p.id) && !state.friends.has(p.id) &&
-          !state.friendReqIn[p.id] && !state.friendReqOut[p.id];
-      });
+      // filter-এর পর ৬০ জন পূর্ণ না হওয়া পর্যন্ত ব্যাচে আনি (B7)
+      var rows = [], offset = 0;
+      while (rows.length < 60 && offset < 600) {
+        var r = await sb.from("profiles").select("*").neq("id", state.me.id)
+          .order("created_at", { ascending: false }).range(offset, offset + 59);
+        if (r.error) throw r.error;
+        var batch = r.data || [];
+        batch.forEach(function (pr) {
+          if (rows.length >= 60) return;
+          if (isBlockedEither(pr.id) || pr.is_banned || state.friends.has(pr.id) ||
+              state.friendReqIn[pr.id] || state.friendReqOut[pr.id] ||
+              state.followReqIn[pr.id] || state.followReqOut[pr.id]) return;
+          rows.push(pr);
+        });
+        offset += batch.length;
+        if (batch.length < 60) break;
+      }
+      if (seq !== peopleSeq) return;
       // "People you may know": friends-of-friends first (mutual count desc),
       // then newest — mutual counts come from the cached mutualFriendCount.
-      var counts = await Promise.all(rows.map(function (p) { return mutualFriendCount(p.id); }));
-      var ranked = rows.map(function (p, i) { return { p: p, n: counts[i] || 0 }; });
+      var counts = await Promise.all(rows.map(function (pr) { return mutualFriendCount(pr.id); }));
+      if (seq !== peopleSeq) return;
+      var ranked = rows.map(function (pr, i) { return { p: pr, n: counts[i] || 0 }; });
       ranked.sort(function (a, b) {
         if (b.n !== a.n) return b.n - a.n;
         return new Date(b.p.created_at) - new Date(a.p.created_at);
@@ -14457,7 +14668,9 @@
         $("peopleEmpty").querySelector("p").textContent = "New people will appear here.";
       }
     } catch (e) {
+      if (seq !== peopleSeq) return;
       list.innerHTML = "";
+      $("peopleEmpty").classList.add("hidden");
       toast("Couldn't load: " + errMsg(e), "error");
     }
   }
@@ -14467,16 +14680,13 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
-      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
+      (p.bio && !p.is_private ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
     paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
-    var addBtn = el("button", "btn btn-primary");
-    addBtn.innerHTML = icon("plus", 18) + " Add Friend";
-    addBtn.setAttribute("data-friend-add", p.id);
-    acts.appendChild(addBtn);
+    acts.innerHTML = friendBtnHTML(p); // আসল অবস্থা — hardcode নয় (B7)
     row.appendChild(acts);
     return row;
   }
@@ -14487,18 +14697,20 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
-      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
+      (p.bio && !p.is_private ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
     paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
     acts.innerHTML = friendBtnHTML(p);
-    var msgBtn = el("button", "btn btn-light");
-    msgBtn.innerHTML = icon("messenger", 18);
-    msgBtn.title = "Send message";
-    msgBtn.addEventListener("click", function () { openChatWith(p); });
-    acts.appendChild(msgBtn);
+    if (!isBlockedEither(p.id) && !p.is_banned) {
+      var msgBtn = el("button", "btn btn-light");
+      msgBtn.innerHTML = icon("messenger", 18);
+      msgBtn.title = "Send message";
+      msgBtn.addEventListener("click", function () { openChatWith(p); });
+      acts.appendChild(msgBtn);
+    }
     row.appendChild(acts);
     return row;
   }
@@ -14506,9 +14718,18 @@
   // ---------------- কন্টাক্ট কলাম ----------------
   async function loadContacts() {
     try {
-      var r = await sb.from("profiles").select("*").neq("id", state.me.id)
-        .order("created_at", { ascending: false }).limit(15);
-      var rows = (r.data || []).filter(function (p) { return !isBlockedEither(p.id); });
+      var rows = [], offset = 0;
+      while (rows.length < 15 && offset < 150) {
+        var r = await sb.from("profiles").select("*").neq("id", state.me.id)
+          .order("created_at", { ascending: false }).range(offset, offset + 14);
+        if (r.error) throw r.error;
+        var batch = r.data || [];
+        batch.forEach(function (pr) {
+          if (!isBlockedEither(pr.id) && !pr.is_banned && rows.length < 15) rows.push(pr);
+        });
+        offset += batch.length;
+        if (batch.length < 15) break;
+      }
       var wrap = $("contactsList");
       wrap.innerHTML = "";
       rows.forEach(function (p) {
@@ -14616,7 +14837,10 @@
         .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(60);
       if (r.error) throw r.error;
       // বন্ধ করা ধরনের পুরনো নোটিফিকেশন তালিকায় দেখাই না (v24 পছন্দ)
-      notifCache = (r.data || []).filter(function (n) { return notifTypeOn(n.type); });
+      // ব্লক-সম্পর্কিত actor-এর নোটিফিকেশন (Accept বাটনসহ) দেখাই না (B7)
+      notifCache = (r.data || []).filter(function (n) {
+        return notifTypeOn(n.type) && !isBlockedEither(n.actor_id);
+      });
       renderNotifications();
       // পেজ খুললেই সব পড়া হিসেবে চিহ্নিত (ব্যর্থ হলেও তালিকা থেকে যায়)
       try {
@@ -14743,6 +14967,8 @@
         .eq("user_id", state.me.id).eq("is_read", false);
       var off = NOTIF_TYPES.filter(function (ty) { return !notifTypeOn(ty); });
       if (off.length) nq = nq.not("type", "in", "(" + off.join(",") + ")");
+      var blockedActors = Array.from(state.blockedByMe || []).concat(Array.from(state.blockedMe || []));
+      if (blockedActors.length) nq = nq.not("actor_id", "in", "(" + blockedActors.join(",") + ")");
       var n = await nq;
       // রিসিট বন্ধ + স্থানীয় পড়া আছে: সারি এনে এই ডিভাইসে পড়াগুলো বাদ দিয়ে
       // গুনি (head-count কুয়েরিতে প্রতি-পিয়ার সময় ফিল্টার করা যায় না)।
@@ -19991,9 +20217,7 @@
       if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
       await sb.auth.signOut({ scope: "global" });
     } catch (e) { /* সেশন যেভাবেই হোক শেষ */ }
-    state.user = null; state.me = null; state.following = new Set();
-    state.friends = new Set(); state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
-    state.blockedByMe = new Set(); state.blockedMe = new Set(); state.savedPosts = new Set();
+    state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set();
     showLoginScreen();
     toast("Logged out of all devices");
     userInitiatedLogout = false;
