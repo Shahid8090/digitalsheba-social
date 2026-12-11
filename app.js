@@ -1043,6 +1043,8 @@
       room_joined: "Joined the room",
       room_left: "Left the room",
       confirm_end_room: "End this room for everyone?",
+      kick_from_room: "Remove",
+      retry_mic: "Tap mic to retry",
       cancel: "Cancel",
       game_cancelled: "Room cancelled",
       left_game: "You left the game",
@@ -1564,6 +1566,8 @@
       room_joined: "রুমে যোগ দিয়েছেন",
       room_left: "রুম ছেড়েছেন",
       confirm_end_room: "সবার জন্য এই রুম শেষ করবেন?",
+      kick_from_room: "সরান",
+      retry_mic: "আবার মাইক চালু করুন",
       cancel: "বাতিল",
       game_cancelled: "রুম বাতিল হয়েছে",
       left_game: "আপনি গেম ছেড়েছেন",
@@ -2679,6 +2683,7 @@
     paintMe();
     loadLocalReads(); // রিসিট-বন্ধ অবস্থায় এই ডিভাইসে পড়া চিহ্ন (v47)
     try {
+    await loadBlockSets(); // ব্লক তালিকা আগে — নইলে বুটের ফাঁকে ব্লক করা কলার রিং করে (B6)
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
     await refreshMyPages();
@@ -2688,7 +2693,6 @@
     await refreshAskBadge(); // উত্তর না দেওয়া বেনামে প্রশ্নের ব্যাজ (v41)
     await refreshChatCustomizations(); // ডাকনাম + চ্যাটের রং (v36, batch-3 item 12)
     await publishDueScheduled(); // সময় পার হওয়া নির্ধারিত পোস্ট প্রকাশ করি (v30)
-    await loadBlockSets();
     await refreshSaved();
     await refreshNotifPrefs(); // আমার নোটিফিকেশন পছন্দ (v24) — ব্যাজ/তালিকা ফিল্টারে লাগে
     await checkDailyNotifications(); // জন্মদিন + স্মৃতি নোটিফিকেশন (v32, batch-3 item 7)
@@ -2825,6 +2829,7 @@
   }
   $("gateLogoutBtn").addEventListener("click", async function () {
     userInitiatedLogout = true;
+    try { teardownCallOnExit(); } catch (e) { /* noop */ }
     try { resetChatState(); } catch (e) { /* noop */ }
     try { await sb.auth.signOut(); } catch (e) { /* noop */ }
     state.user = null; state.me = null;
@@ -3977,6 +3982,11 @@
       page = "feed";
       param = undefined;
     }
+    // হোস্ট ভুল করে অন্য পেজে গেলে সবার রুম শেষ হয়ে যাবে — আগে নিশ্চিত হই
+    if (page !== "room" && state.page === "room" && typeof room !== "undefined" && room
+        && state.me && room.hostId === state.me.id) {
+      if (!confirm(t("confirm_end_room"))) return;
+    }
     state.page = page;
     // লুডু গেম ছাড়লে লাইভ চ্যানেল + পোলিং থামাই (আবার ঢুকলে নতুন করে শুরু)
     if (page !== "ludogame") stopLudoLive();
@@ -4883,6 +4893,12 @@
             ",and(sender_id.eq." + targetId + ",receiver_id.eq." + me + ")");
       if (b3.error) throw b3.error;
       await loadBlockSets();
+      // ব্লক করলে চলমান কল/রুমেও সেই ব্যক্তির সঙ্গে সংযোগ সঙ্গে সঙ্গে শেষ (B6)
+      try {
+        if (typeof call !== "undefined" && call && call.peer && call.peer.id === targetId) endCallFromControl();
+        if (typeof gcall !== "undefined" && gcall && gcall.peers && gcall.peers[targetId]) gcallRemovePeer(targetId);
+        if (typeof room !== "undefined" && room && room.peers && room.peers[targetId]) { roomRemovePeer(targetId); paintRoom(); }
+      } catch (e) { /* noop */ }
       await refreshFollowing();
       await refreshFriends();
       toast("Blocked");
@@ -17195,6 +17211,32 @@
   // লগের নিয়ম: কলের মেসেজ-রেকর্ড শুধু কলারই লেখে (ডুপ্লিকেট এড়াতে)।
   var call = null;        // সক্রিয় কলের সব অবস্থা একটাই অবজেক্টে
   var callInbox = null;   // লগইন থাকা পর্যন্ত আমার ইনবক্স চ্যানেল
+  var callStartPending = false; // getUserMedia অপেক্ষায় থাকলে দ্বিতীয় শুরু নয়
+  var lastBusyReplyAt = 0;
+  function isUuidLike(v) {
+    return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  }
+  function stopStreamTracks(stream) {
+    if (stream) stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+  }
+  // চ্যানেল সরানো একটু দেরি করে — সদ্য-তৈরি চ্যানেলে queue করা শেষ
+  // বার্তা (decline/cancel/end/leave) SUBSCRIBED হওয়ার আগেই মুছে গেলে
+  // বার্তাটাই হারিয়ে যেত, অপর পক্ষ পুরো ৩০ সেকেন্ড রিং শুনত (B6)
+  function removeChannelSoon(ch, delay) {
+    if (!ch) return;
+    setTimeout(function () { try { sb.removeChannel(ch); } catch (e) { /* noop */ } }, delay || 1500);
+  }
+  // broadcast payload-এর নাম/ছবি/verified বিশ্বাস নয় — DB প্রোফাইলই সত্য (B6)
+  async function canonicalProfile(uid) {
+    if (!isUuidLike(uid)) return null;
+    try {
+      var map = await fetchProfilesByIds([uid]);
+      var prof = map[uid];
+      if (!prof || prof.is_banned) return null;
+      return { id: prof.id, name: prof.name, username: prof.username,
+        avatar_url: prof.avatar_url || null, verified: !!prof.verified };
+    } catch (e) { return null; }
+  }
 
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -17238,14 +17280,22 @@
           });
         });
     // গ্রুপ কলের আমন্ত্রণ/উত্তরও একই ইনবক্সে আসে (v8.25)
-    ["gcall-invite", "gcall-busy", "gcall-decline"]
+    ["gcall-invite", "gcall-busy", "gcall-decline", "gcall-cancel"]
       .forEach(function (evName) {
         ch.on("broadcast", { event: evName }, function (msg) {
           handleGroupCallInboxEvent(evName, (msg && msg.payload) || {});
         });
       });
-      ch.subscribe();
       callInbox = ch;
+      ch.subscribe(function (status) {
+        // join ব্যর্থ হলে চিরদিনের জন্য মৃত ইনবক্স নয় — আবার চেষ্টা (B6)
+        if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED")
+            && callInbox === ch && state.me) {
+          callInbox = null;
+          try { sb.removeChannel(ch); } catch (e) { /* noop */ }
+          setTimeout(function () { if (state.me && !callInbox) subscribeCallInbox(); }, 3000);
+        }
+      });
     } catch (e) { /* কল না চললেও বাকি অ্যাপ চলবে */ }
   }
   function unsubscribeCallInbox() {
@@ -17269,21 +17319,27 @@
           var q = c.peerSendQueue || [];
           c.peerSendQueue = [];
           q.forEach(function (m) { try { ch.send(m); } catch (e) { /* noop */ } });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          c.peerChannelReady = false; // মৃত চ্যানেলে "ready" ভান নয় (B6)
         }
       });
     }
     var msg = { type: "broadcast", event: event, payload: payload };
     if (c.peerChannelReady) { try { c.peerChannel.send(msg); } catch (e) { /* noop */ } }
-    else c.peerSendQueue.push(msg);
+    else if (c.peerSendQueue.length < 100) c.peerSendQueue.push(msg);
   }
   // ব্যস্ত থাকলে কলারকে 'busy' জানাই (সক্রিয় কল না থাকায় আলাদা অস্থায়ী চ্যানেল)
   function sendBusyReply(toId, callId) {
+    if (!isUuidLike(toId)) return;
+    var now = Date.now();
+    if (now - lastBusyReplyAt < 1000) return; // invite spam-এ চ্যানেল-বন্যা নয়
+    lastBusyReplyAt = now;
     try {
       var ch = sb.channel("calls-" + toId);
+      removeChannelSoon(ch, 2500); // SUBSCRIBED না হলেও চ্যানেল ফাঁস নয়
       ch.subscribe(function (status) {
         if (status === "SUBSCRIBED") {
           try { ch.send({ type: "broadcast", event: "busy", payload: { callId: callId } }); } catch (e) { /* noop */ }
-          setTimeout(function () { try { sb.removeChannel(ch); } catch (e) { /* noop */ } }, 1500);
         }
       });
     } catch (e) { /* noop */ }
@@ -17384,9 +17440,10 @@
   }
 
   // ---- কলের রেকর্ড লেখা (শুধু কলার) ----
-  async function logCallMessage(outcome) {
-    if (!call) return;
-    var peerId = call.peer.id, kind = call.kind;
+  async function logCallMessage(outcome, peerIdArg, kindArg) {
+    var peerId = peerIdArg || (call && call.peer && call.peer.id);
+    var kind = kindArg || (call && call.kind);
+    if (!peerId || !state.me) return;
     try {
       var ins = await sb.from("messages").insert({
         sender_id: state.me.id, receiver_id: peerId, content: "",
@@ -17420,7 +17477,11 @@
     if (c.localStream) {
       c.localStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
     }
-    if (c.peerChannel) { try { sb.removeChannel(c.peerChannel); } catch (e) { /* noop */ } }
+    if (c.peerChannel) {
+      // queue-তে শেষ বার্তা থাকলে চ্যানেলটা একটু বাঁচিয়ে রাখি (B6)
+      if (!c.peerChannelReady || (c.peerSendQueue && c.peerSendQueue.length)) removeChannelSoon(c.peerChannel, 2500);
+      else { try { sb.removeChannel(c.peerChannel); } catch (e) { /* noop */ } }
+    }
     var rv = $("remoteVideo"); if (rv) { try { rv.srcObject = null; } catch (e) { /* noop */ } }
     var lv = $("localVideo"); if (lv) { try { lv.srcObject = null; } catch (e) { /* noop */ } }
     showCallScreen(null);
@@ -17435,30 +17496,42 @@
       try { sendToGroup("leave", { callId: gcall.id, from: { id: state.me ? state.me.id : null } }); } catch (e) { /* noop */ }
       cleanupGroupCall();
     }
+    // রুমে থাকলে লগআউট/সেশন-শেষে মাইক+মেশ লগইন পর্দার পেছনে চলবে না (B6)
+    try { if (typeof room !== "undefined" && room) leaveRoom({ silent: true }); } catch (e) { /* noop */ }
+    try { stopRoomsListLive(); } catch (e) { /* noop */ }
     unsubscribeCallInbox();
   }
   window.addEventListener("beforeunload", function () {
     if (call) { try { sendToPeer("end", { callId: call.id }); } catch (e) { /* noop */ } }
     if (gcall) { try { sendToGroup("leave", { callId: gcall.id, from: { id: state.me ? state.me.id : null } }); } catch (e) { /* noop */ } }
+    // রুম: DB ছাড়ার best-effort (heartbeat cleanup-ই আসল ভরসা, v53)
+    try { if (typeof room !== "undefined" && room) leaveRoom({ silent: true }); } catch (e) { /* noop */ }
   });
 
   // ---- যাওয়া কল ----
   async function startCall(kind) {
     var peer = state.chatPeer;
     if (!peer || !state.me) return;
-    if (call || gcall || room) { toast("You're already in a call", "error"); return; }
+    if (peer.id === state.me.id) { toast("You can't call yourself", "error"); return; }
+    if (peer.is_banned) { toast("You can't call this person", "error"); return; }
+    if (call || gcall || room || callStartPending) { toast("You're already in a call", "error"); return; }
     if (isBlockedEither(peer.id)) { toast("You can't call this person", "error"); return; }
+    var meId = state.me.id;
+    callStartPending = true;
     var stream;
     try {
       stream = await getCallMedia(kind);
     } catch (e) {
+      callStartPending = false;
       toast(kind === "video"
         ? "Couldn't access camera/microphone — check permissions"
         : "Couldn't access microphone — check permissions", "error");
       return;
     }
-    if (call) { // ইতিমধ্যে আরেকটা কল শুরু হয়ে গেলে এই মিডিয়া ছেড়ে দিই
-      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+    callStartPending = false;
+    // অনুমতির অপেক্ষায় লগআউট/অন্য কল/ব্লক হয়ে গেলে এই মিডিয়া ছেড়ে দিই (B6)
+    if (call || gcall || room || !state.me || state.me.id !== meId || isBlockedEither(peer.id)) {
+      stopStreamTracks(stream);
       return;
     }
     var c = freshCallState();
@@ -17488,23 +17561,31 @@
   }
 
   // ---- আসা কল ----
-  function onInvite(payload) {
+  async function onInvite(payload) {
     var from = payload && payload.from;
-    if (!from || !from.id || !payload.callId) return;
+    if (!from || !isUuidLike(from.id) || !payload.callId) return;
+    if (from.id === state.me.id) return; // নিজেকে কল নয়
+    if (call && call.id === payload.callId) return; // একই invite-এর duplicate — busy পাঠালে নিজের কলই মরে (B6)
     if (isBlockedEither(from.id)) return;
+    if (call || gcall || room) { sendBusyReply(from.id, payload.callId); return; }
+    // payload-এর পরিচয় নয়, DB প্রোফাইল (নাম/verified জাল করা যাবে না)
+    var prof = await canonicalProfile(from.id);
+    if (!prof || !state.me || isBlockedEither(from.id)) return;
+    if (call && call.id === payload.callId) return;
     if (call || gcall || room) { sendBusyReply(from.id, payload.callId); return; }
     var c = freshCallState();
     c.id = payload.callId;
     c.kind = payload.kind === "video" ? "video" : "audio";
     c.role = "callee";
     c.state = "incoming";
-    c.peer = from;
+    c.peer = prof;
     call = c;
-    setAvatar("callIncAvatar", "callIncFallback", from);
-    $("callIncName").innerHTML = nameHtml(from);
+    setAvatar("callIncAvatar", "callIncFallback", prof);
+    $("callIncName").innerHTML = nameHtml(prof);
     $("callIncStatus").textContent = c.kind === "video" ? "Incoming video call…" : "Incoming audio call…";
     showCallScreen("incoming");
     startRingtone();
+    if (navigator.vibrate) { try { navigator.vibrate([400, 200, 400]); } catch (e) { /* noop */ } }
     c.ringTimer = setTimeout(function () {
       // ৩০ সেকেন্ডে উত্তর না দিলে নিজে থেকে বন্ধ — লগ কলারই লিখবে
       if (call && call === c && c.state === "incoming") cleanupCall();
@@ -17516,11 +17597,20 @@
     stopRingtone();
     if (c.ringTimer) { clearTimeout(c.ringTimer); c.ringTimer = null; }
     c.state = "connecting"; // ডাবল-ট্যাপে দ্বিতীয়বার accept ঢোকা রোধ
+    // অনুমতির অপেক্ষায় Decline মৃত বোতাম নয় — active পর্দা + End দেখাই,
+    // আর কঠিন timeout থাকে যেন অনির্দিষ্ট ঝুলে না থাকে (B6)
+    showCallScreen("active");
+    paintActiveScreen();
+    c.timeoutId = setTimeout(function () {
+      if (call === c && !c.connectedAt) { sendToPeer("reject", { callId: c.id }); cleanupCall(); }
+    }, 35000);
     var stream;
     try {
       stream = await getCallMedia(c.kind);
     } catch (e) {
-      toast("Couldn't access camera/microphone — check permissions", "error");
+      toast(c.kind === "video"
+        ? "Couldn't access camera/microphone — check permissions"
+        : "Couldn't access microphone — check permissions", "error");
       if (call === c) { sendToPeer("reject", { callId: c.id }); cleanupCall(); }
       return;
     }
@@ -17539,7 +17629,7 @@
     }, 35000);
   }
   function declineCall() {
-    if (!call || call.state !== "incoming") return;
+    if (!call || (call.state !== "incoming" && call.state !== "connecting")) return;
     sendToPeer("reject", { callId: call.id });
     cleanupCall();
   }
@@ -17551,13 +17641,14 @@
     if (c.state === "incoming") { declineCall(); return; }
     if (c.state === "outgoing") {
       sendToPeer("cancel", { callId: c.id });
-      logCallMessage("missed");
+      notify(c.peer.id, "call", null, c.kind === "video" ? "Missed video call" : "Missed audio call");
+      logCallMessage("missed", c.peer.id, c.kind);
       cleanupCall();
       return;
     }
     sendToPeer("end", { callId: c.id });
-    if (c.role === "caller" && c.connectedAt) {
-      logCallMessage("ended " + fmtCallDuration((Date.now() - c.connectedAt) / 1000));
+    if (c.role === "caller") {
+      logCallMessage("ended " + fmtCallDuration(c.connectedAt ? (Date.now() - c.connectedAt) / 1000 : 0), c.peer.id, c.kind);
     }
     cleanupCall();
   }
@@ -17590,6 +17681,7 @@
         if (!rv.srcObject) rv.srcObject = new MediaStream();
         rv.srcObject.addTrack(e.track);
       }
+      if (rv.play) { var pp = rv.play(); if (pp && pp.catch) pp.catch(function () {}); }
     };
     pc.oniceconnectionstatechange = function () {
       if (call !== c) return;
@@ -17597,14 +17689,28 @@
       if (s === "connected" || s === "completed") {
         if (c.disconnectTimer) { clearTimeout(c.disconnectTimer); c.disconnectTimer = null; }
         onCallConnected();
+      } else if (s === "closed") {
+        endCallDueToDisconnect();
       } else if (s === "disconnected" || s === "failed") {
         if (c.connectedAt) { c.hint = "Reconnecting…"; paintCallStatus(); }
+        // নেটওয়ার্ক বদলালে ICE restart-এর সুযোগ (caller আবার offer করে)
+        if (s === "failed" && c.role === "caller" && pc.restartIce && !c.iceRestarted) {
+          c.iceRestarted = true;
+          try { pc.restartIce(); } catch (e) { /* noop */ }
+          (async function () {
+            try {
+              var offer = await pc.createOffer({ iceRestart: true });
+              await pc.setLocalDescription(offer);
+              if (call === c) sendToPeer("offer", { callId: c.id, sdp: { type: offer.type, sdp: offer.sdp } });
+            } catch (e) { /* noop */ }
+          })();
+        }
         if (!c.disconnectTimer) {
           c.disconnectTimer = setTimeout(function () {
             if (call !== c || !c.pc) return;
             var st = c.pc.iceConnectionState;
             if (st === "disconnected" || st === "failed" || st === "closed") endCallDueToDisconnect();
-          }, 5000);
+          }, s === "failed" ? 10000 : 15000);
         }
       }
     };
@@ -17638,8 +17744,8 @@
     if (!call) return;
     var c = call;
     try { sendToPeer("end", { callId: c.id }); } catch (e) { /* noop */ }
-    if (c.role === "caller" && c.connectedAt) {
-      logCallMessage("ended " + fmtCallDuration((Date.now() - c.connectedAt) / 1000));
+    if (c.role === "caller" && c.state !== "outgoing") {
+      logCallMessage("ended " + fmtCallDuration(c.connectedAt ? (Date.now() - c.connectedAt) / 1000 : 0), c.peer.id, c.kind);
     }
     cleanupCall();
   }
@@ -17668,9 +17774,16 @@
   }
   async function handleOffer(payload) {
     var c = call;
+    // accept-এর আগে offer এলে উত্তর নয় (আগে একমুখী কল + pre-accept মিডিয়া হতো, B6);
+    // ICE-restart offer-ও connecting/active অবস্থাতেই আসে
     if (!c || c.role !== "callee" || !payload.sdp) return;
+    if (c.state !== "connecting" && c.state !== "active") return;
     createPeerConnection();
     if (!c.pc) return;
+    // localStream পরে এলে ট্র্যাক যোগ নিশ্চিত করি
+    if (c.localStream && c.pc.getSenders && !c.pc.getSenders().length) {
+      c.localStream.getTracks().forEach(function (t) { try { c.pc.addTrack(t, c.localStream); } catch (e) { /* noop */ } });
+    }
     try {
       await c.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       flushIceQueue();
@@ -17683,6 +17796,7 @@
   async function handleAnswer(payload) {
     var c = call;
     if (!c || c.role !== "caller" || !c.pc || !payload.sdp) return;
+    if (c.pc.signalingState && c.pc.signalingState !== "have-local-offer") return;
     try {
       await c.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       flushIceQueue();
@@ -17706,7 +17820,7 @@
         var pr = call.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
         if (pr && pr.catch) pr.catch(function () { /* noop */ });
       } catch (e) { /* noop */ }
-    } else {
+    } else if (call.iceQueue.length < 100) {
       call.iceQueue.push(payload.candidate);
     }
   }
@@ -17731,10 +17845,11 @@
         cleanupCall();
       }
     } else if (event === "cancel") {
-      cleanupCall(); // কলার রেখে দিয়েছে — আমার দিকে কোনো লগ নয়
+      if (call.state === "incoming" || call.state === "connecting") cleanupCall(); // কলার রেখে দিয়েছে
     } else if (event === "end") {
-      if (call.role === "caller" && call.connectedAt) {
-        logCallMessage("ended " + fmtCallDuration((Date.now() - call.connectedAt) / 1000));
+      if (call.state === "outgoing") return; // stale/forged end রিং করা কল মারবে না
+      if (call.role === "caller") {
+        logCallMessage("ended " + fmtCallDuration(call.connectedAt ? (Date.now() - call.connectedAt) / 1000 : 0), call.peer.id, call.kind);
       }
       cleanupCall();
     } else if (event === "offer") {
@@ -17770,9 +17885,12 @@
     $("localVideo").classList.toggle("hidden", call.camOff || call.kind !== "video");
     paintCallControls();
   });
+  var callSwitching = false;
   $("callSwitchBtn").addEventListener("click", async function () {
-    if (!call || call.kind !== "video" || !call.pc || !call.localStream) return;
+    if (!call || call.kind !== "video" || !call.pc || !call.localStream || callSwitching) return;
+    callSwitching = true;
     var c = call;
+    var newStream = null;
     var next = c.facingMode === "user" ? "environment" : "user";
     try {
       var stream = await navigator.mediaDevices.getUserMedia({
@@ -17783,27 +17901,25 @@
           facingMode: next,
         },
       });
-      if (call !== c) {
-        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
-        return;
-      }
+      newStream = stream;
+      if (call !== c) { stopStreamTracks(stream); return; }
       var newTrack = stream.getVideoTracks()[0];
-      if (!newTrack) {
-        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
-        return;
-      }
+      if (!newTrack) { stopStreamTracks(stream); return; }
       var sender = null;
       c.pc.getSenders().forEach(function (s) { if (s.track && s.track.kind === "video") sender = s; });
       if (sender) await sender.replaceTrack(newTrack);
+      if (call !== c) { stopStreamTracks(stream); return; }
       var old = c.localStream.getVideoTracks()[0];
       if (old) { c.localStream.removeTrack(old); try { old.stop(); } catch (e) { /* noop */ } }
       c.localStream.addTrack(newTrack);
       newTrack.enabled = !c.camOff;
       $("localVideo").srcObject = c.localStream;
       c.facingMode = next;
+      newStream = null; // ট্র্যাক এখন কলের — বন্ধ নয়
     } catch (e) {
+      if (newStream) stopStreamTracks(newStream); // ব্যর্থ switch-এ ক্যামেরা ফাঁস নয়
       toast("Couldn't switch camera", "error");
-    }
+    } finally { callSwitching = false; }
   });
 
   // ---------------- গ্রুপ কল (মেশ WebRTC, সর্বোচ্চ ৪ জন — batch-3 item 18, v8.25) ----------------
@@ -17824,6 +17940,8 @@
       localStream: null, peers: {}, peerOrder: [],
       channel: null, channelReady: false, sendQueue: [],
       ringTimer: null, aloneTimer: null, timerInt: null,
+      noAnswerTimer: null, joinRetryTimer: null,
+      invitees: {}, memberIds: {}, switching: false,
       connectedAt: null, everConnected: false,
       muted: false, camOff: false, facingMode: "user",
     };
@@ -17833,13 +17951,13 @@
   }
   // সদস্যের ইনবক্সে একটা ইভেন্ট পাঠাই (অস্থায়ী চ্যানেল — sendBusyReply-এর ধাঁচে)
   function sendGroupCallToUser(userId, event, payload) {
-    if (!userId) return;
+    if (!isUuidLike(userId)) return;
     try {
       var ch = sb.channel("calls-" + userId);
+      removeChannelSoon(ch, 2500); // SUBSCRIBED না হলেও ফাঁস নয় (B6)
       ch.subscribe(function (status) {
         if (status === "SUBSCRIBED") {
           try { ch.send({ type: "broadcast", event: event, payload: payload }); } catch (e) { /* noop */ }
-          setTimeout(function () { try { sb.removeChannel(ch); } catch (e) { /* noop */ } }, 1500);
         }
       });
     } catch (e) { /* noop */ }
@@ -17899,11 +18017,17 @@
     c.peerOrder.forEach(function (id) {
       var p = c.peers[id];
       if (!p) return;
-      var tile = grid.querySelector('[data-gcall-tile="' + id + '"]');
+      var tile = null;
+      grid.querySelectorAll("[data-gcall-tile]").forEach(function (elx) {
+        if (elx.getAttribute("data-gcall-tile") === id) tile = elx;
+      });
       if (!tile) return;
       var v = tile.querySelector("video");
       var showVideo = isVideo && !p.camOff && !!p.stream;
-      if (v && p.stream) { try { v.srcObject = p.stream; } catch (e) { /* noop */ } }
+      if (v && p.stream) {
+        try { v.srcObject = p.stream; } catch (e) { /* noop */ }
+        if (v.play) { var vp = v.play(); if (vp && vp.catch) vp.catch(function () {}); }
+      }
       if (v) v.classList.toggle("hidden", !showVideo);
       tile.querySelector(".gcall-tile-avatar").classList.toggle("hidden", showVideo);
       tile.querySelector(".gcall-tile-muted").classList.toggle("hidden", !p.muted);
@@ -17931,6 +18055,12 @@
           var q = c.sendQueue || [];
           c.sendQueue = [];
           q.forEach(function (m) { try { ch.send(m); } catch (e) { /* noop */ } });
+          // পুনঃসংযোগে join আবার জানাই — একবারের join হারালে মেশ হতো না
+          if (c.state === "active" && c.role === "callee" && !Object.keys(c.peers).length) {
+            sendToGroup("join", { callId: c.id, from: myMiniProfile(), muted: c.muted, camOff: c.camOff });
+          }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          c.channelReady = false;
         }
       });
     } catch (e) { /* চ্যানেল না হলে কল তাতে আটকায় না — আমন্ত্রণ আগেই গেছে */ }
@@ -17940,34 +18070,50 @@
     var c = gcall;
     var msg = { type: "broadcast", event: "gcall-" + event, payload: payload };
     if (c.channelReady && c.channel) { try { c.channel.send(msg); } catch (e) { /* noop */ } }
-    else c.sendQueue.push(msg);
+    else if (c.sendQueue.length < 100) c.sendQueue.push(msg);
   }
 
   // ---- শুরু করা কল ----
   async function startGroupCall(kind) {
     var g = state.chatGroup;
     if (!g || !state.me) return;
-    if (call || gcall || room) { toast(t("group_call_busy"), "error"); return; }
-    var members = g.members;
-    if (!members) {
-      try {
-        var mr = await sb.from("conversation_members").select("user_id").eq("conversation_id", g.id);
-        members = mr.data || [];
-      } catch (e) { members = []; }
+    if (call || gcall || room || callStartPending) { toast(t("group_call_busy"), "error"); return; }
+    var meId = state.me.id;
+    callStartPending = true;
+    var members;
+    try {
+      // ক্যাশ করা সদস্য তালিকা নয় — সবসময় তাজা (যোগ/বাদ পড়া সদস্য, B6)
+      var mr = await sb.from("conversation_members").select("user_id").eq("conversation_id", g.id);
+      if (mr.error) throw mr.error;
+      members = mr.data || [];
+    } catch (e) {
+      callStartPending = false;
+      toast(t("group_call_failed"), "error");
+      return;
     }
-    var others = members.filter(function (m) { return m.user_id !== state.me.id; });
-    if (!others.length) { toast(t("group_call_no_members"), "error"); return; }
+    if (!state.me || state.me.id !== meId) { callStartPending = false; return; }
+    if (!members.some(function (m) { return m.user_id === meId; })) {
+      callStartPending = false;
+      toast(t("group_call_failed"), "error");
+      return;
+    }
+    var others = members.filter(function (m) {
+      return m.user_id !== meId && !isBlockedEither(m.user_id);
+    });
+    if (!others.length) { callStartPending = false; toast(t("group_call_no_members"), "error"); return; }
     var stream;
     try {
       stream = await getCallMedia(kind);
     } catch (e) {
+      callStartPending = false;
       toast(kind === "video"
         ? "Couldn't access camera/microphone — check permissions"
         : "Couldn't access microphone — check permissions", "error");
       return;
     }
-    if (call || gcall || room) { // ইতিমধ্যে আরেকটা কল শুরু হয়ে গেলে এই মিডিয়া ছেড়ে দিই
-      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
+    callStartPending = false;
+    if (call || gcall || room || !state.me || state.me.id !== meId) {
+      stopStreamTracks(stream);
       return;
     }
     var c = freshGroupCallState();
@@ -17978,6 +18124,8 @@
     c.conversationId = g.id;
     c.groupName = g.name || t("group_chat");
     c.localStream = stream;
+    members.forEach(function (m) { c.memberIds[m.user_id] = true; });
+    others.forEach(function (m) { c.invitees[m.user_id] = true; });
     gcall = c;
     showGroupCallScreen("active");
     paintGroupCallTiles();
@@ -17988,14 +18136,42 @@
         callId: c.id, kind: kind, groupId: g.id, groupName: c.groupName, from: myMiniProfile(),
       });
     });
+    // কেউ না এলে অনির্দিষ্ট "Waiting…" নয় (B6)
+    c.noAnswerTimer = setTimeout(function () {
+      if (gcall === c && !Object.keys(c.peers).length) {
+        toast(t("group_call_no_answer"), "error");
+        leaveGroupCall();
+      }
+    }, 45000);
   }
 
   // ---- আসা কল ----
-  function onGroupCallInvite(payload) {
+  async function onGroupCallInvite(payload) {
     var from = payload && payload.from;
-    if (!from || !from.id || !payload.callId || !payload.groupId) return;
+    if (!from || !isUuidLike(from.id) || !payload.callId || !payload.groupId) return;
+    if (from.id === state.me.id) return;
+    if (gcall && gcall.id === payload.callId) return; // duplicate invite
+    if (isBlockedEither(from.id)) return;
     if (call || gcall || room) {
-      sendGroupCallToUser(from.id, "gcall-busy", { callId: payload.callId });
+      sendGroupCallToUser(from.id, "gcall-busy", { callId: payload.callId, from: { id: state.me.id } });
+      return;
+    }
+    // সদস্যপদ + আসল প্রোফাইল/গ্রুপের নাম DB থেকে যাচাই (B6)
+    var prof = await canonicalProfile(from.id);
+    if (!prof || !state.me) return;
+    var memberIds = {};
+    var groupName = payload.groupName || t("group_chat");
+    try {
+      var mm = await sb.from("conversation_members").select("user_id").eq("conversation_id", payload.groupId);
+      if (mm.error) return;
+      (mm.data || []).forEach(function (m) { memberIds[m.user_id] = true; });
+      if (!memberIds[state.me.id] || !memberIds[from.id]) return;
+      var cv = await sb.from("conversations").select("name").eq("id", payload.groupId).maybeSingle();
+      if (cv && cv.data && cv.data.name) groupName = cv.data.name;
+    } catch (e) { return; }
+    if (!state.me || isBlockedEither(from.id)) return;
+    if (call || gcall || room) {
+      sendGroupCallToUser(from.id, "gcall-busy", { callId: payload.callId, from: { id: state.me.id } });
       return;
     }
     var c = freshGroupCallState();
@@ -18004,15 +18180,18 @@
     c.role = "callee";
     c.state = "incoming";
     c.conversationId = payload.groupId;
-    c.groupName = payload.groupName || t("group_chat");
-    c.peer = from;
+    c.groupName = groupName;
+    c.peer = prof;
+    c.memberIds = memberIds;
     gcall = c;
+    from = prof;
     $("gcallIncAvatar").textContent = (c.groupName || "G").trim().charAt(0).toUpperCase();
     $("gcallIncGroup").textContent = c.groupName;
     $("gcallIncFrom").textContent = t("group_call_from").replace("{name}", from.name || "");
     $("gcallIncStatus").textContent = t("group_call_incoming") + " · " + (c.kind === "video" ? "Video" : "Audio");
     showGroupCallScreen("incoming");
     startRingtone();
+    if (navigator.vibrate) { try { navigator.vibrate([400, 200, 400]); } catch (e) { /* noop */ } }
     c.ringTimer = setTimeout(function () {
       // ৩০ সেকেন্ডে উত্তর না দিলে নিজে থেকে বন্ধ — লগ কলারই লিখবে
       if (gcall && gcall === c && c.state === "incoming") cleanupGroupCall();
@@ -18024,12 +18203,20 @@
     stopRingtone();
     if (c.ringTimer) { clearTimeout(c.ringTimer); c.ringTimer = null; }
     c.state = "connecting"; // ডাবল-ট্যাপে দ্বিতীয়বার accept ঢোকা রোধ
+    showGroupCallScreen("active"); // অপেক্ষায় End বোতাম কাজ করবে
+    paintGroupCallTiles();
+    paintGroupCallControls();
     var stream;
     try {
       stream = await getCallMedia(c.kind);
     } catch (e) {
-      toast("Couldn't access camera/microphone — check permissions", "error");
-      if (gcall === c) cleanupGroupCall();
+      toast(c.kind === "video"
+        ? "Couldn't access camera/microphone — check permissions"
+        : "Couldn't access microphone — check permissions", "error");
+      if (gcall === c) {
+        sendGroupCallToUser(c.peer.id, "gcall-decline", { callId: c.id, from: { id: state.me.id } });
+        cleanupGroupCall();
+      }
       return;
     }
     if (gcall !== c) { // অপেক্ষা করতে করতে কল শেষ হয়ে গেছে
@@ -18042,7 +18229,15 @@
     paintGroupCallTiles();
     paintGroupCallControls();
     joinGroupCallChannel();
-    sendToGroup("join", { callId: c.id, from: myMiniProfile() });
+    sendToGroup("join", { callId: c.id, from: myMiniProfile(), muted: c.muted, camOff: c.camOff });
+    // join হারিয়ে গেলে আবার পাঠাই যতক্ষণ কেউ না আসে (B6)
+    c.joinRetryTimer = setInterval(function () {
+      if (gcall !== c || Object.keys(c.peers).length) {
+        if (c.joinRetryTimer) { clearInterval(c.joinRetryTimer); c.joinRetryTimer = null; }
+        return;
+      }
+      sendToGroup("join", { callId: c.id, from: myMiniProfile(), muted: c.muted, camOff: c.camOff });
+    }, 3000);
     // কলার চ্যানেলে না থাকলে (ইতিমধ্যে বেরিয়ে গেছে) ১৫ সেকেন্ড পর নিজে থেকে বেরিয়ে যাই
     c.aloneTimer = setTimeout(function () {
       if (gcall === c && Object.keys(c.peers).length === 0) {
@@ -18052,9 +18247,9 @@
     }, GCALL_ALONE_MS);
   }
   function declineGroupCall() {
-    if (!gcall || gcall.state !== "incoming") return;
+    if (!gcall || (gcall.state !== "incoming" && gcall.state !== "connecting")) return;
     var c = gcall;
-    sendGroupCallToUser(c.peer.id, "gcall-decline", { callId: c.id });
+    sendGroupCallToUser(c.peer.id, "gcall-decline", { callId: c.id, from: { id: state.me.id } });
     cleanupGroupCall();
   }
 
@@ -18063,6 +18258,12 @@
     if (!gcall) return;
     var c = gcall;
     try { sendToGroup("leave", { callId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
+    // এখনো রিং হওয়া আমন্ত্রিতদের cancel — নইলে কলার ছাড়াই কল গড়ে ওঠে (B6)
+    if (c.role === "caller") {
+      Object.keys(c.invitees || {}).forEach(function (uid) {
+        if (!c.peers[uid]) sendGroupCallToUser(uid, "gcall-cancel", { callId: c.id, from: { id: state.me.id } });
+      });
+    }
     // লগ শুধু কলারই লেখে (ডুপ্লিকেট এড়াতে) — গ্রুপ চ্যাটে সিস্টেম সারি হিসেবে দেখায়
     if (c.role === "caller") {
       if (c.everConnected && c.connectedAt) logGroupCallMessage(c.conversationId, c.kind, "ended " + fmtCallDuration((Date.now() - c.connectedAt) / 1000));
@@ -18077,9 +18278,14 @@
     gcall = null;
     if (c.ringTimer) clearTimeout(c.ringTimer);
     if (c.aloneTimer) clearTimeout(c.aloneTimer);
+    if (c.noAnswerTimer) clearTimeout(c.noAnswerTimer);
+    if (c.joinRetryTimer) clearInterval(c.joinRetryTimer);
     if (c.timerInt) clearInterval(c.timerInt);
     Object.keys(c.peers).forEach(function (id) { gcallClosePeer(c, id); });
-    if (c.channel) { try { sb.removeChannel(c.channel); } catch (e) { /* noop */ } }
+    if (c.channel) {
+      if (!c.channelReady || (c.sendQueue && c.sendQueue.length)) removeChannelSoon(c.channel, 2500);
+      else { try { sb.removeChannel(c.channel); } catch (e) { /* noop */ } }
+    }
     if (c.localStream) {
       c.localStream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
     }
@@ -18088,6 +18294,7 @@
     showGroupCallScreen(null);
   }
   async function logGroupCallMessage(conversationId, kind, outcome) {
+    if (!state.me) return;
     try {
       var ins = await sb.from("messages").insert({
         sender_id: state.me.id, conversation_id: conversationId, content: "",
@@ -18103,17 +18310,28 @@
   }
 
   // ---- পিয়ার ব্যবস্থাপনা (মেশ) ----
-  function gcallAddPeer(profile) {
+  function gcallAddPeer(profile, muted, camOff) {
     var c = gcall;
-    if (!c || !profile || !profile.id || profile.id === state.me.id) return null;
+    if (!c || !profile || !isUuidLike(profile.id) || profile.id === state.me.id) return null;
+    if (isBlockedEither(profile.id)) return null;
+    if (c.memberIds && Object.keys(c.memberIds).length && !c.memberIds[profile.id]) return null;
     if (!c.peers[profile.id]) {
       c.peers[profile.id] = {
         profile: profile, pc: null, stream: null,
-        muted: false, camOff: false, connected: false, iceQueue: [],
+        muted: !!muted, camOff: !!camOff, connected: false, iceQueue: [],
+        disconnectTimer: null,
       };
       c.peerOrder.push(profile.id);
-    } else {
-      c.peers[profile.id].profile = profile;
+      // টাইলের পরিচয় DB প্রোফাইল দিয়ে বদলাই (payload জাল নয়)
+      canonicalProfile(profile.id).then(function (prof) {
+        if (gcall === c && prof && c.peers[profile.id]) {
+          c.peers[profile.id].profile = prof;
+          paintGroupCallTiles();
+        }
+      });
+    } else if (muted !== undefined) {
+      c.peers[profile.id].muted = !!muted;
+      c.peers[profile.id].camOff = !!camOff;
     }
     paintGroupCallTiles();
     return c.peers[profile.id];
@@ -18125,10 +18343,17 @@
     delete c.peers[peerId];
     c.peerOrder = c.peerOrder.filter(function (id) { return id !== peerId; });
     paintGroupCallTiles();
+    // শেষ পিয়ার চলে গেলে অনির্দিষ্ট একা বসে থাকা নয় (B6)
+    if (!Object.keys(c.peers).length && c.state === "active" && !c.aloneTimer) {
+      c.aloneTimer = setTimeout(function () {
+        if (gcall === c && !Object.keys(c.peers).length) leaveGroupCall();
+      }, GCALL_ALONE_MS);
+    }
   }
   function gcallClosePeer(c, peerId) {
     var p = c.peers[peerId];
     if (!p) return;
+    if (p.disconnectTimer) { clearTimeout(p.disconnectTimer); p.disconnectTimer = null; }
     if (p.pc) {
       try {
         p.pc.onicecandidate = null; p.pc.ontrack = null;
@@ -18201,11 +18426,18 @@
       var s = pc.iceConnectionState;
       if (s === "connected" || s === "completed") {
         p.connected = true;
+        if (p.disconnectTimer) { clearTimeout(p.disconnectTimer); p.disconnectTimer = null; }
         onGroupCallPeerConnected();
         gcallCapVideoBitrate(pc);
       } else if (s === "disconnected" || s === "failed" || s === "closed") {
         p.connected = false;
         paintGroupCallStatus();
+        // ক্র্যাশ/নেট-হারানো পিয়ার চিরদিনের ভূত টাইল নয় (B6)
+        if (!p.disconnectTimer) {
+          p.disconnectTimer = setTimeout(function () {
+            if (gcall === c && c.peers[peerId] === p) gcallRemovePeer(peerId);
+          }, s === "closed" ? 1000 : 8000);
+        }
       }
     };
     return pc;
@@ -18231,31 +18463,48 @@
     try {
       var offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      if (gcall !== c || !c.peers[peerId]) return;
+      if (gcall !== c || c.peers[peerId] !== peer) return;
       sendToGroup("offer", { callId: c.id, from: { id: state.me.id }, to: peerId, sdp: { type: offer.type, sdp: offer.sdp } });
-    } catch (e) { /* সংযোগ ব্যর্থ হলে ICE টাইমআউট পথ পরিষ্কার করবে */ }
+    } catch (e) {
+      // ব্যর্থ PC আটকে থাকলে জোড়া চিরদিন মৃত — সরিয়ে আবার চেষ্টার পথ রাখি
+      if (c.peers[peerId] === peer && peer.pc === pc) { try { pc.close(); } catch (e2) { /* noop */ } peer.pc = null; }
+    }
   }
   async function gcallHandleOffer(payload) {
     var c = gcall;
-    if (!c || !payload.from || !payload.sdp) return;
+    if (!c || !payload.from || !isUuidLike(payload.from.id) || !payload.sdp) return;
+    if (!c.peers[payload.from.id] && gcallPeerCount() >= GCALL_MAX_PEERS) {
+      sendToGroup("full", { callId: c.id, to: payload.from.id }); // সরাসরি offer-এও cap (B6)
+      return;
+    }
     var peer = gcallAddPeer(payload.from); // join/here আগেই আসার কথা; না এলে এখানেই টাইল যোগ হয়
     if (!peer) return;
     if (!peer.pc) gcallCreatePeerConnection(payload.from.id);
     if (!peer.pc) return;
     try {
+      // glare: নিজের offer চলমান থাকলে rollback করে দূরেরটা নিই
+      if (peer.pc.signalingState === "have-local-offer" && peer.pc.setLocalDescription) {
+        try { await peer.pc.setLocalDescription({ type: "rollback" }); } catch (e) { /* noop */ }
+      }
       await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       gcallFlushIce(peer);
       var answer = await peer.pc.createAnswer();
       await peer.pc.setLocalDescription(answer);
-      if (gcall !== c || !c.peers[payload.from.id]) return;
+      if (gcall !== c || c.peers[payload.from.id] !== peer) return;
       sendToGroup("answer", { callId: c.id, from: { id: state.me.id }, to: payload.from.id, sdp: { type: answer.type, sdp: answer.sdp } });
-    } catch (e) { /* noop */ }
+    } catch (e) {
+      if (c.peers[payload.from.id] === peer && peer.pc) {
+        try { peer.pc.close(); } catch (e2) { /* noop */ }
+        peer.pc = null;
+      }
+    }
   }
   async function gcallHandleAnswer(payload) {
     var c = gcall;
     if (!c || !payload.from || !payload.sdp) return;
     var peer = c.peers[payload.from.id];
     if (!peer || !peer.pc) return;
+    if (peer.pc.signalingState && peer.pc.signalingState !== "have-local-offer") return;
     try {
       await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       gcallFlushIce(peer);
@@ -18271,17 +18520,29 @@
         var pr = peer.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
         if (pr && pr.catch) pr.catch(function () { /* noop */ });
       } catch (e) { /* noop */ }
-    } else {
+    } else if (peer.iceQueue.length < 100) {
       peer.iceQueue.push(payload.candidate);
     }
   }
 
   // ---- ইনবক্স ইভেন্ট (আমন্ত্রণ/ব্যস্ত/প্রত্যাখ্যান) ----
   function handleGroupCallInboxEvent(event, payload) {
-    if (!state.me) return;
+    if (!state.me || !payload) return;
     if (event === "gcall-invite") { onGroupCallInvite(payload); return; }
-    // gcall-busy / gcall-decline: কলার উত্তর ট্র্যাক করে না — কে যোগ দিল
-    // সেটাই সত্য; আমন্ত্রিত না এলে কলার শুধু অপেক্ষার পর্দাই দেখে।
+    if (event === "gcall-cancel") {
+      if (gcall && payload.callId === gcall.id && gcall.state !== "active") cleanupGroupCall();
+      return;
+    }
+    // busy/decline ট্র্যাক করি: সবাই না বললে ৪৫ সেকেন্ড অপেক্ষা নয় (B6)
+    if ((event === "gcall-busy" || event === "gcall-decline") && gcall
+        && payload.callId === gcall.id && gcall.role === "caller") {
+      var uid = payload.from && payload.from.id;
+      if (uid && gcall.invitees[uid]) delete gcall.invitees[uid];
+      if (!Object.keys(gcall.invitees).length && !Object.keys(gcall.peers).length) {
+        toast(t("group_call_no_answer"), "error");
+        leaveGroupCall();
+      }
+    }
   }
   // ---- গ্রুপ চ্যানেলের ইভেন্ট বণ্টন ----
   function handleGroupCallChannelEvent(event, payload) {
@@ -18294,8 +18555,10 @@
         sendToGroup("full", { callId: c.id, to: from.id });
         return;
       }
-      gcallAddPeer(from);
-      sendToGroup("here", { callId: c.id, from: myMiniProfile() });
+      if (!gcallAddPeer(from, payload.muted, payload.camOff)) return;
+      if (c.invitees[from.id]) delete c.invitees[from.id];
+      if (c.noAnswerTimer) { clearTimeout(c.noAnswerTimer); c.noAnswerTimer = null; }
+      sendToGroup("here", { callId: c.id, from: myMiniProfile(), muted: c.muted, camOff: c.camOff });
       if (state.me.id < from.id) gcallMakeOffer(from.id);
       if (c.aloneTimer) { clearTimeout(c.aloneTimer); c.aloneTimer = null; }
     } else if (event === "here") {
@@ -18303,8 +18566,13 @@
       if (!hereFrom || !hereFrom.id || hereFrom.id === state.me.id) return;
       if (!c.peers[hereFrom.id]) {
         if (gcallPeerCount() >= GCALL_MAX_PEERS) return; // পূর্ণ — টাইল যোগ নয়, offer নয়
-        gcallAddPeer(hereFrom);
+        if (!gcallAddPeer(hereFrom, payload.muted, payload.camOff)) return;
+      } else {
+        c.peers[hereFrom.id].muted = !!payload.muted;
+        c.peers[hereFrom.id].camOff = !!payload.camOff;
       }
+      if (c.invitees[hereFrom.id]) delete c.invitees[hereFrom.id];
+      if (c.noAnswerTimer) { clearTimeout(c.noAnswerTimer); c.noAnswerTimer = null; }
       if (state.me.id < hereFrom.id) gcallMakeOffer(hereFrom.id);
       if (c.aloneTimer) { clearTimeout(c.aloneTimer); c.aloneTimer = null; }
     } else if (event === "leave") {
@@ -18355,8 +18623,10 @@
     paintGroupCallTiles();
   });
   $("gcallSwitchBtn").addEventListener("click", async function () {
-    if (!gcall || gcall.kind !== "video" || !gcall.localStream) return;
+    if (!gcall || gcall.kind !== "video" || !gcall.localStream || gcall.switching) return;
     var c = gcall;
+    c.switching = true;
+    var newStream = null;
     var next = c.facingMode === "user" ? "environment" : "user";
     try {
       var stream = await navigator.mediaDevices.getUserMedia({
@@ -18367,29 +18637,31 @@
           facingMode: next,
         },
       });
-      if (gcall !== c) {
-        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
-        return;
-      }
+      newStream = stream;
+      if (gcall !== c) { stopStreamTracks(stream); return; }
       var newTrack = stream.getVideoTracks()[0];
-      if (!newTrack) {
-        stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* noop */ } });
-        return;
-      }
+      if (!newTrack) { stopStreamTracks(stream); return; }
+      var replacements = [];
       Object.keys(c.peers).forEach(function (id) {
         var pc = c.peers[id].pc;
         if (!pc) return;
-        pc.getSenders().forEach(function (s) { if (s.track && s.track.kind === "video" && s.replaceTrack) s.replaceTrack(newTrack); });
+        pc.getSenders().forEach(function (s) {
+          if (s.track && s.track.kind === "video" && s.replaceTrack) replacements.push(s.replaceTrack(newTrack));
+        });
       });
+      await Promise.allSettled(replacements);
+      if (gcall !== c) { stopStreamTracks(stream); return; }
       var old = c.localStream.getVideoTracks()[0];
       if (old) { c.localStream.removeTrack(old); try { old.stop(); } catch (e) { /* noop */ } }
       c.localStream.addTrack(newTrack);
       newTrack.enabled = !c.camOff;
       paintGroupCallTiles();
       c.facingMode = next;
+      newStream = null;
     } catch (e) {
+      if (newStream) stopStreamTracks(newStream);
       toast("Couldn't switch camera", "error");
-    }
+    } finally { c.switching = false; }
   });
 
   // ---------------- লাইভ অডিও রুম (batch-3 item 19, v8.26) ----------------
@@ -18404,6 +18676,9 @@
   var ROOM_MAX_SPEAKERS = 8;     // হোস্টসহ সর্বোচ্চ ৮ জন স্পিকার
   var ROOM_POLL_MS = 4000;       // তালিকা/রোস্টার পোলিং (Realtime-এর ব্যাকআপ)
   var roomSeq = 0;               // লোড রেস থেকে বাঁচতে ক্রমিক
+  var roomListSeq = 0;
+  var roomLoadingRid = null;
+  var lastRoomCleanupAt = 0;
   var roomListChannel = null;    // তালিকার Realtime চ্যানেল
   var roomListTimer = null;      // তালিকার পোলিং
   var roomProfiles = {};         // রুমের অংশগ্রহণকারীদের প্রোফাইল (id → profile)
@@ -18414,8 +18689,9 @@
       localStream: null, peers: {}, peerOrder: [],
       roster: [], // [{user_id, role, joined_at}] — DB-ই সত্য
       channel: null, channelReady: false, sendQueue: [],
-      dbChannel: null, pollTimer: null, speakTimer: null,
-      audioCtx: null, analysers: {},
+      dbChannel: null, pollTimer: null, speakTimer: null, heartbeatTimer: null,
+      audioCtx: null, analysers: {}, joined: false, roleGen: 0, roleBusy: false,
+      lastPaintKey: "",
       muted: false, connectedAt: null, everConnected: false,
     };
   }
@@ -18448,7 +18724,8 @@
     }
   }
   function startRoomsListLive() {
-    stopRoomsListLive();
+    if (roomListChannel || roomListTimer) return; // প্রতি পোলে চ্যানেল ভাঙা-গড়া নয়
+
     try {
       roomListChannel = sb.channel("rooms-live")
         .on("postgres_changes", { event: "*", schema: "public", table: "audio_rooms" },
@@ -18462,12 +18739,18 @@
     }, ROOM_POLL_MS + 1000);
   }
   async function loadRoomsLobby() {
-    var seq = ++roomSeq;
+    var seq = ++roomListSeq;
     var list = $("roomsList");
-    list.innerHTML = "";
-    $("roomsEmpty").classList.add("hidden");
-    $("roomsLoading").classList.remove("hidden");
+    if (!list.children.length) {
+      $("roomsEmpty").classList.add("hidden");
+      $("roomsLoading").classList.remove("hidden");
+    }
     try {
+      // ভূত রুম (হোস্ট ট্যাব বন্ধ) সার্ভারে পরিষ্কার — মাঝে মাঝে (v53)
+      if (Date.now() - lastRoomCleanupAt > 60000) {
+        lastRoomCleanupAt = Date.now();
+        try { var cl = sb.rpc("room_cleanup_stale"); if (cl && cl.then) await cl; } catch (e) { /* noop */ }
+      }
       var r = await sb.from("audio_rooms").select("*").eq("status", "live")
         .order("created_at", { ascending: false }).limit(50);
       if (r.error) throw r.error;
@@ -18482,7 +18765,8 @@
         parts.forEach(function (p) { ids.push(p.user_id); });
       }
       var profiles = await fetchProfilesByIds(ids);
-      if (seq !== roomSeq) return;
+      if (seq !== roomListSeq) return;
+      list.innerHTML = "";
       var counts = {};
       parts.forEach(function (p) {
         counts[p.room_id] = counts[p.room_id] || { speakers: 0, listeners: 0 };
@@ -18499,6 +18783,7 @@
       startRoomsListLive();
     } catch (e) {
       $("roomsLoading").classList.add("hidden");
+      startRoomsListLive(); // প্রথম লোড ব্যর্থ হলেও পোলিং চলবে
       toast("Couldn't load audio rooms: " + errMsg(e), "error");
     }
   }
@@ -18534,9 +18819,10 @@
   $("roomCreateSubmit").addEventListener("click", async function () {
     var title = $("roomTitleInput").value.trim();
     if (!title) { toast(t("room_title_required"), "error"); return; }
-    if (call || gcall) { toast(t("group_call_busy"), "error"); return; }
+    if (call || gcall || room) { toast(t("group_call_busy"), "error"); return; }
     var btn = this; btn.disabled = true;
     try {
+      try { var cl2 = sb.rpc("room_cleanup_stale"); if (cl2 && cl2.then) await cl2; } catch (e) { /* noop */ }
       var ins = await sb.from("audio_rooms").insert({
         host_id: state.me.id, title: title.slice(0, 80), status: "live",
       }).select("*").single();
@@ -18551,26 +18837,44 @@
   });
 
   // ---- রুমে ঢোকা ----
+  function abandonRoomJoin(rid, role) {
+    // join-এর পর মাঝপথে সরে গেলে DB সারি ফেলে যাই না (B6)
+    try {
+      if (role === "host") {
+        var r = sb.rpc("room_end", { p_room_id: rid });
+        if (r && r.then) r.then(function () {}, function () {});
+      } else if (state.me) {
+        var del = sb.from("audio_room_participants").delete()
+          .eq("room_id", rid).eq("user_id", state.me.id);
+        if (del && del.then) del.then(function () {}, function () {});
+      }
+    } catch (e) { /* noop */ }
+  }
   async function loadRoom(rid) {
+    if (room && room.id === rid) { paintRoom(); return; } // একই রুমে আবার ঢোকা = আগের সেশন ফাঁস নয়
+    if (roomLoadingRid === rid) return;
     // অন্য রুমে থাকলে আগেরটা ছাড়ি (হোস্ট হলে সেটা শেষ হয়)
     if (room && room.id !== rid) leaveRoom({ silent: true });
+    roomLoadingRid = rid;
     var seq = ++roomSeq;
     $("roomLoading").classList.remove("hidden");
     $("roomEmpty").classList.add("hidden");
     $("roomView").classList.add("hidden");
-    if (!rid) { navTo("rooms"); return; }
-    if (call || gcall) { toast(t("group_call_busy"), "error"); navTo("rooms"); return; }
+    if (!rid) { roomLoadingRid = null; navTo("rooms"); return; }
+    if (call || gcall) { roomLoadingRid = null; toast(t("group_call_busy"), "error"); navTo("rooms"); return; }
     try {
       var r = await sb.from("audio_rooms").select("*").eq("id", rid).maybeSingle();
       if (r.error) throw r.error;
-      if (seq !== roomSeq || state.page !== "room") return;
+      if (seq !== roomSeq || state.page !== "room") { roomLoadingRid = null; return; }
       if (!r.data) {
+        roomLoadingRid = null;
         $("roomLoading").classList.add("hidden");
         $("roomEmptyText").textContent = t("room_not_found");
         $("roomEmpty").classList.remove("hidden");
         return;
       }
       if (r.data.status !== "live") {
+        roomLoadingRid = null;
         $("roomLoading").classList.add("hidden");
         $("roomEmptyText").textContent = t("room_ended");
         $("roomEmpty").classList.remove("hidden");
@@ -18579,12 +18883,17 @@
       var j = await sb.rpc("room_join", { p_room_id: rid });
       if (j.error) throw j.error;
       if (!j.data || j.data.ok !== true) {
+        roomLoadingRid = null;
         if (j.data && j.data.error === "room_ended") toast(t("room_ended"), "error");
         else toast(t("room_not_found"), "error");
         navTo("rooms");
         return;
       }
-      if (seq !== roomSeq || state.page !== "room") return;
+      if (seq !== roomSeq || state.page !== "room" || call || gcall) {
+        roomLoadingRid = null;
+        abandonRoomJoin(rid, j.data.role);
+        return;
+      }
       var c = freshRoomState();
       c.id = rid;
       c.title = r.data.title || "";
@@ -18599,20 +18908,30 @@
           toast("Couldn't access microphone — check permissions", "error");
         }
         if (seq !== roomSeq || state.page !== "room" || room !== c) {
-          if (c.localStream) c.localStream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e2) { /* noop */ } });
+          if (c.localStream) stopStreamTracks(c.localStream);
+          roomLoadingRid = null;
+          abandonRoomJoin(rid, c.role);
           return;
         }
       }
       await roomReloadRoster(rid, seq);
-      if (seq !== roomSeq || state.page !== "room" || room !== c) return;
+      if (seq !== roomSeq || state.page !== "room" || room !== c) {
+        roomLoadingRid = null;
+        abandonRoomJoin(rid, c.role);
+        return;
+      }
+      c.joined = true;
+      roomLoadingRid = null;
       $("roomLoading").classList.add("hidden");
       $("roomView").classList.remove("hidden");
       paintRoom();
       joinRoomChannel();
       startRoomLive(rid);
-      roomSendToChannel("join", { roomId: rid, from: myMiniProfile(), role: c.role });
+      roomSendToChannel("join", { roomId: rid, from: myMiniProfile(), role: c.role, muted: c.muted });
+      roomEnsurePeerConnections();
       toast(t("room_joined"));
     } catch (e) {
+      roomLoadingRid = null;
       $("roomLoading").classList.add("hidden");
       $("roomEmptyText").textContent = t("room_not_found");
       $("roomEmpty").classList.remove("hidden");
@@ -18622,22 +18941,64 @@
   // রোস্টার DB থেকে তাজা করি — ভূমিকা/যোগদান/প্রস্থানের একমাত্র সত্য
   async function roomReloadRoster(rid, seq) {
     if (!room || room.id !== rid) return;
+    var c = room;
     try {
+      var rr = await sb.from("audio_rooms").select("*").eq("id", rid).maybeSingle();
+      if (room !== c) return;
+      if (!rr.error && rr.data) {
+        c.title = rr.data.title || c.title;
+        c.hostId = rr.data.host_id;
+        // broadcast মিস হলেও DB বললে রুম শেষ — মাইকসহ বেরিয়ে যাই (B6)
+        if (rr.data.status !== "live" && c.joined) {
+          toast(t("room_ended"));
+          cleanupRoom();
+          navTo("rooms");
+          return;
+        }
+      }
       var pr = await sb.from("audio_room_participants").select("room_id, user_id, role, joined_at")
         .eq("room_id", rid).order("joined_at", { ascending: true });
       if (pr.error) throw pr.error;
       if (seq !== undefined && seq !== roomSeq) return;
-      if (!room || room.id !== rid) return;
-      room.roster = pr.data || [];
-      var ids = room.roster.map(function (p) { return p.user_id; });
+      if (room !== c) return;
+      c.roster = pr.data || [];
+      var ids = c.roster.map(function (p) { return p.user_id; });
       roomProfiles = await fetchProfilesByIds(ids);
-      if (!room || room.id !== rid) return;
-      // রোস্টারে নেই এমন পিয়ার (ট্যাব বন্ধ করে চলে গেছে) পরিষ্কার করি
-      Object.keys(room.peers).forEach(function (pid) {
-        if (roomRoleOf(pid) === null) roomRemovePeer(pid);
+      if (room !== c) return;
+      // কিক/সরানো হলে নিজে থেকে বেরিয়ে যাই
+      if (c.joined && state.me && roomRoleOf(state.me.id) === null) {
+        toast(t("room_left"));
+        cleanupRoom();
+        navTo("rooms");
+        return;
+      }
+      // DB ভূমিকার সঙ্গে স্থানীয় ভূমিকা মেলাই (missed promote/demote)
+      if (c.joined && state.me) {
+        var dbRole = roomRoleOf(state.me.id);
+        if (dbRole && dbRole !== c.role) {
+          if (dbRole === "listener" && roomIsSpeaker()) becomeRoomListener();
+          else if (dbRole !== "listener" && !roomIsSpeaker()) { c.role = dbRole; becomeRoomSpeaker(); }
+          else c.role = dbRole;
+        }
+      }
+      Object.keys(c.peers).forEach(function (pid) {
+        if (roomRoleOf(pid) === null || isBlockedEither(pid)) roomRemovePeer(pid);
       });
+      if (c.joined) roomEnsurePeerConnections();
       paintRoom();
     } catch (e) { /* পোলিং ব্যর্থ হলে চুপচাপ পরের বার চেষ্টা */ }
+  }
+  // শুধু স্পিকারদের সঙ্গে সংযোগ — শ্রোতা-শ্রোতা মেশ নয় (O(n²) কমে, B6)
+  function roomEnsurePeerConnections() {
+    var c = room;
+    if (!c || !state.me) return;
+    c.roster.forEach(function (p) {
+      if (p.user_id === state.me.id || isBlockedEither(p.user_id)) return;
+      var peerIsSpeaker = p.role === "host" || p.role === "speaker";
+      if (!roomIsSpeaker() && !peerIsSpeaker) return;
+      var peer = roomAddPeer(roomProfileOf(p.user_id));
+      if (peer && state.me.id < p.user_id) roomMakeOffer(p.user_id, false);
+    });
   }
   function startRoomLive(rid) {
     if (!room || room.id !== rid) return;
@@ -18655,11 +19016,18 @@
       if (room && room.id === rid && state.page === "room") roomReloadRoster(rid);
     }, ROOM_POLL_MS);
     room.speakTimer = setInterval(roomSpeakingTick, 400);
+    // heartbeat: ট্যাব বন্ধ/ক্র্যাশ হলে সার্ভার stale ধরে পরিষ্কার করবে (v53)
+    var beat = function () {
+      try { var hb = sb.rpc("room_heartbeat", { p_room_id: rid }); if (hb && hb.then) hb.then(function () {}, function () {}); } catch (e) { /* noop */ }
+    };
+    beat();
+    room.heartbeatTimer = setInterval(beat, 20000);
   }
   function stopRoomLive() {
     if (!room) return;
     if (room.pollTimer) { clearInterval(room.pollTimer); room.pollTimer = null; }
     if (room.speakTimer) { clearInterval(room.speakTimer); room.speakTimer = null; }
+    if (room.heartbeatTimer) { clearInterval(room.heartbeatTimer); room.heartbeatTimer = null; }
     if (room.dbChannel) {
       try { sb.removeChannel(room.dbChannel); } catch (e) { /* noop */ }
       room.dbChannel = null;
@@ -18680,6 +19048,19 @@
   function paintRoom() {
     if (!room) return;
     var c = room;
+    // প্রতি ৪ সেকেন্ডের পোলে অডিও এলিমেন্ট ভেঙে গড়া নয় — বদল হলেই আঁকি
+    var paintKey = JSON.stringify([
+      c.title, c.hostId, c.role, c.muted, !!c.localStream,
+      c.roster.map(function (p) { return p.user_id + ":" + p.role; }),
+      Object.keys(c.peers).sort().map(function (id) {
+        return id + ":" + (c.peers[id].muted ? 1 : 0) + ":" + (c.peers[id].stream ? 1 : 0);
+      }),
+    ]);
+    if (paintKey === c.lastPaintKey && $("roomSpeakers").children.length) {
+      paintRoomControls();
+      return;
+    }
+    c.lastPaintKey = paintKey;
     var host = roomProfileOf(c.hostId);
     $("roomTitle").textContent = c.title || "";
     $("roomHostLine").innerHTML = esc(t("host_label")) + ": " + nameHtml(host);
@@ -18703,12 +19084,16 @@
     speakers.forEach(function (p) {
       if (p.user_id === state.me.id) return;
       var peer = c.peers[p.user_id];
-      var tile = grid.querySelector('[data-room-tile="' + p.user_id + '"]');
+      var tile = null;
+      grid.querySelectorAll("[data-room-tile]").forEach(function (elx) {
+        if (elx.getAttribute("data-room-tile") === p.user_id) tile = elx;
+      });
       if (!tile) return;
       var au = tile.querySelector("audio");
       if (au && peer && peer.stream) {
         try { au.srcObject = peer.stream; } catch (e) { /* noop */ }
         au.classList.remove("hidden");
+        if (au.play) { var ap = au.play(); if (ap && ap.catch) ap.catch(function () {}); }
       }
       tile.querySelector(".room-tile-muted").classList.toggle("hidden", !(peer && peer.muted));
     });
@@ -18728,6 +19113,9 @@
         var pb = el("button", "btn btn-light", t("promote_to_speaker"));
         pb.addEventListener("click", function () { roomPromote(p.user_id); });
         row.appendChild(pb);
+        var kb = el("button", "btn btn-light", t("kick_from_room"));
+        kb.addEventListener("click", function () { roomKick(p.user_id); });
+        row.appendChild(kb);
       }
       llist.appendChild(row);
     });
@@ -18748,7 +19136,8 @@
     var c = room;
     var sp = roomIsSpeaker();
     var mb = $("roomMuteBtn");
-    mb.disabled = !sp || !c.localStream;
+    mb.disabled = !sp; // মাইক না থাকলে বোতামটাই retry
+    mb.title = sp && !c.localStream ? t("retry_mic") : "Mute";
     mb.innerHTML = icon(c.muted ? "micOff" : "mic", 24);
     mb.classList.toggle("off", !!c.muted);
     mb.classList.toggle("hidden", !sp);
@@ -18760,7 +19149,8 @@
     $("roomLeaveBtn").classList.toggle("hidden", amHost);
   }
   $("roomMuteBtn").addEventListener("click", function () {
-    if (!room || !roomIsSpeaker() || !room.localStream) return;
+    if (!room || !roomIsSpeaker()) return;
+    if (!room.localStream) { becomeRoomSpeaker(); return; } // মাইক retry
     room.muted = !room.muted;
     room.localStream.getAudioTracks().forEach(function (tr) { tr.enabled = !room.muted; });
     roomSendToChannel("state", { roomId: room.id, from: { id: state.me.id }, muted: room.muted });
@@ -18835,6 +19225,9 @@
           var q = c.sendQueue || [];
           c.sendQueue = [];
           q.forEach(function (m) { try { ch.send(m); } catch (e) { /* noop */ } });
+          roomSendToChannel("join", { roomId: c.id, from: myMiniProfile(), role: c.role, muted: c.muted });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          c.channelReady = false;
         }
       });
     } catch (e) { /* চ্যানেল না হলে রুম তাতে আটকায় না — রোস্টার DB থেকেই আসে */ }
@@ -18844,11 +19237,12 @@
     var c = room;
     var msg = { type: "broadcast", event: "room-" + event, payload: payload };
     if (c.channelReady && c.channel) { try { c.channel.send(msg); } catch (e) { /* noop */ } }
-    else c.sendQueue.push(msg);
+    else if (c.sendQueue.length < 100) c.sendQueue.push(msg);
   }
   function roomAddPeer(profile) {
     var c = room;
-    if (!c || !profile || !profile.id || profile.id === state.me.id) return null;
+    if (!c || !profile || !isUuidLike(profile.id) || profile.id === state.me.id) return null;
+    if (isBlockedEither(profile.id)) return null;
     if (!c.peers[profile.id]) {
       c.peers[profile.id] = {
         profile: profile, pc: null, stream: null,
@@ -18871,6 +19265,7 @@
   function roomClosePeer(c, peerId) {
     var p = c.peers[peerId];
     if (!p) return;
+    if (p.disconnectTimer) { clearTimeout(p.disconnectTimer); p.disconnectTimer = null; }
     if (p.pc) {
       try {
         p.pc.onicecandidate = null; p.pc.ontrack = null;
@@ -18926,6 +19321,21 @@
         if (!c.connectedAt) c.connectedAt = Date.now();
       } else if (s === "disconnected" || s === "failed" || s === "closed") {
         p.connected = false;
+        // মৃত PC সরিয়ে roster থেকে আবার offer-এর পথ রাখি
+        if (!p.disconnectTimer) {
+          p.disconnectTimer = setTimeout(function () {
+            if (room === c && c.peers[peerId] === p && p.pc === pc) {
+              try { pc.close(); } catch (e) { /* noop */ }
+              p.pc = null; p.stream = null; p.disconnectTimer = null;
+              c.lastPaintKey = "";
+              if (state.me && state.me.id < peerId) roomMakeOffer(peerId, false);
+              paintRoom();
+            }
+          }, s === "closed" ? 1000 : 8000);
+        }
+      }
+      if (s === "connected" || s === "completed") {
+        if (p.disconnectTimer) { clearTimeout(p.disconnectTimer); p.disconnectTimer = null; }
       }
     };
     return pc;
@@ -18952,31 +19362,45 @@
     try {
       var offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      if (room !== c || !c.peers[peerId]) return;
+      if (room !== c || c.peers[peerId] !== peer) return;
       roomSendToChannel("offer", { roomId: c.id, from: { id: state.me.id }, to: peerId, sdp: { type: offer.type, sdp: offer.sdp } });
-    } catch (e) { /* সংযোগ ব্যর্থ হলে ICE টাইমআউট পথ পরিষ্কার করবে */ }
+    } catch (e) {
+      if (c.peers[peerId] === peer && peer.pc === pc) { try { pc.close(); } catch (e2) { /* noop */ } peer.pc = null; }
+    }
   }
   async function roomHandleOffer(payload) {
     var c = room;
-    if (!c || !payload.from || !payload.sdp) return;
-    var peer = roomAddPeer(payload.from);
+    if (!c || !payload.from || !isUuidLike(payload.from.id) || !payload.sdp) return;
+    var senderRole = roomRoleOf(payload.from.id);
+    if (!senderRole) { roomReloadRoster(c.id); return; } // roster-এ নেই এমন কারো offer নয়
+    if (!roomIsSpeaker() && senderRole === "listener") return; // শ্রোতা-শ্রোতা নয়
+    var peer = roomAddPeer(roomProfileOf(payload.from.id));
     if (!peer) return;
     if (!peer.pc) roomCreatePeerConnection(payload.from.id);
     if (!peer.pc) return;
     try {
+      if (peer.pc.signalingState === "have-local-offer") {
+        try { await peer.pc.setLocalDescription({ type: "rollback" }); } catch (e) { /* noop */ }
+      }
       await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       roomFlushIce(peer);
       var answer = await peer.pc.createAnswer();
       await peer.pc.setLocalDescription(answer);
-      if (room !== c || !c.peers[payload.from.id]) return;
+      if (room !== c || c.peers[payload.from.id] !== peer) return;
       roomSendToChannel("answer", { roomId: c.id, from: { id: state.me.id }, to: payload.from.id, sdp: { type: answer.type, sdp: answer.sdp } });
-    } catch (e) { /* noop */ }
+    } catch (e) {
+      if (c.peers[payload.from.id] === peer && peer.pc) {
+        try { peer.pc.close(); } catch (e2) { /* noop */ }
+        peer.pc = null;
+      }
+    }
   }
   async function roomHandleAnswer(payload) {
     var c = room;
     if (!c || !payload.from || !payload.sdp) return;
     var peer = c.peers[payload.from.id];
     if (!peer || !peer.pc) return;
+    if (peer.pc.signalingState && peer.pc.signalingState !== "have-local-offer") return;
     try {
       await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       roomFlushIce(peer);
@@ -18992,7 +19416,7 @@
         var pr = peer.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
         if (pr && pr.catch) pr.catch(function () { /* noop */ });
       } catch (e) { /* noop */ }
-    } else {
+    } else if (peer.iceQueue.length < 100) {
       peer.iceQueue.push(payload.candidate);
     }
   }
@@ -19001,25 +19425,37 @@
     if (!c || !payload || payload.roomId !== c.id) return;
     if (event === "join" || event === "here") {
       var from = payload.from;
-      if (!from || !from.id || from.id === state.me.id) return;
-      roomAddPeer(from);
-      if (event === "join") {
-        roomSendToChannel("here", { roomId: c.id, from: myMiniProfile(), role: c.role });
+      if (!from || !isUuidLike(from.id) || from.id === state.me.id) return;
+      if (!roomRoleOf(from.id)) { roomReloadRoster(c.id); return; }
+      var peerRole = roomRoleOf(from.id);
+      if (roomIsSpeaker() || peerRole !== "listener") {
+        var rp = roomAddPeer(roomProfileOf(from.id));
+        if (rp) rp.muted = !!payload.muted;
       }
-      if (state.me.id < from.id) roomMakeOffer(from.id, false);
+      if (event === "join") {
+        roomSendToChannel("here", { roomId: c.id, from: myMiniProfile(), role: c.role, muted: c.muted });
+      }
+      if (state.me.id < from.id && (roomIsSpeaker() || peerRole !== "listener")) roomMakeOffer(from.id, false);
+      c.lastPaintKey = "";
+      paintRoom();
     } else if (event === "leave") {
-      if (payload.from && payload.from.id && payload.from.id !== state.me.id) {
+      if (payload.from && payload.from.id && payload.from.id !== state.me.id && roomRoleOf(payload.from.id)) {
         roomRemovePeer(payload.from.id);
         c.roster = c.roster.filter(function (p) { return p.user_id !== payload.from.id; });
+        c.lastPaintKey = "";
         paintRoom();
+        roomReloadRoster(c.id);
       }
     } else if (event === "state") {
       var sp = payload.from;
       if (sp && sp.id && c.peers[sp.id]) {
         c.peers[sp.id].muted = !!payload.muted;
+        c.lastPaintKey = "";
         paintRoom();
       }
     } else if (event === "promote" || event === "demote") {
+      // শুধু হোস্টের broadcast-ই ভূমিকা বদলাবে (DB-ই শেষ সত্য, poll মেলাবে)
+      if (!payload.from || payload.from.id !== c.hostId) return;
       var targetId = payload.to;
       if (!targetId) return;
       var newRole = event === "promote" ? "speaker" : "listener";
@@ -19030,7 +19466,7 @@
       }
       paintRoom();
     } else if (event === "ended") {
-      if (payload.from && payload.from.id === state.me.id) return;
+      if (!payload.from || payload.from.id !== c.hostId) return; // যে কেউ রুম শেষ করতে পারবে না
       toast(t("room_ended"));
       cleanupRoom();
       navTo("rooms");
@@ -19046,21 +19482,29 @@
   // ---- স্পিকার হওয়া / শ্রোতা হওয়া ----
   async function becomeRoomSpeaker() {
     var c = room;
-    if (!c) return;
+    if (!c || c.roleBusy) return;
+    c.roleBusy = true;
+    var gen = ++c.roleGen;
     var stream;
     try {
       stream = await getCallMedia("audio");
     } catch (e) {
+      c.roleBusy = false;
       toast("Couldn't access microphone — check permissions", "error");
+      paintRoomControls();
       return;
     }
-    if (room !== c) {
-      stream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e2) { /* noop */ } });
+    c.roleBusy = false;
+    // অপেক্ষায় demote/leave হলে মাইক চালু হবে না (B6)
+    if (room !== c || gen !== c.roleGen || (c.joined && roomRoleOf(state.me.id) === "listener")) {
+      stopStreamTracks(stream);
       return;
     }
+    if (c.localStream) stopStreamTracks(c.localStream);
     c.localStream = stream;
-    c.role = "speaker";
+    if (c.role !== "host") c.role = "speaker";
     c.muted = false;
+    roomEnsurePeerConnections();
     // প্রত্যেক পিয়ারের সংযোগে মাইক ট্র্যাক যোগ করে নতুন করে offer করি
     Object.keys(c.peers).forEach(function (pid) {
       var pc = c.peers[pid].pc;
@@ -19076,6 +19520,8 @@
   function becomeRoomListener() {
     var c = room;
     if (!c) return;
+    c.roleGen++; // চলমান mic-prompt বাতিল
+    c.roleBusy = false;
     if (c.localStream) {
       c.localStream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e) { /* noop */ } });
       c.localStream = null;
@@ -19092,39 +19538,62 @@
         });
       } catch (e) { /* noop */ }
     });
-    Object.keys(c.peers).forEach(function (pid) { roomMakeOffer(pid, true); });
+    Object.keys(c.peers).forEach(function (pid) {
+      if (roomRoleOf(pid) === "listener") roomRemovePeer(pid);
+      else roomMakeOffer(pid, true);
+    });
     roomSendToChannel("state", { roomId: c.id, from: { id: state.me.id }, muted: false });
+    c.lastPaintKey = "";
     paintRoom();
   }
   // ---- হোস্টের নিয়ন্ত্রণ ----
   async function roomPromote(userId) {
     if (!room) return;
+    var c = room;
     if (roomSpeakerCount() >= ROOM_MAX_SPEAKERS) { toast(t("room_speakers_full"), "error"); return; }
     try {
-      var r = await sb.rpc("room_set_role", { p_room_id: room.id, p_user_id: userId, p_role: "speaker" });
+      var r = await sb.rpc("room_set_role", { p_room_id: c.id, p_user_id: userId, p_role: "speaker" });
       if (r.error) throw r.error;
       if (!r.data || r.data.ok !== true) {
         if (r.data && r.data.error === "speakers_full") toast(t("room_speakers_full"), "error");
         else toast(errMsg(r.data && r.data.error ? new Error(r.data.error) : new Error("Failed")), "error");
         return;
       }
-      roomSendToChannel("promote", { roomId: room.id, from: { id: state.me.id }, to: userId });
-      roomReloadRoster(room.id);
+      if (room !== c) return;
+      roomSendToChannel("promote", { roomId: c.id, from: { id: state.me.id }, to: userId });
+      roomReloadRoster(c.id);
     } catch (e) {
       toast(errMsg(e), "error");
     }
   }
   async function roomDemote(userId) {
     if (!room) return;
+    var c = room;
     try {
-      var r = await sb.rpc("room_set_role", { p_room_id: room.id, p_user_id: userId, p_role: "listener" });
+      var r = await sb.rpc("room_set_role", { p_room_id: c.id, p_user_id: userId, p_role: "listener" });
       if (r.error) throw r.error;
       if (!r.data || r.data.ok !== true) { toast(t("room_not_found"), "error"); return; }
-      roomSendToChannel("demote", { roomId: room.id, from: { id: state.me.id }, to: userId });
-      roomReloadRoster(room.id);
+      if (room !== c) return;
+      roomSendToChannel("demote", { roomId: c.id, from: { id: state.me.id }, to: userId });
+      roomReloadRoster(c.id);
     } catch (e) {
       toast(errMsg(e), "error");
     }
+  }
+  async function roomKick(userId) {
+    if (!room || room.hostId !== state.me.id) return;
+    var c = room;
+    try {
+      var del = await sb.from("audio_room_participants").delete()
+        .eq("room_id", c.id).eq("user_id", userId).select("user_id");
+      if (del.error) throw del.error;
+      if (room !== c) return;
+      roomRemovePeer(userId);
+      c.roster = c.roster.filter(function (p) { return p.user_id !== userId; });
+      c.lastPaintKey = "";
+      paintRoom();
+      roomReloadRoster(c.id);
+    } catch (e) { toast(errMsg(e), "error"); }
   }
 
   // ---- রুম ছাড়া / শেষ করা / পরিষ্কার ----
@@ -19136,7 +19605,8 @@
     if (c.role === "host" || c.hostId === state.me.id) {
       // হোস্ট চলে গেলে রুম শেষ — সবাইকে জানাই, তারপর DB-তে শেষ করি
       try { roomSendToChannel("ended", { roomId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
-      try { sb.rpc("room_end", { p_room_id: c.id }); } catch (e) { /* noop */ }
+      // lazy builder: .then() ছাড়া RPC যেতই না — রুম DB-তে live থেকে যেত (B6 মূল বাগ)
+      try { var er = sb.rpc("room_end", { p_room_id: c.id }); if (er && er.then) er.then(function () {}, function () {}); } catch (e) { /* noop */ }
     } else {
       // PostgREST বিল্ডার অলস (lazy) — .then() না লাগালে মুছে ফেলার
       // অনুরোধ আদৌ যায় না, তাই এখানে স্পষ্ট করে চালাই
@@ -19152,7 +19622,7 @@
     if (!room) return;
     var c = room;
     try { roomSendToChannel("ended", { roomId: c.id, from: { id: state.me.id } }); } catch (e) { /* noop */ }
-    try { sb.rpc("room_end", { p_room_id: c.id }); } catch (e) { /* noop */ }
+    try { var er2 = sb.rpc("room_end", { p_room_id: c.id }); if (er2 && er2.then) er2.then(function () {}, function () {}); } catch (e) { /* noop */ }
     cleanupRoom();
     toast(t("room_ended"));
     navTo("rooms");
@@ -19164,10 +19634,14 @@
     room = null;
     roomSeq++;
     Object.keys(c.peers).forEach(function (id) { roomClosePeer(c, id); });
-    if (c.channel) { try { sb.removeChannel(c.channel); } catch (e) { /* noop */ } }
-    if (c.localStream) {
-      c.localStream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e) { /* noop */ } });
+    if (c.channel) {
+      if (!c.channelReady || (c.sendQueue && c.sendQueue.length)) removeChannelSoon(c.channel, 2500);
+      else { try { sb.removeChannel(c.channel); } catch (e) { /* noop */ } }
     }
+    if (c.localStream) stopStreamTracks(c.localStream);
+    roomProfiles = {};
+    var grid = $("roomSpeakers"); if (grid) grid.innerHTML = "";
+    var ll = $("roomListeners"); if (ll) ll.innerHTML = "";
     if (c.audioCtx) {
       try { c.audioCtx.close(); } catch (e) { /* noop */ }
     }

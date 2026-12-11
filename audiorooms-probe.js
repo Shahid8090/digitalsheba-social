@@ -700,7 +700,7 @@ async function main() {
     "listeners=" + JSON.stringify(listenerNames(docB)) + " gum=" + wB.__gumCalls.length);
   check("join: host sees Sakib in the listeners list with a Promote button",
     listenerNames(docA).some((s) => s.indexOf("Sakib Hasan") !== -1) &&
-    [...docA.querySelectorAll("#roomListeners .room-listener-row button")].length === 1,
+    [...docA.querySelectorAll("#roomListeners .room-listener-row button")].length === 2, // Promote + Kick (B6)
     JSON.stringify(listenerNames(docA)));
   check("join: mesh handshake exchanged (join/here/offer/answer/ICE)",
     busEvents("room-join").length >= 1 && busEvents("room-here").length >= 1 &&

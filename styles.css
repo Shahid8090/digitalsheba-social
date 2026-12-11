@@ -164,7 +164,7 @@ img { max-width: 100%; }
 /* ---------- টোস্ট ---------- */
 #toastWrap {
   position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
-  z-index: 200; display: flex; flex-direction: column; gap: 8px; align-items: center;
+  z-index: 400; display: flex; flex-direction: column; gap: 8px; align-items: center;
   width: max-content; max-width: 92vw;
 }
 .toast {
