@@ -3401,3 +3401,10 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 .note-bubble, .profile-meta h2, .bio, .hl-name, .album-title { overflow-wrap: anywhere; }
 #profilePostsMore { display: block; margin: 14px auto; }
 #profilePostsMore.hidden { display: none; }
+
+/* Batch-4 B11: ludo kick + ask load-more */
+.ludo-wait-row { display: flex; align-items: center; gap: 10px; }
+.ludo-wait-row > span { flex: 1; min-width: 0; }
+.ludo-kick-btn { flex: none; }
+#askInboxMore { display: block; margin: 14px auto; }
+#askInboxMore.hidden { display: none; }

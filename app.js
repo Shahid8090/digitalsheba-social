@@ -1033,6 +1033,16 @@
       ask_login: "Log in to see your anonymous questions",
       ask_enabled_on: "Anonymous questions on",
       ask_enabled_off: "Anonymous questions off",
+      ask_self_note: "This is your own link — others can ask you here.",
+      ask_load_more: "Load more questions",
+      ludo_cancelled: "This room was cancelled",
+      cancelled_label: "Cancelled",
+      ludo_load_failed: "Couldn't load Ludo rooms",
+      ludo_game_load_failed: "Couldn't load the game",
+      you_label: "you",
+      kick_player: "Remove",
+      player_removed: "Player removed",
+      invite_failed: "Couldn't send the invite",
       ludo: "Ludo",
       ludo_tagline: "Play Ludo with your friends — roll a 6 to bring a token out, capture opponents, and bring all 4 tokens home first.",
       ludo_rules_short: "Roll a 6 to leave base · 6, capture or reaching home gives another roll · Three 6s in a row loses the turn · Safe squares can't be captured",
@@ -1561,6 +1571,16 @@
       ask_login: "বেনামে প্রশ্ন দেখতে লগ ইন করুন",
       ask_enabled_on: "বেনামে প্রশ্ন চালু হয়েছে",
       ask_enabled_off: "বেনামে প্রশ্ন বন্ধ হয়েছে",
+      ask_self_note: "এটি আপনার নিজের লিংক — অন্যরা এখানে আপনাকে প্রশ্ন করতে পারবে।",
+      ask_load_more: "আরও প্রশ্ন দেখুন",
+      ludo_cancelled: "এই রুমটি বাতিল হয়েছে",
+      cancelled_label: "বাতিল",
+      ludo_load_failed: "লুডু রুম লোড করা যায়নি",
+      ludo_game_load_failed: "গেমটি লোড করা যায়নি",
+      you_label: "আপনি",
+      kick_player: "সরান",
+      player_removed: "খেলোয়াড় সরানো হয়েছে",
+      invite_failed: "আমন্ত্রণ পাঠানো যায়নি",
       ludo: "লুডু",
       ludo_tagline: "বন্ধুদের সাথে লুডু খেলুন — ৬ পড়লে গুটি বের হয়, প্রতিপক্ষের গুটি খেলে ফেলা যায়, আর ৪ গুটি সবার আগে ঘরে পৌঁছালেই জয়।",
       ludo_rules_short: "বের হতে ৬ লাগে · ৬, গুটি খেলে ফেলা বা ঘরে পৌঁছালে আবার চাল · পরপর তিনবার ৬ পড়লে চাল বাতিল · নিরাপদ ঘরে গুটি খাওয়া যায় না",
@@ -4111,7 +4131,7 @@
     else if (page === "settings") fillSettings();
     else if (page === "profile") loadProfile(param || (state.me && state.me.id));
     else if (page === "post") loadSinglePost(param);
-    else if (page === "menu") paintMe();
+    else if (page === "menu") { paintMe(); refreshAskBadge(); }
     else if (page === "saved") loadSaved();
     else if (page === "memories") loadMemories();
     else if (page === "activity") loadActivity();
@@ -4350,6 +4370,8 @@
   // লগআউট/অ্যাকাউন্ট বদলে বন্ধু-সংক্রান্ত সব state মুছি (B7) — নইলে পরের
   // অ্যাকাউন্ট আগের জনের অনুরোধ-ব্যাজ/mutual count দেখত
   function resetFriendState() {
+    try { resetLudoState(); } catch (e) { /* noop */ }
+    try { resetAskState(); } catch (e) { /* noop */ }
     state.following = new Set(); state.friends = new Set();
     state.friendReqIn = {}; state.friendReqOut = {}; state.friendReqById = {};
     state.followReqIn = {}; state.followReqOut = {}; state.followReqById = {};
@@ -4433,21 +4455,22 @@
   function isPageFollower(pageId) { return !!pageId && state.myPageIds.has(pageId); }
 
   async function notify(recipientId, type, postId, detail) {
-    if (!recipientId || recipientId === state.me.id) return;
-    if (isBlockedEither(recipientId)) return; // ব্লক থাকলে কোনো নোটিফিকেশন নয় (B3)
+    if (!recipientId || !state.me || recipientId === state.me.id) return false;
+    if (isBlockedEither(recipientId)) return false; // ব্লক থাকলে কোনো নোটিফিকেশন নয় (B3)
     // প্রাপক এই ধরন বন্ধ করে থাকলে নোটিফিকেশন তৈরি করি না (migration v24)।
     // চেক ব্যর্থ হলে (নেটওয়ার্ক/rpc) পছন্দ-অজানা ধরে এগিয়ে যাই — পছন্দের
     // চেক যেন নোটিফিকেশন হারানোর কারণ না হয় (fail-open)।
     try {
       var chk = await sb.rpc("notif_type_enabled", { p_recipient: recipientId, p_type: type });
-      if (chk && !chk.error && chk.data === false) return;
+      if (chk && !chk.error && chk.data === false) return false;
     } catch (e) { /* fail-open: পছন্দ জানা না গেলে নোটিফিকেশন পাঠাই */ }
     try {
-      await sb.from("notifications").insert({
+      var insN = await sb.from("notifications").insert({
         user_id: recipientId, actor_id: state.me.id, type: type, post_id: postId || null,
         detail: detail || null,
       });
-    } catch (e) { /* নোটিফিকেশন ব্যর্থ হলে মূল কাজ (কমেন্ট/রিঅ্যাকশন) ব্যর্থ নয় (B3) */ }
+      return !insN.error;
+    } catch (e) { return false; /* নোটিফিকেশন ব্যর্থ হলে মূল কাজ ব্যর্থ নয় (B3) */ }
   }
 
   // লেখায় @username থাকলে তাদের 'mention' নোটিফিকেশন দিই (migration v13-এ
@@ -5521,7 +5544,7 @@
     "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified, is_private ), " +
-    "anon_questions!posts_anon_question_id_fkey ( id, question ), " +
+    "anon_question_id, anon_question_text, " +
     "likes ( user_id, type ), comments ( id )";
 
   function normalizePost(p) {
@@ -5547,8 +5570,10 @@
       is_pinned: !!p.is_pinned,
       // বেনামে প্রশ্নের উত্তর (v41): প্রশ্ন মুছে গেলে join null হয় —
       // তখন পোস্টটি সাধারণ উত্তর-পোস্ট হিসেবেই থাকে
-      anon_question: (p.anon_questions && p.anon_questions.question)
-        ? { id: p.anon_questions.id, question: p.anon_questions.question } : null,
+      // B11: প্রশ্নের snapshot পোস্টেই থাকে (anon_questions RLS owner-only
+      // বলে join-এ অন্য দর্শক প্রশ্ন দেখত না)
+      anon_question: p.anon_question_text
+        ? { id: p.anon_question_id || null, question: p.anon_question_text } : null,
       // নির্ধারিত পোস্ট (v30): status 'scheduled' + scheduled_at
       status: p.status || "published",
       scheduled_at: p.scheduled_at || null,
@@ -8506,6 +8531,12 @@
   var ludoChannel = null, ludoTimer = null, ludoAutoTimer = null, ludoAutoKey = "";
   var ludoInvited = {};
   var ludoProfiles = {};
+  var ludoBusy = false, ludoInviteGen = 0;
+  function resetLudoState() {
+    ludoSeq++;
+    stopLudoLive();
+    ludoInvited = {}; ludoProfiles = {}; ludoBusy = false;
+  }
 
   function ludoTokenCell(color, p, idx) {
     if (p === -1) return LUDO_BASE[color][idx];
@@ -8573,7 +8604,7 @@
     return { state: ns, events: events };
   }
   function ludoMyColor(game) {
-    if (!game || !game.state) return null;
+    if (!game || !game.state || !state.me) return null;
     var me = (game.state.players || []).filter(function (p) { return p.user_id === state.me.id; })[0];
     return me ? (me.color || null) : null;
   }
@@ -8588,50 +8619,73 @@
   }
   // state লিখি — updated_at মিলিয়ে (অন্য কেউ আগে লিখে থাকলে ০ সারি ফেরে)।
   // সফল হলে নতুন সারি, সংঘাত হলে null।
-  async function ludoSaveState(game, newState, extra) {
-    var payload = { state: newState, updated_at: new Date().toISOString() };
-    if (extra) Object.assign(payload, extra);
-    var r = await sb.from("ludo_games").update(payload)
-      .eq("id", game.id).eq("updated_at", game.updated_at).select("*");
+  // B11: চাল ludo_save_state RPC দিয়ে (সরাসরি UPDATE বন্ধ — roster/host/
+  // winner বদলানো যেত)। extra আর লাগে না: জয় RPC-ই status/winner বসায়।
+  async function ludoSaveState(game, newState) {
+    var r = await sb.rpc("ludo_save_state", {
+      p_game_id: game.id, p_state: newState,
+      p_expected_updated_at: game.updated_at,
+    });
     if (r.error) throw r.error;
-    if (!r.data || !r.data.length) return null;
-    return r.data[0];
+    if (!r.data || r.data.ok !== true) return null;
+    return r.data.game;
   }
 
   // ---------------- লুডু লবি ----------------
   async function loadLudoLobby() {
     var seq = ++ludoSeq;
+    var meId = state.me && state.me.id;
     var openList = $("ludoOpenList"), myList = $("ludoMyList");
     openList.innerHTML = ""; myList.innerHTML = "";
     $("ludoOpenEmpty").classList.add("hidden");
     $("ludoMyEmpty").classList.add("hidden");
     $("ludoLoading").classList.remove("hidden");
     try {
-      var r = await sb.from("ludo_games").select("*")
+      // B11: আলাদা query — একটা limit-50 তালিকায় নিজের চলমান গেম হারিয়ে যেত
+      var rOpen = await sb.from("ludo_games").select("*")
+        .eq("status", "waiting")
         .order("updated_at", { ascending: false }).limit(50);
-      if (r.error) throw r.error;
-      var games = r.data || [];
+      if (rOpen.error) throw rOpen.error;
+      var rHost = await sb.from("ludo_games").select("*")
+        .eq("host_id", meId)
+        .order("updated_at", { ascending: false }).limit(50);
+      if (rHost.error) throw rHost.error;
+      var rPlayer = await sb.from("ludo_games").select("*")
+        .contains("state", { players: [{ user_id: meId }] })
+        .order("updated_at", { ascending: false }).limit(50);
+      if (rPlayer.error) throw rPlayer.error;
+      var mineById = {};
+      (rHost.data || []).concat(rPlayer.data || []).forEach(function (g) { mineById[g.id] = g; });
+      var rMine = { data: Object.keys(mineById).map(function (id) { return mineById[id]; }) };
+      rMine.data.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+      if (seq !== ludoSeq || !state.me || state.me.id !== meId) return;
+      var openGames = (rOpen.data || []).filter(function (g) {
+        return g && g.state && Array.isArray(g.state.players) &&
+          !isBlockedEither(g.host_id);
+      });
+      var myGames = (rMine.data || []).filter(function (g) {
+        return g && g.state && Array.isArray(g.state.players) &&
+          (g.host_id === meId ||
+            g.state.players.some(function (p) { return p.user_id === meId; }));
+      });
       var ids = [];
-      games.forEach(function (g) {
+      openGames.concat(myGames).forEach(function (g) {
         ids.push(g.host_id);
-        (g.state.players || []).forEach(function (p) { ids.push(p.user_id); });
+        g.state.players.forEach(function (p) { ids.push(p.user_id); });
       });
       ludoProfiles = await fetchProfilesByIds(ids);
-      if (seq !== ludoSeq) return;
-      var openGames = games.filter(function (g) { return g.status === "waiting"; });
-      var myGames = games.filter(function (g) {
-        return g.host_id === state.me.id ||
-          (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
-      });
-      myGames.sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+      if (seq !== ludoSeq || !state.me || state.me.id !== meId) return;
       openGames.forEach(function (g) { openList.appendChild(ludoLobbyRow(g)); });
       myGames.forEach(function (g) { myList.appendChild(ludoLobbyRow(g)); });
       $("ludoLoading").classList.add("hidden");
       $("ludoOpenEmpty").classList.toggle("hidden", openGames.length > 0);
       $("ludoMyEmpty").classList.toggle("hidden", myGames.length > 0);
     } catch (e) {
+      if (seq !== ludoSeq) return;
       $("ludoLoading").classList.add("hidden");
-      toast("Couldn't load Ludo rooms: " + errMsg(e), "error");
+      $("ludoOpenEmpty").classList.remove("hidden");
+      $("ludoMyEmpty").classList.remove("hidden");
+      toast(t("ludo_load_failed") + ": " + errMsg(e), "error");
     }
   }
   function ludoLobbyRow(g) {
@@ -8640,17 +8694,21 @@
     var mine = g.host_id === state.me.id ||
       (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
     var statusKey = g.status === "waiting" ? "waiting_label" :
-      (g.status === "playing" ? "playing_label" : "finished_label");
+      (g.status === "playing" ? "playing_label" :
+        (g.status === "cancelled" ? "cancelled_label" : "finished_label"));
     var row = el("div", "ludo-room-row");
     var names = (g.state.players || []).map(function (p) { return esc(ludoPlayerProfile(p.user_id).name); }).join(", ");
     row.innerHTML =
       avatarHTML(host) +
       '<span class="ludo-room-info"><b>' + nameHtml(host) + "</b> · " + esc(t(statusKey)) +
       "<br><span class=\"ludo-room-sub\">" + n + "/" + g.max_players + " · " + (names || esc(t("waiting_for_players"))) + "</span></span>";
-    var btn = el("button", "btn " + (mine ? "btn-light" : "btn-primary"), t(mine ? "open_game" : "join_game"));
+    var full = g.status === "waiting" && n >= g.max_players;
+    var btn = el("button", "btn " + (mine ? "btn-light" : "btn-primary"),
+      t(mine ? "open_game" : (full ? "game_full" : "join_game")));
+    btn.disabled = full && !mine;
     btn.addEventListener("click", function () {
       if (mine) navTo("ludogame", g.id);
-      else ludoJoinGame(g.id);
+      else { btn.disabled = true; ludoJoinGame(g.id); }
     });
     row.appendChild(btn);
     return row;
@@ -8666,7 +8724,10 @@
       if (!ins.data || !ins.data.id) throw new Error("Room was not created");
       // হোস্ট নিজেই প্রথম খেলোয়াড় (insert-এ players খালি রাখতে হয় —
       // RLS তাই চায়; join RPC-তে নিজেকে যোগ করি)।
-      try { await sb.rpc("ludo_join_game", { p_game_id: ins.data.id }); } catch (e) { /* রুমে গিয়ে Join চাপা যায় */ }
+      var jr = await sb.rpc("ludo_join_game", { p_game_id: ins.data.id });
+      if (jr.error || !jr.data || jr.data.ok !== true) {
+        toast(t("ludo_move_failed"), "error");
+      }
       toast(t("room_created"));
       navTo("ludogame", ins.data.id);
     } catch (e) {
@@ -8674,21 +8735,24 @@
     } finally { btn.disabled = false; }
   });
   async function ludoJoinGame(gid) {
+    if (ludoBusy) return;
+    ludoBusy = true;
+    var fromPage = state.page;
     try {
       var r = await sb.rpc("ludo_join_game", { p_game_id: gid });
       if (r.error) throw r.error;
       if (!r.data || r.data.ok !== true) {
-        if (r.data && r.data.error === "game_full") toast(t("game_full"), "error");
-        else if (r.data && r.data.error === "already_joined") navTo("ludogame", gid);
-        else if (r.data && r.data.error === "game_not_waiting") toast(t("game_full"), "error");
-        else toast(t("ludo_move_failed"), "error");
+        if (r.data && r.data.error === "already_joined") { navTo("ludogame", gid); return; }
+        toast(t(r.data && r.data.error === "game_full" ? "game_full" : "ludo_move_failed"), "error");
+        if (state.page === "ludo") loadLudoLobby();
+        else if (state.page === "ludogame") ludoReloadGame(gid);
         return;
       }
       toast(t("joined_game"));
-      navTo("ludogame", gid);
+      if (state.page === fromPage) navTo("ludogame", gid);
     } catch (e) {
       toast(errMsg(e), "error");
-    }
+    } finally { ludoBusy = false; }
   }
 
   // ---------------- লুডু গেম ভিউ ----------------
@@ -8715,6 +8779,9 @@
         .on("postgres_changes",
           { event: "UPDATE", schema: "public", table: "ludo_games", filter: "id=eq." + gid },
           function () { ludoReloadGame(gid); })
+        .on("postgres_changes",
+          { event: "DELETE", schema: "public", table: "ludo_games", filter: "id=eq." + gid },
+          function () { ludoReloadGame(gid); })
         .subscribe();
     } catch (e) { /* Realtime না চললেও পোলিং আছে */ }
     ludoTimer = setInterval(function () {
@@ -8722,12 +8789,34 @@
     }, 4000);
   }
   async function ludoReloadGame(gid) {
+    var seq = ludoSeq;
     try {
       var r = await sb.from("ludo_games").select("*").eq("id", gid).maybeSingle();
       if (r.error) throw r.error;
-      if (!r.data) { ludoGame = null; paintLudoGame(); return; }
-      var sig = JSON.stringify(r.data.state) + "|" + r.data.status;
-      if (ludoGame && JSON.stringify(ludoGame.state) + "|" + ludoGame.status === sig) return;
+      // B11: অন্য গেম/পেজে চলে গেলে পুরনো reload যেন বোর্ড না আঁকে/চাল না দেয়
+      if (seq !== ludoSeq || ludoGameId !== gid || state.page !== "ludogame") return;
+      if (!r.data) {
+        // রুম মুছে গেছে/শুরু হয়ে RLS-এ লুকিয়েছে — ভূত UI নয়, empty state
+        stopLudoLive();
+        $("ludoGameView").classList.add("hidden");
+        $("ludoGameLoading").classList.add("hidden");
+        $("ludoGameEmpty").classList.remove("hidden");
+        return;
+      }
+      var sig = JSON.stringify(r.data.state) + "|" + r.data.status + "|" + r.data.host_id;
+      if (ludoGame && JSON.stringify(ludoGame.state) + "|" + ludoGame.status + "|" + ludoGame.host_id === sig) {
+        ludoGame.updated_at = r.data.updated_at;
+        return;
+      }
+      // নতুন যোগ দেওয়া খেলোয়াড়ের প্রোফাইল (আগে "User" দেখাত)
+      var missing = [r.data.host_id].concat(
+        ((r.data.state && r.data.state.players) || []).map(function (p) { return p.user_id; })
+      ).filter(function (id) { return id && !ludoProfiles[id]; });
+      if (missing.length) {
+        var fetched = await fetchProfilesByIds(missing);
+        if (seq !== ludoSeq || ludoGameId !== gid || state.page !== "ludogame") return;
+        Object.assign(ludoProfiles, fetched);
+      }
       ludoGame = r.data;
       paintLudoGame();
     } catch (e) { /* পোলিং ব্যর্থ হলে চুপচাপ পরের বার চেষ্টা */ }
@@ -8760,9 +8849,10 @@
       paintLudoGame();
       startLudoLive(gid);
     } catch (e) {
+      if (seq !== ludoSeq) return;
       $("ludoGameLoading").classList.add("hidden");
       $("ludoGameEmpty").classList.remove("hidden");
-      toast("Couldn't load the game: " + errMsg(e), "error");
+      toast(t("ludo_game_load_failed") + ": " + errMsg(e), "error");
     }
   }
   // ১৫×১৫ বোর্ড: ঘরের এলাকা, পথের ঘর, ঘরের পথ, কেন্দ্র (স্থির — একবারই আঁকি)।
@@ -8824,9 +8914,15 @@
     var statusEl = $("ludoStatusText");
     var rollBtn = $("ludoRollBtn");
     var hintEl = $("ludoHint");
-    if (g.status === "waiting") {
+    if (g.status === "cancelled") {
+      statusEl.innerHTML = "<b>" + esc(t("ludo_cancelled")) + "</b>";
+      rollBtn.disabled = true;
+      rollBtn.textContent = t("roll_dice");
+      hintEl.textContent = "";
+    } else if (g.status === "waiting") {
       statusEl.innerHTML = esc(t("waiting_for_players")) + " <b>" + players.length + "/" + g.max_players + "</b>";
       rollBtn.disabled = true;
+      rollBtn.textContent = t("roll_dice");
       hintEl.textContent = "";
     } else if (g.status === "finished" || st.phase === "over") {
       var wColor = st.winner;
@@ -8860,16 +8956,20 @@
       var chip = el("span", "ludo-player-chip" + (st.turn === p.color && g.status === "playing" ? " ludo-turn-chip" : ""));
       chip.innerHTML = ludoColorDot(p.color) + "<span>" + esc(prof.name) + "</span>" +
         '<span class="ludo-home-count">' + homeCount + "/4 " + esc(t("tokens_home")) + "</span>" +
-        (p.user_id === state.me.id ? ' <span class="ludo-you">(you)</span>' : "") +
+        (state.me && p.user_id === state.me.id ? ' <span class="ludo-you">(' + esc(t("you_label")) + ")</span>" : "") +
         (p.user_id === g.host_id ? ' <span class="ludo-you">' + esc(t("host_label")) + "</span>" : "");
       prow.appendChild(chip);
     });
     // কার্ডগুলো: অপেক্ষা / খেলা চলছে / শেষ
     $("ludoWaitingCard").classList.toggle("hidden", g.status !== "waiting");
     $("ludoPlayingCard").classList.toggle("hidden", g.status !== "playing");
-    $("ludoOverCard").classList.toggle("hidden", !(g.status === "finished" || st.phase === "over"));
+    $("ludoOverCard").classList.toggle("hidden", !(g.status === "finished" || g.status === "cancelled" || st.phase === "over"));
     if (g.status === "waiting") paintLudoWaiting();
-    if (g.status === "finished" || st.phase === "over") {
+    if (g.status === "cancelled") {
+      $("ludoOverTitle").textContent = t("ludo_cancelled");
+      $("ludoRematchBtn").classList.add("hidden");
+    } else if (g.status === "finished" || st.phase === "over") {
+      $("ludoRematchBtn").classList.remove("hidden");
       var wColor2 = st.winner;
       var wPlayer2 = players.filter(function (p) { return p.color === wColor2; })[0];
       var wName2 = wPlayer2 ? ludoPlayerProfile(wPlayer2.user_id).name : "";
@@ -8885,8 +8985,11 @@
       if (legal.length === 1 && ludoAutoKey !== key) {
         ludoAutoKey = key;
         if (ludoAutoTimer) clearTimeout(ludoAutoTimer);
+        var autoMoves = st.moves || 0;
         ludoAutoTimer = setTimeout(function () {
-          if (ludoGame && ludoGame.id === g.id && ludoGame.state.phase === "move" &&
+          if (state.page === "ludogame" && ludoGame && ludoGame.id === g.id &&
+              ludoGame.state.phase === "move" &&
+              (ludoGame.state.moves || 0) === autoMoves &&
               ludoGame.state.turn === myColor && ludoGame.state.dice === st.dice) {
             doLudoMove(legal[0]);
           }
@@ -8949,6 +9052,11 @@
   });
   $("ludoRollBtn").addEventListener("click", function () { ludoRollDice(); });
   async function ludoRollDice() {
+    if (ludoBusy) return;
+    ludoBusy = true;
+    try { await ludoRollDiceInner(); } finally { ludoBusy = false; }
+  }
+  async function ludoRollDiceInner() {
     var g = ludoGame;
     if (!g || g.status !== "playing") return;
     var st = g.state;
@@ -9005,6 +9113,12 @@
     } catch (e) { toast(errMsg(e), "error"); }
   }
   async function doLudoMove(tokenIdx) {
+    if (ludoBusy) return;
+    ludoBusy = true;
+    try { await doLudoMoveInner(tokenIdx); }
+    finally { ludoBusy = false; }
+  }
+  async function doLudoMoveInner(tokenIdx) {
     var g = ludoGame;
     if (!g || g.status !== "playing") return;
     var st = g.state;
@@ -9013,22 +9127,13 @@
     var legal = ludoLegalMoves(st, myColor, st.dice);
     if (legal.indexOf(tokenIdx) === -1) return;
     var res = ludoApplyMove(st, myColor, tokenIdx, st.dice);
-    var extra = null;
-    if (res.events.indexOf("win") !== -1) {
-      var winnerEntry = (res.state.players || []).filter(function (p) { return p.color === myColor; })[0];
-      extra = {
-        status: "finished",
-        winner_id: winnerEntry ? winnerEntry.user_id : state.me.id,
-        finished_at: new Date().toISOString(),
-      };
-    }
     try {
-      var saved = await ludoSaveState(g, res.state, extra);
-      if (!saved) { toast(t("game_changed")); ludoReloadGame(g.id); return; }
+      var saved = await ludoSaveState(g, res.state);
+      if (!saved) { ludoAutoKey = ""; toast(t("game_changed")); ludoReloadGame(g.id); return; }
       ludoGame = saved;
-      if (res.events.indexOf("capture") !== -1) toast(t("token_captured"));
+      if (res.events.indexOf("win") !== -1) toast(t("you_win"));
+      else if (res.events.indexOf("capture") !== -1) toast(t("token_captured"));
       else if (res.events.indexOf("home") !== -1) toast(t("token_home"));
-      else if (res.events.indexOf("win") !== -1) toast(t("you_win"));
       else if (st.dice === 6) toast(t("rolled_six"));
       paintLudoGame();
     } catch (e) { toast(t("ludo_move_failed"), "error"); }
@@ -9036,7 +9141,7 @@
   // ---------------- অপেক্ষার রুম: আমন্ত্রণ / শুরু / ছাড়া ----------------
   function paintLudoWaiting() {
     var g = ludoGame;
-    if (!g) return;
+    if (!g || !state.me) return;
     var isHost = g.host_id === state.me.id;
     var list = $("ludoWaitingList");
     list.innerHTML = "";
@@ -9045,51 +9150,76 @@
       var row = el("div", "ludo-wait-row");
       row.innerHTML = avatarHTML(prof) + "<span><b>" + nameHtml(prof) + "</b>" +
         (p.user_id === g.host_id ? " · " + esc(t("host_label")) : "") +
-        (p.user_id === state.me.id ? " · (you)" : "") + "</span>";
+        (p.user_id === state.me.id ? " · (" + esc(t("you_label")) + ")" : "") + "</span>";
+      if (isHost && p.user_id !== state.me.id) {
+        var kb = el("button", "btn btn-light ludo-kick-btn", t("kick_player"));
+        kb.addEventListener("click", async function () {
+          if (ludoBusy) return;
+          ludoBusy = true; kb.disabled = true;
+          try {
+            var kr = await sb.rpc("ludo_kick_player", { p_game_id: g.id, p_user_id: p.user_id });
+            if (kr.error) throw kr.error;
+            if (!kr.data || kr.data.ok !== true) throw new Error((kr.data && kr.data.error) || "kick_failed");
+            toast(t("player_removed"), "success");
+            ludoReloadGame(g.id);
+          } catch (e) { toast(errMsg(e), "error"); kb.disabled = false; }
+          finally { ludoBusy = false; }
+        });
+        row.appendChild(kb);
+      }
       list.appendChild(row);
     });
-    // আমন্ত্রণের তালিকা: বন্ধুরা, যারা এখনো খেলায় নেই
+    var amPlayer = (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
+    // আমন্ত্রণ শুধু খেলোয়াড়দের জন্য (দর্শকের নয়)
+    document.querySelector(".ludo-invite-row").classList.toggle("hidden", !amPlayer);
     var sel = $("ludoInviteSelect");
+    var prevSel = sel.value;
+    var gen = ++ludoInviteGen;
     sel.innerHTML = "";
     var inGame = {};
     (g.state.players || []).forEach(function (p) { inGame[p.user_id] = true; });
     var friendIds = Array.from(state.friends || []).filter(function (fid) {
       return !inGame[fid] && !ludoInvited[fid] && !isBlockedEither(fid);
     });
-    if (friendIds.length) {
+    $("ludoInviteBtn").disabled = true;
+    if (friendIds.length && amPlayer) {
       fetchProfilesByIds(friendIds).then(function (map) {
-        if (!ludoGame || ludoGame.id !== g.id) return;
+        if (gen !== ludoInviteGen || !ludoGame || ludoGame.id !== g.id) return;
         friendIds.forEach(function (fid) {
           var p = map[fid];
-          if (!p) return;
+          if (!p || p.is_banned) return;
           var opt = document.createElement("option");
           opt.value = fid;
           opt.textContent = p.name;
           sel.appendChild(opt);
         });
-      }).catch(function () { /* noop */ });
+        if (prevSel && sel.querySelector('option[value="' + prevSel + '"]')) sel.value = prevSel;
+        $("ludoInviteBtn").disabled = sel.options.length === 0;
+      }).catch(function () {
+        if (gen === ludoInviteGen) $("ludoInviteBtn").disabled = true;
+      });
     }
-    $("ludoInviteBtn").disabled = friendIds.length === 0;
     $("ludoStartBtn").classList.toggle("hidden", !isHost);
     $("ludoStartBtn").disabled = (g.state.players || []).length < 2;
-    // খেলায় না থাকলে Join দেখাই (নোটিফিকেশন দিয়ে ঢুকলে কাজে আসে);
-    // খেলায় না থাকলে Leave-এর মানে নেই।
-    var amPlayer = (g.state.players || []).some(function (p) { return p.user_id === state.me.id; });
     $("ludoJoinRoomBtn").classList.toggle("hidden", amPlayer);
     $("ludoLeaveBtn").classList.toggle("hidden", isHost || !amPlayer);
     $("ludoCancelBtn").classList.toggle("hidden", !isHost);
   }
   $("ludoInviteBtn").addEventListener("click", async function () {
     var g = ludoGame;
-    if (!g) return;
+    if (!g || ludoBusy) return;
     var fid = $("ludoInviteSelect").value;
     if (!fid) { toast(t("no_friends_to_invite"), "error"); return; }
+    ludoBusy = true;
+    var btn = this; btn.disabled = true;
     try {
-      await notify(fid, "ludo_invite", null, "ludo:" + g.id);
+      var sent = await notify(fid, "ludo_invite", null, "ludo:" + g.id);
+      if (!sent) { toast(t("invite_failed"), "error"); return; }
       ludoInvited[fid] = true;
-      toast(t("invite_sent"));
+      toast(t("invite_sent"), "success");
       paintLudoWaiting();
     } catch (e) { toast(errMsg(e), "error"); }
+    finally { ludoBusy = false; }
   });
   $("ludoJoinRoomBtn").addEventListener("click", async function () {
     var g = ludoGame;
@@ -9110,8 +9240,9 @@
       }
       toast(t("game_started"));
       ludoReloadGame(g.id);
+      return; // সফল হলে বাটন বন্ধই থাকে (paint লুকিয়ে দেবে)
     } catch (e) { toast(errMsg(e), "error"); }
-    finally { btn.disabled = false; }
+    btn.disabled = false;
   });
   $("ludoLeaveBtn").addEventListener("click", async function () { ludoLeaveCurrent(false); });
   $("ludoPlayingLeaveBtn").addEventListener("click", async function () { ludoLeaveCurrent(false); });
@@ -9120,23 +9251,30 @@
   async function ludoLeaveCurrent(isCancel) {
     var g = ludoGame;
     if (!g) { navTo("ludo"); return; }
+    if (ludoBusy) return;
     if (isCancel) {
       if (!confirm(t("confirm_cancel_room"))) return;
+      ludoBusy = true;
       try {
-        var del = await sb.from("ludo_games").delete().eq("id", g.id);
+        var del = await sb.from("ludo_games").delete().eq("id", g.id).select("id");
         if (del.error) throw del.error;
+        if (!del.data || !del.data.length) throw new Error(t("ludo_move_failed"));
         toast(t("game_cancelled"));
         navTo("ludo");
       } catch (e) { toast(errMsg(e), "error"); }
+      finally { ludoBusy = false; }
       return;
     }
     if (g.status === "playing" && !confirm(t("confirm_leave_game"))) return;
+    ludoBusy = true;
     try {
       var r = await sb.rpc("ludo_leave_game", { p_game_id: g.id });
       if (r.error) throw r.error;
+      if (!r.data || r.data.ok !== true) throw new Error((r.data && r.data.error) || "leave_failed");
       toast(t("left_game"));
       navTo("ludo");
     } catch (e) { toast(errMsg(e), "error"); }
+    finally { ludoBusy = false; }
   }
   $("ludoRematchBtn").addEventListener("click", async function () {
     var g = ludoGame;
@@ -9151,7 +9289,10 @@
       }).select("*").single();
       if (ins.error) throw ins.error;
       if (!ins.data || !ins.data.id) throw new Error("Room was not created");
-      try { await sb.rpc("ludo_join_game", { p_game_id: ins.data.id }); } catch (e) { /* রুমে গিয়ে Join চাপা যায় */ }
+      var jr = await sb.rpc("ludo_join_game", { p_game_id: ins.data.id });
+      if (jr.error || !jr.data || jr.data.ok !== true) {
+        toast(t("ludo_move_failed"), "error");
+      }
       for (var i = 0; i < others.length; i++) {
         try { await notify(others[i], "ludo_invite", null, "ludo:" + ins.data.id); } catch (e) { /* best-effort */ }
       }
@@ -13787,7 +13928,7 @@
     reportBtn.onclick = function () { openReportProfile(p); };
     // বেনামে প্রশ্ন (v8.24) — তিনি বন্ধ করলে বাটন দেখাই না; লক করা
     // প্রোফাইলেও প্রশ্ন পাঠানো যায় (পোস্ট দেখা যায় না, প্রশ্ন যায়)
-    if (p.ask_enabled !== false) {
+    if (p.ask_enabled !== false && !p.is_banned && !isBlockedEither(p.id)) {
       askBtn.classList.remove("hidden");
       askBtn.onclick = function () { navTo("ask", p.username); };
     }
@@ -14191,11 +14332,18 @@
   // আঁকা হয় (anon_question join, POST_SELECT)।
   var askTarget = null;      // খোলা ask পেজের প্রোফাইল সারি
   var askCooldownUntil = 0;  // একটানা পাঠানো ঠেকাতে: সফল পাঠানোর পর ১৫ সেকেন্ড
+  var askSeq = 0, askInboxSeq = 0, askInboxCursor = null, askSending = false;
+  function resetAskState() {
+    askSeq++; askInboxSeq++;
+    askTarget = null; askInboxCursor = null; askSending = false;
+    paintBadge($("askInboxBadge"), 0);
+  }
+  function codePointLen(s) { return Array.from(String(s || "")).length; }
   function askLink(username) {
     return location.origin + location.pathname + "#ask/" + username;
   }
   function paintAskCount() {
-    $("askCount").textContent = (($("askInput").value || "").length) + "/500";
+    $("askCount").textContent = codePointLen($("askInput").value || "") + "/500";
   }
   function showAskState(which) {
     // which: "loading" | "main" | "off" | "notfound"
@@ -14206,68 +14354,81 @@
   }
   async function loadAskPage(param) {
     var uname = String(param || "").replace(/^@/, "").toLowerCase();
+    var seq = ++askSeq;
     askTarget = null;
     $("askLoginBtn").classList.toggle("hidden", !!state.me);
     showAskState("loading");
     if (!uname) { showAskState("notfound"); return; }
     try {
-      // profiles_select_all using (true) — অতিথিও পড়তে পারে
-      var r = await sb.from("profiles").select("id, name, username, avatar_url, verified, ask_enabled").eq("username", uname).maybeSingle();
+      var r = await sb.from("profiles").select("id, name, username, avatar_url, verified, ask_enabled, is_banned").eq("username", uname).maybeSingle();
+      if (seq !== askSeq) return;
       if (r.error) throw r.error;
       if (!r.data) { showAskState("notfound"); return; }
       askTarget = r.data;
-      if (askTarget.ask_enabled === false) { showAskState("off"); return; }
+      if (askTarget.ask_enabled === false || askTarget.is_banned) { showAskState("off"); return; }
       setAvatar("askAvatar", "askAvatarFallback", askTarget);
       $("askName").innerHTML = nameHtml(askTarget);
       var mine = !!(state.me && askTarget.id === state.me.id);
       $("askOwnWrap").classList.toggle("hidden", !mine);
       if (mine) $("askOwnLink").textContent = askLink(askTarget.username);
-      $("askFormWrap").classList.remove("hidden");
+      // নিজের পেজে/ব্লক থাকলে ফর্ম নয় (সার্ভারও আটকায় — raw RLS error নয়)
+      var canAsk = !mine && !(state.me && isBlockedEither(askTarget.id));
+      $("askFormWrap").classList.toggle("hidden", !canAsk);
+      $("askSelfNote").classList.toggle("hidden", canAsk);
       $("askSentWrap").classList.add("hidden");
       $("askInput").value = "";
       paintAskCount();
       showAskState("main");
     } catch (e) {
+      if (seq !== askSeq) return;
       toast(errMsg(e), "error");
       showAskState("notfound");
     }
   }
   async function sendAskQuestion() {
-    if (!askTarget) return;
+    if (!askTarget || askSending) return;
+    var target = askTarget;
     var q = ($("askInput").value || "").trim();
     if (!q) { toast(t("ask_empty"), "error"); return; }
-    if (q.length > 500) { toast(t("ask_too_long"), "error"); return; }
+    if (codePointLen(q) > 500) { toast(t("ask_too_long"), "error"); return; }
     if (Date.now() < askCooldownUntil) { toast(t("ask_cooldown"), "error"); return; }
+    askSending = true;
     var btn = $("askSendBtn");
     btn.disabled = true;
     try {
-      // RLS-ই ask_enabled + দৈর্ঘ্য যাচাই করে (migration v41) — বন্ধ
-      // থাকলে এখানে error আসে, প্রশ্ন যায় না
-      var ins = await sb.from("anon_questions").insert({ target_id: askTarget.id, question: q });
+      var ins = await sb.from("anon_questions").insert({ target_id: target.id, question: q });
       if (ins.error) throw ins.error;
       askCooldownUntil = Date.now() + 15000;
-      $("askFormWrap").classList.add("hidden");
-      $("askSentWrap").classList.remove("hidden");
+      if (askTarget && askTarget.id === target.id) {
+        $("askFormWrap").classList.add("hidden");
+        $("askSentWrap").classList.remove("hidden");
+      }
       toast(t("ask_sent"), "success");
     } catch (e) {
-      toast(t("ask_failed") + ": " + errMsg(e), "error");
+      // RLS আটকালে (বন্ধ/ব্লক/banned/spam-সীমা) কাঁচা ইংরেজি error নয়
+      var msg = String((e && e.message) || "");
+      toast(/row-level security|too many questions/i.test(msg)
+        ? t("ask_off") : t("ask_failed") + ": " + errMsg(e), "error");
+    } finally {
+      askSending = false;
+      btn.disabled = false;
     }
-    btn.disabled = false;
   }
   function askInboxRow(q) {
     var row = el("div", "card ask-row");
     row.setAttribute("data-ask-id", q.id);
     var head = '<div class="qa-q-label">' + icon("help", 14) + "<span>" + esc(t("ask_q_label")) + " · " + esc(timeAgo(q.created_at)) + "</span></div>" +
       '<div class="qa-q-text">' + esc(q.question || "") + "</div>";
-    if (q.answer) {
+    if (q.answer && q.post_id) {
       row.innerHTML = head +
         '<div class="ask-a"><div class="ask-a-label">' + esc(t("ask_answered")) + "</div><div>" + esc(q.answer) + "</div></div>" +
         '<div class="ask-actions">' +
-        (q.post_id ? '<button type="button" class="btn btn-light ask-view-post">' + esc(t("ask_view_post")) + "</button>" : "") +
+        '<button type="button" class="btn btn-light ask-view-post">' + esc(t("ask_view_post")) + "</button>" +
         '<button type="button" class="btn btn-light ask-del">' + esc(t("ask_delete")) + "</button></div>";
     } else {
       row.innerHTML = head +
-        '<textarea class="ask-answer-input" rows="3" placeholder="' + esc(t("ask_answer_ph")) + '"></textarea>' +
+        (q.answer ? '<div class="ask-a"><div class="ask-a-label">' + esc(t("ask_answered")) + "</div><div>" + esc(q.answer) + "</div></div>" : "") +
+        '<textarea class="ask-answer-input" rows="3" maxlength="1000" placeholder="' + esc(t("ask_answer_ph")) + '"></textarea>' +
         '<div class="ask-actions"><button type="button" class="btn btn-primary ask-answer-btn">' + esc(t("ask_post_answer")) + '</button>' +
         '<button type="button" class="btn btn-light ask-del">' + esc(t("ask_delete")) + "</button></div>";
     }
@@ -14280,27 +14441,49 @@
     });
     return row;
   }
-  async function loadAskInbox() {
-    if (!state.me) return; // অতিথি এখানে আসতে পারে না (রাউটার pendingRoute-এ রাখে)
+  async function loadAskInbox(append) {
+    if (!state.me) return;
+    var meId = state.me.id;
+    var seq = append ? askInboxSeq : ++askInboxSeq;
     var list = $("askInboxList");
-    list.innerHTML = '<div class="loading-row">Loading…</div>';
-    $("askInboxEmpty").classList.add("hidden");
+    if (!append) {
+      askInboxCursor = null;
+      list.innerHTML = '<div class="loading-row">Loading…</div>';
+      $("askInboxEmpty").classList.add("hidden");
+      $("askInboxMore").classList.add("hidden");
+      refreshAskBadge();
+    }
     try {
-      var r = await sb.from("anon_questions").select("id, question, answer, answered_at, post_id, created_at").eq("target_id", state.me.id).order("created_at", { ascending: false }).limit(100);
+      var query = sb.from("anon_questions")
+        .select("id, question, answer, answered_at, post_id, created_at")
+        .eq("target_id", meId)
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .limit(51);
+      if (append && askInboxCursor) {
+        query = query.or("created_at.lt." + askInboxCursor.created_at +
+          ",and(created_at.eq." + askInboxCursor.created_at + ",id.lt." + askInboxCursor.id + ")");
+      }
+      var r = await query;
+      if (seq !== askInboxSeq || !state.me || state.me.id !== meId) return;
       if (r.error) throw r.error;
       var rows = r.data || [];
-      list.innerHTML = "";
-      $("askInboxEmpty").classList.toggle("hidden", rows.length > 0);
+      var hasMore = rows.length > 50;
+      rows = rows.slice(0, 50);
+      if (rows.length) askInboxCursor = rows[rows.length - 1];
+      if (!append) list.innerHTML = "";
       rows.forEach(function (q) { list.appendChild(askInboxRow(q)); });
+      $("askInboxEmpty").classList.toggle("hidden", list.children.length > 0);
+      $("askInboxMore").classList.toggle("hidden", !hasMore);
     } catch (e) {
-      list.innerHTML = "";
+      if (seq !== askInboxSeq) return;
+      if (!append) list.innerHTML = "";
       toast(errMsg(e), "error");
     }
   }
   async function answerAskQuestion(q, answer, btn) {
     var a = String(answer || "").trim();
     if (!a) { toast(t("ask_answer_empty"), "error"); return; }
-    if (a.length > 1000) { toast(t("ask_answer_too_long"), "error"); return; }
+    if (codePointLen(a) > 1000) { toast(t("ask_answer_too_long"), "error"); return; }
     btn.disabled = true;
     try {
       var res = await sb.rpc("answer_anon_question", { p_question_id: q.id, p_answer: a });
@@ -14318,8 +14501,9 @@
   async function deleteAskQuestion(id, row) {
     if (!confirm(t("ask_confirm_delete"))) return;
     try {
-      var d = await sb.from("anon_questions").delete().eq("id", id);
+      var d = await sb.from("anon_questions").delete().eq("id", id).select("id");
       if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error(t("ask_failed"));
       if (row) row.remove();
       toast(t("ask_deleted"), "success");
       refreshAskBadge();
@@ -14330,9 +14514,11 @@
   async function refreshAskBadge() {
     var badge = $("askInboxBadge");
     if (!badge || !state.me) return;
+    var meId = state.me.id;
     try {
-      var r = await sb.from("anon_questions").select("id", { count: "exact", head: true }).eq("target_id", state.me.id).is("answer", null);
-      paintBadge(badge, r.count || 0);
+      var r = await sb.from("anon_questions").select("id", { count: "exact", head: true }).eq("target_id", meId).is("answer", null);
+      if (!state.me || state.me.id !== meId) return;
+      if (!r.error) paintBadge(badge, r.count || 0);
     } catch (e) { /* ব্যাজ ঐচ্ছিক */ }
   }
   $("askInput").addEventListener("input", paintAskCount);
@@ -14352,6 +14538,7 @@
     else { fallbackCopy(url); done(); }
   });
   $("askInboxLinkBtn").addEventListener("click", function () { navTo("askinbox"); });
+  $("askInboxMore").addEventListener("click", function () { loadAskInbox(true); });
   function askBackToAuth() {
     document.body.classList.remove("guest-ask");
     $("appView").classList.add("hidden");
@@ -20852,11 +21039,13 @@
   // (INSERT পলিসিই আটকায়); আগের প্রশ্ন/উত্তর থেকে যায়
   $("askToggle").addEventListener("change", async function () {
     var on = this.checked;
+    var meId = state.me && state.me.id;
     this.disabled = true;
     try {
       var up = await sb.from("profiles").update({ ask_enabled: on })
-        .eq("id", state.me.id).select(PROFILE_COLS).single();
+        .eq("id", meId).select(PROFILE_COLS).single();
       if (up.error) throw up.error;
+      if (!state.me || state.me.id !== meId) return;
       state.me = Object.assign({}, state.me, up.data); // dob থাকে (B9)
       toast(on ? t("ask_enabled_on") : t("ask_enabled_off"), "success");
     } catch (e) {
