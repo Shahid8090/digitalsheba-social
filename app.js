@@ -1160,6 +1160,9 @@
       poll: "Poll", add_option: "Add option",
       like: "Like", comment: "Comment", share: "Share",
       send_in_chat: "Send in chat", search_people: "Search people…", send: "Send",
+      forward_message: "Forward message", forwarded_label: "Forwarded",
+      edit_message: "Edit message", message_edited: "Edited",
+      forwarded_to: "Forwarded to {name}", message_updated: "Message updated",
       open_chat: "Open chat", no_people: "No people found", sent_to: "Sent to {name}",
       share_to_group: "Share to a group", search_groups: "Search groups…",
       no_groups: "You're not a member of any group yet", browse_groups: "Browse groups",
@@ -1744,6 +1747,9 @@
       poll: "পোল", add_option: "অপশন যোগ করুন",
       like: "পছন্দ", comment: "মন্তব্য", share: "শেয়ার",
       send_in_chat: "চ্যাটে পাঠান", search_people: "মানুষ খুঁজুন…", send: "পাঠান",
+      forward_message: "মেসেজ ফরওয়ার্ড করুন", forwarded_label: "ফরওয়ার্ড করা",
+      edit_message: "মেসেজ এডিট করুন", message_edited: "এডিট করা",
+      forwarded_to: "{name}-কে ফরওয়ার্ড করা হয়েছে", message_updated: "মেসেজ হালনাগাদ হয়েছে",
       open_chat: "চ্যাট খুলুন", no_people: "কাউকে পাওয়া যায়নি", sent_to: "{name}-কে পাঠানো হয়েছে",
       share_to_group: "গ্রুপে শেয়ার করুন", search_groups: "গ্রুপ খুঁজুন…",
       no_groups: "আপনি এখনো কোনো গ্রুপের সদস্য নন", browse_groups: "গ্রুপ দেখুন",
@@ -17533,6 +17539,8 @@
     state.chatGroup = null;
     groupSenders = {};
     clearReplyTo();
+    closeForwardPicker();
+    closeEditMessage();
     clearChatSearch();
     var csb = $("chatSearchBar");
     if (csb) csb.classList.add("hidden");
@@ -18039,6 +18047,190 @@
   }
   $("chatReplyCancel").addEventListener("click", clearReplyTo);
 
+  // ---------------- মেসেজ ফরওয়ার্ড + এডিট (Phase 3 P3, migration v61) ----------------
+  var forwardMsg = null;
+  var forwardTargets = []; // {kind:"person", profile} | {kind:"group", groupId, name}
+  function canForwardMsg(m) {
+    return !!(m && !m.call_info);
+  }
+  function canEditMsg(m) {
+    return !!(m && state.me && m.sender_id === state.me.id && !m.call_info &&
+      !m.sticker_id && !isLocationMsg(m) &&
+      ((m.content || "").trim() || m.image_url || m.audio_url || m.video_url));
+  }
+  function openForwardPicker(m) {
+    if (!canForwardMsg(m)) return;
+    forwardMsg = m;
+    $("forwardMsgModal").classList.remove("hidden");
+    $("forwardMsgSearch").value = "";
+    loadForwardTargets();
+  }
+  function closeForwardPicker() {
+    $("forwardMsgModal").classList.add("hidden");
+    forwardMsg = null;
+  }
+  $("forwardMsgCloseBtn").addEventListener("click", closeForwardPicker);
+  $("forwardMsgModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeForwardPicker();
+  });
+  $("forwardMsgSearch").addEventListener("input", function () {
+    renderForwardList(this.value.trim());
+  });
+  async function loadForwardTargets() {
+    var list = $("forwardMsgList");
+    list.innerHTML = "";
+    var targets = [];
+    var seenPeople = {};
+    // সাম্প্রতিক চ্যাট আগে (মানুষ + গ্রুপ), তারপর অন্য মানুষ
+    (convCache || []).forEach(function (c) {
+      if (c.groupId) {
+        targets.push({ kind: "group", groupId: c.groupId, name: (c.group && c.group.name) || "Group" });
+      } else if (c.peerId && c.profile && !seenPeople[c.peerId] && !isBlockedEither(c.peerId)) {
+        seenPeople[c.peerId] = true;
+        targets.push({ kind: "person", profile: c.profile });
+      }
+    });
+    try {
+      var r = await sb.from("profiles").select(PROFILE_COLS).neq("id", state.me.id)
+        .order("created_at", { ascending: false }).limit(30);
+      (r.data || []).forEach(function (p) {
+        if (seenPeople[p.id] || isBlockedEither(p.id) || p.is_banned || p.deactivated_at) return;
+        seenPeople[p.id] = true;
+        targets.push({ kind: "person", profile: p });
+      });
+    } catch (e) { /* সাম্প্রতিক তালিকা দিয়েই চলবে */ }
+    forwardTargets = targets;
+    renderForwardList($("forwardMsgSearch").value.trim());
+  }
+  function renderForwardList(q) {
+    var list = $("forwardMsgList");
+    list.innerHTML = "";
+    var needle = (q || "").toLowerCase();
+    var rows = forwardTargets.filter(function (tg) {
+      if (!needle) return true;
+      var name = tg.kind === "group" ? tg.name : (tg.profile.name || "");
+      return name.toLowerCase().indexOf(needle) !== -1;
+    });
+    rows.forEach(function (tg) {
+      var row = el("div", "person-row");
+      var av = el("span");
+      if (tg.kind === "group") {
+        av.className = "group-row-ico";
+        av.innerHTML = icon("groups", 22);
+      } else {
+        av.innerHTML = avatarHTML(tg.profile);
+      }
+      row.appendChild(av);
+      var info = el("div", "person-info");
+      info.innerHTML = '<div class="p-name">' +
+        (tg.kind === "group" ? esc(tg.name) : nameHtml(tg.profile)) + "</div>";
+      row.appendChild(info);
+      var acts = el("div", "person-actions");
+      var sendBtn = el("button", "btn btn-light", t("send"));
+      sendBtn.type = "button";
+      sendBtn.addEventListener("click", function () { forwardMessageTo(tg, sendBtn); });
+      acts.appendChild(sendBtn);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+    $("forwardMsgEmpty").classList.toggle("hidden", rows.length > 0);
+  }
+  async function forwardMessageTo(tg, btn) {
+    var m = forwardMsg;
+    if (!m || !tg) return;
+    if (tg.kind === "person" && isBlockedEither(tg.profile.id)) {
+      toast("You can't message this person", "error"); return;
+    }
+    btn.disabled = true;
+    try {
+      var row = {
+        sender_id: state.me.id,
+        content: m.content || "",
+        image_url: m.image_url || null,
+        audio_url: m.audio_url || null,
+        video_url: m.video_url || null,
+        sticker_id: m.sticker_id || null,
+        location_lat: m.location_lat != null ? m.location_lat : null,
+        location_lng: m.location_lng != null ? m.location_lng : null,
+        is_forwarded: true,
+      };
+      if (tg.kind === "group") row.conversation_id = tg.groupId;
+      else row.receiver_id = tg.profile.id;
+      var ins = await sb.from("messages").insert(row);
+      if (ins.error) throw ins.error;
+      var destName = tg.kind === "group" ? tg.name : (tg.profile.name || "User");
+      closeForwardPicker();
+      loadConversations();
+      // ফরওয়ার্ড নিজের খোলা থ্রেডেই হলে সাথে সাথে দেখাই
+      var cur = chatTarget();
+      if (cur && ((tg.kind === "group" && cur.groupId === tg.groupId) ||
+                  (tg.kind === "person" && cur.peerId === tg.profile.id))) {
+        lastChatIds = "";
+        loadChatMessages(true);
+      }
+      toast(t("forwarded_to").replace("{name}", destName), "success", {
+        label: t("open_chat"),
+        fn: function () {
+          if (tg.kind === "group") openGroupChatById(tg.groupId);
+          else openChatWith(tg.profile);
+        },
+      });
+    } catch (e) {
+      btn.disabled = false;
+      toast("Couldn't forward: " + errMsg(e), "error");
+    }
+  }
+
+  var editMsg = null;
+  function openEditMessage(m) {
+    if (!canEditMsg(m)) return;
+    editMsg = m;
+    $("editMsgInput").value = m.content || "";
+    $("editMsgModal").classList.remove("hidden");
+    $("editMsgInput").focus();
+  }
+  function closeEditMessage() {
+    $("editMsgModal").classList.add("hidden");
+    editMsg = null;
+  }
+  $("editMsgCloseBtn").addEventListener("click", closeEditMessage);
+  $("editMsgCancelBtn").addEventListener("click", closeEditMessage);
+  $("editMsgModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeEditMessage();
+  });
+  $("editMsgForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var m = editMsg;
+    if (!m) return;
+    var text = $("editMsgInput").value.trim();
+    if (text === (m.content || "").trim()) { closeEditMessage(); return; }
+    if (!text && !m.image_url && !m.audio_url && !m.video_url) {
+      toast("Message can't be empty", "error"); return;
+    }
+    if (text.length > 4000) {
+      toast("Message is too long (max 4000 characters)", "error"); return;
+    }
+    var btn = $("editMsgSaveBtn");
+    btn.disabled = true;
+    try {
+      var upd = await sb.from("messages").update({ content: text })
+        .eq("id", m.id).eq("sender_id", state.me.id).select();
+      if (upd.error) throw upd.error;
+      if (!upd.data || !upd.data.length) throw new Error("Couldn't edit message");
+      m.content = text;
+      m.edited_at = upd.data[0].edited_at || new Date().toISOString();
+      closeEditMessage();
+      lastChatIds = "";
+      loadChatMessages(false);
+      loadConversations();
+      toast(t("message_updated"), "success");
+    } catch (e) {
+      toast("Couldn't edit: " + errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // ---------------- চ্যাটে খোঁজা (search in conversation) ----------------
   // লোড করা মেসেজগুলোর মধ্যে খোঁজে — কোনো নতুন কুয়েরি নয়, শুধু DOM ফিল্টার,
   // তাই নতুন মেসেজ এলে loadChatMessages রি-রেন্ডারের পর ফিল্টার আবার লাগে
@@ -18308,7 +18500,8 @@
       }
       if (seq !== chatLoadSeq || !chatStillCurrent(peer, groupId)) return;
       var baseKey = key + "|" + msgs.map(function (m) {
-        return m.id + ":" + (m.content || "").length + ":" + (m.call_info || "");
+        return m.id + ":" + (m.content || "").length + ":" + (m.call_info || "") +
+          ":" + (m.edited_at || "") + ":" + (m.is_forwarded ? "1" : "0");
       }).join(",") + "|" +
         reactRows.map(function (x) { return x.message_id + ":" + x.user_id + ":" + x.type; }).sort().join(",");
       var readKey = msgs.map(function (m) { return m.is_read ? "1" : "0"; }).join("");
@@ -18405,6 +18598,11 @@
           bubble.innerHTML = "<div><i>Blocked user</i></div>" +
             '<div class="msg-time">' + esc(clockTime(m.created_at)) + "</div>";
         } else if (isStickerMsg(m)) {
+          if (m.is_forwarded) {
+            var fwdLbl = el("div", "msg-forwarded-label");
+            fwdLbl.innerHTML = icon("share", 12) + "<span>" + esc(t("forwarded_label")) + "</span>";
+            col.appendChild(fwdLbl);
+          }
           stkEl = el("div", "msg-sticker");
           stkEl.textContent = stickerGlyph(m);
           var stkFound = stickerFor(m.sticker_id);
@@ -18417,6 +18615,10 @@
         } else {
           bubble = el("div", "msg-bubble");
           var inner = "";
+          if (m.is_forwarded) {
+            inner += '<div class="msg-forwarded-label">' + icon("share", 12) +
+              "<span>" + esc(t("forwarded_label")) + "</span></div>";
+          }
           if (m.image_url) {
             inner += '<img class="msg-image" src="' + esc(m.image_url) + '" alt="Photo" loading="lazy">';
           }
@@ -18429,6 +18631,7 @@
           if (isLocationMsg(m)) inner += locationCardHtml(m);
           if ((m.content || "").trim()) inner += "<div>" + richTextHtml(m.content) + "</div>";
           inner += '<div class="msg-time">' + esc(clockTime(m.created_at)) +
+            (m.edited_at ? " · " + esc(t("message_edited")) : "") +
             (mineMsg && m.is_read ? " · Seen" : "") + "</div>";
           bubble.innerHTML = inner;
         }
@@ -18484,6 +18687,24 @@
             copyPostText(m);
           });
           menuList.appendChild(copyItem);
+        }
+        if (canForwardMsg(m) && !(isGroup && !mineMsg && isBlockedEither(m.sender_id))) {
+          var fwdItem = el("button");
+          fwdItem.innerHTML = icon("share", 16) + " " + esc(t("forward_message"));
+          fwdItem.addEventListener("click", function () {
+            menuList.classList.add("hidden");
+            openForwardPicker(m);
+          });
+          menuList.appendChild(fwdItem);
+        }
+        if (canEditMsg(m)) {
+          var editItem = el("button");
+          editItem.innerHTML = icon("edit", 16) + " " + esc(t("edit_message"));
+          editItem.addEventListener("click", function () {
+            menuList.classList.add("hidden");
+            openEditMessage(m);
+          });
+          menuList.appendChild(editItem);
         }
         if (mineMsg) {
           var delItem = el("button", "danger");
@@ -18669,6 +18890,8 @@
     chatRowsById = {};
     msgReactions = {};
     clearReplyTo();
+    closeForwardPicker();
+    closeEditMessage();
     clearChatSearch();
     var inp = $("chatInput"); if (inp) inp.value = "";
     var cm = $("chatMessages"); if (cm) cm.innerHTML = "";

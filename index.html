@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=142">
+<link rel="stylesheet" href="styles.css?v=143">
 </head>
 <body>
 
@@ -2309,6 +2309,38 @@ try {
   </div>
 </div>
 
+<!-- ===================== মেসেজ ফরওয়ার্ড ===================== -->
+<div id="forwardMsgModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="forward_message">Forward message</h3>
+      <button class="icon-btn" id="forwardMsgCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="modal-form">
+      <input type="text" id="forwardMsgSearch" data-i18n-ph="search_people" placeholder="Search people…" aria-label="Search people">
+    </div>
+    <div id="forwardMsgList"></div>
+    <div id="forwardMsgEmpty" class="empty-state small hidden"><p data-i18n="no_people">No people found</p></div>
+  </div>
+</div>
+
+<!-- ===================== মেসেজ এডিট ===================== -->
+<div id="editMsgModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="edit_message">Edit message</h3>
+      <button class="icon-btn" id="editMsgCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="editMsgForm" class="modal-form">
+      <textarea id="editMsgInput" rows="4" maxlength="4000" aria-label="Edit message"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="editMsgCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="editMsgSaveBtn" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ===================== গ্রুপে শেয়ার ===================== -->
 <div id="shareGroupModal" class="modal hidden">
   <div class="modal-card">
@@ -2816,6 +2848,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=142"></script>
+<script src="app.js?v=143"></script>
 </body>
 </html>
