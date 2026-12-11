@@ -309,7 +309,7 @@ async function main() {
   await sleep(600);
   const prefsList = doc.getElementById("notifPrefsList");
   const rows = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("settings: 17 notif pref toggles", rows.length === 17, "got " + rows.length);
+  check("settings: 18 notif pref toggles", rows.length === 18, "got " + rows.length);
   const likeCb = prefsList ? prefsList.querySelector('input[data-ntype="like"]') : null;
   const commentCb = prefsList ? prefsList.querySelector('input[data-ntype="comment"]') : null;
   check("settings: like toggle OFF (pref row)", !!likeCb && likeCb.checked === false);

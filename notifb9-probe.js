@@ -68,7 +68,7 @@ check("app.js: no profiles select(\"*\") left (dob column revoked)",
   app.indexOf('from("profiles").select("*")') === -1);
 check("app.js: ilikePat escapes *", app.indexOf("[\\\\%_*]") !== -1);
 check("app.js: banned author hidden in canViewPost",
-  app.indexOf("p.author.is_banned && !isAdmin()") !== -1);
+  app.indexOf("(p.author.is_banned || p.author.deactivated_at) && !isAdmin()") !== -1);
 check("index: notif load-more + cal legend",
   html.indexOf("notifLoadMoreBtn") !== -1 && html.indexOf("cal-legend") !== -1);
 check("sw: same-origin push url + subscriptionchange",

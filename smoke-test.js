@@ -374,7 +374,7 @@ async function main() {
     const prefsList = window.document.getElementById("notifPrefsList");
     if (!prefsList) throw new Error("notifPrefsList missing");
     const toggles = [...prefsList.querySelectorAll('input[data-ntype]')];
-    if (toggles.length !== 17) throw new Error("expected 17 notif pref toggles, got " + toggles.length);
+    if (toggles.length !== 18) throw new Error("expected 18 notif pref toggles, got " + toggles.length);
     if (toggles.some((cb) => !cb.checked)) throw new Error("all pref toggles should default ON with no rows");
     const likeCb = prefsList.querySelector('input[data-ntype="like"]');
     if (!likeCb) throw new Error("like pref toggle missing");

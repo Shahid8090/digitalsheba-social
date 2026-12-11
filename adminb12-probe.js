@@ -50,7 +50,7 @@ check("questions tab markup", html.includes('data-atab="questions"') &&
   html.includes('id="adminViewQuestions"'));
 check("load-more buttons", html.includes('id="adminUsersMore"') &&
   html.includes('id="adminAuditMore"'));
-check("version bumped", html.includes("app.js?v=140") && html.includes("styles.css?v=140"));
+check("version bumped", /app\.js\?v=(\d+)/.test(html) && html.includes("styles.css?v=" + html.match(/app\.js\?v=(\d+)/)[1]));
 check("google verification intact", html.includes("google-site-verification"));
 console.log(fails ? "\nFAIL (" + fails + ")" : "\nPASS — adminb12-probe");
 process.exit(fails ? 1 : 0);

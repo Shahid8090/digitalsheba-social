@@ -1532,6 +1532,26 @@
       audit_settings_change: "Changed site setting", audit_post_delete: "Deleted post",
       audit_story_delete: "Deleted story", audit_group_delete: "Deleted group",
       audit_page_delete: "Deleted page", audit_report_dismiss: "Dismissed report",
+      audit_announcement_send: "Sent announcement to everyone",
+      audit_media_cleanup: "Deleted unused media files",
+      audit_backup_export: "Exported data backup",
+      comments_tab: "Comments", admin_tools: "Tools",
+      search_comments: "Search comments\u2026",
+      admin_comments_empty_h: "No comments found",
+      admin_comments_empty_p: "Comments from everyone will appear here for moderation.",
+      delete_comment: "Delete comment",
+      announce_notif_title: "Send announcement to everyone",
+      announce_notif_desc: "Every user gets this as a notification (and a push, if they turned push on). Banned and deactivated accounts are skipped, and so is anyone who turned announcements off. Sending the same text again within an hour will not repeat it.",
+      announce_notif_ph: "Write the announcement\u2026",
+      announce_notif_send: "Send to everyone",
+      integrations_title: "System status", refresh_btn: "Refresh",
+      orphan_title: "Unused media files",
+      orphan_desc: "Finds uploaded photos, videos and voice files that nothing on the site uses any more (older than 24 hours, so uploads still in progress are safe). Deleting them frees storage space and cannot be undone.",
+      orphan_scan: "Scan for unused files", orphan_delete: "Delete unused files",
+      backup_title: "Data backup",
+      backup_desc: "Downloads one JSON file with the site settings, users (without private details), posts, comments, groups, pages, events, reports and the audit log. Private messages are not included.",
+      backup_download: "Download backup",
+      notif_pref_announcement: "Announcements",
       see_friendship: "See friendship", friendship: "Friendship",
       friends_since: "Friends since {date}",
       mutual_friends: "Mutual friends", posts_together: "Posts together",
@@ -2147,6 +2167,26 @@
       audit_settings_change: "সাইট সেটিং বদল", audit_post_delete: "পোস্ট মোছা",
       audit_story_delete: "স্টোরি মোছা", audit_group_delete: "গ্রুপ মোছা",
       audit_page_delete: "পেজ মোছা", audit_report_dismiss: "রিপোর্ট খারিজ",
+      audit_announcement_send: "সবাইকে ঘোষণা পাঠিয়েছেন",
+      audit_media_cleanup: "অব্যবহৃত মিডিয়া ফাইল মুছেছেন",
+      audit_backup_export: "ডেটা ব্যাকআপ নিয়েছেন",
+      comments_tab: "মন্তব্য", admin_tools: "টুলস",
+      search_comments: "মন্তব্য খুঁজুন\u2026",
+      admin_comments_empty_h: "কোনো মন্তব্য পাওয়া যায়নি",
+      admin_comments_empty_p: "সবার মন্তব্য এখানে দেখা যাবে মডারেশনের জন্য।",
+      delete_comment: "মন্তব্য মুছুন",
+      announce_notif_title: "সবাইকে ঘোষণা পাঠান",
+      announce_notif_desc: "সব ব্যবহারকারী এটি নোটিফিকেশন হিসেবে পাবেন (পুশ চালু থাকলে পুশও যাবে)। নিষিদ্ধ ও নিষ্ক্রিয় অ্যাকাউন্ট বাদ যাবে, ঘোষণা বন্ধ করে রাখলেও যাবে না। একই লেখা এক ঘণ্টার মধ্যে আবার পাঠালে দ্বিতীয়বার যাবে না।",
+      announce_notif_ph: "ঘোষণাটি লিখুন\u2026",
+      announce_notif_send: "সবাইকে পাঠান",
+      integrations_title: "সিস্টেমের অবস্থা", refresh_btn: "আবার দেখুন",
+      orphan_title: "অব্যবহৃত মিডিয়া ফাইল",
+      orphan_desc: "আপলোড করা যেসব ছবি, ভিডিও ও ভয়েস ফাইল সাইটের কোথাও আর ব্যবহৃত হচ্ছে না, সেগুলো খুঁজে বের করে (২৪ ঘণ্টার পুরনো ফাইলই ধরা হয়, তাই চলমান আপলোড নিরাপদ)। মুছলে স্টোরেজের জায়গা খালি হবে, আর ফেরত আনা যাবে না।",
+      orphan_scan: "অব্যবহৃত ফাইল খুঁজুন", orphan_delete: "অব্যবহৃত ফাইল মুছুন",
+      backup_title: "ডেটা ব্যাকআপ",
+      backup_desc: "একটি JSON ফাইল ডাউনলোড হবে — সাইট সেটিংস, ব্যবহারকারী (ব্যক্তিগত বিবরণ ছাড়া), পোস্ট, মন্তব্য, গ্রুপ, পেজ, ইভেন্ট, রিপোর্ট ও অডিট লগ। ব্যক্তিগত মেসেজ এতে থাকে না।",
+      backup_download: "ব্যাকআপ ডাউনলোড করুন",
+      notif_pref_announcement: "ঘোষণা",
       see_friendship: "বন্ধুত্ব দেখুন", friendship: "বন্ধুত্ব",
       friends_since: "{date} থেকে বন্ধু",
       mutual_friends: "পারস্পরিক বন্ধু", posts_together: "একসাথে পোস্ট",
@@ -3390,6 +3430,7 @@
   // ---- অ্যাডমিন প্যানেল: ট্যাব ----
   var adminSeq = {};
   var adminPaging = {};
+  var adminOrphans = []; // P7: শেষ orphan scan-এর ফল (path/size/created_at)
   function adminSeqNext(tab) {
     adminSeq[tab] = (adminSeq[tab] || 0) + 1;
     return adminSeq[tab];
@@ -3406,10 +3447,14 @@
     ["adminStats", "adminUserList", "adminReportList", "adminVerifList",
      "adminVerifDecidedList", "adminPostList", "adminStoryList",
      "adminGroupList", "adminPageList", "adminQuestionList",
-     "adminMsgList", "adminThreadList", "adminAuditList"].forEach(function (id) {
+     "adminMsgList", "adminThreadList", "adminAuditList", "adminCommentList",
+     "adminIntegrations", "adminOrphanResult"].forEach(function (id) {
       var n = $(id); if (n) n.innerHTML = "";
     });
-    ["adminUserSearch", "setSiteName", "setAnnouncement"].forEach(function (id) {
+    adminOrphans = [];
+    var od = $("adminOrphanDeleteBtn"); if (od) od.classList.add("hidden");
+    ["adminUserSearch", "adminCommentSearch", "adminAnnounceText",
+     "setSiteName", "setAnnouncement"].forEach(function (id) {
       var n = $(id); if (n) n.value = "";
     });
     paintAdminReportBadge(0);
@@ -3422,6 +3467,10 @@
     $("adminSettingsTabBtn").classList.toggle("hidden", !isSuperAdmin());
     $("adminMessagesTabBtn").classList.toggle("hidden", !isSuperAdmin());
     $("adminAuditTabBtn").classList.toggle("hidden", !isSuperAdmin());
+    // P7 tools: announcement/orphan/backup শুধু সুপার অ্যাডমিনের কার্ড
+    ["adminAnnounceCard", "adminOrphanCard", "adminBackupCard"].forEach(function (id) {
+      var n = $(id); if (n) n.classList.toggle("hidden", !isSuperAdmin());
+    });
     refreshAdminBadges();
     setAdminTab(state.adminTab || "dashboard");
   }
@@ -3442,7 +3491,7 @@
     document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-atab") === tab);
     });
-    ["dashboard", "users", "reports", "verification", "posts", "stories", "groups", "pages", "questions", "messages", "settings", "audit"].forEach(function (name) {
+    ["dashboard", "users", "reports", "verification", "posts", "comments", "stories", "groups", "pages", "questions", "messages", "settings", "audit", "tools"].forEach(function (name) {
       $("adminView" + name.charAt(0).toUpperCase() + name.slice(1)).classList.toggle("hidden", name !== tab);
     });
     if (tab === "dashboard") loadAdminDashboard();
@@ -3450,6 +3499,7 @@
     else if (tab === "reports") loadAdminReports();
     else if (tab === "verification") loadAdminVerification();
     else if (tab === "posts") loadAdminPosts();
+    else if (tab === "comments") loadAdminComments();
     else if (tab === "stories") loadAdminStories();
     else if (tab === "groups") loadAdminGroups();
     else if (tab === "pages") loadAdminPages();
@@ -3457,6 +3507,7 @@
     else if (tab === "messages") loadAdminMessages();
     else if (tab === "settings") fillAdminSettings();
     else if (tab === "audit") loadAdminAudit();
+    else if (tab === "tools") loadAdminTools();
   }
   document.querySelectorAll("#adminTabs [data-atab]").forEach(function (b) {
     b.addEventListener("click", function () { setAdminTab(b.getAttribute("data-atab")); });
@@ -3472,6 +3523,12 @@
   $("adminPagesMore").addEventListener("click", function () { loadAdminPages(true); });
   $("adminQuestionsMore").addEventListener("click", function () { loadAdminQuestions(true); });
   $("adminAuditMore").addEventListener("click", function () { loadAdminAudit(true); });
+  $("adminCommentsMore").addEventListener("click", function () { loadAdminComments(true); });
+  var adminCommentSearchTimer = null;
+  $("adminCommentSearch").addEventListener("input", function () {
+    clearTimeout(adminCommentSearchTimer);
+    adminCommentSearchTimer = setTimeout(function () { loadAdminComments(); }, 300);
+  });
   function paintAdminReportBadge(n) {
     var b = $("adminReportBadge");
     if (!b) return;
@@ -3522,7 +3579,7 @@
     var cards = [
       [t("total_users"), counts.users, "users"],
       [t("total_posts"), counts.posts, "posts"],
-      [t("total_comments"), counts.comments, null],
+      [t("total_comments"), counts.comments, "comments"],
       [t("total_groups"), counts.groups, "groups"],
       [t("total_stories"), counts.stories, "stories"],
       [t("total_reports"), counts.reports, "reports"],
@@ -4420,6 +4477,282 @@
       toast("Couldn't load posts: " + errMsg(e), "error");
     }
   }
+
+  // ---- P7: মন্তব্য মডারেশন (সব মন্তব্য, খোঁজ + মোছা) ----
+  async function loadAdminComments(append) {
+    var seq = adminSeqNext("comments");
+    var meId = state.me && state.me.id;
+    var list = $("adminCommentList");
+    var page = append && adminPaging.comments ? adminPaging.comments : { offset: 0, hasMore: false };
+    if (!append) list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var q = $("adminCommentSearch").value.trim();
+      var query = sb.from("comments")
+        .select("id, post_id, user_id, parent_id, content, image_url, is_pinned, is_edited, created_at, profiles!comments_user_id_fkey ( id, name, username, avatar_url, verified )")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(page.offset, page.offset + 29);
+      if (q) query = query.ilike("content", ilikePat(q));
+      var r = await query;
+      if (r.error) throw r.error;
+      if (adminSeqStale("comments", seq, meId)) return;
+      var comments = r.data || [];
+      if (!append) list.innerHTML = "";
+      comments.forEach(function (c) {
+        var row = el("div", "person-row");
+        var author = c.profiles || { name: "User" };
+        var av = el("span");
+        av.innerHTML = avatarHTML(author);
+        av.style.cursor = "pointer";
+        av.addEventListener("click", function () { navTo("profile", c.user_id); });
+        row.appendChild(av);
+        var info = el("div", "person-info");
+        var snippet = (c.content || "").trim() || (c.image_url ? "Photo comment" : "Comment");
+        if (snippet.length > 140) snippet = snippet.slice(0, 140) + "…";
+        var chips = "";
+        if (c.parent_id) chips += ' <span class="role-chip">Reply</span>';
+        if (c.is_pinned) chips += ' <span class="role-chip">Pinned</span>';
+        if (c.image_url) chips += ' <span class="role-chip">Photo</span>';
+        info.innerHTML = '<div class="p-name">' + nameHtml(author) + chips +
+          '</div><div class="p-user">' + esc(snippet) + '</div><div class="p-user">' +
+          esc(timeAgo(c.created_at)) + "</div>";
+        row.appendChild(info);
+        var acts = el("div", "person-actions");
+        var viewBtn = el("button", "btn btn-light", t("view_post"));
+        viewBtn.type = "button";
+        viewBtn.addEventListener("click", function () { navTo("post", c.post_id); });
+        acts.appendChild(viewBtn);
+        var delBtn = el("button", "btn btn-danger", t("delete_comment"));
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          if (!confirm("Delete this comment? This can't be undone.")) return;
+          delBtn.disabled = true;
+          try {
+            var d = await sb.from("comments").delete().eq("id", c.id).select("id");
+            if (d.error) throw d.error;
+            if (!d.data || !d.data.length) throw new Error("Comment already deleted");
+            if (c.image_url) await adminRemoveMediaUrls([c.image_url]);
+            await logAdminAudit("comment_delete", "comment", c.id, snippet);
+            toast("Comment deleted", "success");
+            row.remove();
+            $("adminCommentEmpty").classList.toggle("hidden", $("adminCommentList").children.length > 0);
+          } catch (e) {
+            toast(errMsg(e), "error");
+            delBtn.disabled = false;
+          }
+        });
+        acts.appendChild(delBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      page.offset += comments.length;
+      page.hasMore = comments.length === 30;
+      adminPaging.comments = page;
+      adminMoreBtn("adminCommentsMore", "comments", loadAdminComments);
+      $("adminCommentEmpty").classList.toggle("hidden", list.children.length > 0);
+    } catch (e) {
+      if (adminSeqStale("comments", seq, meId)) return;
+      if (!append) list.innerHTML = "";
+      toast("Couldn't load comments: " + errMsg(e), "error");
+    }
+  }
+
+  // ---- P7: Tools (announcement / system status / orphan media / backup) ----
+  function loadAdminTools() {
+    paintAdminAnnounceCount();
+    loadAdminIntegrations();
+  }
+  function paintAdminAnnounceCount() {
+    var ta = $("adminAnnounceText");
+    var n = $("adminAnnounceCount");
+    if (ta && n) n.textContent = bn(ta.value.trim().length) + " / " + bn(200);
+  }
+  $("adminAnnounceText").addEventListener("input", paintAdminAnnounceCount);
+  $("adminAnnounceSendBtn").addEventListener("click", async function () {
+    var btn = this;
+    var text = $("adminAnnounceText").value.trim();
+    if (!text) { toast("Write the announcement first", "error"); return; }
+    if (!confirm("Send this announcement to every user?\n\n" + text)) return;
+    btn.disabled = true;
+    try {
+      var r = await sb.rpc("send_announcement", { p_text: text });
+      if (r.error) throw r.error;
+      var sent = Number(r.data) || 0;
+      toast(sent > 0
+        ? "Announcement sent to " + sent + (sent === 1 ? " user" : " users")
+        : "Nobody new got it — the same announcement was already sent within the last hour",
+        sent > 0 ? "success" : "error");
+      if (sent > 0) { $("adminAnnounceText").value = ""; paintAdminAnnounceCount(); }
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
+
+  async function loadAdminIntegrations() {
+    var seq = adminSeqNext("tools");
+    var meId = state.me && state.me.id;
+    var box = $("adminIntegrations");
+    if (!box) return;
+    box.innerHTML = '<div class="loading-row">Loading…</div>';
+    var rows = [];
+    // Database (Supabase): আসল RPC কল করেই যাচাই
+    var dbHost = "";
+    try { dbHost = new URL(window.APP_CONFIG.SUPABASE_URL).hostname; } catch (e) { /* noop */ }
+    try {
+      var dc = await sb.rpc("admin_dashboard_counts");
+      if (dc.error) throw dc.error;
+      rows.push({ name: "Database (Supabase)", ok: true, status: "Connected",
+        detail: dbHost + " · " + bn(Number((dc.data || {}).users) || 0) + " users, " +
+          bn(Number((dc.data || {}).posts) || 0) + " posts" });
+    } catch (e) {
+      rows.push({ name: "Database (Supabase)", ok: false, status: "Problem",
+        detail: dbHost + " · " + errMsg(e) });
+    }
+    // Media storage bucket
+    try {
+      var st = await sb.rpc("admin_storage_stats");
+      if (st.error) throw st.error;
+      var srow = Array.isArray(st.data) ? (st.data[0] || {}) : (st.data || {});
+      rows.push({ name: "Media storage", ok: true, status: "Connected",
+        detail: fmtBytes(srow.total_bytes) + " of " + fmtBytes(STORAGE_QUOTA_BYTES) +
+          " used · " + bn(Number(srow.file_count) || 0) + " files" });
+    } catch (e) {
+      rows.push({ name: "Media storage", ok: false, status: "Problem", detail: errMsg(e) });
+    }
+    // Hosting: এই পেজটাই প্রমাণ — কোন ঠিকানা থেকে, HTTPS কিনা
+    var https = location.protocol === "https:";
+    rows.push({ name: "Website hosting (GitHub Pages)", ok: https,
+      status: https ? "Live" : "Not secure",
+      detail: location.hostname + (https ? " · HTTPS on" : " · no HTTPS on this address") });
+    // Push: এই ডিভাইসে সত্যিকারের অবস্থা
+    var pushRow = { name: "Push notifications", ok: false, status: "Off here",
+      detail: "Push is not turned on for this device" };
+    try {
+      if (!pushSupported()) {
+        pushRow = { name: "Push notifications", ok: false, status: "Unsupported",
+          detail: "This browser does not support web push" };
+      } else if (Notification.permission === "denied") {
+        pushRow = { name: "Push notifications", ok: false, status: "Blocked",
+          detail: "Notifications are blocked for this site in the browser" };
+      } else {
+        var reg = await navigator.serviceWorker.ready;
+        var sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+        if (sub) {
+          pushRow = { name: "Push notifications", ok: true, status: "On here",
+            detail: "This device is subscribed and will receive pushes" };
+        }
+      }
+    } catch (e) { /* pushRow-এর ডিফল্টই থাকে */ }
+    rows.push(pushRow);
+    if (adminSeqStale("tools", seq, meId)) return;
+    box.innerHTML = "";
+    rows.forEach(function (row) {
+      var div = el("div", "integ-row");
+      div.innerHTML = '<span class="integ-dot ' + (row.ok ? "ok" : "bad") + '"></span>' +
+        '<span class="integ-main"><span class="integ-name">' + esc(row.name) +
+        '</span><br><span class="integ-detail">' + esc(row.detail) + "</span></span>" +
+        '<span class="integ-status">' + esc(row.status) + "</span>";
+      box.appendChild(div);
+    });
+    var at = $("adminIntegrationsAt");
+    if (at) at.textContent = "Checked " + new Date().toLocaleTimeString();
+  }
+  $("adminIntegrationsRefreshBtn").addEventListener("click", loadAdminIntegrations);
+
+  $("adminOrphanScanBtn").addEventListener("click", async function () {
+    var btn = this;
+    btn.disabled = true;
+    $("adminOrphanResult").innerHTML = '<div class="loading-row">Scanning…</div>';
+    $("adminOrphanDeleteBtn").classList.add("hidden");
+    try {
+      var r = await sb.rpc("admin_orphaned_media");
+      if (r.error) throw r.error;
+      adminOrphans = Array.isArray(r.data) ? r.data : [];
+      paintAdminOrphans();
+    } catch (e) {
+      adminOrphans = [];
+      $("adminOrphanResult").innerHTML =
+        '<p class="admin-note">' + esc("Scan failed: " + errMsg(e)) + "</p>";
+    } finally { btn.disabled = false; }
+  });
+  function paintAdminOrphans() {
+    var box = $("adminOrphanResult");
+    var delBtn = $("adminOrphanDeleteBtn");
+    if (!adminOrphans.length) {
+      box.innerHTML = '<p class="admin-note">No unused files found. Storage is clean.</p>';
+      delBtn.classList.add("hidden");
+      return;
+    }
+    var total = adminOrphans.reduce(function (s, o) { return s + (Number(o.size_bytes) || 0); }, 0);
+    var html = '<p class="admin-note">' + bn(adminOrphans.length) +
+      (adminOrphans.length === 1 ? " unused file" : " unused files") +
+      " · " + esc(fmtBytes(total)) + " can be freed</p><div class=\"orphan-list\">";
+    adminOrphans.slice(0, 100).forEach(function (o) {
+      html += '<div class="orphan-row"><span class="orphan-path">' + esc(o.path) +
+        '</span><span class="orphan-size">' + esc(fmtBytes(o.size_bytes)) + "</span></div>";
+    });
+    if (adminOrphans.length > 100) {
+      html += '<div class="orphan-row"><span class="orphan-path">…and ' +
+        bn(adminOrphans.length - 100) + ' more</span></div>';
+    }
+    box.innerHTML = html + "</div>";
+    delBtn.classList.remove("hidden");
+  }
+  $("adminOrphanDeleteBtn").addEventListener("click", async function () {
+    var btn = this;
+    if (!adminOrphans.length) return;
+    var total = adminOrphans.reduce(function (s, o) { return s + (Number(o.size_bytes) || 0); }, 0);
+    if (!confirm("Delete " + adminOrphans.length + " unused files (" + fmtBytes(total) +
+      ")? This can't be undone.")) return;
+    btn.disabled = true;
+    $("adminOrphanScanBtn").disabled = true;
+    try {
+      var paths = adminOrphans.map(function (o) { return o.path; });
+      var removed = 0;
+      for (var i = 0; i < paths.length; i += 100) {
+        var rm = await sb.storage.from("media").remove(paths.slice(i, i + 100));
+        if (rm.error) throw rm.error;
+        removed += (rm.data || []).length;
+      }
+      await logAdminAudit("media_cleanup", "storage", null,
+        removed + " unused files deleted (" + fmtBytes(total) + ")");
+      toast(removed + (removed === 1 ? " file" : " files") + " deleted", "success");
+      adminOrphans = [];
+      paintAdminOrphans();
+      loadAdminStorage();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+      $("adminOrphanScanBtn").disabled = false;
+    }
+  });
+
+  $("adminBackupBtn").addEventListener("click", async function () {
+    var btn = this;
+    btn.disabled = true;
+    var status = $("adminBackupStatus");
+    if (status) status.textContent = "Preparing backup…";
+    try {
+      var r = await sb.rpc("admin_backup_export");
+      if (r.error) throw r.error;
+      if (!r.data) throw new Error("Empty backup");
+      var blob = new Blob([JSON.stringify(r.data, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "digitalsheba-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { /* noop */ } }, 2000);
+      if (status) status.textContent = "Backup downloaded " + new Date().toLocaleTimeString();
+      toast("Backup downloaded", "success");
+    } catch (e) {
+      if (status) status.textContent = "";
+      toast(errMsg(e), "error");
+    } finally { btn.disabled = false; }
+  });
 
   // ---- গ্রুপ: সব গ্রুপ মডারেশন ----
   async function loadAdminGroups(append) {
@@ -17336,7 +17669,7 @@
   // নোটিফিকেশনের ধরনগুলো (migration v24-এর চেকের সাথে একই তালিকা)
   var NOTIF_TYPES = ["like", "comment", "follow", "follow_request", "friend_request", "friend_accept",
     "share", "tag", "mention", "story_reaction", "call", "group_request", "verification",
-    "birthday", "memory", "event_reminder", "ludo_invite"];
+    "birthday", "memory", "event_reminder", "ludo_invite", "announcement"];
   // আমার নোটিফিকেশন পছন্দ — type → enabled; সারি না থাকলে চালু (ডিফল্ট on)
   var notifPrefs = {};
   async function refreshNotifPrefs() {
@@ -17371,6 +17704,7 @@
   // detail (রিঅ্যাকশনের ধরন) অনুযায়ী বার্তা — যেমন "loved your post"
   function notifText(n) {
     if (n.type === "call") return n.detail || "called you";
+    if (n.type === "announcement") return "announced: " + (n.detail || "");
     if (n.type === "comment" && n.detail === "reply") return "replied to your comment";
     if (n.type === "follow" && (n.detail || "").indexOf("page") === 0) return "started following your page";
     if (n.type === "mention") return n.detail === "comment" ? "mentioned you in a comment" : "mentioned you in a post";
@@ -17569,6 +17903,7 @@
           else navTo("ludo");
         }
         else if (n.type === "call") navTo("messages");
+        else if (n.type === "announcement") navTo("feed");
         else if (n.type === "follow" && (n.detail || "").indexOf("page:") === 0)
           navTo("page", n.detail.slice(5));
         else if (n.type === "verification") navTo("settings");
