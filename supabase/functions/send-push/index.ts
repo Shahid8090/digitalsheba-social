@@ -47,6 +47,7 @@ const NOTIF_TEXT: Record<string, string> = {
 
 function notifText(n: { type: string; detail?: string | null }): string {
   if (n.type === "call") return n.detail || "called you";
+  if (n.type === "announcement") return "announced: " + (n.detail || "");
   if (n.type === "mention") {
     return n.detail === "comment"
       ? "mentioned you in a comment"
