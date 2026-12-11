@@ -342,12 +342,12 @@ async function main() {
   check("index.html serves current ?v=", !!VM && html.indexOf("app.js?v=" + VM) !== -1);
   check("sw.js CACHE_VERSION matches ?v=", !!VM && swSrc.indexOf('"v' + VM + '"') !== -1 && swSrc.indexOf("app.js?v=" + VM) !== -1);
   check("markup: NO feed section/sort tabs (2026-12-11) + load more + saved/explore reachable elsewhere", html.indexOf('id="feedTabs"') === -1 && html.indexOf('id="feedSortTabs"') === -1 && (html.match(/data-ftab="/g) || []).length === 0 && (html.match(/data-fsort="/g) || []).length === 0 && html.indexOf('id="feedMoreBtn"') !== -1 && html.indexOf('id="feedMoreWrap"') !== -1 && html.indexOf('data-nav="saved"') !== -1 && html.indexOf('data-nav="explore"') !== -1);
-  check("markup: composer multi-photo", html.indexOf('id="ncPhotoFile" accept="image/*" multiple') !== -1 && html.indexOf('id="ncPhotoThumbs"') !== -1);
+  check("markup: composer multi-photo", /id="ncPhotoFile" accept="image\/png,image\/jpeg,image\/webp,image\/gif" multiple/.test(html) && html.indexOf('id="ncPhotoThumbs"') !== -1);
   check("markup: lightbox gallery controls", html.indexOf('id="lightboxPrev"') !== -1 && html.indexOf('id="lightboxNext"') !== -1 && html.indexOf('id="lightboxCount"') !== -1);
   check("i18n en+bn: load more keys, feed tab keys gone", ["load_more:", "max_photos:"].every((k) => (appSrc.match(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")) || []).length >= 2) && appSrc.indexOf("feed_tab_home:") === -1 && appSrc.indexOf("feed_sort_newest:") === -1);
   check("app.js: direct default feed + pagination, no tab/sort state", appSrc.indexOf('localStorage.getItem("ds_feed_tab")') === -1 && appSrc.indexOf('localStorage.getItem("ds_feed_sort")') === -1 && appSrc.indexOf("FEED_PAGE_SIZE = 10") !== -1 && appSrc.indexOf("function loadFeedPage(append)") !== -1 && appSrc.indexOf("function fetchFeedPage(ids, cursor, limit)") !== -1);
   check("app.js: fetchPosts before-cursor", appSrc.indexOf('if (before) q = q.lt("created_at", before);') !== -1);
-  check("app.js: getTrendingPosts powers Explore trending", appSrc.indexOf("async function getTrendingPosts()") !== -1);
+  check("app.js: getTrendingPosts powers Explore trending", appSrc.indexOf("async function getTrendingPosts(limit)") !== -1);
   check("app.js: enrichPosts attaches post_images", appSrc.indexOf('sb.from("post_images").select("post_id, image_url, position")') !== -1 && appSrc.indexOf("p.images = imap[p.id]") !== -1);
   check("app.js: composer imageFiles + post_images insert", appSrc.indexOf("imageFiles: []") !== -1 && appSrc.indexOf('sb.from("post_images").insert(') !== -1 && appSrc.indexOf("NC_MAX_PHOTOS = 10") !== -1);
   check("app.js: gallery render + lightbox nav", appSrc.indexOf('el("div", "post-gallery pg-"') !== -1 && appSrc.indexOf("function lightboxStep(d)") !== -1 && appSrc.indexOf("openLightbox(gallery, i)") !== -1);
@@ -364,7 +364,7 @@ async function main() {
   // Default feed directly (no tabs): page 1 = 10 newest (me + followed users + pg2 post)
   check("feed: no section/sort tab rows in DOM", !doc.getElementById("feedTabs") && !doc.getElementById("feedSortTabs"));
   check("feed: page 1 has 10 cards", feedCards(window).length === 10, "got " + feedCards(window).length);
-  check("feed: page 1 newest first", feedText(window).indexOf("Rahim post 1") < feedText(window).indexOf("Sakib post 1"));
+  check("feed: page 1 P9 ranked (engaged Sakib before newer Rahim)", feedText(window).indexOf("Sakib post 1") < feedText(window).indexOf("Rahim post 1"));
   check("feed: followed page post merged in", feedText(window).indexOf("Page post biryani") !== -1);
   check("feed: stranger public post NOT in following", feedText(window).indexOf("Stranger public") === -1);
   check("feed: load more visible after page 1", !doc.getElementById("feedMoreWrap").classList.contains("hidden"));

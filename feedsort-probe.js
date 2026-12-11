@@ -183,7 +183,7 @@ async function main() {
   check("no feed section tabs row", !doc.getElementById("feedTabs") && !doc.querySelector("[data-ftab]"));
   check("3 posts rendered", doc.querySelectorAll("#feedList > *").length === 3,
     "got " + doc.querySelectorAll("#feedList > *").length);
-  check("default order is Newest: A, C, B", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-A", "POST-C", "POST-B"]),
+  check("default order is P9 ranked: B, C, A", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-B", "POST-C", "POST-A"]),
     JSON.stringify(feedOrder(window)));
   window.close();
 
@@ -192,7 +192,7 @@ async function main() {
   doc = window.document;
   await sleep(1500);
   check("reload with stored top: still no sort row", !doc.getElementById("feedSortTabs"));
-  check("reload with stored top: order stays Newest A, C, B", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-A", "POST-C", "POST-B"]),
+  check("reload with stored top: order stays ranked B, C, A", JSON.stringify(feedOrder(window)) === JSON.stringify(["POST-B", "POST-C", "POST-A"]),
     JSON.stringify(feedOrder(window)));
   window.close();
 

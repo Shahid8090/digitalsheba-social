@@ -295,7 +295,8 @@
         b.innerHTML = avatarHTML(it.profile, "avatar-img") +
           '<span><span class="ms-name">' + esc(it.profile.name || "User") + "</span></span>";
       } else {
-        b.innerHTML = '<span class="ms-tag">#' + esc(it.tag) + "</span>";
+        b.innerHTML = '<span class="ms-tag">#' + esc(it.tag) + "</span>" +
+          (it.count ? '<span class="ms-sub">' + esc(t("hashtag_posts").replace("{n}", String(it.count))) + "</span>" : "");
       }
       // mousedown-এ বসাই — blur-এর আগেই, নইলে ক্লিক হারিয়ে যায়
       b.addEventListener("mousedown", function (ev) {
@@ -364,11 +365,21 @@
               .map(function (p) { return { kind: "person", profile: p }; });
           }
         } else {
+          // P9: জানা ট্যাগের সঙ্গে ট্রেন্ডিং ট্যাগও — ট্রেন্ডিং আগে (count সহ)
           var tq = tokNow.token.toLowerCase();
-          items = Array.from(knownHashtags)
-            .filter(function (tg) { return tg.indexOf(tq) === 0; })
-            .sort().slice(0, 8)
-            .map(function (tg) { return { kind: "tag", tag: tg }; });
+          var trending = [];
+          try { trending = await getTrendingHashtags(); } catch (e) { trending = []; }
+          var seenTag = {}, tagItems = [];
+          trending.forEach(function (x) {
+            if (x.tag.indexOf(tq) === 0 && !seenTag[x.tag]) {
+              seenTag[x.tag] = true;
+              tagItems.push({ kind: "tag", tag: x.tag, count: x.count });
+            }
+          });
+          Array.from(knownHashtags)
+            .filter(function (tg) { return tg.indexOf(tq) === 0 && !seenTag[tg]; })
+            .sort().forEach(function (tg) { tagItems.push({ kind: "tag", tag: tg }); });
+          items = tagItems.slice(0, 8);
         }
       } catch (e) { items = []; }
       // B9: ধীর পুরনো query নতুন token-এর উপর বসবে না
@@ -972,6 +983,8 @@
       home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", watch: "Watch", groups: "Groups", messages: "Messages",
       notifications: "Notifications", menu: "Menu", create: "Create", search: "Search",
       recent_searches: "Recent searches", clear_all: "Clear all", trending_hashtags: "Trending hashtags",
+      suggested_hashtags: "Suggested hashtags", tag_from_text: "from your post", tag_trending: "trending",
+      auto_flagged: "Auto-flagged", auto_flag_by: "Flagged automatically for review",
       search_for: "Search for \"{q}\"", remove_recent: "Remove",
       dark_mode: "Dark mode", view_profile: "View profile",
       video_autoplay: "Autoplay videos", uploading_video: "Uploading video…",
@@ -1608,6 +1621,8 @@
       home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", watch: "ওয়াচ", groups: "গ্রুপ", messages: "বার্তা",
       notifications: "বিজ্ঞপ্তি", menu: "মেনু", create: "তৈরি করুন", search: "খুঁজুন",
       recent_searches: "সাম্প্রতিক অনুসন্ধান", clear_all: "সব মুছুন", trending_hashtags: "ট্রেন্ডিং হ্যাশট্যাগ",
+      suggested_hashtags: "প্রস্তাবিত হ্যাশট্যাগ", tag_from_text: "আপনার পোস্ট থেকে", tag_trending: "ট্রেন্ডিং",
+      auto_flagged: "স্বয়ংক্রিয় ফ্ল্যাগ", auto_flag_by: "পর্যালোচনার জন্য স্বয়ংক্রিয়ভাবে ফ্ল্যাগ করা হয়েছে",
       search_for: "\"{q}\" খুঁজুন", remove_recent: "মুছুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
       video_autoplay: "ভিডিও অটোপ্লে", uploading_video: "ভিডিও আপলোড হচ্ছে…",
@@ -4317,8 +4332,12 @@
              (reportedUser && reportedUser.username ? " (@" + reportedUser.username + ")" : ""))
           : "Post no longer available");
     if (snippet.length > 90) snippet = snippet.slice(0, 90) + "…";
-    info.innerHTML = '<div class="p-name"><span class="report-reason">' + esc(rep.reason || "Report") + "</span></div>" +
-      '<div class="p-user">' + esc(t("reported_by").replace("{name}", (reporter && reporter.name) || "User")) + " · " + timeAgo(rep.created_at) + "</div>" +
+    var isAutoFlag = /^Auto-flag:/.test(rep.reason || "");
+    info.innerHTML = '<div class="p-name">' +
+      (isAutoFlag ? '<span class="auto-flag-chip">' + esc(t("auto_flagged")) + "</span>" : "") +
+      '<span class="report-reason">' + esc(rep.reason || "Report") + "</span></div>" +
+      '<div class="p-user">' + esc(isAutoFlag ? t("auto_flag_by")
+        : t("reported_by").replace("{name}", (reporter && reporter.name) || "User")) + " · " + timeAgo(rep.created_at) + "</div>" +
       '<div class="p-bio">' + esc(snippet) + "</div>";
     row.appendChild(info);
     var acts = el("div", "person-actions wrap");
@@ -5716,6 +5735,131 @@
       out.forEach(function (x) { knownHashtags.add(x.tag); });
     }
     return out;
+  }
+
+  // ---------------- P9: smart helpers (client-side, honest — no fake AI) ----------------
+  // (1) Hashtag suggestions for the composer: significant words from the post
+  // text itself + currently trending hashtags. Pure word counting, no model.
+  var TAG_STOPWORDS = {};
+  ("the and for with this that from have has had are was were will would can could should " +
+   "you your yours our ours they them their what when where which who whom how why all any " +
+   "not but yes today tomorrow yesterday very much more most just like love good great " +
+   "আমি তুমি আপনি সে তারা আমরা আমাদের তোমার আমার তার তাদের এই সেই এটা ওটা কি কেন কেমন " +
+   "আজ কাল এখন পরে আগে খুব অনেক ভালো ধন্যবাদ সবাই বন্ধু বন্ধুরা").split(/\s+/)
+    .forEach(function (w) { TAG_STOPWORDS[w] = true; });
+  function suggestHashtagsForText(text, trending) {
+    var src = String(text || "");
+    var existing = {};
+    extractHashtags(src).forEach(function (tg) { existing[tg] = true; });
+    var clean = src.replace(/https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi, " ")
+      .replace(/[@#][\p{L}\p{N}\p{M}_]+/gu, " ");
+    var freq = {}, order = [];
+    (clean.match(/[\p{L}\p{M}][\p{L}\p{N}\p{M}_]{3,30}/gu) || []).forEach(function (w) {
+      var lw = w.toLowerCase();
+      if (TAG_STOPWORDS[lw] || existing[lw] || /^\d+$/.test(lw)) return;
+      if (!freq[lw]) { freq[lw] = 0; order.push(lw); }
+      freq[lw]++;
+    });
+    var out = [], seen = {};
+    // Words used in the post first (repeated / longer words rank higher);
+    // a word that is also trending gets that boost and label.
+    var trendMap = {};
+    (trending || []).forEach(function (x) { trendMap[x.tag] = x.count; });
+    order.map(function (w) {
+      return { tag: w, score: freq[w] * 2 + Math.min(w.length, 12) / 6 + (trendMap[w] ? 3 : 0),
+               why: trendMap[w] ? "trending" : "text" };
+    }).sort(function (a, b) { return b.score - a.score; })
+      .slice(0, 5).forEach(function (x) { seen[x.tag] = true; out.push(x); });
+    // Then trending tags not already in the post, so joining a trend is one tap.
+    (trending || []).forEach(function (x) {
+      if (out.length >= 8 || seen[x.tag] || existing[x.tag]) return;
+      seen[x.tag] = true;
+      out.push({ tag: x.tag, score: 0, why: "trending", count: x.count });
+    });
+    return out;
+  }
+  var ncTagSuggestSeq = 0, ncTagSuggestTimer = null;
+  function scheduleNcTagSuggest() {
+    if (ncTagSuggestTimer) clearTimeout(ncTagSuggestTimer);
+    ncTagSuggestTimer = setTimeout(paintNcTagSuggest, 350);
+  }
+  async function paintNcTagSuggest() {
+    var box = $("ncTagSuggest");
+    if (!box) return;
+    var seq = ++ncTagSuggestSeq;
+    var text = $("ncText") ? $("ncText").value : "";
+    if (!ncState || text.trim().length < 12) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+    var trending = [];
+    try { trending = await getTrendingHashtags(); } catch (e) { trending = []; }
+    if (seq !== ncTagSuggestSeq || !ncState) return;
+    if (($("ncText").value || "") !== text) return; // text moved on
+    var sugg = suggestHashtagsForText(text, trending);
+    box.innerHTML = "";
+    if (!sugg.length) { box.classList.add("hidden"); return; }
+    box.appendChild(el("span", "nc-tag-suggest-label", t("suggested_hashtags") + ":"));
+    sugg.forEach(function (sg) {
+      var chip = el("button", "nc-tag-chip");
+      chip.type = "button";
+      chip.innerHTML = "#" + esc(sg.tag) + '<span class="nc-tag-why">' +
+        esc(sg.why === "trending" ? t("tag_trending") : t("tag_from_text")) + "</span>";
+      chip.addEventListener("click", function () {
+        var ta = $("ncText");
+        var addition = (ta.value && !/\s$/.test(ta.value) ? " " : "") + "#" + sg.tag + " ";
+        if (ta.value.length + addition.length > 2000) return;
+        ta.value += addition;
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        ta.focus();
+      });
+      box.appendChild(chip);
+    });
+    box.classList.remove("hidden");
+  }
+
+  // (2) Spam/abuse heuristic flagging. Transparent rules only; a flag puts the
+  // post in the admin Reports queue for a human decision — it never hides the
+  // post, never bans anyone, and never blocks posting.
+  function spamSignals(text) {
+    var src = String(text || "");
+    var reasons = [], score = 0;
+    var urls = src.match(/https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi) || [];
+    if (urls.length >= 3) { score += 3; reasons.push(urls.length + " links"); }
+    else if (urls.length === 2 && src.trim().length < 160) { score += 2; reasons.push("2 links, little text"); }
+    var tags = extractHashtags(src);
+    if (tags.length > 10) { score += 2; reasons.push(tags.length + " hashtags"); }
+    var mentions = extractMentions(src);
+    if (mentions.length > 10) { score += 2; reasons.push(mentions.length + " mentions"); }
+    var words = src.toLowerCase().match(/[\p{L}\p{N}\p{M}]{3,}/gu) || [];
+    if (words.length >= 12) {
+      var freq = {}, top = 0;
+      words.forEach(function (w) { freq[w] = (freq[w] || 0) + 1; if (freq[w] > top) top = freq[w]; });
+      if (top >= 6 && top / words.length > 0.35) { score += 3; reasons.push("same word repeated " + top + "x"); }
+    }
+    if (/(.)\1{9,}/u.test(src)) { score += 1; reasons.push("repeated characters"); }
+    var letters = src.replace(/[^\p{L}]/gu, "");
+    if (letters.length >= 40) {
+      var upper = src.replace(/[^\p{Lu}]/gu, "").length;
+      if (upper / letters.length > 0.8) { score += 1; reasons.push("all-caps shouting"); }
+    }
+    var low = " " + src.toLowerCase() + " ";
+    var spamPhrases = ["free money", "earn money fast", "make money online", "guaranteed income",
+      "double your money", "crypto giveaway", "send me money", "inbox me for details",
+      "ফ্রি টাকা", "টাকা আয় করুন", "ঘরে বসে আয়", "দ্বিগুণ টাকা"];
+    var phraseHits = spamPhrases.filter(function (ph) { return low.indexOf(ph) !== -1; });
+    if (phraseHits.length) { score += 2 + Math.min(phraseHits.length - 1, 2); reasons.push("spam phrase"); }
+    return { score: score, reasons: reasons };
+  }
+  var SPAM_FLAG_THRESHOLD = 4;
+  async function maybeAutoFlagPost(postId, text, visibility) {
+    try {
+      if (!postId || !state.me || visibility === "only_me") return false;
+      var sig = spamSignals(text);
+      if (sig.score < SPAM_FLAG_THRESHOLD) return false;
+      var reason = ("Auto-flag: " + sig.reasons.join(", ")).slice(0, 100);
+      var r = await sb.from("reports").insert(
+        { reporter_id: state.me.id, post_id: postId, reason: reason });
+      // Duplicate open flag / any failure is fine — posting already succeeded.
+      return !r.error;
+    } catch (e) { return false; }
   }
 
   var searchSuggestEl = null, searchSuggestInput = null, searchSuggestSeq = 0, searchSuggestTimer = null;
@@ -7599,7 +7743,62 @@
   var feedCursor = null;      // লোড করা সবচেয়ে পুরনো পোস্টের created_at
   var feedHasMore = false;
   var feedLoadingMore = false;
-  function feedEngagement(p) { return (p.likeCount || 0) + 2 * (p.commentCount || 0); } // Explore trending ranking
+  function feedEngagement(p) {
+    return (p.likeCount || 0) + 2 * (p.commentCount || 0) + 3 * (p.shareCount || 0);
+  }
+  // P9 "For you" ranking tune-up: transparent score, applied within each
+  // fetched page only (pagination cursor stays chronological, so Load more
+  // never skips or repeats). Recency dominates; engagement is log-scaled so
+  // one viral post cannot bury fresh friend posts; friends/followed authors,
+  // followed pages and joined groups get a small affinity boost; a greedy
+  // pass then avoids long runs from the same author.
+  function feedScore(p, nowMs) {
+    var ageH = Math.max(0, (nowMs - new Date(p.created_at).getTime()) / 3600000);
+    var recency = 48 / (48 + ageH); // 1.0 fresh -> 0.5 at 2 days -> 0.22 at a week
+    var engagement = Math.log(1 + feedEngagement(p) + (p.viewCount || 0) / 50);
+    var affinity = 0;
+    if (state.me && p.user_id === state.me.id) {
+      // Your own just-posted post must be easy to find at the top; the
+      // extra boost fades over 6 hours so old own posts do not dominate.
+      affinity = 0.45 + (ageH < 6 ? 1.8 * (1 - ageH / 6) : 0);
+    }
+    else if (state.friends && state.friends.has(p.user_id)) affinity = 0.35;
+    else if (state.following && state.following.has(p.user_id)) affinity = 0.2;
+    if (p.page_id && state.myPageIds && state.myPageIds.has(p.page_id)) affinity += 0.15;
+    if (p.group_id && typeof myGroupIds !== "undefined" && myGroupIds.has(p.group_id)) affinity += 0.15;
+    var media = (p.video_url || p.image_url || (p.images && p.images.length)) ? 0.08 : 0;
+    return recency * 2 + engagement * 0.6 + affinity + media;
+  }
+  function rankFeedPosts(posts) {
+    var nowMs = Date.now();
+    var pool = (posts || []).map(function (p, i) {
+      return { p: p, i: i, score: feedScore(p, nowMs) };
+    });
+    var out = [], lastAuthor = null, runLen = 0;
+    while (pool.length) {
+      var best = 0, bestAdj = -Infinity;
+      for (var k = 0; k < pool.length; k++) {
+        var adj = pool[k].score;
+        // Same author again: small penalty, growing with the run, so one
+        // prolific poster does not fill the whole first screen.
+        if (pool[k].p.user_id === lastAuthor) adj -= 0.18 * runLen;
+        if (adj > bestAdj || (adj === bestAdj && pool[k].i < pool[best].i)) {
+          bestAdj = adj; best = k;
+        }
+      }
+      var picked = pool.splice(best, 1)[0];
+      if (picked.p.user_id === lastAuthor) runLen++;
+      else { lastAuthor = picked.p.user_id; runLen = 1; }
+      out.push(picked.p);
+    }
+    return out;
+  }
+  // Explore trending: engagement with time decay, so a week-old post needs
+  // far more engagement than a fresh one to stay on top.
+  function trendingScore(p, nowMs) {
+    var ageH = Math.max(0, ((nowMs || Date.now()) - new Date(p.created_at).getTime()) / 3600000);
+    return feedEngagement(p) / Math.pow(ageH + 2, 0.8);
+  }
   var feedFallback = false; // খালি ফিডে সবার পোস্ট দেখালে পেজিনেশনও সেভাবেই
   function renderFeedPosts(appended) {
     var wrap = $("feedList");
@@ -7662,7 +7861,13 @@
       posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
       if (posts.length > limit) { posts = posts.slice(0, limit); hasMore = true; }
     }
-    return { posts: posts, cursor: posts.length ? posts[posts.length - 1].created_at : cur, hasMore: hasMore };
+    // P9: rank for display; cursor stays the oldest kept post so the next
+    // chronological page neither skips nor repeats posts.
+    var oldestKept = null;
+    posts.forEach(function (p) {
+      if (!oldestKept || p.created_at < oldestKept) oldestKept = p.created_at;
+    });
+    return { posts: rankFeedPosts(posts), cursor: oldestKept || cur, hasMore: hasMore };
   }
   async function loadFeedPage(append) {
     if (append && feedLoadingMore) return;
@@ -9537,8 +9742,9 @@
         canViewPost(p) &&
         new Date(p.created_at).getTime() >= cutoffMs;
     });
+    var nowMs = Date.now();
     posts.sort(function (a, b) {
-      var d = feedEngagement(b) - feedEngagement(a);
+      var d = trendingScore(b, nowMs) - trendingScore(a, nowMs);
       if (d) return d;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
@@ -11801,6 +12007,7 @@
         if (r.error) throw r.error;
         if (!(r.data && r.data.length)) throw new Error("Post no longer exists");
         p.content = text; p.visibility = vis; p.is_edited = true;
+        maybeAutoFlagPost(p.id, text, vis); // P9: edited-in spam also flagged
         if (card) {
           var body = card.querySelector("[data-post-content]");
           if (body) setCollapsibleText(body, text, 450);
@@ -11859,8 +12066,9 @@
         var ins = await sb.from("posts").insert({
           user_id: state.me.id, content: text, image_url: null,
           shared_post_id: orig.id, visibility: vis,
-        });
+        }).select("id").single();
         if (ins.error) throw ins.error;
+        if (ins.data && ins.data.id) maybeAutoFlagPost(ins.data.id, text, vis); // P9
         await notify(orig.user_id, "share", orig.id);
         orig.shareCount = (orig.shareCount || 0) + 1;
         repaintShareCounts(orig);
@@ -13093,6 +13301,9 @@
   var composerReturn = null; // { page, param } — ✕ চাপলে এখানে ফিরে যাই
   function clearComposerDom() {
     $("ncText").value = ""; $("ncText").style.height = "";
+    var tagBox = $("ncTagSuggest");
+    if (tagBox) { tagBox.innerHTML = ""; tagBox.classList.add("hidden"); }
+    ncTagSuggestSeq++;
     $("ncLocationInput").value = "";
     $("ncLocationRow").classList.add("hidden");
     $("ncFeelingList").classList.add("hidden");
@@ -13671,6 +13882,7 @@
     this.style.height = "auto";
     this.style.height = Math.min(this.scrollHeight, 320) + "px";
     syncNcPostBtn();
+    scheduleNcTagSuggest(); // P9
   });
   attachMentionAutocomplete($("ncText"));
 
@@ -13754,6 +13966,11 @@
         try { await sb.from("post_drafts").delete().eq("id", snap.draftId); } catch (e) { /* ড্রাফট মোছা ঐচ্ছিক */ }
       }
       var wentPending = !!(ins.data && ins.data.status === "pending");
+      if (newId && !wentPending) {
+        // P9: heuristic flag for admin review only — never blocks/hides/bans
+        maybeAutoFlagPost(newId, text,
+          (snap.pageId || snap.groupId) ? "public" : (snap.audience || "public"));
+      }
       if (wentPending && newId) {
         try { await notifyGroupStaffOfPending(snap.groupId, newId); } catch (e) { /* পোস্ট হয়ে গেছে */ }
       }
@@ -14142,6 +14359,7 @@
     $("ncLocationInput").value = ncState.location;
     if (ncState.location) $("ncLocationRow").classList.remove("hidden");
     paintNcAudience(); paintNcChips(); paintNcPreview(); paintNcBg(); paintNcPoll(); syncNcPostBtn();
+    scheduleNcTagSuggest(); // P9
     $("draftsModal").classList.add("hidden");
   }
 
@@ -15743,8 +15961,9 @@
         content: caption,
         image_url: null, video_url: url, video_thumbnail_url: uploadedThumb,
         visibility: audience,
-      });
+      }).select("id").single();
       if (ins.error) throw ins.error;
+      if (ins.data && ins.data.id) maybeAutoFlagPost(ins.data.id, caption, audience); // P9
       reelSubmitting = false;
       closeReelModal();
       toast("Reel posted", "success");
