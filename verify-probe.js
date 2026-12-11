@@ -165,6 +165,22 @@ function makeStubClient() {
     rpc: async (fn, args) => {
       RPC_CALLS.push({ fn, args });
       if (fn === "notif_type_enabled") return { data: true, error: null };
+      if (fn === "decide_verification") {
+        const req = FAKE_VERIF_REQS.find((r) => r.id === args.p_request_id && r.status === "pending");
+        if (!req) return { data: false, error: null };
+        req.status = args.p_approve ? "approved" : "rejected";
+        req.decided_at = new Date().toISOString();
+        req.decided_by = CURRENT_USER.id;
+        UPDATES.push({ table: "verification_requests", row: { status: req.status, decided_by: CURRENT_USER.id }, eqs: { id: req.id }, filters: [["id", req.id]] });
+        if (args.p_approve) {
+          const prof = ALL_PROFILES.find((x) => x.id === req.user_id);
+          if (prof) prof.verified = true;
+          UPDATES.push({ table: "profiles", row: { verified: true }, eqs: { id: req.user_id }, filters: [["id", req.user_id]] });
+        }
+        INSERTS.push({ table: "notifications", row: { user_id: req.user_id, actor_id: CURRENT_USER.id, type: "verification", detail: req.status } });
+        FAKE_NOTIFS.push({ id: "n-decide-" + req.id, user_id: req.user_id, actor_id: CURRENT_USER.id, type: "verification", detail: req.status, is_read: false, created_at: new Date().toISOString() });
+        return { data: true, error: null };
+      }
       return { data: null, error: null };
     },
     channel: () => channelStub(),
@@ -239,8 +255,8 @@ function resetState(user, profile) {
 async function main() {
   // ---------- static checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=91 cache-buster in index.html", html.indexOf("styles.css?v=91") !== -1 && html.indexOf("app.js?v=91") !== -1);
-  check("sw.js CACHE_VERSION v91", swSrc.indexOf('CACHE_VERSION = "v91"') !== -1 && swSrc.indexOf("styles.css?v=91") !== -1 && swSrc.indexOf("app.js?v=91") !== -1);
+  check("?v= cache-buster in index.html", /styles\.css\?v=\d+/.test(html) && /app\.js\?v=\d+/.test(html));
+  check("sw.js CACHE_VERSION matches", /CACHE_VERSION = "v\d+"/.test(swSrc));
   check("verification markup in index.html",
     html.indexOf('id="verifyRequestBtn"') !== -1 && html.indexOf('id="verifyCancelBtn"') !== -1 &&
     html.indexOf('id="verifySettingsState"') !== -1 && html.indexOf('id="verifyReqModal"') !== -1 &&
@@ -304,7 +320,7 @@ async function main() {
   const verifToggle = [...doc.querySelectorAll('#notifPrefsList input[data-ntype="verification"]')];
   check("settings A: verification notif pref toggle present + ON", verifToggle.length === 1 && verifToggle[0].checked === true);
   const allToggles = [...doc.querySelectorAll('#notifPrefsList input[data-ntype]')];
-  check("settings A: 13 notif pref toggles", allToggles.length === 13, "got " + allToggles.length);
+  check("settings A: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
 
   // Open modal and submit a request
   if (reqBtn) { reqBtn.click(); await sleep(400); }

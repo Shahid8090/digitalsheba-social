@@ -141,7 +141,30 @@
   // প্রোফাইলের সব কলাম dob ছাড়া (B9/v56: dob column-level গোপন —
   // select("*") এখন ব্যর্থ হবে; dob শুধু get_visible_dobs RPC দিয়ে,
   // নিজে/বন্ধু/অ্যাডমিন হলেই আসে)
-  var PROFILE_COLS = "id, name, username, avatar_url, cover_url, bio, city, work, education, website, status_note, last_seen, show_active, verified, gender, created_at, role, is_banned, is_private, ask_enabled, hide_read_receipts";
+  // B10/v57: bio/city/work/education/website/status_note/gender/
+  // hide_read_receipts column-level গোপন — সরাসরি select ব্যর্থ হবে;
+  // get_visible_profile_details RPC দিয়ে শুধু অনুমোদিত দর্শক পায়।
+  var PROFILE_COLS = "id, name, username, avatar_url, cover_url, last_seen, show_active, verified, created_at, role, is_banned, is_private, ask_enabled";
+  async function mergeProfileDetails(map) {
+    var ids = Object.keys(map || {});
+    if (!ids.length) return map;
+    try {
+      for (var i = 0; i < ids.length; i += 200) {
+        var r = await sb.rpc("get_visible_profile_details", { p_ids: ids.slice(i, i + 200) });
+        if (r.error) break;
+        (r.data || []).forEach(function (row) {
+          if (map[row.id]) Object.assign(map[row.id], row);
+        });
+      }
+    } catch (e) { /* বিবরণ ঐচ্ছিক — না এলে bio/intro খালি থাকে */ }
+    return map;
+  }
+  async function mergeProfileDetailsRows(rows) {
+    var map = {};
+    (rows || []).forEach(function (r) { if (r && r.id) map[r.id] = r; });
+    await mergeProfileDetails(map);
+    return rows;
+  }
   async function mergeVisibleDobs(map) {
     var ids = Object.keys(map || {});
     if (!ids.length) return map;
@@ -1091,6 +1114,10 @@
       audit_verification_reject: "Rejected verification request",
       private_profile_h: "This account is private",
       private_profile_p: "Add them as a friend to see their posts and details.",
+      profile_unavailable_h: "This profile isn't available",
+      profile_unavailable_p: "You can't view this profile.",
+      report_profile: "Report profile", report_profile_q: "Why are you reporting this profile?",
+      already_reported: "You already reported this. Our team will review it.",
       follow_requested: "Follow request sent",
       follow_requested_btn: "Requested",
       follow_req_cancelled: "Follow request cancelled",
@@ -1615,6 +1642,10 @@
       audit_verification_reject: "যাচাইয়ের অনুরোধ প্রত্যাখ্যান",
       private_profile_h: "এই অ্যাকাউন্টটি ব্যক্তিগত",
       private_profile_p: "এই অ্যাকাউন্টের পোস্ট ও বিবরণ দেখতে বন্ধু হিসেবে যোগ করুন।",
+      profile_unavailable_h: "এই প্রোফাইলটি পাওয়া যাচ্ছে না",
+      profile_unavailable_p: "আপনি এই প্রোফাইলটি দেখতে পারবেন না।",
+      report_profile: "প্রোফাইল রিপোর্ট করুন", report_profile_q: "কেন এই প্রোফাইলটি রিপোর্ট করছেন?",
+      already_reported: "আপনি ইতিমধ্যে এটি রিপোর্ট করেছেন। আমাদের টিম দেখবে।",
       follow_requested: "ফলো অনুরোধ পাঠানো হয়েছে",
       follow_requested_btn: "অনুরোধ হয়েছে",
       follow_req_cancelled: "ফলো অনুরোধ বাতিল করা হয়েছে",
@@ -2667,7 +2698,7 @@
     // query ব্যর্থ (নেটওয়ার্ক/RLS) মানেই প্রোফাইল নেই নয় — ভুল করে
     // "account gone" গেট দেখানো যাবে না, আসল ভুলটাই উপরে পাঠাই।
     if (r.error) throw r.error;
-    if (r.data) { var m = {}; m[r.data.id] = r.data; await mergeVisibleDobs(m); return r.data; }
+    if (r.data) { var m = {}; m[r.data.id] = r.data; await mergeProfileDetails(m); await mergeVisibleDobs(m); return r.data; }
     // প্রোফাইল নেই, অথচ auth অ্যাকাউন্টটি পুরনো (২৪ ঘণ্টার বেশি): সাইনআপের
     // ট্রিগার অ্যাকাউন্ট তৈরির মুহূর্তেই প্রোফাইল বানিয়ে দেয়, তাই পুরনো
     // অ্যাকাউন্টের প্রোফাইল না থাকা মানে অ্যাডমিন অ্যাকাউন্টটি মুছে
@@ -3087,7 +3118,7 @@
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var query = sb.from("profiles")
-        .select("id, name, username, avatar_url, verified, role, is_banned, created_at, bio, city, work, education, website")
+        .select("id, name, username, avatar_url, verified, role, is_banned, created_at")
         .order("created_at", { ascending: false }).limit(200);
       if (q) {
         if (q.trim()) query = query.or("name.ilike." + ilikePat(q.trim()) + ",username.ilike." + ilikePat(q.trim())); // B9: *()\-ও escape
@@ -3096,6 +3127,8 @@
       if (r.error) throw r.error;
       if (seq !== adminUserSeq) return;
       var users = r.data || [];
+      await mergeProfileDetailsRows(users);
+      if (seq !== adminUserSeq) return;
       list.innerHTML = "";
       users.forEach(function (u) { list.appendChild(adminUserRow(u)); });
       $("adminUserEmpty").classList.toggle("hidden", users.length > 0);
@@ -3319,8 +3352,9 @@
         education: $("aeEducation").value.trim(),
         website: $("aeWebsite").value.trim(),
       };
-      var r = await sb.from("profiles").update(patch).eq("id", u.id);
+      var r = await sb.from("profiles").update(patch).eq("id", u.id).select("id");
       if (r.error) throw r.error;
+      if (!r.data || !r.data.length) throw new Error("Profile could not be updated");
       Object.assign(u, patch);
       logAdminAudit("profile_edit", "user", u.id, "@" + (u.username || ""));
       var row = adminEditRowEl;
@@ -3338,10 +3372,11 @@
     btn.disabled = true;
     var oldRole = u.role;
     try {
-      var r = await sb.from("profiles").update(patch).eq("id", u.id);
+      var r = await sb.from("profiles").update(patch).eq("id", u.id).select("id");
       if (r.error) throw r.error;
+      if (!r.data || !r.data.length) throw new Error("Profile could not be updated");
       Object.assign(u, patch);
-      var auditAction = null, auditDetail = "@" + (u.username || "");
+      var auditAction = null; auditDetail = "@" + (u.username || "");
       if (Object.prototype.hasOwnProperty.call(patch, "role")) {
         auditAction = "role_change";
         auditDetail = (oldRole || "user") + " → " + patch.role + " (@" + (u.username || "") + ")";
@@ -3365,12 +3400,13 @@
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var r = await sb.from("reports")
-        .select("id, reporter_id, post_id, reason, status, created_at")
+        .select("id, reporter_id, post_id, reported_user_id, reason, status, created_at")
         .eq("status", "open").order("created_at", { ascending: false }).limit(50);
       if (r.error) throw r.error;
       var reports = r.data || [];
       paintAdminReportBadge(reports.length);
-      var reporters = await fetchProfilesByIds(reports.map(function (x) { return x.reporter_id; }));
+      var reporters = await fetchProfilesByIds(reports.map(function (x) { return x.reporter_id; })
+        .concat(reports.map(function (x) { return x.reported_user_id; }).filter(Boolean)));
       var postMap = {};
       var postIds = reports.map(function (x) { return x.post_id; });
       if (postIds.length) {
@@ -3378,7 +3414,7 @@
         (pr.data || []).forEach(function (p) { postMap[p.id] = p; });
       }
       list.innerHTML = "";
-      reports.forEach(function (rep) { list.appendChild(adminReportRow(rep, reporters[rep.reporter_id], postMap[rep.post_id])); });
+      reports.forEach(function (rep) { list.appendChild(adminReportRow(rep, reporters[rep.reporter_id], postMap[rep.post_id], reporters[rep.reported_user_id])); });
       $("adminReportEmpty").classList.toggle("hidden", reports.length > 0);
     } catch (e) {
       list.innerHTML = "";
@@ -3475,21 +3511,17 @@
   async function decideVerification(req, u, approve, btn, row) {
     btn.disabled = true;
     try {
-      var now = new Date().toISOString();
-      var upd = await sb.from("verification_requests").update({
-        status: approve ? "approved" : "rejected",
-        decided_at: now, decided_by: state.me.id,
-      }).eq("id", req.id);
-      if (upd.error) throw upd.error;
-      if (approve) {
-        var vp = await sb.from("profiles").update({ verified: true }).eq("id", req.user_id);
-        if (vp.error) throw vp.error;
-        logAdminAudit("verify", "user", req.user_id, "@" + (u.username || ""));
-      } else {
-        logAdminAudit("verification_reject", "user", req.user_id, "@" + (u.username || ""));
+      // B10/v57: pending-শর্তসহ atomic সিদ্ধান্ত+ব্যাজ+নোটিফিকেশন —
+      // cancel/দুই-অ্যাডমিন race-এ ভুল ব্যাজ আর নয়
+      var r = await sb.rpc("decide_verification", { p_request_id: req.id, p_approve: approve });
+      if (r.error) throw r.error;
+      if (!r.data) {
+        toast(t("verification_already_pending"), "error");
+        row.remove();
+        loadAdminVerification();
+        return;
       }
-      // সিদ্ধান্তের নোটিফিকেশন অনুরোধকারীকে (detail: approved/rejected)
-      await notify(req.user_id, "verification", null, approve ? "approved" : "rejected");
+      logAdminAudit(approve ? "verify" : "verification_reject", "user", req.user_id, "@" + (u.username || ""));
       toast(approve ? t("verification_approved") : t("verification_rejected"), "success");
       row.remove();
       var left = $("adminVerifList").children.length;
@@ -3501,7 +3533,7 @@
       btn.disabled = false;
     }
   }
-  function adminReportRow(rep, reporter, post) {
+  function adminReportRow(rep, reporter, post, reportedUser) {
     var row = el("div", "person-row");
     var av = el("span");
     av.innerHTML = avatarHTML(reporter || { name: "User" });
@@ -3509,13 +3541,21 @@
     var info = el("div", "person-info");
     var snippet = post
       ? ((post.content || "").trim() || (post.video_url ? "Video post" : (post.audio_url ? "Voice post" : (post.image_url ? "Photo post" : "Post"))))
-      : "Post no longer available";
+      : (rep.reported_user_id
+          ? ("Profile: " + ((reportedUser && reportedUser.name) || "User"))
+          : "Post no longer available");
     if (snippet.length > 90) snippet = snippet.slice(0, 90) + "…";
     info.innerHTML = '<div class="p-name"><span class="report-reason">' + esc(rep.reason || "Report") + "</span></div>" +
       '<div class="p-user">' + esc(t("reported_by").replace("{name}", (reporter && reporter.name) || "User")) + " · " + timeAgo(rep.created_at) + "</div>" +
       '<div class="p-bio">' + esc(snippet) + "</div>";
     row.appendChild(info);
     var acts = el("div", "person-actions wrap");
+    if (!post && rep.reported_user_id) {
+      var viewProfBtn = el("button", "btn btn-light", "View profile");
+      viewProfBtn.type = "button";
+      viewProfBtn.addEventListener("click", function () { navTo("profile", rep.reported_user_id); });
+      acts.appendChild(viewProfBtn);
+    }
     if (post) {
       var viewBtn = el("button", "btn btn-light", t("view_post"));
       viewBtn.type = "button";
@@ -4330,6 +4370,20 @@
       if ($("peopleSearch")) $("peopleSearch").value = "";
     } catch (e) { /* noop */ }
     try { paintReqBadge(); } catch (e) { /* DOM তৈরি না হলে noop */ }
+    // B10: প্রোফাইল state/DOM/মোডাল আগের অ্যাকাউন্টের নয়
+    try {
+      profileSeq++; profileFriendsSeq++;
+      state.profileId = null; state.profileTab = "posts"; state.profileLocked = false;
+      clearProfileSurfaces();
+      ["editModal", "statusModal", "verifyReqModal", "deleteAccountModal",
+       "albumModal", "albumCreateModal", "albumAddModal", "albumEditModal",
+       "hlPickerModal", "hlCreateModal", "qrModal", "reportModal"].forEach(function (id) {
+        var m = $(id); if (m) m.classList.add("hidden");
+      });
+      albumViewState = null; albumAddState = null; albumEditState = null;
+      hlPickerStory = null; hlPickerHighlights = [];
+      myVerifReq = null;
+    } catch (e) { /* noop */ }
   }
   async function refreshFollowing() {
     if (!state.me) return;
@@ -4548,9 +4602,11 @@
   async function refreshMyVerifReq() {
     myVerifReq = null;
     if (!state.me) return;
+    var meId = state.me.id;
     try {
       var r = await sb.from("verification_requests").select("id, note, status, created_at")
-        .eq("user_id", state.me.id).eq("status", "pending").maybeSingle();
+        .eq("user_id", meId).eq("status", "pending").maybeSingle();
+      if (!state.me || state.me.id !== meId) return; // অ্যাকাউন্ট বদলে গেছে (B10)
       if (!r.error && r.data) myVerifReq = r.data;
     } catch (e) { /* ঐচ্ছিক — ব্যর্থ হলে অনুরোধ-ছাড়া ধরি */ }
     paintVerificationSettings();
@@ -4597,14 +4653,17 @@
     $("verifyReqModal").classList.add("hidden");
   }
   async function submitVerifyReq() {
+    if (!state.me) return;
+    var meId = state.me.id;
     var note = $("verifyReqNote").value.trim().slice(0, 300);
     var btn = $("verifyReqSaveBtn");
     btn.disabled = true;
     try {
       var ins = await sb.from("verification_requests").insert({
-        user_id: state.me.id, note: note,
+        user_id: meId, note: note,
       }).select().single();
       if (ins.error) throw ins.error;
+      if (!state.me || state.me.id !== meId) return;
       myVerifReq = ins.data;
       closeVerifyReqModal();
       paintVerificationSettings();
@@ -4630,8 +4689,14 @@
     if (!myVerifReq) return;
     if (!confirm(t("verification_cancel") + "?")) return;
     try {
-      var del = await sb.from("verification_requests").delete().eq("id", myVerifReq.id);
+      var del = await sb.from("verification_requests").delete().eq("id", myVerifReq.id)
+        .eq("status", "pending").select("id");
       if (del.error) throw del.error;
+      if (!del.data || !del.data.length) {
+        toast(t("verification_already_pending"), "error");
+        await refreshMyVerifReq();
+        return;
+      }
       myVerifReq = null;
       paintVerificationSettings();
       paintVerifyProfileBtn();
@@ -4649,80 +4714,170 @@
   // একই ফাংশন সেটিংসের "Your data" কার্ড, অ্যাকাউন্ট পেজ ও মোছার মোডাল
   // — তিন জায়গার বোতামেই চলে (অ্যাকাউন্ট পেজের আগের ইনলাইন হ্যান্ডলার
   // এখানে একীভূত হয়েছে — দুটো আলাদা ডাউনলোড কোড রাখা হয়নি)।
-  var DATA_EXPORT_LIMIT = 1000;
+  var dataDownloadBusy = false;
   async function downloadMyData(btn) {
-    if (!state.me) return;
+    if (!state.me || dataDownloadBusy) return;
+    dataDownloadBusy = true;
+    var me = state.me;
+    var accountEmail = (state.user && state.user.email) || null;
     btn = btn || $("downloadDataBtn");
     var prevHtml = btn ? btn.innerHTML : "";
     if (btn) { btn.disabled = true; btn.textContent = t("data_downloading"); }
     try {
-      var me = state.me;
-      var results = await Promise.all([
-        sb.from("profiles").select(PROFILE_COLS).eq("id", me.id).maybeSingle(),
-        sb.from("posts").select("*").eq("user_id", me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
-        sb.from("comments").select("*").eq("user_id", me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
-        sb.from("likes").select("*").eq("user_id", me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
-        sb.from("follows").select("*").eq("follower_id", me.id).limit(DATA_EXPORT_LIMIT),
-        sb.from("follows").select("*").eq("following_id", me.id).limit(DATA_EXPORT_LIMIT),
-        sb.from("friend_requests").select("*").or("sender_id.eq." + me.id + ",receiver_id.eq." + me.id).limit(DATA_EXPORT_LIMIT),
-        sb.from("messages").select("*").or("sender_id.eq." + me.id + ",receiver_id.eq." + me.id).order("created_at", { ascending: true }).limit(DATA_EXPORT_LIMIT),
-        sb.from("saves").select("*").eq("user_id", me.id).limit(DATA_EXPORT_LIMIT),
-        sb.from("blocks").select("*").eq("blocker_id", me.id).limit(DATA_EXPORT_LIMIT),
-      ]);
-      results.forEach(function (r) { if (r.error) throw r.error; });
-      var prof = results[0].data || null;
-      if (prof) { var _pm = {}; _pm[prof.id] = prof; await mergeVisibleDobs(_pm); }
-      var posts = results[1].data || [];
-      var comments = results[2].data || [];
-      var likes = results[3].data || [];
-      var fing = results[4].data || [];
-      var fers = results[5].data || [];
-      var freqs = results[6].data || [];
-      var msgs = results[7].data || [];
-      var saves = results[8].data || [];
-      var blocks = results[9].data || [];
-      // নাম/ব্যবহারকারীর নাম একবারে রিজলভ করি (বন্ধু + ফলোয়িং + ফলোয়ার)
+      // B10: সব বিভাগ পাতায় পাতায় (আগে 1000-এ নীরবে কাটা পড়ত, অনেক
+      // বিভাগ ছিলই না); এক বিভাগ ব্যর্থ হলে বাকিগুলো তবু নামে
+      async function section(makeQuery) {
+        try {
+          var rows = await fetchAllRows(makeQuery);
+          return { count: rows.length, truncated: false, items: rows };
+        } catch (e) {
+          return { count: 0, truncated: false, error: errMsg(e), items: [] };
+        }
+      }
+      function byUser(table) {
+        return function () { return sb.from(table).select("*").eq("user_id", me.id); };
+      }
+      var profR = await sb.from("profiles").select(PROFILE_COLS).eq("id", me.id).maybeSingle();
+      if (profR.error) throw profR.error;
+      var prof = profR.data || null;
+      if (prof) {
+        var _pm = {}; _pm[prof.id] = prof;
+        await mergeProfileDetails(_pm);
+        await mergeVisibleDobs(_pm);
+      }
+      var posts = await section(byUser("posts"));
+      var postIds = posts.items.map(function (x) { return x.id; });
+      var postImages = { count: 0, truncated: false, items: [] };
+      for (var ci = 0; ci < postIds.length; ci += 200) {
+        var chunkIds = postIds.slice(ci, ci + 200);
+        var part = await section(function () {
+          return sb.from("post_images").select("*").in("post_id", chunkIds);
+        });
+        postImages.items = postImages.items.concat(part.items);
+      }
+      postImages.count = postImages.items.length;
+      var highlights = await section(function () {
+        return sb.from("highlights").select("id, user_id, title, created_at").eq("user_id", me.id);
+      });
+      var albums = await section(byUser("albums"));
+      async function childSection(table, fk, parents) {
+        var out = { count: 0, truncated: false, items: [] };
+        var ids = parents.items.map(function (x) { return x.id; });
+        for (var i = 0; i < ids.length; i += 200) {
+          var c = ids.slice(i, i + 200);
+          var part = await section(function () {
+            return sb.from(table).select("*").in(fk, c);
+          });
+          out.items = out.items.concat(part.items);
+        }
+        out.count = out.items.length;
+        return out;
+      }
+      var convs = await section(function () {
+        return sb.from("conversation_members").select("*").eq("user_id", me.id);
+      });
+      var groupMsgs = await childSection("messages", "conversation_id",
+        { items: convs.items.map(function (x) { return { id: x.conversation_id }; }) });
+      var directMsgs = await section(function () {
+        return sb.from("messages").select("*")
+          .or("sender_id.eq." + me.id + ",receiver_id.eq." + me.id);
+      });
+      var msgSeen = {}, allMsgs = [];
+      directMsgs.items.concat(groupMsgs.items).forEach(function (m) {
+        if (!msgSeen[m.id]) { msgSeen[m.id] = true; allMsgs.push(m); }
+      });
+      var fing = await section(function () {
+        return sb.from("follows").select("*").eq("follower_id", me.id);
+      });
+      var fers = await section(function () {
+        return sb.from("follows").select("*").eq("following_id", me.id);
+      });
+      var freqs = await section(function () {
+        return sb.from("friend_requests").select("*")
+          .or("sender_id.eq." + me.id + ",receiver_id.eq." + me.id);
+      });
       var idSet = {};
-      freqs.forEach(function (r) {
+      freqs.items.forEach(function (r) {
         if (r.status !== "accepted") return;
         idSet[r.sender_id === me.id ? r.receiver_id : r.sender_id] = true;
       });
-      fing.forEach(function (r) { idSet[r.following_id] = true; });
-      fers.forEach(function (r) { idSet[r.follower_id] = true; });
+      fing.items.forEach(function (r) { idSet[r.following_id] = true; });
+      fers.items.forEach(function (r) { idSet[r.follower_id] = true; });
       var byId = {};
       var allIds = Object.keys(idSet);
-      if (allIds.length) {
-        var prs = await sb.from("profiles").select("id, name, username, avatar_url").in("id", allIds);
-        if (prs.error) throw prs.error;
-        (prs.data || []).forEach(function (p) { byId[p.id] = p; });
+      for (var ii = 0; ii < allIds.length; ii += 200) {
+        var prs = await sb.from("profiles").select("id, name, username, avatar_url")
+          .in("id", allIds.slice(ii, ii + 200));
+        if (!prs.error) (prs.data || []).forEach(function (x) { byId[x.id] = x; });
       }
       function who(id, since) {
-        var p = byId[id] || {};
-        return { id: id, name: p.name || null, username: p.username || null, avatar_url: p.avatar_url || null, since: since || null };
+        var x = byId[id] || {};
+        return { id: id, name: x.name || null, username: x.username || null,
+                 avatar_url: x.avatar_url || null, since: since || null };
       }
       var data = {
         exported_at: new Date().toISOString(),
         exported_by: { id: me.id, username: me.username || null, name: me.name || null },
-        account_email: (state.user && state.user.email) || null,
+        account_email: accountEmail,
         profile: prof,
-        posts: { count: posts.length, truncated: posts.length >= DATA_EXPORT_LIMIT, items: posts },
-        comments: { count: comments.length, truncated: comments.length >= DATA_EXPORT_LIMIT, items: comments },
-        likes: likes,
-        following: fing.map(function (r) { return who(r.following_id, r.created_at); }),
-        followers: fers.map(function (r) { return who(r.follower_id, r.created_at); }),
-        friends: freqs.filter(function (r) { return r.status === "accepted"; }).map(function (r) {
+        posts: posts,
+        post_images: postImages,
+        comments: await section(byUser("comments")),
+        comment_likes: await section(byUser("comment_likes")),
+        likes: await section(byUser("likes")),
+        poll_votes: await section(byUser("poll_votes")),
+        stories: await section(byUser("stories")),
+        highlights: highlights,
+        highlight_items: await childSection("highlight_items", "highlight_id", highlights),
+        albums: albums,
+        album_items: await childSection("album_items", "album_id", albums),
+        following: fing.items.map(function (r) { return who(r.following_id, r.created_at); }),
+        followers: fers.items.map(function (r) { return who(r.follower_id, r.created_at); }),
+        friends: freqs.items.filter(function (r) { return r.status === "accepted"; }).map(function (r) {
           return who(r.sender_id === me.id ? r.receiver_id : r.sender_id, r.created_at);
         }),
         friend_requests: freqs,
-        messages: msgs,
-        saved_posts: saves,
-        blocked_users: blocks,
+        follow_requests: await section(function () {
+          return sb.from("follow_requests").select("*")
+            .or("requester_id.eq." + me.id + ",target_id.eq." + me.id);
+        }),
+        messages: { count: allMsgs.length, truncated: false, items: allMsgs },
+        message_reactions: await section(byUser("message_reactions")),
+        conversations: convs,
+        saved_posts: await section(byUser("saves")),
+        blocked_users: await section(function () {
+          return sb.from("blocks").select("*").eq("blocker_id", me.id);
+        }),
+        group_memberships: await section(byUser("group_members")),
+        page_follows: await section(byUser("page_followers")),
+        page_admin_roles: await section(byUser("page_admins")),
+        event_rsvps: await section(byUser("event_rsvps")),
+        post_drafts: await section(byUser("post_drafts")),
+        verification_requests: await section(byUser("verification_requests")),
+        anon_questions_received: await section(function () {
+          return sb.from("anon_questions").select("*").eq("target_id", me.id);
+        }),
+        notifications: await section(function () {
+          return sb.from("notifications").select("*").eq("user_id", me.id);
+        }),
+        reports_made: await section(function () {
+          return sb.from("reports").select("*").eq("reporter_id", me.id);
+        }),
+        chat_nicknames: await section(function () {
+          return sb.from("chat_nicknames").select("*")
+            .or("setter_id.eq." + me.id + ",target_id.eq." + me.id);
+        }),
+        notification_preferences: await section(byUser("notification_preferences")),
+        profile_views_received: await section(function () {
+          return sb.from("profile_views").select("*").eq("profile_id", me.id);
+        }),
       };
+      if (!state.me || state.me.id !== me.id) return; // অ্যাকাউন্ট বদল — ফাইল নয়
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
       a.href = url;
-      a.download = "digitalsheba-my-data-" + (me.username || "user") + "-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.download = "digitalsheba-my-data-" + new Date().toISOString().slice(0, 10) + ".json";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -4731,6 +4886,7 @@
     } catch (e) {
       toast(t("data_download_failed") + ": " + errMsg(e), "error");
     } finally {
+      dataDownloadBusy = false;
       if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
     }
   }
@@ -4746,17 +4902,24 @@
     for (var i = 0; i < MY_STORAGE_FOLDERS.length; i++) {
       var prefix = MY_STORAGE_FOLDERS[i] ? uid + "/" + MY_STORAGE_FOLDERS[i] : uid;
       try {
-        var listed = await sb.storage.from("media").list(prefix, { limit: 1000 });
-        if (listed.error) throw listed.error;
-        var paths = [];
-        (listed.data || []).forEach(function (f) {
-          if (!f || !f.name || f.id == null) return; // id null = সাবফোল্ডার, আলাদা করে ধরা হয়
-          paths.push(prefix + "/" + f.name);
-        });
-        for (var j = 0; j < paths.length; j += 100) {
-          var rm = await sb.storage.from("media").remove(paths.slice(j, j + 100));
-          if (rm.error) throw rm.error;
-          removed += paths.slice(j, j + 100).length;
+        for (;;) {
+          var listed = await sb.storage.from("media").list(prefix, { limit: 1000, offset: 0 });
+          if (listed.error) throw listed.error;
+          var paths = [];
+          (listed.data || []).forEach(function (f) {
+            if (!f || !f.name || f.id == null) return;
+            paths.push(prefix + "/" + f.name);
+          });
+          if (!paths.length) break;
+          var progressed = 0;
+          for (var j = 0; j < paths.length; j += 100) {
+            var rm = await sb.storage.from("media").remove(paths.slice(j, j + 100));
+            if (rm.error) throw rm.error;
+            progressed += (rm.data || []).length;
+          }
+          removed += progressed;
+          if (!progressed) { failed++; break; } // RLS-নীরব 0 — অসীম লুপ নয়
+          if (paths.length < 1000) break;
         }
       } catch (e) { failed++; }
     }
@@ -4777,8 +4940,9 @@
     return out;
   }
 
+  var deleteAccountBusy = false;
   function openDeleteAccountModal() {
-    if (!state.me) return;
+    if (!state.me || deleteAccountBusy) return;
     $("deleteAccountUsername").value = "";
     $("deleteAccountUsername").disabled = false;
     $("deleteAccountConfirmBtn").disabled = true;
@@ -4791,6 +4955,7 @@
     $("deleteAccountModal").classList.remove("hidden");
   }
   function closeDeleteAccountModal() {
+    if (deleteAccountBusy) return; // মোছা চলাকালে বন্ধ নয় (B10)
     $("deleteAccountModal").classList.add("hidden");
   }
   async function confirmDeleteAccount() {
@@ -4802,6 +4967,9 @@
       err.classList.remove("hidden");
       return;
     }
+    if (deleteAccountBusy) return;
+    deleteAccountBusy = true;
+    var meId = state.me.id;
     var btn = $("deleteAccountConfirmBtn");
     var status = $("deleteAccountStatus");
     btn.disabled = true;
@@ -4810,9 +4978,11 @@
     status.textContent = t("delete_account_deleting");
     status.classList.remove("hidden");
     try {
-      await deleteMyStorageFiles(state.me.id); // best-effort — ফাইল না মুছলেও মোছা থামে না
+      // B10: আগে RPC (ব্যর্থ হলে কিছুই মোছে না), তারপর ফাইল — উল্টোটা
+      // হলে RPC ব্যর্থতায় অ্যাকাউন্ট বেঁচে থেকে সব ছবি হারাত
       var r = await sb.rpc("delete_my_account");
       if (r.error) throw r.error;
+      await deleteMyStorageFiles(meId); // best-effort
       // লগইন রেকর্ড (auth.users) ক্লায়েন্ট থেকে মোছা যায় না — শুধু
       // Supabase Dashboard থেকে যায়; পাসওয়ার্ড এলোমেলো করে দিই যাতে
       // পুরোনো পাসওয়ার্ডে আর ঢোকা না যায়। প্রোফাইল সারি নেই বলে লগইন
@@ -4824,7 +4994,14 @@
       status.classList.add("hidden");
       $("deleteAccountFormWrap").classList.add("hidden");
       $("deleteAccountDone").classList.remove("hidden");
+      deleteAccountBusy = false;
+      // ভূত-সেশন নয়: সব ডিভাইস থেকে সাইন আউট জোর করে (B10)
+      setTimeout(function () {
+        try { sb.auth.signOut({ scope: "global" }); } catch (e2) { /* noop */ }
+        doLogout();
+      }, 1200);
     } catch (e) {
+      deleteAccountBusy = false;
       var err2 = $("deleteAccountError");
       err2.textContent = t("delete_account_failed") + ": " + errMsg(e);
       err2.classList.remove("hidden");
@@ -5288,7 +5465,8 @@
     file = await compressBeforeUpload(file);
     if (file.size > 5 * 1024 * 1024) throw new Error("Image is larger than 5 MB");
     var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-    var path = state.me.id + "/" + kind + "-" + Date.now() + "." + ext;
+    var path = state.me.id + "/" + kind + "-" + Date.now() + "-" +
+      Math.random().toString(36).slice(2, 8) + "." + ext;
     var up = await sb.storage.from("media").upload(path, file, { upsert: true, contentType: file.type });
     if (up.error) throw up.error;
     return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
@@ -6631,6 +6809,7 @@
   function canViewHighlightsOf(owner) {
     if (!owner) return false;
     if (owner.id === state.me.id) return true;
+    if (owner.is_banned && !isAdmin()) return false;
     if (isBlockedEither(owner.id)) return false;
     if (owner.is_private && !isFollowing(owner.id) && !state.friends.has(owner.id) && !isAdmin()) return false;
     return true;
@@ -6646,25 +6825,29 @@
   }
   // এক ব্যবহারকারীর হাইলাইট + সব আইটেম (সৃষ্টির ক্রমে) একসাথে আনি
   async function fetchHighlights(userId) {
-    var hr = await sb.from("highlights")
-      .select("id, user_id, title, cover_url, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true });
-    if (hr.error) throw hr.error;
-    var list = hr.data || [];
-    var itemsByHl = {};
-    if (list.length) {
-      var ir = await sb.from("highlight_items")
-        .select("id, highlight_id, story_id, image_url, audience, story_created_at, created_at")
-        .in("highlight_id", list.map(function (h) { return h.id; }))
+    // B10/v57: cover_url column গোপন (only_me কভার ফাঁস হতো) — কভার
+    // দৃশ্যমান আইটেম থেকেই আঁকা হয়; তালিকা পাতায় পাতায় আনি (1000-cap নয়)
+    var list = await fetchAllRows(function () {
+      return sb.from("highlights")
+        .select("id, user_id, title, created_at")
+        .eq("user_id", userId)
         .order("created_at", { ascending: true });
-      if (ir.error) throw ir.error;
-      (ir.data || []).forEach(function (it) {
+    });
+    var itemsByHl = {};
+    for (var i = 0; i < list.length; i += 100) {
+      var chunk = list.slice(i, i + 100);
+      var items = await fetchAllRows(function () {
+        return sb.from("highlight_items")
+          .select("id, highlight_id, story_id, image_url, audience, story_created_at, created_at")
+          .in("highlight_id", chunk.map(function (h) { return h.id; }))
+          .order("created_at", { ascending: true });
+      });
+      items.forEach(function (it) {
         (itemsByHl[it.highlight_id] = itemsByHl[it.highlight_id] || []).push(it);
       });
     }
     return list.map(function (h) {
-      return { id: h.id, user_id: h.user_id, title: h.title, cover_url: h.cover_url,
+      return { id: h.id, user_id: h.user_id, title: h.title, cover_url: null,
         created_at: h.created_at, items: itemsByHl[h.id] || [] };
     });
   }
@@ -6676,7 +6859,7 @@
     row.classList.add("hidden");
     state.profileHighlights = [];
     state.profileHighlightsOwner = owner || null;
-    if (!canViewHighlightsOf(owner)) return;
+    if (!owner || owner.id !== userId || !canViewHighlightsOf(owner)) return;
     var seq = profileSeq;
     try {
       var list = await fetchHighlights(userId);
@@ -6840,7 +7023,6 @@
           && h.items[0].image_url !== h.cover_url) {
         // কভার ছিল মুছে যাওয়া আইটেমের ছবি — প্রথম আইটেমের ছবি বসাই
         h.cover_url = h.items[0].image_url;
-        try { await sb.from("highlights").update({ cover_url: h.cover_url }).eq("id", highlightId); } catch (e2) { /* ঐচ্ছিক */ }
       }
       if (hlViewState && hlViewState.highlightId === highlightId) {
         if (!hlViewState.items.length) closeStoryViewer();
@@ -6953,10 +7135,7 @@
       h.items.push({ id: null, highlight_id: highlightId, story_id: story.id,
         image_url: story.image_url, audience: story.audience || "friends",
         story_created_at: story.created_at });
-      if (!h.cover_url) {
-        h.cover_url = story.image_url;
-        try { await sb.from("highlights").update({ cover_url: story.image_url }).eq("id", highlightId); } catch (e2) { /* ঐচ্ছিক */ }
-      }
+      if (!h.cover_url) h.cover_url = story.image_url;
       toast(t("story_added_to_highlight"), "success");
       closeHlPicker();
       if (state.profileId) loadHighlights(state.profileId, state.profileHighlightsOwner);
@@ -7102,6 +7281,7 @@
   function canViewAlbumsOf(owner) {
     if (!owner) return false;
     if (owner.id === state.me.id) return true;
+    if (owner.is_banned && !isAdmin()) return false;
     if (isBlockedEither(owner.id)) return false;
     if (owner.is_private && !isFollowing(owner.id) && !state.friends.has(owner.id) && !isAdmin()) return false;
     return true;
@@ -7110,6 +7290,8 @@
   function canViewAlbum(a, owner) {
     if (!a || !owner) return false;
     if (owner.id === state.me.id) return true;
+    if (isAdmin()) return true;
+    if (owner.is_banned) return false;
     if (isBlockedEither(owner.id)) return false;
     if (owner.is_private && !isFollowing(owner.id) && !state.friends.has(owner.id) && !isAdmin()) return false;
     var pr = a.privacy || "public";
@@ -7122,20 +7304,23 @@
   }
   // এক ব্যবহারকারীর অ্যালবাম + সব আইটেম (সৃষ্টির ক্রমে) একসাথে আনি
   async function fetchAlbums(userId) {
-    var ar = await sb.from("albums")
-      .select("id, user_id, title, description, privacy, cover_url, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true });
-    if (ar.error) throw ar.error;
-    var list = ar.data || [];
-    var itemsByAlbum = {};
-    if (list.length) {
-      var ir = await sb.from("album_items")
-        .select("id, album_id, post_id, image_url, position, created_at")
-        .in("album_id", list.map(function (a) { return a.id; }))
+    var list = await fetchAllRows(function () {
+      return sb.from("albums")
+        .select("id, user_id, title, description, privacy, cover_url, created_at")
+        .eq("user_id", userId)
         .order("created_at", { ascending: true });
-      if (ir.error) throw ir.error;
-      (ir.data || []).forEach(function (it) {
+    });
+    var itemsByAlbum = {};
+    for (var i = 0; i < list.length; i += 100) {
+      var chunk = list.slice(i, i + 100);
+      var items = await fetchAllRows(function () {
+        return sb.from("album_items")
+          .select("id, album_id, post_id, image_url, position, created_at")
+          .in("album_id", chunk.map(function (a) { return a.id; }))
+          .order("position", { ascending: true })
+          .order("created_at", { ascending: true });
+      });
+      items.forEach(function (it) {
         (itemsByAlbum[it.album_id] = itemsByAlbum[it.album_id] || []).push(it);
       });
     }
@@ -7154,7 +7339,7 @@
     wrap.classList.add("hidden");
     state.profileAlbums = [];
     state.profileAlbumsOwner = owner || null;
-    if (!canViewAlbumsOf(owner)) return;
+    if (!owner || owner.id !== userId || !canViewAlbumsOf(owner)) return;
     var seq = profileSeq;
     try {
       var list = await fetchAlbums(userId);
@@ -7253,8 +7438,9 @@
   // অ্যালবাম থেকে এক ছবি সরাই; কভার সরালে পরের ছবি কভার হয়
   async function removeAlbumItem(itemId, albumId) {
     try {
-      var d = await sb.from("album_items").delete().eq("id", itemId);
+      var d = await sb.from("album_items").delete().eq("id", itemId).select("id");
       if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error("Photo could not be removed");
       var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
       if (a) {
         var wasCover = a.cover_url && a.items.some(function (x) { return x.id === itemId && x.image_url === a.cover_url; });
@@ -7273,8 +7459,9 @@
   }
   async function setAlbumCover(albumId, url) {
     try {
-      var u = await sb.from("albums").update({ cover_url: url }).eq("id", albumId);
+      var u = await sb.from("albums").update({ cover_url: url }).eq("id", albumId).select("id");
       if (u.error) throw u.error;
+      if (!u.data || !u.data.length) throw new Error("Cover could not be updated");
       var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
       if (a) a.cover_url = url;
       toast(t("cover_updated"), "success");
@@ -7287,8 +7474,9 @@
   async function deleteAlbum(albumId, silent) {
     if (!silent && !confirm(t("confirm_delete_album"))) return false;
     try {
-      var d = await sb.from("albums").delete().eq("id", albumId);
+      var d = await sb.from("albums").delete().eq("id", albumId).select("id");
       if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error("Album could not be deleted");
       state.profileAlbums = (state.profileAlbums || []).filter(function (x) { return x.id !== albumId; });
       if (albumViewState && albumViewState.album.id === albumId) closeAlbumViewer();
       if (!silent) toast(t("album_deleted"), "success");
@@ -7405,10 +7593,17 @@
     var desc = ($("albumCreateDesc").value || "").trim();
     var privacy = $("albumCreatePrivacy").value || "public";
     var btn = $("albumCreateSubmit");
+    if (btn.disabled) return;
     btn.disabled = true;
+    var createdAlbumId = null;
     try {
+      var picked = albumPickedPhotos($("albumCreatePhotos"));
+      var upFiles = $("albumCreateUpload").files ? $("albumCreateUpload").files.length : 0;
+      if (picked.length + upFiles > ALBUM_MAX_ITEMS) {
+        toast(t("album_full"), "error"); return;
+      }
       var photos = albumMergePhotos(
-        albumPickedPhotos($("albumCreatePhotos")),
+        picked,
         await albumUploadFiles($("albumCreateUpload"))
       ).slice(0, ALBUM_MAX_ITEMS);
       var cr = await sb.from("albums").insert({
@@ -7418,6 +7613,7 @@
       if (cr.error) throw cr.error;
       var aid = cr.data && cr.data.id;
       if (!aid) throw new Error("no id");
+      createdAlbumId = aid;
       for (var i = 0; i < photos.length; i++) {
         var ins = await sb.from("album_items").insert({
           album_id: aid, post_id: photos[i].postId || null,
@@ -7425,10 +7621,13 @@
         });
         if (ins.error) throw ins.error;
       }
+      createdAlbumId = null;
       toast(t("album_created"), "success");
       closeAlbumCreate();
       if (state.profileId) await loadAlbums(state.profileId, state.profileAlbumsOwner);
     } catch (e) {
+      // আংশিক অ্যালবাম অনাথ রাখি না — retry-তে ডুপ্লিকেট হয় না (B10)
+      if (createdAlbumId) { try { await sb.from("albums").delete().eq("id", createdAlbumId); } catch (e2) { /* noop */ } }
       toast(errMsg(e), "error");
     }
     btn.disabled = false;
@@ -7477,6 +7676,9 @@
           if (String(ins.error.message || "").indexOf("album_items_one_photo") === -1) throw ins.error;
         }
       }
+      if (a && !a.cover_url && photos.length) {
+        try { await sb.from("albums").update({ cover_url: photos[0].url }).eq("id", albumId); } catch (e2) { /* noop */ }
+      }
       toast(t("photos_added_to_album"), "success");
       closeAlbumAdd();
       if (state.profileId) await loadAlbums(state.profileId, state.profileAlbumsOwner);
@@ -7511,8 +7713,9 @@
     var btn = $("albumEditSubmit");
     btn.disabled = true;
     try {
-      var u = await sb.from("albums").update({ title: title, description: desc || null, privacy: privacy }).eq("id", albumId);
+      var u = await sb.from("albums").update({ title: title, description: desc || null, privacy: privacy }).eq("id", albumId).select("id");
       if (u.error) throw u.error;
+      if (!u.data || !u.data.length) throw new Error("Album could not be updated");
       var a = (state.profileAlbums || []).find(function (x) { return x.id === albumId; });
       if (a) { a.title = title; a.description = desc; a.privacy = privacy; }
       toast(t("album_updated"), "success");
@@ -9843,12 +10046,24 @@
 
   // ---------------- রিপোর্ট ----------------
   var reportingPost = null;
+  var reportingProfile = null;
   function openReport(p) {
     reportingPost = p;
+    reportingProfile = null;
+    $("reportTitle").textContent = "Report post";
+    $("reportText").textContent = "Why are you reporting this post?";
+    $("reportModal").classList.remove("hidden");
+  }
+  function openReportProfile(p) {
+    reportingPost = null;
+    reportingProfile = p;
+    $("reportTitle").textContent = t("report_profile");
+    $("reportText").textContent = t("report_profile_q");
     $("reportModal").classList.remove("hidden");
   }
   function closeReport() {
     reportingPost = null;
+    reportingProfile = null;
     $("reportModal").classList.add("hidden");
   }
   $("reportCloseBtn").addEventListener("click", closeReport);
@@ -9858,22 +10073,25 @@
   });
   $("reportForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    if (!reportingPost) return;
+    if (!reportingPost && !reportingProfile) return;
     var sel = document.querySelector('input[name="reportReason"]:checked');
     var reason = sel ? sel.value : "Other";
-    var postId = reportingPost.id;
+    var postId = reportingPost ? reportingPost.id : null;
+    var reportedUserId = reportingProfile ? reportingProfile.id : null;
     var btn = $("reportSubmitBtn");
     btn.disabled = true; btn.textContent = "Sending…";
     (async function () {
       try {
-        var r = await sb.from("reports").insert({
-          reporter_id: state.me.id, post_id: postId, reason: reason,
-        });
+        var payload = { reporter_id: state.me.id, reason: reason };
+        if (postId) payload.post_id = postId;
+        if (reportedUserId) payload.reported_user_id = reportedUserId;
+        var r = await sb.from("reports").insert(payload);
         if (r.error) throw r.error;
         closeReport();
         toast("Thanks — your report has been received.", "success");
       } catch (e) {
-        toast(errMsg(e), "error");
+        if (/already reported/i.test(errMsg(e))) { closeReport(); toast(t("already_reported")); }
+        else toast(errMsg(e), "error");
       } finally {
         btn.disabled = false; btn.textContent = "Submit report";
       }
@@ -9929,7 +10147,9 @@
           url: postLink(p.id),
         });
         // native share সার্ভারে রেকর্ড হয় না — ভুয়া সংখ্যা বাড়াই না (B2)
-      } catch (e) { /* ব্যবহারকারী শেয়ার বাতিল করেছেন — কিছু করার নেই */ }
+      } catch (e) {
+        if (!e || e.name !== "AbortError") toast(errMsg(e), "error");
+      }
     } else {
       sharePost(p.id); // native share না থাকলে লিংক কপিই ফলব্যাক
     }
@@ -10131,8 +10351,10 @@
     var ta = document.createElement("textarea");
     ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); } catch (e) { /* উপেক্ষা */ }
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
     ta.remove();
+    return ok;
   }
 
   async function deletePost(postId, card) {
@@ -13249,107 +13471,163 @@
 
   // ---------------- প্রোফাইল ----------------
   var profileSeq = 0;
+  var profilePostsCursor = null, profilePostsOwner = null, profilePostsBusy = false;
+  function clearProfileSurfaces() {
+    // আগের প্রোফাইলের কিছুই নতুনটার নিচে ঝলক/ক্লিকযোগ্য থাকবে না (B10)
+    ["profilePosts", "profilePhotos", "profileFriends", "profileViewers",
+     "stripGrid", "aboutRows", "introList"].forEach(function (id) {
+      var elx = $(id); if (elx) elx.innerHTML = "";
+    });
+    ["profHighlights", "profileAlbums"].forEach(function (id) {
+      var elx = $(id); if (elx) { elx.innerHTML = ""; elx.classList.add("hidden"); }
+    });
+    $("profileAlbumsWrap").classList.add("hidden");
+    $("friendsStrip").classList.add("hidden");
+    $("introCard").classList.add("hidden");
+    $("profMutual").classList.add("hidden"); $("profMutual").textContent = "";
+    $("profBio").innerHTML = "";
+    $("viewersSummary").textContent = "";
+    $("profilePostsMore").classList.add("hidden");
+    $("profFollowerCount").textContent = "0";
+    $("profFollowingCount").textContent = "0";
+    $("profPostCount").textContent = "0";
+    state.profileHighlights = []; state.profileHighlightsOwner = null;
+    state.profileAlbums = []; state.profileAlbumsOwner = null;
+    profilePostsCursor = null; profilePostsOwner = null;
+  }
   async function loadProfile(userId) {
     var seq = ++profileSeq;
+    clearProfileSurfaces();
     $("profilePosts").innerHTML = '<div class="loading-row">Loading…</div>';
     try {
+      if (!state.me) return;
       // @username দিয়ে খোলা (মেনশন লিংক #profile/@user) — username দিয়ে খুঁজি
       if (userId && userId.charAt(0) === "@") {
         var uname = userId.slice(1).toLowerCase();
+        if (!validUsername(uname)) { toast("Profile not found", "error"); navTo("feed"); return; }
         var ur = await sb.from("profiles").select(PROFILE_COLS).eq("username", uname).maybeSingle();
+        if (seq !== profileSeq) return;
         if (ur.error) throw ur.error;
         if (!ur.data) { toast("Profile not found", "error"); navTo("feed"); return; }
         userId = ur.data.id;
       }
-      state.profileId = userId;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId || "")) {
+        toast("Profile not found", "error"); navTo("feed"); return;
+      }
       var r = await sb.from("profiles").select(PROFILE_COLS).eq("id", userId).maybeSingle();
+      if (seq !== profileSeq) return;
       if (r.error) throw r.error;
       if (!r.data) { toast("Profile not found", "error"); navTo("feed"); return; }
       var p = r.data;
-      var _dm = {}; _dm[p.id] = p; await mergeVisibleDobs(_dm); // dob শুধু নিজে/বন্ধু/অ্যাডমিন (B9)
-      // ব্যক্তিগত অ্যাকাউন্ট + ফলোয়ার নই + অ্যাডমিন নই → লক করা প্রোফাইল (v27)
-      var locked = !!p.is_private && p.id !== state.me.id && !isFollowing(p.id) && !state.friends.has(p.id) && !isAdmin()
-        && !state.blockedMe.has(p.id) && !state.blockedByMe.has(p.id);
-      state.profileLocked = locked;
+      state.profileId = userId;
+      var _dm = {}; _dm[p.id] = p;
+      await mergeProfileDetails(_dm); // বিবরণ শুধু অনুমোদিত দর্শক (B10/v57)
+      await mergeVisibleDobs(_dm); // dob শুধু নিজে/বন্ধু/অ্যাডমিন (B9)
+      if (seq !== profileSeq || !state.me) return;
+      var mine = p.id === state.me.id;
+      // blocked (দুই দিকই) / banned: শুধু নাম+ছবির কার্ড, আর কিছু নয় (B10)
+      var unavailable = !mine && !isAdmin() && (isBlockedEither(p.id) || !!p.is_banned);
+      // ব্যক্তিগত অ্যাকাউন্ট + ফলোয়ার/বন্ধু নই + অ্যাডমিন নই → লক (v27)
+      var locked = !unavailable && !!p.is_private && !mine && !isFollowing(p.id)
+        && !state.friends.has(p.id) && !isAdmin();
+      state.profileLocked = locked || unavailable;
       var cover = $("profCover"), coverFb = $("profCoverFallback");
-      if (p.cover_url) { cover.src = p.cover_url; cover.classList.remove("hidden"); coverFb.classList.add("hidden"); }
+      if (p.cover_url && !unavailable) { cover.src = p.cover_url; cover.classList.remove("hidden"); coverFb.classList.add("hidden"); }
       else { cover.classList.add("hidden"); coverFb.classList.remove("hidden"); }
       setAvatar("profAvatar", "profAvatarFallback", p);
-      // কভার/অবতারে ক্লিক → লাইটবক্স (নিজের ও অন্যের প্রোফাইল দুটোতেই)
-      cover.style.cursor = p.cover_url ? "pointer" : "";
-      cover.onclick = p.cover_url ? function () { openLightbox(p.cover_url); } : null;
+      cover.style.cursor = (p.cover_url && !unavailable) ? "pointer" : "";
+      cover.onclick = (p.cover_url && !unavailable) ? function () { openLightbox(p.cover_url); } : null;
       var pav = $("profAvatar");
-      pav.style.cursor = p.avatar_url ? "pointer" : "";
-      pav.onclick = p.avatar_url ? function () { openLightbox(p.avatar_url); } : null;
-      // পারস্পরিক বন্ধু (অন্যের প্রোফাইলে, FB-ধাঁচে নামের নিচে)
+      pav.style.cursor = (p.avatar_url && !unavailable) ? "pointer" : "";
+      pav.onclick = (p.avatar_url && !unavailable) ? function () { openLightbox(p.avatar_url); } : null;
       var mutEl = $("profMutual");
-      mutEl.classList.add("hidden"); mutEl.textContent = "";
-      if (p.id !== state.me.id && !locked && !isBlockedEither(p.id)) paintMutual(mutEl, p.id);
+      if (!mine && !locked && !unavailable) paintMutual(mutEl, p.id);
       $("profName").innerHTML = nameHtml(p);
-      // লক করা প্রোফাইলে জীবনী/নোট দেখাই না — শুধু নাম, ছবি, গণনা
-      $("profBio").classList.toggle("hidden", locked);
-      $("profBio").innerHTML = locked ? "" : richTextHtml(p.bio || "");
-      // স্ট্যাটাস বাবল (urgent 6b): নিজের প্রোফাইলে সবসময় — খালি থাকলে
-      // "add status...", ট্যাপে এডিটর; অন্যের প্রোফাইলে শুধু সেট থাকলে
-      paintStatusBubble(p, locked);
-      if (locked) {
+      $("profBio").classList.toggle("hidden", locked || unavailable);
+      $("profBio").innerHTML = (locked || unavailable) ? "" : richTextHtml(p.bio || "");
+      paintStatusBubble(p, locked || unavailable);
+      if (locked || unavailable) {
         $("introCard").classList.add("hidden");
         $("aboutRows").innerHTML = "";
         $("aboutEmpty").classList.add("hidden");
+        $("aboutEditBtn").classList.add("hidden");
       } else {
         renderIntro(p);
         renderAbout(p);
       }
-      var mine = p.id === state.me.id;
       $("editProfileBtn").classList.toggle("hidden", !mine);
-      paintVerifyProfileBtn(); // নিজের প্রোফাইলে যাচাই-অনুরোধ বোতাম (v28)
+      paintVerifyProfileBtn();
       $("profCoverCam").classList.toggle("hidden", !mine);
       $("profAvatarCam").classList.toggle("hidden", !mine);
-      // Viewers ট্যাব শুধু নিজের প্রোফাইলে; অন্যের প্রোফাইল দেখলে ভিউ লিখি
       $("profViewersTab").classList.toggle("hidden", !mine);
-      if (!mine) logProfileView(p.id);
+      if (!mine && !unavailable) logProfileView(p.id);
       renderProfileActions(p);
-      // লক করা প্রোফাইল: ট্যাব লুকিয়ে "ব্যক্তিগত অ্যাকাউন্ট" কার্ড দেখাই
-      $("profTabs").classList.toggle("hidden", locked);
+      $("profTabs").classList.toggle("hidden", locked || unavailable);
       $("profLocked").classList.toggle("hidden", !locked);
-      if (locked) {
+      $("profUnavailable").classList.toggle("hidden", !unavailable);
+      if (locked || unavailable) {
         ["profViewPosts", "profViewPhotos", "profViewFriends", "profViewAbout", "profViewViewers"]
           .forEach(function (id) { $(id).classList.add("hidden"); });
         $("profilePosts").innerHTML = "";
         $("profilePostsEmpty").classList.add("hidden");
-        // লক করা প্রোফাইলে হাইলাইটও দেখাই না (v8.17)
-        $("profHighlights").classList.add("hidden");
-        $("profHighlights").innerHTML = "";
-        // লক করা প্রোফাইলে অ্যালবামও দেখাই না (v8.28)
-        $("profileAlbumsWrap").classList.add("hidden");
-        $("profileAlbums").innerHTML = "";
       }
       $("profPostsTitle").textContent = mine ? "Posts" : p.name + "'s posts";
       state.profileTab = "posts";
       renderProfileTab();
-      await loadProfileCounts(userId);
-      if (seq !== profileSeq) return; // এর মধ্যে অন্য প্রোফাইলে চলে গেছে
-      if (locked) return; // লক করা প্রোফাইলে পোস্ট/বন্ধু লোড করি না
+      if (!unavailable) await loadProfileCounts(userId);
+      if (seq !== profileSeq) return;
+      if (locked || unavailable) return;
       loadProfileFriends(userId);
-      loadHighlights(userId, p); // হাইলাইট বাবল (v8.17)
-      loadAlbums(userId, p); // অ্যালবাম গ্রিড (v8.28)
-      var posts = (await fetchPosts([userId], 50)).filter(function (post) { return canViewPost(post); });
-      // পিন করা পোস্ট সবার উপরে, বাকিগুলো নতুন থেকে পুরনো (v8.11)
+      loadHighlights(userId, p);
+      loadAlbums(userId, p);
+      profilePostsOwner = userId;
+      var fetched = await fetchPosts([userId], 50);
+      if (seq !== profileSeq) return;
+      profilePostsCursor = fetched.rawCount >= 50 ? fetched.rawCursor : null;
+      var posts = fetched.filter(function (post) { return canViewPost(post); });
       posts.sort(function (a, b) {
         if (!!a.is_pinned !== !!b.is_pinned) return b.is_pinned ? 1 : -1;
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
-      if (seq !== profileSeq) return;
       var wrap = $("profilePosts");
       releaseFeedVideos(wrap);
       wrap.innerHTML = "";
       posts.forEach(function (post) { wrap.appendChild(postCard(post)); });
-      $("profilePostsEmpty").classList.toggle("hidden", posts.length > 0);
+      $("profilePostsEmpty").classList.toggle("hidden", posts.length > 0 || !!profilePostsCursor);
+      $("profilePostsMore").classList.toggle("hidden", !profilePostsCursor);
       renderProfilePhotos(posts);
     } catch (e) {
+      if (seq !== profileSeq) return;
+      clearProfileSurfaces();
+      $("profilePosts").innerHTML = "";
       toast("Couldn't load profile: " + errMsg(e), "error");
     }
   }
+  // প্রোফাইল পোস্টের পরের পাতা (আগে ৫০-এই আটকে থাকত, B10)
+  async function loadMoreProfilePosts() {
+    if (profilePostsBusy || !profilePostsCursor || !profilePostsOwner) return;
+    if (state.profileId !== profilePostsOwner) return;
+    profilePostsBusy = true;
+    var btn = $("profilePostsMore");
+    btn.disabled = true;
+    try {
+      var fetched = await fetchPosts([profilePostsOwner], 50, null, profilePostsCursor);
+      if (state.profileId !== profilePostsOwner) return;
+      profilePostsCursor = fetched.rawCount >= 50 ? fetched.rawCursor : null;
+      var posts = fetched.filter(function (post) { return canViewPost(post); });
+      var wrap = $("profilePosts");
+      posts.forEach(function (post) { wrap.appendChild(postCard(post)); });
+      if (posts.length) $("profilePostsEmpty").classList.add("hidden");
+      btn.classList.toggle("hidden", !profilePostsCursor);
+      appendProfilePhotos(posts);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      profilePostsBusy = false;
+      btn.disabled = false;
+    }
+  }
+  $("profilePostsMore").addEventListener("click", loadMoreProfilePosts);
 
   // প্রোফাইল সাব-ট্যাব (Posts / Photos / Friends / About)
   function renderProfileTab() {
@@ -13381,19 +13659,34 @@
   });
 
   // Photos ভিউ — ওই প্রোফাইলের ছবিওয়ালা পোস্টের গ্রিড
-  function renderProfilePhotos(posts) {
+  function profilePhotoUrls(posts) {
+    var urls = [], seen = {};
+    (posts || []).forEach(function (p) {
+      var imgs = (p.images && p.images.length) ? p.images : (p.image_url ? [p.image_url] : []);
+      imgs.forEach(function (u) {
+        if (u && !seen[u]) { seen[u] = true; urls.push(u); }
+      });
+    });
+    return urls;
+  }
+  function appendProfilePhotos(posts) {
     var grid = $("profilePhotos");
-    grid.innerHTML = "";
-    var photos = (posts || []).filter(function (p) { return p.image_url; });
-    photos.forEach(function (p) {
+    var existing = {};
+    grid.querySelectorAll("img").forEach(function (im) { existing[im.src] = true; });
+    profilePhotoUrls(posts).forEach(function (url) {
+      if (existing[url]) return;
       var item = el("button", "gallery-item");
       var img = el("img");
-      img.src = p.image_url; img.alt = "Photo"; img.loading = "lazy";
+      img.src = url; img.alt = "Photo"; img.loading = "lazy";
       item.appendChild(img);
-      item.addEventListener("click", function () { openLightbox(p.image_url); });
+      item.addEventListener("click", function () { openLightbox(url); });
       grid.appendChild(item);
     });
-    $("profilePhotosEmpty").classList.toggle("hidden", photos.length > 0);
+    $("profilePhotosEmpty").classList.toggle("hidden", grid.children.length > 0);
+  }
+  function renderProfilePhotos(posts) {
+    $("profilePhotos").innerHTML = "";
+    appendProfilePhotos(posts);
   }
 
   // About ট্যাব — সব পরিচিতি এক পর্দায়; খালি ঘর নিজের প্রোফাইলে
@@ -13464,25 +13757,34 @@
     var qrBtn = $("qrBtn");
     var askBtn = $("profileAskBtn"), askInboxBtn = $("profileAskInboxBtn");
     var fsBtn = $("friendshipBtn");
+    var reportBtn = $("reportProfileBtn");
     b1.classList.add("hidden"); b2.classList.add("hidden");
     msgBtn.classList.add("hidden"); blockBtn.classList.add("hidden");
     qrBtn.classList.add("hidden");
     askBtn.classList.add("hidden"); askInboxBtn.classList.add("hidden");
     fsBtn.classList.add("hidden");
+    reportBtn.classList.add("hidden"); reportBtn.onclick = null;
     b1.onclick = null; b2.onclick = null; msgBtn.onclick = null; blockBtn.onclick = null;
     qrBtn.onclick = null;
     askBtn.onclick = null; askInboxBtn.onclick = null;
     fsBtn.onclick = null;
-    // QR বাটন — নিজের ও অন্যের প্রোফাইল দুটোতেই (লক করা প্রোফাইলেও)
-    qrBtn.classList.remove("hidden");
-    qrBtn.onclick = function () { openQrModal(p); };
+    // QR বাটন — নিজের ও অন্যের প্রোফাইল দুটোতেই (লক করা প্রোফাইলেও);
+    // blocked/banned প্রোফাইলে নয় (B10)
+    if (p.id === state.me.id || (!isBlockedEither(p.id) && !p.is_banned)) {
+      qrBtn.classList.remove("hidden");
+      qrBtn.onclick = function () { openQrModal(p); };
+    }
     // নিজের প্রোফাইলে বেনামে প্রশ্নের ইনবক্স (v8.24)
     if (p.id === state.me.id) {
       askInboxBtn.classList.remove("hidden");
       askInboxBtn.onclick = function () { navTo("askinbox"); };
       return;
     }
+    if (p.is_banned && !isAdmin()) return; // banned প্রোফাইলে কোনো অ্যাকশন নয় (B10)
     if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
+    // প্রোফাইল রিপোর্ট (B10) — blocked হলেও রিপোর্ট করা যায়
+    reportBtn.classList.remove("hidden");
+    reportBtn.onclick = function () { openReportProfile(p); };
     // বেনামে প্রশ্ন (v8.24) — তিনি বন্ধ করলে বাটন দেখাই না; লক করা
     // প্রোফাইলেও প্রশ্ন পাঠানো যায় (পোস্ট দেখা যায় না, প্রশ্ন যায়)
     if (p.ask_enabled !== false) {
@@ -13816,7 +14118,7 @@
     var enc = qrEncodeText(url);
     $("qrAvatarWrap").innerHTML = avatarHTML(p);
     $("qrName").textContent = p.name || "";
-    $("qrUrlText").textContent = url;
+    $("qrUrlText").textContent = ""; // username শুধু কপি-করা লিংকের ভেতরে (B10)
     var ok = qrDraw($("qrCanvas"), enc);
     $("qrCanvas").classList.toggle("hidden", !ok);
     $("qrDownloadBtn").disabled = !ok;
@@ -13827,7 +14129,7 @@
   function closeQrModal() { qrProfile = null; $("qrModal").classList.add("hidden"); }
   function qrDownload() {
     if (!qrProfile) return;
-    var name = "digitalsheba-" + (qrProfile.username || "profile") + "-qr.png";
+    var name = "digitalsheba-profile-qr.png";
     function save(blob) {
       var objUrl = URL.createObjectURL(blob);
       var a = document.createElement("a");
@@ -13847,9 +14149,9 @@
   function qrCopyLink() {
     if (!qrProfile) return;
     var url = profileLink(qrProfile);
-    function done() { toast(t("qr_link_copied"), "success"); }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { fallbackCopy(url); done(); });
-    else { fallbackCopy(url); done(); }
+    function done(ok) { toast(ok ? t("qr_link_copied") : t("copy_failed"), ok ? "success" : "error"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(fallbackCopy(url)); });
+    else done(fallbackCopy(url));
   }
   async function qrShare() {
     if (!qrProfile) return;
@@ -13861,7 +14163,7 @@
           else resolve(null);
         });
         if (blob && navigator.canShare) {
-          var file = new File([blob], "digitalsheba-" + (qrProfile.username || "profile") + "-qr.png", { type: "image/png" });
+          var file = new File([blob], "digitalsheba-profile-qr.png", { type: "image/png" });
           if (navigator.canShare({ files: [file] })) {
             await navigator.share({ files: [file], title: (qrProfile.name || "DigitalSheba"), text: url });
             toast(t("qr_shared"), "success");
@@ -14064,27 +14366,27 @@
   $("askLoginBtn").addEventListener("click", askBackToAuth);
 
   async function loadProfileCounts(userId) {
-    // আগের প্রোফাইলের সংখ্যা যেন ঝলক না দেয় / ব্যর্থ হলে থেকে না যায় (B7)
     $("profFollowerCount").textContent = "0";
     $("profFollowingCount").textContent = "0";
     $("profPostCount").textContent = "0";
     try {
-      var followers = await sb.from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", userId);
-      var following = await sb.from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", userId);
-      var posts = await sb.from("posts").select("id", { count: "exact", head: true }).eq("user_id", userId)
-        .or("status.eq.published,scheduled_at.lte." + new Date().toISOString());
-      if (state.profileId !== userId) return; // অন্য প্রোফাইলে চলে গেছে
-      if (!followers.error) $("profFollowerCount").textContent = fmtCompact(followers.count || 0);
-      if (!following.error) $("profFollowingCount").textContent = fmtCompact(following.count || 0);
-      if (!posts.error) $("profPostCount").textContent = fmtCompact(posts.count || 0);
-      // নিজের প্রোফাইলে Viewers ট্যাবে মোট ভিউয়ের সংখ্যা দেখাই
+      // B10/v57: banned/blocked বাদে follower/following, দর্শকের
+      // দেখা-যাওয়া পোস্টই গোনা হয় (আগের সরাসরি count মিলত না)
+      var r = await sb.rpc("get_profile_counts", { p_user_id: userId });
+      if (state.profileId !== userId) return;
+      var row = (!r.error && r.data && r.data[0]) || null;
+      if (row) {
+        $("profFollowerCount").textContent = fmtCompact(Number(row.followers) || 0);
+        $("profFollowingCount").textContent = fmtCompact(Number(row.following) || 0);
+        $("profPostCount").textContent = fmtCompact(Number(row.posts) || 0);
+      }
       if (state.me && userId === state.me.id) {
         var views = await sb.from("profile_views").select("viewer_id", { count: "exact", head: true }).eq("profile_id", userId);
         if (state.profileId !== userId) return;
         var n = views.error ? 0 : (views.count || 0);
         $("profViewersTab").textContent = t("viewers_tab") + (n ? " (" + bn(n) + ")" : "");
       }
-    } catch (e) { /* গণনা ব্যর্থ হলে 0 থাকে — আগের জনের সংখ্যা নয় */ }
+    } catch (e) { /* গণনা ব্যর্থ হলে 0 থাকে */ }
   }
 
   // অন্যের প্রোফাইল দেখলে ভিউ লিখি — fire-and-forget, দিনে একবারই
@@ -14125,7 +14427,9 @@
   }
 
   // নিজের প্রোফাইলের দর্শক — শুধু মালিক দেখে (RLS-ও একই নিয়মে বাঁধা)
+  var profileViewersSeq = 0;
   async function loadProfileViewers() {
+    var seq = ++profileViewersSeq;
     var list = $("profileViewers");
     var empty = $("profileViewersEmpty");
     var summary = $("viewersSummary");
@@ -14135,24 +14439,30 @@
       empty.classList.remove("hidden");
       return;
     }
+    var meId = state.me.id;
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     empty.classList.add("hidden");
     try {
+      var total = await sb.from("profile_views").select("viewer_id", { count: "exact", head: true }).eq("profile_id", meId);
       var r = await sb.from("profile_views").select("viewer_id, viewed_at")
-        .eq("profile_id", state.me.id).order("viewed_at", { ascending: false }).limit(200);
+        .eq("profile_id", meId).order("viewed_at", { ascending: false }).limit(200);
+      if (seq !== profileViewersSeq || !state.me || state.me.id !== meId) return;
+      if (r.error) throw r.error;
       var rows = r.data || [];
-      // একই দর্শকের একাধিক দিনের ভিউ থাকলে সর্বশেষটাই রাখি
       var latest = {}, order = [];
       rows.forEach(function (v) {
         if (!latest[v.viewer_id]) { latest[v.viewer_id] = v; order.push(v.viewer_id); }
       });
       var visible = order.filter(function (id) { return !isBlockedEither(id); });
       var profiles = await fetchProfilesByIds(visible);
-      summary.textContent = t("viewers_summary").replace("{v}", bn(rows.length)).replace("{p}", bn(visible.length));
+      if (seq !== profileViewersSeq || !state.me || state.me.id !== meId) return;
+      // banned/মুছে-যাওয়া দর্শক তালিকাতেও নয়, গণনাতেও নয় (B10)
+      visible = visible.filter(function (id) { return profiles[id] && !profiles[id].is_banned; });
+      var totalViews = total.error ? rows.length : (total.count || 0);
+      summary.textContent = t("viewers_summary").replace("{v}", bn(totalViews)).replace("{p}", bn(visible.length));
       list.innerHTML = "";
       visible.forEach(function (id) {
         var p = profiles[id];
-        if (!p) return;
         var row = el("div", "person-row");
         var av = el("span"); av.innerHTML = avatarWithDot(p);
         row.appendChild(av);
@@ -14167,6 +14477,7 @@
       });
       empty.classList.toggle("hidden", list.children.length > 0);
     } catch (e) {
+      if (seq !== profileViewersSeq) return;
       list.innerHTML = "";
       empty.classList.remove("hidden");
     }
@@ -14286,7 +14597,8 @@
     if ((post.tagged || []).indexOf(other.id) !== -1) return true;
     var u = (other.username || "").toLowerCase();
     if (!u) return false;
-    return String(post.content || "").toLowerCase().indexOf("@" + u) !== -1;
+    // শব্দ-সীমানাসহ মিল — @shahid2 যেন @shahid-এর পোস্ট না হয় (B10)
+    return extractMentions(post.content || "").indexOf(u) !== -1;
   }
   function friendshipRow(title, sub, onClick) {
     var row = el("button", "person-row fs-row");
@@ -14333,12 +14645,14 @@
       try {
         var theirIds = await fetchProfileFriendIds(other);
         mutualIds = theirIds.filter(function (id) { return state.friends.has(id) && !isBlockedEither(id); });
+        var _mp = await fetchProfilesByIds(mutualIds);
+        mutualIds = mutualIds.filter(function (id) { return _mp[id] && !_mp[id].is_banned; });
       } catch (e) { /* ঐচ্ছিক */ }
       var mutualProfs = await fetchProfilesByIds(mutualIds);
       // (গ) একে অপরকে ট্যাগ/মেনশন করা পোস্ট (দুজনেরই, নতুন আগে; সর্বোচ্চ ৫০)
       var togetherPosts = [];
       try {
-        var all = await fetchPosts([me, other], 50);
+        var all = await fetchPosts([me, other], 200);
         togetherPosts = all.filter(function (post) { return canViewPost(post) && !isHiddenPost(post.id); }).filter(function (post) {
           if (post.user_id === me) return friendshipMentions(post, p);
           if (post.user_id === other) return friendshipMentions(post, state.me);
@@ -14442,7 +14756,8 @@
     row.appendChild(av);
     var info = el("button", "person-info");
     info.innerHTML = '<div class="p-name">' + nameHtml(p) + '</div>' +
-      (p.bio ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
+      (p.bio && (!p.is_private || p.id === state.me.id || state.friends.has(p.id) || isFollowing(p.id))
+        ? '<div class="p-bio">' + esc(p.bio) + "</div>" : "") +
       '<div class="p-mutual hidden"></div>';
     info.addEventListener("click", function () { navTo("profile", p.id); });
     row.appendChild(info);
@@ -14474,10 +14789,14 @@
   }
   function closeStatusModal() { $("statusModal").classList.add("hidden"); }
   async function saveStatus(value) {
-    var up = await sb.from("profiles").update({ status_note: value || null }).eq("id", state.me.id).select(PROFILE_COLS).single();
+    if (!state.me) return;
+    var meId = state.me.id;
+    var up = await sb.from("profiles").update({ status_note: value || null }).eq("id", meId).select(PROFILE_COLS).single();
     if (up.error) throw up.error;
-    state.me = Object.assign({}, state.me, up.data); // dob থাকে (B9)
+    if (!state.me || state.me.id !== meId) return;
+    state.me = Object.assign({}, state.me, up.data, { status_note: value || null });
     paintStatusBubble(state.me, false);
+    if (state.profileId === meId) loadProfile(meId);
   }
   $("profNote").addEventListener("click", function () {
     if (state.profileId === state.me.id) openStatusModal();
@@ -14508,6 +14827,7 @@
 
   // প্রোফাইল এডিট মোডাল
   function openEditModal() {
+    if (!state.me) return;
     $("editName").value = state.me.name || "";
     $("editBio").value = state.me.bio || "";
     $("editCity").value = state.me.city || "";
@@ -14529,41 +14849,68 @@
 
   $("editProfileForm").addEventListener("submit", async function (ev) {
     ev.preventDefault();
+    if (!state.me) return;
+    var meId = state.me.id;
     var btn = $("editSaveBtn");
     btn.disabled = true; btn.textContent = "Saving…";
+    var uploaded = [];
     try {
+      var nameVal = $("editName").value.trim();
+      if (!nameVal) { toast(t("name_required"), "error"); return; }
+      var websiteVal = $("editWebsite").value.trim() || null;
+      if (websiteVal) {
+        var wtest = /^https?:\/\//i.test(websiteVal) ? websiteVal : "https://" + websiteVal;
+        var wurl = null;
+        try { wurl = new URL(wtest); } catch (e) { wurl = null; }
+        if (!wurl || !/^https?:$/.test(wurl.protocol) || wurl.hostname.indexOf(".") === -1
+            || /\s/.test(websiteVal)) {
+          toast("Please enter a valid website", "error"); return;
+        }
+        websiteVal = wurl.href.replace(/\/$/, "");
+      }
       var dobVal = $("editDob").value || null;
       if (dobVal) {
         var dobDate = parseDateOnly(dobVal);
         var todayD = new Date(); todayD.setHours(23, 59, 59, 999);
-        if (!dobDate || dobDate.getTime() > todayD.getTime()) {
+        if (!dobDate || dobDate.getTime() > todayD.getTime()
+            || dobDate.getTime() < new Date(1900, 0, 1).getTime()) {
           toast("Date of birth can't be in the future", "error");
           return;
         }
       }
       var patch = {
-        name: $("editName").value.trim(),
+        name: nameVal,
         bio: $("editBio").value.trim(),
         city: $("editCity").value.trim() || null,
         work: $("editWork").value.trim() || null,
         education: $("editEducation").value.trim() || null,
-        website: $("editWebsite").value.trim() || null,
+        website: websiteVal,
         status_note: $("editNote").value.trim() || null,
         dob: dobVal,
-        gender: $("editGender").value || null,
+        gender: $("editGender").value || state.me.gender || null,
       };
+      var oldAvatar = state.me.avatar_url, oldCover = state.me.cover_url;
       var avFile = $("editAvatarFile").files[0];
       var cvFile = $("editCoverFile").files[0];
-      if (avFile) patch.avatar_url = await uploadImage(avFile, "avatar");
-      if (cvFile) patch.cover_url = await uploadImage(cvFile, "cover");
-      var up = await sb.from("profiles").update(patch).eq("id", state.me.id).select(PROFILE_COLS).single();
+      if (avFile) { patch.avatar_url = await uploadImage(avFile, "avatar"); uploaded.push(patch.avatar_url); }
+      if (cvFile) { patch.cover_url = await uploadImage(cvFile, "cover"); uploaded.push(patch.cover_url); }
+      if (!state.me || state.me.id !== meId) return; // অ্যাকাউন্ট বদল — অন্যের গায়ে নয়
+      var up = await sb.from("profiles").update(patch).eq("id", meId).select(PROFILE_COLS).single();
       if (up.error) throw up.error;
-      state.me = Object.assign({}, state.me, up.data); // dob থাকে (B9)
+      uploaded = [];
+      if (!state.me || state.me.id !== meId) return;
+      state.me = Object.assign({}, state.me, patch, up.data);
+      state.me.dob = dobVal;
+      if (patch.avatar_url && oldAvatar && oldAvatar !== patch.avatar_url) deleteMediaByUrl(oldAvatar);
+      if (patch.cover_url && oldCover && oldCover !== patch.cover_url) deleteMediaByUrl(oldCover);
       paintMe();
       closeEditModal();
       toast("Profile updated", "success");
-      loadProfile(state.me.id);
+      if (state.page === "settings") fillSettings();
+      if (state.page === "account") loadAccountPage();
+      loadProfile(meId);
     } catch (e) {
+      uploaded.forEach(function (u) { deleteMediaByUrl(u); });
       toast(errMsg(e), "error");
     } finally {
       btn.disabled = false; btn.textContent = "Save";
@@ -14576,15 +14923,20 @@
   $("avatarQuickFile").addEventListener("change", async function () {
     var f = this.files && this.files[0];
     this.value = "";
-    if (!f) return;
+    if (!f || !state.me) return;
+    var meId = state.me.id;
+    var oldUrl = state.me.avatar_url;
     try {
       var url = await uploadImage(f, "avatar");
-      var up = await sb.from("profiles").update({ avatar_url: url }).eq("id", state.me.id).select(PROFILE_COLS).single();
-      if (up.error) throw up.error;
-      state.me = Object.assign({}, state.me, up.data); // dob থাকে (B9)
+      if (!state.me || state.me.id !== meId) return;
+      var up = await sb.from("profiles").update({ avatar_url: url }).eq("id", meId).select(PROFILE_COLS).single();
+      if (up.error) { deleteMediaByUrl(url); throw up.error; }
+      if (!state.me || state.me.id !== meId) return;
+      state.me = Object.assign({}, state.me, up.data);
+      if (oldUrl && oldUrl !== url) deleteMediaByUrl(oldUrl);
       paintMe();
       toast("Profile photo updated", "success");
-      loadProfile(state.me.id);
+      loadProfile(meId);
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -14592,15 +14944,20 @@
   $("coverQuickFile").addEventListener("change", async function () {
     var f = this.files && this.files[0];
     this.value = "";
-    if (!f) return;
+    if (!f || !state.me) return;
+    var meId = state.me.id;
+    var oldUrl = state.me.cover_url;
     try {
       var url = await uploadImage(f, "cover");
-      var up = await sb.from("profiles").update({ cover_url: url }).eq("id", state.me.id).select(PROFILE_COLS).single();
-      if (up.error) throw up.error;
-      state.me = Object.assign({}, state.me, up.data); // dob থাকে (B9)
+      if (!state.me || state.me.id !== meId) return;
+      var up = await sb.from("profiles").update({ cover_url: url }).eq("id", meId).select(PROFILE_COLS).single();
+      if (up.error) { deleteMediaByUrl(url); throw up.error; }
+      if (!state.me || state.me.id !== meId) return;
+      state.me = Object.assign({}, state.me, up.data);
+      if (oldUrl && oldUrl !== url) deleteMediaByUrl(oldUrl);
       paintMe();
       toast("Cover photo updated", "success");
-      loadProfile(state.me.id);
+      loadProfile(meId);
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -14692,6 +15049,8 @@
           return score(a) - score(b);
         });
       }
+      await mergeProfileDetailsRows(rows);
+      if (seq !== peopleSeq) return;
       list.innerHTML = "";
       rows.forEach(function (pr) { list.appendChild(personRow(pr)); });
       var postCount = 0, pageCount = 0, groupCount = 0, eventCount = 0;
@@ -14811,6 +15170,7 @@
       if (r.error) throw r.error;
       (r.data || []).forEach(function (p) { map[p.id] = p; });
     }
+    await mergeProfileDetails(map);
     return map;
   }
 
@@ -15024,6 +15384,7 @@
         offset += batch.length;
         if (batch.length < 60) break;
       }
+      await mergeProfileDetailsRows(rows);
       if (seq !== peopleSeq) return;
       // "People you may know": friends-of-friends first (mutual count desc),
       // then newest — mutual counts come from the cached mutualFriendCount.
@@ -20567,11 +20928,17 @@
     var sBtn = this.querySelector('button[type="submit"]');
     if (sBtn) sBtn.disabled = true;
     try {
+      if (!state.me) return;
+      var meId = state.me.id;
+      var setNameVal = $("setName").value.trim();
+      if (!setNameVal) { toast(t("name_required"), "error"); return; }
+      var setBioVal = $("setBio").value.trim();
       var up = await sb.from("profiles")
-        .update({ name: $("setName").value.trim(), bio: $("setBio").value.trim() })
-        .eq("id", state.me.id).select(PROFILE_COLS).single();
+        .update({ name: setNameVal, bio: setBioVal })
+        .eq("id", meId).select(PROFILE_COLS).single();
       if (up.error) throw up.error;
-      state.me = Object.assign({}, state.me, up.data); // dob থাকে (B9)
+      if (!state.me || state.me.id !== meId) return;
+      state.me = Object.assign({}, state.me, up.data, { bio: setBioVal });
       paintMe();
       toast("Settings saved", "success");
     } catch (e) {

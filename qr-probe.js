@@ -368,8 +368,8 @@ async function main() {
     doc.getElementById("qrName").textContent === "Smoke Test" &&
     !doc.getElementById("qrUsername"),
     doc.getElementById("qrName").textContent);
-  check("modal A: shows my profile URL",
-    doc.getElementById("qrUrlText").textContent === "http://localhost/#profile/@smoke_test",
+  check("modal A: username-bearing URL not shown (B10)",
+    doc.getElementById("qrUrlText").textContent === "",
     doc.getElementById("qrUrlText").textContent);
   const mA = matrixFromRects(window, doc);
   check("canvas A: QR matrix matches the reference (v4)",
@@ -379,8 +379,8 @@ async function main() {
   window.__anchorClicks.length = 0;
   doc.getElementById("qrDownloadBtn").click();
   await sleep(300);
-  check("download A: saves digitalsheba-smoke_test-qr.png",
-    window.__anchorClicks.some((a) => a.download === "digitalsheba-smoke_test-qr.png"),
+  check("download A: saves digitalsheba-profile-qr.png",
+    window.__anchorClicks.some((a) => a.download === "digitalsheba-profile-qr.png"),
     JSON.stringify(window.__anchorClicks));
   // Share without canShare -> navigator.share with the URL
   window.__shareCalls.length = 0;
@@ -417,9 +417,9 @@ async function main() {
   window.__qrRects.length = 0;
   qrBtnB.click();
   await sleep(300);
-  check("modal B: shows the other user's name + URL",
+  check("modal B: shows the other user's name, URL hidden (B10)",
     doc.getElementById("qrName").textContent === "Other User" &&
-    doc.getElementById("qrUrlText").textContent === "http://localhost/#profile/@other_user",
+    doc.getElementById("qrUrlText").textContent === "",
     doc.getElementById("qrName").textContent + " / " + doc.getElementById("qrUrlText").textContent);
   const mB = matrixFromRects(window, doc);
   check("canvas B: QR matrix matches the reference for the other profile",
@@ -428,8 +428,8 @@ async function main() {
   window.__anchorClicks.length = 0;
   doc.getElementById("qrDownloadBtn").click();
   await sleep(300);
-  check("download B: saves digitalsheba-other_user-qr.png",
-    window.__anchorClicks.some((a) => a.download === "digitalsheba-other_user-qr.png"),
+  check("download B: saves digitalsheba-profile-qr.png",
+    window.__anchorClicks.some((a) => a.download === "digitalsheba-profile-qr.png"),
     JSON.stringify(window.__anchorClicks));
   // File share when canShare is available
   window.navigator.canShare = () => true;
@@ -439,7 +439,7 @@ async function main() {
   const fileShare = window.__shareCalls[0];
   check("share B: navigator.share called with a PNG File when canShare is true",
     !!fileShare && Array.isArray(fileShare.files) && fileShare.files.length === 1 &&
-    fileShare.files[0].name === "digitalsheba-other_user-qr.png" && fileShare.files[0].type === "image/png",
+    fileShare.files[0].name === "digitalsheba-profile-qr.png" && fileShare.files[0].type === "image/png",
     JSON.stringify(fileShare && Object.keys(fileShare)));
   delete window.navigator.canShare;
   doc.getElementById("qrCloseBtn").click();

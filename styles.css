@@ -3396,3 +3396,8 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 .mention-suggest-item .ms-tag { color: var(--primary); }
 #notifLoadMoreBtn { display: block; margin: 12px auto; }
 #notifLoadMoreBtn.hidden { display: none; }
+
+/* Batch-4 B10: long unbroken profile text must not overflow */
+.note-bubble, .profile-meta h2, .bio, .hl-name, .album-title { overflow-wrap: anywhere; }
+#profilePostsMore { display: block; margin: 14px auto; }
+#profilePostsMore.hidden { display: none; }

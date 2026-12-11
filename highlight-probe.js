@@ -415,8 +415,8 @@ async function main() {
     myDels.length === delBefore + 1 && myDels[myDels.length - 1].eqs.id === "hi-1",
     JSON.stringify(myDels[myDels.length - 1]));
   const myUpds = UPDATES.filter((x) => x.table === "highlights");
-  check("cover moves to next item (update cover_url to st-mine-old)",
-    myUpds.length === updBefore + 1 && myUpds[myUpds.length - 1].row.cover_url === "https://example.com/st-mine-old.jpg",
+  check("cover_url no longer written (B10/v57: column secret, cover from visible item)",
+    myUpds.length === updBefore,
     JSON.stringify(myUpds[myUpds.length - 1]));
   check("viewer still open showing the remaining item",
     !viewer.classList.contains("hidden") &&

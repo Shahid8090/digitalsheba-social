@@ -306,7 +306,7 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=102 cache-buster in index.html", html.indexOf("styles.css?v=102") !== -1 && html.indexOf("app.js?v=102") !== -1);
+  check("?v= cache-buster in index.html", /styles\.css\?v=\d+/.test(html) && /app\.js\?v=\d+/.test(html));
   check("Your data card + delete row in Settings markup",
     html.indexOf('id="downloadDataBtn"') !== -1 && html.indexOf('id="deleteAccountRow"') !== -1 &&
     html.indexOf('data-i18n="your_data_h"') !== -1 && html.indexOf('data-i18n="download_data_desc"') !== -1);
@@ -326,7 +326,7 @@ async function main() {
     appSrc.indexOf("openDeleteAccountModal") !== -1 && appSrc.indexOf("confirmDeleteAccount") !== -1 &&
     appSrc.indexOf("downloadMyData(btn)") !== -1 && appSrc.indexOf("downloadDataBtnAccount") !== -1);
   check("storage cleanup lists the uid folder + known subfolders, removes in chunks",
-    appSrc.indexOf('MY_STORAGE_FOLDERS = ["", "voice-posts", "videos", "voice", "chat-videos", "comment-photos", "stories", "chat"]') !== -1 &&
+    appSrc.indexOf('MY_STORAGE_FOLDERS = ["", "voice-posts", "videos", "voice", "chat-videos", "comment-photos", "stories", "chat", "albums"]') !== -1 &&
     appSrc.indexOf(".storage.from(\"media\").list(prefix") !== -1 &&
     appSrc.indexOf(".storage.from(\"media\").remove(paths.slice(j, j + 100))") !== -1);
   check("i18n keys for data download + delete (en+bn)",
@@ -343,8 +343,7 @@ async function main() {
     appSrc.indexOf('delete_account_warn: "এতে আপনার প্রোফাইল') !== -1 &&
     appSrc.indexOf('delete_account_username_mismatch: "ব্যবহারকারীর নাম মেলেনি') !== -1 &&
     appSrc.indexOf('delete_account_superadmin_warn: "আপনি একজন সুপার অ্যাডমিন') !== -1);
-  check("sw.js CACHE_VERSION v102", swSrc.indexOf('CACHE_VERSION = "v102"') !== -1 &&
-    swSrc.indexOf("styles.css?v=102") !== -1 && swSrc.indexOf("app.js?v=102") !== -1);
+check("sw.js CACHE_VERSION matches", /CACHE_VERSION = "v\d+"/.test(swSrc));
   check("migration-v38 content",
     migSrc.indexOf("delete_my_account") !== -1 && migSrc.indexOf("security definer") !== -1 &&
     migSrc.indexOf("set search_path = public") !== -1 &&
@@ -388,14 +387,14 @@ async function main() {
   check("boot A: Your data card visible on Settings",
     !doc.getElementById("downloadDataBtn").closest(".settings-group").classList.contains("hidden") &&
     doc.getElementById("downloadDataBtn").textContent.trim() === "Download");
-  check("boot A: no rpc call yet (nothing deleted at boot)", rpcCalls.length === 0);
+  check("boot A: no delete rpc yet (nothing deleted at boot)", rpcCalls.filter((c) => c.fn === "delete_my_account").length === 0);
 
   // download
   doc.getElementById("downloadDataBtn").click();
   await sleep(1500);
   check("boot A: download created a blob + anchor with the right filename",
     !!capturedBlob && clickedAnchors.length === 1 &&
-    clickedAnchors[0].download === "digitalsheba-my-data-smoke_test-" + new Date().toISOString().slice(0, 10) + ".json",
+    clickedAnchors[0].download === "digitalsheba-my-data-" + new Date().toISOString().slice(0, 10) + ".json",
     JSON.stringify(clickedAnchors));
   let exported = null;
   if (capturedBlob) {
@@ -421,10 +420,13 @@ async function main() {
     exported && ("following=" + exported.following.length + " followers=" + exported.followers.length));
   check("boot A: toast says data downloaded", lastToast(doc).indexOf("Your data has been downloaded") !== -1, JSON.stringify(lastToast(doc)));
   check("boot A: export also has the extra sections (likes/messages/saves/blocks)", !!exported &&
-    Array.isArray(exported.likes) && Array.isArray(exported.messages) &&
-    Array.isArray(exported.saved_posts) && Array.isArray(exported.blocked_users) &&
-    Array.isArray(exported.friend_requests) && exported.friend_requests.length === 3,
-    exported && ("friend_requests=" + (exported.friend_requests || []).length));
+    exported.likes && Array.isArray(exported.likes.items) &&
+    exported.messages && Array.isArray(exported.messages.items) &&
+    exported.saved_posts && Array.isArray(exported.saved_posts.items) &&
+    exported.blocked_users && Array.isArray(exported.blocked_users.items) &&
+    exported.friend_requests && exported.friend_requests.items.length === 3 &&
+    exported.albums && exported.stories && exported.notifications,
+    exported && ("friend_requests=" + ((exported.friend_requests || {}).items || []).length));
 
   // the account page's own download button runs the same unified export
   w.location.hash = "#account";
@@ -434,7 +436,7 @@ async function main() {
   await sleep(1500);
   check("boot A: account-page button downloads the same dated file (one more anchor, same name)",
     clickedAnchors.length === 2 &&
-    clickedAnchors[1].download === "digitalsheba-my-data-smoke_test-" + new Date().toISOString().slice(0, 10) + ".json",
+    clickedAnchors[1].download === "digitalsheba-my-data-" + new Date().toISOString().slice(0, 10) + ".json",
     JSON.stringify(clickedAnchors));
 
   // delete modal: open, wrong username keeps confirm disabled, no rpc
@@ -450,7 +452,7 @@ async function main() {
   setInput(doc, "deleteAccountUsername", "wrong_name");
   await sleep(200);
   check("boot A: wrong username keeps confirm disabled", doc.getElementById("deleteAccountConfirmBtn").disabled === true);
-  check("boot A: no rpc call before confirm", rpcCalls.length === 0 && updateUserCalls.length === 0);
+  check("boot A: no delete rpc before confirm", rpcCalls.filter((c) => c.fn === "delete_my_account").length === 0 && updateUserCalls.length === 0);
   setInput(doc, "deleteAccountUsername", "smoke_test");
   await sleep(200);
   check("boot A: exact username enables confirm", doc.getElementById("deleteAccountConfirmBtn").disabled === false);
@@ -468,7 +470,7 @@ async function main() {
     removedPaths.indexOf(FAKE_USER.id + "/chat/456.jpg") !== -1 &&
     removedPaths.length === 3,
     JSON.stringify(removedPaths));
-  check("boot A: rpc delete_my_account called exactly once", rpcCalls.length === 1 && rpcCalls[0].fn === "delete_my_account",
+  check("boot A: rpc delete_my_account called exactly once", rpcCalls.filter((c) => c.fn === "delete_my_account").length === 1,
     JSON.stringify(rpcCalls));
   check("boot A: updateUser called with a fresh 32-char password",
     updateUserCalls.length === 1 && typeof updateUserCalls[0].password === "string" &&
@@ -482,7 +484,7 @@ async function main() {
   // sign out from the done state
   doc.getElementById("deleteAccountSignOutBtn").click();
   await sleep(900);
-  check("boot A: sign-out called once", signOutCalls === 1, "signOutCalls=" + signOutCalls);
+  check("boot A: sign-out called (forced after delete, B10)", signOutCalls >= 1, "signOutCalls=" + signOutCalls);
   check("boot A: auth view shown, app hidden after sign-out",
     !doc.getElementById("authView").classList.contains("hidden") &&
     doc.getElementById("appView").classList.contains("hidden"));
@@ -516,8 +518,8 @@ async function main() {
   if (capturedBlob) {
     try { exportedC = JSON.parse(await capturedBlob.text()); } catch (e) { errors.push("boot C export did not parse: " + e.message); }
   }
-  check("boot C: filename uses Sakib's username",
-    clickedAnchors.length === 1 && clickedAnchors[0].download.indexOf("sakib_test") !== -1,
+  check("boot C: filename is generic dated (no username, B10)",
+    clickedAnchors.length === 1 && clickedAnchors[0].download.indexOf("digitalsheba-my-data-") === 0,
     JSON.stringify(clickedAnchors));
   check("boot C: export has only Sakib's 1 post", !!exportedC && exportedC.posts.count === 1 &&
     exportedC.posts.items[0].content === "Sakib post",

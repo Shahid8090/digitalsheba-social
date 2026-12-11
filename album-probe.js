@@ -174,6 +174,7 @@ class Query {
   maybeSingle() { this._single = true; return this; }
   then(res) {
     if (this._updateRow) {
+      this._wasUpdate = true;
       UPDATES.push({ table: this.table, row: this._updateRow, eqs: Object.assign({}, this._eqs) });
       if (this.table === "albums") {
         FAKE_ALBUMS.forEach((a) => { if (!this._eqs.id || a.id === this._eqs.id) Object.assign(a, this._updateRow); });
@@ -196,6 +197,7 @@ class Query {
       }
     }
     if (this._single && this._insertedRow) { res({ data: this._insertedRow, error: null }); return undefined; }
+    if (this._deleted || this._wasUpdate) { res({ data: [{ id: this._eqs.id || "x" }], error: null }); return undefined; }
     let data = [];
     const applyEqs = (rows) => rows.filter((r) => Object.keys(this._eqs).every((k) => r[k] === this._eqs[k]));
     const applyIn = (rows) => this._in ? rows.filter((r) => this._in.vals.indexOf(r[this._in.col]) !== -1) : rows;
@@ -426,8 +428,8 @@ async function main() {
     "cards=" + albumCards(doc).length + " text=" + albumCards(doc).map((b) => b.textContent.trim()).join("|"));
   check("own profile: Dhaka Trip + Family cards present",
     !!albumCardByName(doc, "Dhaka Trip") && !!albumCardByName(doc, "Family"));
-  check("own profile: All photos grid shows my 2 post photos",
-    doc.querySelectorAll("#profilePhotos .gallery-item").length === 2,
+  check("own profile: All photos grid shows my 3 post photos (multi-image flattened, B10)",
+    doc.querySelectorAll("#profilePhotos .gallery-item").length === 3,
     "items=" + doc.querySelectorAll("#profilePhotos .gallery-item").length);
 
   // ---------- viewer: Dhaka Trip, 3 photos ----------

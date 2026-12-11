@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=137">
+<link rel="stylesheet" href="styles.css?v=138">
 </head>
 <body>
 
@@ -286,7 +286,7 @@ try {
           </div>
         </div>
         <div id="storiesRow" class="stories-row"></div>
-        <input type="file" id="storyFile" accept="image/*" hidden>
+        <input type="file" id="storyFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
         <div id="feedList"></div>
         <div id="feedMoreWrap" class="feed-more-wrap hidden"><button type="button" class="btn btn-light" id="feedMoreBtn" data-i18n="load_more">Load more</button></div>
         <div id="feedEmpty" class="empty-state hidden">
@@ -346,14 +346,14 @@ try {
             <img id="profCover" class="cover-img hidden" alt="">
             <div id="profCoverFallback" class="cover-fallback"></div>
             <button type="button" class="cam-btn cover-cam hidden" id="profCoverCam" title="Change cover photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
-            <input type="file" id="coverQuickFile" accept="image/*" hidden>
+            <input type="file" id="coverQuickFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
           </div>
           <div class="profile-head">
             <div class="profile-avatar-wrap">
               <img id="profAvatar" class="avatar-img-lg hidden" alt="">
               <span id="profAvatarFallback" class="avatar-fallback-lg">?</span>
               <button type="button" class="cam-btn avatar-cam hidden" id="profAvatarCam" title="Change profile photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="7" width="18.4" height="13" rx="2"/><path d="M8.5 7 10 4.2h4L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
-              <input type="file" id="avatarQuickFile" accept="image/*" hidden>
+              <input type="file" id="avatarQuickFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
               <button type="button" id="profNote" class="note-bubble hidden"></button>
             </div>
             <div class="profile-meta">
@@ -371,8 +371,9 @@ try {
               <button class="btn btn-light hidden" id="profileMsgBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6c-4.8 0-8.7 3.6-8.7 8 0 2.5 1.2 4.7 3 6.1v2.7l2.9-1.6c.9.3 1.8.4 2.8.4 4.8 0 8.7-3.6 8.7-8s-3.9-7.6-8.7-7.6z"/><path d="m6.9 13.3 2.6-2.8 2.1 2.2 3.5-3-2.6 2.8-2.1-2.2z"/></svg> Message</button>
               <button class="btn btn-light hidden" id="editProfileBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/></svg> Edit profile</button>
               <button class="btn btn-light hidden" id="verifyReqProfileBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1b4fb8"/><path d="M10.7 15.8l-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z" fill="#fff"/></svg> <span data-i18n="request_verification">Request verification</span></button>
-              <button class="icon-btn hidden" id="blockBtn" title="Block"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M6.1 6.1l11.8 11.8"/></svg></button>
-              <button class="icon-btn hidden" id="qrBtn" title="QR code"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v2h2V3h-2zm4 0v2h2v2h-2v-2h-2V3h2zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-2v2h2v-2h-2zm2 0h2v2h-2v-2zm2 2v2h2v-2h-2zm-2 2h2v2h-2v-2zm2 2v2h2v-2h-2z"/></svg></button>
+              <button class="icon-btn hidden" id="reportProfileBtn" title="Report" aria-label="Report"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/></svg></button>
+              <button class="icon-btn hidden" id="blockBtn" title="Block" aria-label="Block"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M6.1 6.1l11.8 11.8"/></svg></button>
+              <button class="icon-btn hidden" id="qrBtn" title="QR code" aria-label="QR code"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v2h2V3h-2zm4 0v2h2v2h-2v-2h-2V3h2zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm8-2v2h2v-2h-2zm2 0h2v2h-2v-2zm2 2v2h2v-2h-2zm-2 2h2v2h-2v-2zm2 2v2h2v-2h-2z"/></svg></button>
             </div>
           </div>
           <div id="profHighlights" class="hl-row hidden"></div>
@@ -390,6 +391,11 @@ try {
           <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 3.1 3.1 3.1v2z"/></svg></div>
           <h3 data-i18n="private_profile_h">This account is private</h3>
           <p data-i18n="private_profile_p">Add them as a friend to see their posts and details.</p>
+        </div>
+
+        <div id="profUnavailable" class="empty-state hidden">
+          <h3 data-i18n="profile_unavailable_h">This profile isn't available</h3>
+          <p data-i18n="profile_unavailable_p">You can't view this profile.</p>
         </div>
 
         <!-- Posts ভিউ: পরিচিতি + বন্ধু স্ট্রিপ + পোস্ট -->
@@ -410,6 +416,7 @@ try {
           </div>
           <h3 class="section-title" id="profPostsTitle">Posts</h3>
           <div id="profilePosts"></div>
+          <button class="btn btn-light hidden" id="profilePostsMore" type="button">Load more posts</button>
           <div id="profilePostsEmpty" class="empty-state hidden">
             <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></div>
             <h3>No posts</h3>
@@ -573,7 +580,7 @@ try {
                   <label class="attach-menu-item">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="m4 18.5 5.2-5.2 3 3L16 12.5l4 4"/></svg>
                     <span>Photo</span>
-                    <input type="file" id="chatFile" accept="image/*" hidden>
+                    <input type="file" id="chatFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
                   </label>
                   <label class="attach-menu-item">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg>
@@ -1254,10 +1261,10 @@ try {
             <textarea id="pageAboutInput" rows="3" maxlength="300" placeholder="What is this page about?"></textarea>
           </label>
           <label><span data-i18n="page_avatar">Profile photo (optional)</span>
-            <input type="file" id="pageAvatarInput" accept="image/*">
+            <input type="file" id="pageAvatarInput" accept="image/png,image/jpeg,image/webp,image/gif">
           </label>
           <label><span data-i18n="page_cover">Cover photo (optional)</span>
-            <input type="file" id="pageCoverInput" accept="image/*">
+            <input type="file" id="pageCoverInput" accept="image/png,image/jpeg,image/webp,image/gif">
           </label>
           <p class="help-actions">
             <button class="btn btn-primary" id="pageCreateSubmit" data-i18n="create_page">Create page</button>
@@ -1394,10 +1401,10 @@ try {
             <textarea id="pageEditAboutInput" rows="3" maxlength="300"></textarea>
           </label>
           <label><span data-i18n="page_avatar">Profile photo (optional)</span>
-            <input type="file" id="pageEditAvatarInput" accept="image/*">
+            <input type="file" id="pageEditAvatarInput" accept="image/png,image/jpeg,image/webp,image/gif">
           </label>
           <label><span data-i18n="page_cover">Cover photo (optional)</span>
-            <input type="file" id="pageEditCoverInput" accept="image/*">
+            <input type="file" id="pageEditCoverInput" accept="image/png,image/jpeg,image/webp,image/gif">
           </label>
           <p class="help-actions">
             <button class="btn btn-primary" id="pageEditSubmit" data-i18n="save">Save</button>
@@ -1429,7 +1436,7 @@ try {
             <input type="datetime-local" id="eventEndInput">
           </label>
           <label><span data-i18n="event_cover">Cover photo (optional)</span>
-            <input type="file" id="eventCoverInput" accept="image/*">
+            <input type="file" id="eventCoverInput" accept="image/png,image/jpeg,image/webp,image/gif">
           </label>
           <p class="help-actions">
             <button class="btn btn-primary" id="eventCreateSubmit" data-i18n="create_event">Create event</button>
@@ -1488,7 +1495,7 @@ try {
             <input type="datetime-local" id="evEditEndInput">
           </label>
           <label><span data-i18n="event_cover">Cover photo (optional)</span>
-            <input type="file" id="evEditCoverInput" accept="image/*">
+            <input type="file" id="evEditCoverInput" accept="image/png,image/jpeg,image/webp,image/gif">
           </label>
           <p class="help-actions">
             <button class="btn btn-primary" id="evEditSubmit" data-i18n="save">Save</button>
@@ -1833,7 +1840,7 @@ try {
             <button type="button" class="btn btn-light btn-sm" id="ncDraftsBtn" data-i18n="drafts_scheduled">Drafts &amp; scheduled</button>
           </div>
           </div>
-          <input type="file" id="ncPhotoFile" accept="image/*" multiple hidden>
+          <input type="file" id="ncPhotoFile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
           <input type="file" id="ncVideoFile" accept="video/*" hidden>
           <input type="file" id="ncMediaFile" accept="image/*,video/*" multiple hidden>
         </div>
@@ -1874,7 +1881,7 @@ try {
       </div>
       <button type="button" class="btn btn-login" id="obAvatarAddBtn">Add picture</button>
       <button type="button" class="btn btn-light" id="obAvatarSkipBtn">Skip</button>
-      <input type="file" id="obAvatarFile" accept="image/*" hidden>
+      <input type="file" id="obAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     </div>
     <div class="ob-step hidden" data-ob-step="cover">
       <h3 class="ob-title">Add a cover photo</h3>
@@ -1885,7 +1892,7 @@ try {
       </div>
       <button type="button" class="btn btn-login" id="obCoverAddBtn">Add cover photo</button>
       <button type="button" class="btn btn-light" id="obCoverSkipBtn">Skip</button>
-      <input type="file" id="obCoverFile" accept="image/*" hidden>
+      <input type="file" id="obCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     </div>
     <div class="ob-step hidden" data-ob-step="lang">
       <h3 class="ob-title">Choose your language</h3>
@@ -1941,10 +1948,10 @@ try {
         </select>
       </label>
       <label>Profile photo
-        <input type="file" id="editAvatarFile" accept="image/*">
+        <input type="file" id="editAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif">
       </label>
       <label>Cover photo
-        <input type="file" id="editCoverFile" accept="image/*">
+        <input type="file" id="editCoverFile" accept="image/png,image/jpeg,image/webp,image/gif">
       </label>
       <div class="modal-actions">
         <button type="button" class="btn btn-light" id="editCancelBtn">Cancel</button>
@@ -2075,7 +2082,7 @@ try {
       <div class="qr-who"><span id="qrAvatarWrap"></span><div><div id="qrName" class="qr-name"></div></div></div>
       <canvas id="qrCanvas" width="400" height="400" aria-label="Profile QR code"></canvas>
       <p class="qr-hint" data-i18n="qr_scan_hint">Scan to visit this profile</p>
-      <p class="qr-url" id="qrUrlText"></p>
+      <p class="qr-url hidden" id="qrUrlText"></p>
       <div class="modal-actions qr-actions">
         <button type="button" class="btn btn-light" id="qrCopyBtn" data-i18n="qr_copy_link">Copy link</button>
         <button type="button" class="btn btn-light" id="qrDownloadBtn" data-i18n="qr_download">Download PNG</button>
@@ -2369,11 +2376,11 @@ try {
 <div id="reportModal" class="modal hidden">
   <div class="modal-card">
     <div class="modal-head">
-      <h3>Report post</h3>
+      <h3 id="reportTitle">Report post</h3>
       <button class="icon-btn" id="reportCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <form id="reportForm" class="modal-form">
-      <p class="about-text">Why are you reporting this post?</p>
+      <p class="about-text" id="reportText">Why are you reporting this post?</p>
       <div class="report-reasons">
         <label class="report-reason"><input type="radio" name="reportReason" value="Spam" checked> Spam</label>
         <label class="report-reason"><input type="radio" name="reportReason" value="Harassment"> Harassment</label>
@@ -2616,7 +2623,7 @@ try {
       <p class="modal-section" data-i18n="add_photos">Add photos</p>
       <div class="album-upload-row">
         <button type="button" class="btn btn-light" id="albumCreateUploadBtn" data-i18n="upload_photos">Upload photos</button>
-        <input type="file" id="albumCreateUpload" accept="image/*" multiple class="hidden">
+        <input type="file" id="albumCreateUpload" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden">
         <span id="albumCreateUploadCount" class="album-upload-count"></span>
       </div>
       <p class="modal-section" data-i18n="my_photos">My photos</p>
@@ -2658,7 +2665,7 @@ try {
     <form id="albumAddForm" class="modal-form">
       <div class="album-upload-row">
         <button type="button" class="btn btn-light" id="albumAddUploadBtn" data-i18n="upload_photos">Upload photos</button>
-        <input type="file" id="albumAddUpload" accept="image/*" multiple class="hidden">
+        <input type="file" id="albumAddUpload" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="hidden">
         <span id="albumAddUploadCount" class="album-upload-count"></span>
       </div>
       <p class="modal-section" data-i18n="my_photos">My photos</p>
@@ -2731,6 +2738,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=137"></script>
+<script src="app.js?v=138"></script>
 </body>
 </html>
