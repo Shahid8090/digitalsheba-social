@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=141">
+<link rel="stylesheet" href="styles.css?v=142">
 </head>
 <body>
 
@@ -164,6 +164,15 @@ try {
         <hr class="auth-divider">
         <button type="button" class="forgot-link" id="verifyBackBtn" data-i18n="back_to_login">Back to log in</button>
       </div>
+      <!-- P2: দুই-স্তরের যাচাই (TOTP) — পাসওয়ার্ডের পর অ্যাপের ৬-সংখ্যার কোড -->
+      <form id="mfaForm" class="auth-form hidden">
+        <h3 class="verify-title" data-i18n="mfa_login_title">Two-step verification</h3>
+        <p class="verify-text" data-i18n="mfa_login_text">Enter the 6-digit code from your authenticator app to finish logging in.</p>
+        <input type="text" id="mfaCode" class="mfa-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" data-i18n-ph="mfa_code_ph" placeholder="6-digit code" aria-label="6-digit code">
+        <button type="submit" class="btn btn-login" id="mfaVerifyBtn" data-i18n="mfa_verify">Verify</button>
+        <hr class="auth-divider">
+        <button type="button" class="forgot-link" id="mfaCancelBtn" data-i18n="mfa_cancel_login">Cancel and log out</button>
+      </form>
       <p id="authMsg" class="auth-msg"></p>
       <p class="auth-foot">
         <button type="button" class="linklike" data-nav="legal" data-nav-param="terms" data-i18n="terms">Terms</button> ·
@@ -1145,6 +1154,33 @@ try {
             <button class="btn btn-danger" id="globalLogoutBtn">Log out</button>
           </div>
           <p class="about-text">Logging out of all devices will sign you out everywhere you are logged in, including this phone.</p>
+        </div>
+        <div class="card settings-card">
+          <h3 data-i18n="two_factor">Two-step verification</h3>
+          <p class="about-text" data-i18n="two_factor_desc">Add a second step to logging in: after your password, DigitalSheba will ask for a 6-digit code from an authenticator app (such as Google Authenticator or Authy).</p>
+          <div id="mfaStatus" class="info-rows"></div>
+          <p class="help-actions"><button type="button" class="btn btn-primary hidden" id="mfaEnableBtn" data-i18n="enable_2fa">Turn on two-step verification</button></p>
+          <div id="mfaEnrollArea" class="hidden">
+            <p class="about-text" data-i18n="mfa_scan_text">Scan this QR code with your authenticator app, then enter the 6-digit code it shows.</p>
+            <img id="mfaQr" class="mfa-qr" alt="QR code">
+            <p class="about-text"><span data-i18n="mfa_secret_label">Can't scan? Enter this secret key in the app instead:</span></p>
+            <p class="mfa-secret-row"><code id="mfaSecret" class="mfa-secret"></code>
+              <button type="button" class="btn btn-light" id="mfaCopySecretBtn" data-i18n="copy_secret">Copy</button></p>
+            <input type="text" id="mfaEnrollCode" class="mfa-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" data-i18n-ph="mfa_code_ph" placeholder="6-digit code" aria-label="6-digit code">
+            <p class="help-actions">
+              <button type="button" class="btn btn-primary" id="mfaEnrollConfirmBtn" data-i18n="mfa_confirm">Confirm and turn on</button>
+              <button type="button" class="btn btn-light" id="mfaEnrollCancelBtn" data-i18n="cancel">Cancel</button>
+            </p>
+          </div>
+          <div id="mfaDisableArea" class="hidden">
+            <p class="about-text" data-i18n="mfa_disable_text">To turn off two-step verification, enter the current 6-digit code from your authenticator app.</p>
+            <input type="text" id="mfaDisableCode" class="mfa-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" data-i18n-ph="mfa_code_ph" placeholder="6-digit code" aria-label="6-digit code">
+            <p class="help-actions">
+              <button type="button" class="btn btn-danger" id="mfaDisableConfirmBtn" data-i18n="disable_2fa">Turn off two-step verification</button>
+              <button type="button" class="btn btn-light" id="mfaDisableCancelBtn" data-i18n="cancel">Cancel</button>
+            </p>
+          </div>
+          <p class="help-actions"><button type="button" class="btn btn-danger hidden" id="mfaDisableBtn" data-i18n="disable_2fa">Turn off two-step verification</button></p>
         </div>
         <div class="card settings-card">
           <h3 data-i18n="active_sessions">Active sessions</h3>
@@ -2780,6 +2816,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=141"></script>
+<script src="app.js?v=142"></script>
 </body>
 </html>

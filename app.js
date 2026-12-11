@@ -1369,6 +1369,27 @@
       no_login_history: "No sign-ins recorded yet.",
       clear_login_history: "Clear history",
       login_history_cleared: "Login history cleared",
+      two_factor: "Two-step verification",
+      two_factor_desc: "Add a second step to logging in: after your password, DigitalSheba will ask for a 6-digit code from an authenticator app (such as Google Authenticator or Authy).",
+      two_factor_on: "On — a code is asked for at every login",
+      two_factor_off: "Off",
+      enable_2fa: "Turn on two-step verification",
+      disable_2fa: "Turn off two-step verification",
+      mfa_login_title: "Two-step verification",
+      mfa_login_text: "Enter the 6-digit code from your authenticator app to finish logging in.",
+      mfa_code_ph: "6-digit code",
+      mfa_verify: "Verify",
+      mfa_cancel_login: "Cancel and log out",
+      mfa_scan_text: "Scan this QR code with your authenticator app, then enter the 6-digit code it shows.",
+      mfa_secret_label: "Can't scan? Enter this secret key in the app instead:",
+      copy_secret: "Copy",
+      secret_copied: "Secret key copied",
+      mfa_confirm: "Confirm and turn on",
+      mfa_disable_text: "To turn off two-step verification, enter the current 6-digit code from your authenticator app.",
+      mfa_enabled_toast: "Two-step verification is on",
+      mfa_disabled_toast: "Two-step verification is off",
+      mfa_bad_code: "That code isn't right — check the app and try again",
+      mfa_unavailable: "Two-step verification isn't available right now",
       under_maintenance: "Under maintenance",
       under_maintenance_text: "The site is temporarily down for maintenance. Please check back soon.",
       total_users: "Total users", total_posts: "Total posts",
@@ -1932,6 +1953,27 @@
       no_login_history: "এখনো কোনো লগইন রেকর্ড হয়নি।",
       clear_login_history: "ইতিহাস মুছুন",
       login_history_cleared: "লগইনের ইতিহাস মোছা হয়েছে",
+      two_factor: "দুই-স্তরের যাচাই",
+      two_factor_desc: "লগইনে আরেকটি ধাপ যোগ করুন: পাসওয়ার্ডের পর DigitalSheba অথেনটিকেটর অ্যাপের (যেমন Google Authenticator বা Authy) ৬-সংখ্যার কোড চাইবে।",
+      two_factor_on: "চালু — প্রতিবার লগইনে কোড চাওয়া হবে",
+      two_factor_off: "বন্ধ",
+      enable_2fa: "দুই-স্তরের যাচাই চালু করুন",
+      disable_2fa: "দুই-স্তরের যাচাই বন্ধ করুন",
+      mfa_login_title: "দুই-স্তরের যাচাই",
+      mfa_login_text: "লগইন শেষ করতে অথেনটিকেটর অ্যাপের ৬-সংখ্যার কোডটি লিখুন।",
+      mfa_code_ph: "৬-সংখ্যার কোড",
+      mfa_verify: "যাচাই করুন",
+      mfa_cancel_login: "বাতিল করে লগআউট করুন",
+      mfa_scan_text: "অথেনটিকেটর অ্যাপ দিয়ে এই QR কোডটি স্ক্যান করুন, তারপর অ্যাপে দেখানো ৬-সংখ্যার কোডটি লিখুন।",
+      mfa_secret_label: "স্ক্যান করতে পারছেন না? অ্যাপে এই গোপন চাবিটি লিখুন:",
+      copy_secret: "কপি করুন",
+      secret_copied: "গোপন চাবি কপি হয়েছে",
+      mfa_confirm: "নিশ্চিত করে চালু করুন",
+      mfa_disable_text: "দুই-স্তরের যাচাই বন্ধ করতে অথেনটিকেটর অ্যাপের বর্তমান ৬-সংখ্যার কোডটি লিখুন।",
+      mfa_enabled_toast: "দুই-স্তরের যাচাই চালু হয়েছে",
+      mfa_disabled_toast: "দুই-স্তরের যাচাই বন্ধ হয়েছে",
+      mfa_bad_code: "কোডটি ঠিক নয় — অ্যাপ দেখে আবার চেষ্টা করুন",
+      mfa_unavailable: "দুই-স্তরের যাচাই এখন পাওয়া যাচ্ছে না",
       under_maintenance: "রক্ষণাবেক্ষণ চলছে",
       under_maintenance_text: "সাইটে সাময়িক রক্ষণাবেক্ষণ চলছে। অনুগ্রহ করে কিছুক্ষণ পরে আবার আসুন।",
       total_users: "মোট ব্যবহারকারী", total_posts: "মোট পোস্ট",
@@ -2329,6 +2371,7 @@
     $("signupForm").classList.toggle("hidden", login || closed);
     $("signupClosed").classList.toggle("hidden", !closed);
     $("verifyForm").classList.add("hidden");
+    $("mfaForm").classList.add("hidden");
     $("loginResendBtn").classList.add("hidden");
     $("authMsg").textContent = "";
     $("authMsg").className = "auth-msg";
@@ -2346,6 +2389,7 @@
     $("loginForm").classList.add("hidden");
     $("signupForm").classList.add("hidden");
     $("signupClosed").classList.add("hidden");
+    $("mfaForm").classList.add("hidden");
     $("verifyForm").classList.remove("hidden");
     $("verifyEmailText").textContent = email;
   }
@@ -2796,8 +2840,239 @@
     return ins.data;
   }
 
+
+  // ---------------- P2: দুই-স্তরের যাচাই (Supabase TOTP MFA) ----------------
+  // চালু থাকলে পাসওয়ার্ডের পর অথেনটিকেটর অ্যাপের ৬-সংখ্যার কোড লাগে।
+  // enterApp-এর শুরুতেই গেট: সেশন aal1 অথচ অ্যাকাউন্টে verified factor
+  // থাকলে (nextLevel aal2) কোড না দেওয়া পর্যন্ত অ্যাপে ঢোকা যায় না —
+  // লগইন ফর্ম, সেশন রিস্টোর, ইমেইল-লিংক সব পথেই।
+  var pendingMfaUser = null, mfaJustVerified = false;
+  var mfaEnrollFactorId = null, mfaSeq = 0;
+  function mfaApi() { return (sb.auth && sb.auth.mfa) ? sb.auth.mfa : null; }
+  async function mfaNeedsChallenge() {
+    var m = mfaApi();
+    if (!m || !m.getAuthenticatorAssuranceLevel) return false;
+    try {
+      var r = await m.getAuthenticatorAssuranceLevel();
+      if (r.error || !r.data) return false;
+      return r.data.currentLevel === "aal1" && r.data.nextLevel === "aal2";
+    } catch (e) { return false; }
+  }
+  async function mfaListFactors() {
+    var m = mfaApi();
+    if (!m) throw new Error(t("mfa_unavailable"));
+    var r = await m.listFactors();
+    if (r.error) throw r.error;
+    return r.data || {};
+  }
+  function mfaVerifiedFrom(data) {
+    var totp = (data && data.totp) || [];
+    if (totp.length) return totp[0];
+    var all = (data && data.all) || [];
+    for (var i = 0; i < all.length; i++)
+      if (all[i].factor_type === "totp" && all[i].status === "verified") return all[i];
+    return null;
+  }
+  async function mfaChallengeVerify(factorId, code) {
+    var m = mfaApi();
+    var ch = await m.challenge({ factorId: factorId });
+    if (ch.error) throw ch.error;
+    var v = await m.verify({ factorId: factorId, challengeId: ch.data.id, code: code });
+    if (v.error) throw v.error;
+    return v.data;
+  }
+  function mfaErr(e) {
+    var msg = (e && e.message) || "";
+    if (/invalid.*code|code.*invalid|totp/i.test(msg)) return t("mfa_bad_code");
+    return errMsg(e);
+  }
+  function mfaCleanCode(v) { return String(v || "").replace(/\D/g, "").slice(0, 6); }
+  ["mfaCode", "mfaEnrollCode", "mfaDisableCode"].forEach(function (id) {
+    $(id).addEventListener("input", function () { this.value = mfaCleanCode(this.value); });
+  });
+  function showMfaChallenge(user) {
+    pendingMfaUser = user;
+    $("bootLoader").classList.add("hidden");
+    $("gateView").classList.add("hidden");
+    $("appView").classList.add("hidden");
+    $("authView").classList.remove("hidden");
+    $("loginForm").classList.add("hidden");
+    $("signupForm").classList.add("hidden");
+    $("signupClosed").classList.add("hidden");
+    $("verifyForm").classList.add("hidden");
+    $("mfaForm").classList.remove("hidden");
+    $("mfaCode").value = "";
+    setAuthMsg("", true);
+    setTimeout(function () { try { $("mfaCode").focus(); } catch (e) { /* noop */ } }, 60);
+  }
+  $("mfaForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = mfaCleanCode($("mfaCode").value);
+    if (code.length !== 6 || !pendingMfaUser) { setAuthMsg(t("mfa_bad_code"), false); return; }
+    var btn = $("mfaVerifyBtn");
+    btn.disabled = true; btn.textContent = "Please wait…";
+    (async function () {
+      try {
+        var factor = mfaVerifiedFrom(await mfaListFactors());
+        if (!factor) throw new Error(t("mfa_unavailable"));
+        var data = await mfaChallengeVerify(factor.id, code);
+        var user = (data && data.user) || pendingMfaUser;
+        pendingMfaUser = null;
+        mfaJustVerified = true; // AAL পড়তে দেরি হলেও লুপে আটকাবে না
+        $("mfaForm").classList.add("hidden");
+        await enterApp(user);
+      } catch (e) {
+        setAuthMsg(mfaErr(e), false);
+        $("mfaCode").value = "";
+        try { $("mfaCode").focus(); } catch (e2) { /* noop */ }
+      } finally {
+        btn.disabled = false; btn.textContent = t("mfa_verify");
+      }
+    })();
+  });
+  $("mfaCancelBtn").addEventListener("click", async function () {
+    this.disabled = true;
+    pendingMfaUser = null;
+    userInitiatedLogout = true;
+    try { await sb.auth.signOut(); } catch (e) { /* noop */ }
+    state.user = null; state.me = null;
+    showLoginScreen();
+    userInitiatedLogout = false;
+    this.disabled = false;
+  });
+  // সিকিউরিটি পেজের 2FA কার্ড
+  async function loadMfaStatus() {
+    if (!state.me) return;
+    var seq = ++mfaSeq, meId = state.me.id;
+    var box = $("mfaStatus");
+    box.innerHTML = '<div class="loading-row">Loading…</div>';
+    $("mfaEnrollArea").classList.add("hidden");
+    $("mfaDisableArea").classList.add("hidden");
+    if (!mfaApi()) {
+      box.innerHTML = '<p class="about-text">' + esc(t("mfa_unavailable")) + "</p>";
+      $("mfaEnableBtn").classList.add("hidden");
+      $("mfaDisableBtn").classList.add("hidden");
+      return;
+    }
+    try {
+      var data = await mfaListFactors();
+      if (seq !== mfaSeq || !state.me || state.me.id !== meId) return;
+      // অর্ধেক-করা সেটআপের unverified factor সরিয়ে ফেলি — গোপন চাবি
+      // আর ফেরত পাওয়া যায় না, রেখে দিলে নতুন সেটআপ আটকে যেত।
+      var all = data.all || [];
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].factor_type === "totp" && all[i].status !== "verified" &&
+            all[i].id !== mfaEnrollFactorId) {
+          try { await mfaApi().unenroll({ factorId: all[i].id }); } catch (e) { /* best-effort */ }
+        }
+      }
+      if (seq !== mfaSeq || !state.me || state.me.id !== meId) return;
+      var factor = mfaVerifiedFrom(data);
+      if (factor) {
+        box.innerHTML = '<div class="info-row"><span class="info-label">' +
+          esc(t("two_factor")) + '</span><span class="info-value">' +
+          esc(t("two_factor_on")) + "</span></div>";
+        $("mfaEnableBtn").classList.add("hidden");
+        $("mfaDisableBtn").classList.remove("hidden");
+      } else {
+        box.innerHTML = '<div class="info-row"><span class="info-label">' +
+          esc(t("two_factor")) + '</span><span class="info-value">' +
+          esc(t("two_factor_off")) + "</span></div>";
+        $("mfaEnableBtn").classList.remove("hidden");
+        $("mfaDisableBtn").classList.add("hidden");
+      }
+    } catch (e) {
+      if (seq === mfaSeq) {
+        box.innerHTML = '<p class="about-text">' + esc(mfaErr(e)) + "</p>";
+        $("mfaEnableBtn").classList.add("hidden");
+        $("mfaDisableBtn").classList.add("hidden");
+      }
+    }
+  }
+  $("mfaEnableBtn").addEventListener("click", async function () {
+    if (!state.me || mfaEnrollFactorId) return;
+    this.disabled = true;
+    try {
+      var r = await mfaApi().enroll({ factorType: "totp", friendlyName: "DigitalSheba" });
+      if (r.error) throw r.error;
+      mfaEnrollFactorId = r.data.id;
+      var totp = r.data.totp || {};
+      if (totp.qr_code) { $("mfaQr").src = totp.qr_code; $("mfaQr").classList.remove("hidden"); }
+      else $("mfaQr").classList.add("hidden");
+      $("mfaSecret").textContent = totp.secret || "";
+      $("mfaEnrollCode").value = "";
+      $("mfaEnableBtn").classList.add("hidden");
+      $("mfaEnrollArea").classList.remove("hidden");
+      try { $("mfaEnrollCode").focus(); } catch (e) { /* noop */ }
+    } catch (e) { toast(mfaErr(e), "error"); }
+    this.disabled = false;
+  });
+  $("mfaCopySecretBtn").addEventListener("click", async function () {
+    var secret = $("mfaSecret").textContent || "";
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
+      toast(t("secret_copied"), "success");
+    } catch (e) {
+      // ক্লিপবোর্ড না পেলে চাবিটা সিলেক্ট করে দিই, হাতে কপি করা যাবে
+      try {
+        var range = document.createRange();
+        range.selectNodeContents($("mfaSecret"));
+        var sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(range);
+      } catch (e2) { /* noop */ }
+    }
+  });
+  $("mfaEnrollConfirmBtn").addEventListener("click", async function () {
+    var code = mfaCleanCode($("mfaEnrollCode").value);
+    if (code.length !== 6 || !mfaEnrollFactorId) { toast(t("mfa_bad_code"), "error"); return; }
+    this.disabled = true;
+    try {
+      await mfaChallengeVerify(mfaEnrollFactorId, code);
+      mfaEnrollFactorId = null;
+      toast(t("mfa_enabled_toast"), "success");
+      loadMfaStatus();
+    } catch (e) { toast(mfaErr(e), "error"); }
+    this.disabled = false;
+  });
+  $("mfaEnrollCancelBtn").addEventListener("click", async function () {
+    this.disabled = true;
+    var fid = mfaEnrollFactorId;
+    mfaEnrollFactorId = null;
+    if (fid) { try { await mfaApi().unenroll({ factorId: fid }); } catch (e) { /* best-effort */ } }
+    loadMfaStatus();
+    this.disabled = false;
+  });
+  $("mfaDisableBtn").addEventListener("click", function () {
+    $("mfaDisableCode").value = "";
+    this.classList.add("hidden");
+    $("mfaDisableArea").classList.remove("hidden");
+    try { $("mfaDisableCode").focus(); } catch (e) { /* noop */ }
+  });
+  $("mfaDisableCancelBtn").addEventListener("click", function () { loadMfaStatus(); });
+  $("mfaDisableConfirmBtn").addEventListener("click", async function () {
+    var code = mfaCleanCode($("mfaDisableCode").value);
+    if (code.length !== 6) { toast(t("mfa_bad_code"), "error"); return; }
+    this.disabled = true;
+    try {
+      var factor = mfaVerifiedFrom(await mfaListFactors());
+      if (!factor) { loadMfaStatus(); return; }
+      // আগে কোড যাচাই (step-up), তারপরই factor মোছা — শুধু খোলা সেশন
+      // হাতে পেলেই কেউ 2FA বন্ধ করে দিতে পারবে না।
+      await mfaChallengeVerify(factor.id, code);
+      var r = await mfaApi().unenroll({ factorId: factor.id });
+      if (r.error) throw r.error;
+      toast(t("mfa_disabled_toast"), "success");
+      loadMfaStatus();
+    } catch (e) { toast(mfaErr(e), "error"); }
+    this.disabled = false;
+  });
+
   async function enterApp(user) {
     userInitiatedLogout = false;
+    // P2: 2FA চালু থাকলে কোড যাচাইয়ের আগে প্রোফাইলও লোড নয়
+    if (!mfaJustVerified && await mfaNeedsChallenge()) { showMfaChallenge(user); return; }
+    mfaJustVerified = false;
     document.body.classList.remove("guest-ask"); // অতিথি ask পেজ থেকে লগইন করলে ক্রোম ফেরত
     state.user = user;
     try {
@@ -21936,6 +22211,7 @@
   var securitySeq = 0;
   async function loadSecurityPage() {
     if (!state.me) return;
+    loadMfaStatus(); // P2: 2FA কার্ড
     var seq = ++securitySeq, meId = state.me.id;
     var info = $("sessionInfo"), list = $("loginHistoryList");
     info.innerHTML = '<div class="loading-row">Loading…</div>';

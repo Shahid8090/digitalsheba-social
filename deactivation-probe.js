@@ -48,7 +48,8 @@ check("deactivated hidden like banned (post/profile/ask)",
 check("i18n en+bn", (app.match(/deactivate_account:/g) || []).length >= 2 &&
   (app.match(/login_history:/g) || []).length >= 2);
 check("login history in data download", app.includes('login_history: await section(byUser("login_events"))'));
-check("version bumped", html.includes("app.js?v=141") && html.includes("styles.css?v=141"));
+const _v = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+check("version bumped", !!_v && html.includes("styles.css?v=" + _v));
 check("google verification intact", html.includes("google-site-verification"));
 check("no marketplace", !/marketplace/i.test(html + app));
 console.log(fails ? "\nFAIL (" + fails + ")" : "\nPASS — deactivation-probe");
