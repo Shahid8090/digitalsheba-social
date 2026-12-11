@@ -703,7 +703,9 @@
   function paintViewStat(p, span) {
     if (!span) return;
     var mine = state.me && p.user_id === state.me.id;
-    var show = !!mine && (p.viewCount || 0) > 0;
+    // P8: ভিডিও/রিলের ভিউ-সংখ্যা সবার জন্য (সার্ভার can_view_post দিয়ে বাঁধা);
+    // অন্য পোস্টের ভিউ আগের মতোই শুধু লেখক দেখে
+    var show = (!!mine || !!p.video_url) && (p.viewCount || 0) > 0;
     span.innerHTML = show ? icon("eye", 14) + " " + esc(bn(p.viewCount)) + " " + esc(t("post_views")) : "";
     span.classList.toggle("hidden", !show);
   }
@@ -917,11 +919,33 @@
     applyTheme(next);
   }
   $("themeBtn").addEventListener("click", toggleTheme);
+  // P8: ভিডিও অটোপ্লে পছন্দ (ডিভাইসে সংরক্ষিত, ডিফল্ট চালু)
+  var videoAutoplay = true;
+  try { videoAutoplay = localStorage.getItem("ds_video_autoplay") !== "0"; } catch (e) { /* noop */ }
+  function setVideoAutoplay(on) {
+    videoAutoplay = !!on;
+    try { localStorage.setItem("ds_video_autoplay", videoAutoplay ? "1" : "0"); } catch (e) { /* noop */ }
+    var tg = $("videoAutoplayToggle");
+    if (tg) tg.checked = videoAutoplay;
+    if (!videoAutoplay) {
+      document.querySelectorAll(".post-video, .reel-video").forEach(function (v) {
+        v._autoPausing = true;
+        try { v.pause(); } catch (e) { /* noop */ }
+      });
+    }
+  }
   $("darkToggle").addEventListener("change", function () {
     var t = this.checked ? "dark" : "light";
     localStorage.setItem("ds_theme", t);
     applyTheme(t);
   });
+  // P8: ভিডিও অটোপ্লে টগল (Preferences)
+  (function () {
+    var tg = $("videoAutoplayToggle");
+    if (!tg) return;
+    tg.checked = videoAutoplay;
+    tg.addEventListener("change", function () { setVideoAutoplay(this.checked); });
+  })();
 
   // ---------------- ভাষা (i18n) — v5.2 ----------------
   // মূল ইন্টারফেসের সীমিত পরিসর অনুবাদ হয়: অথ স্ক্রিন, মেনু, সেটিংস,
@@ -950,6 +974,7 @@
       recent_searches: "Recent searches", clear_all: "Clear all", trending_hashtags: "Trending hashtags",
       search_for: "Search for \"{q}\"", remove_recent: "Remove",
       dark_mode: "Dark mode", view_profile: "View profile",
+      video_autoplay: "Autoplay videos", uploading_video: "Uploading video…",
       install_app: "Install app", install_app_sub: "Add DigitalSheba to your home screen for quick access",
       app_installed: "Installed", install_hint: "Use your browser menu → Add to Home screen",
       push_notifications: "Push notifications", push_on: "On — this device gets push notifications",
@@ -1585,6 +1610,7 @@
       recent_searches: "সাম্প্রতিক অনুসন্ধান", clear_all: "সব মুছুন", trending_hashtags: "ট্রেন্ডিং হ্যাশট্যাগ",
       search_for: "\"{q}\" খুঁজুন", remove_recent: "মুছুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
+      video_autoplay: "ভিডিও অটোপ্লে", uploading_video: "ভিডিও আপলোড হচ্ছে…",
       install_app: "অ্যাপ ইনস্টল করুন", install_app_sub: "দ্রুত ব্যবহারের জন্য DigitalSheba হোম স্ক্রিনে যোগ করুন",
       app_installed: "ইনস্টল করা আছে", install_hint: "ব্রাউজারের মেনু থেকে Add to Home screen বেছে নিন",
       push_notifications: "পুশ নোটিফিকেশন", push_on: "চালু — এই ডিভাইসে পুশ নোটিফিকেশন আসবে",
@@ -7043,8 +7069,10 @@
   }
 
   // যেকোনো মিডিয়া ফাইল আপলোড (ভিডিও পোস্ট / চ্যাট ভিডিও / ভয়েস নোট)
-  // পাথ: <uid>/<folder>/<file> — maxMB সীমা পেরোলে বন্ধুসুলভ এরর
-  async function uploadMediaFile(file, folder, maxMB) {
+  // পাথ: <uid>/<folder>/<file> — maxMB সীমা পেরোলে বন্ধুসুলভ এরর।
+  // P8: onProgress থাকলে XHR দিয়ে আসল আপলোড-শতাংশ জানাই (supabase-js-এর
+  // fetch আপলোডে progress নেই); টোকেন/XHR না থাকলে পুরনো পথেই যাই।
+  async function uploadMediaFile(file, folder, maxMB, onProgress) {
     if (!file) return null;
     if (!/^(video|audio)\//.test(file.type || "")) throw new Error("Only video or audio files are allowed");
     if (file.size > maxMB * 1024 * 1024) {
@@ -7053,10 +7081,108 @@
     var ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
     var path = state.me.id + "/" + folder + "/" + Date.now() + "-" +
       Math.random().toString(36).slice(2, 8) + "." + (ext || "bin");
+    if (onProgress && typeof XMLHttpRequest !== "undefined" && configured) {
+      var token = null;
+      try {
+        var sess = await sb.auth.getSession();
+        token = sess && sess.data && sess.data.session && sess.data.session.access_token;
+      } catch (e) { token = null; }
+      if (token) {
+        await new Promise(function (resolve, reject) {
+          var xhr = new XMLHttpRequest();
+          xhr.open("POST", CFG.SUPABASE_URL + "/storage/v1/object/media/" +
+            path.split("/").map(encodeURIComponent).join("/"));
+          xhr.setRequestHeader("Authorization", "Bearer " + token);
+          xhr.setRequestHeader("apikey", CFG.SUPABASE_ANON_KEY);
+          xhr.setRequestHeader("x-upsert", "true");
+          if (file.type) xhr.setRequestHeader("Content-Type", file.type);
+          xhr.upload.onprogress = function (ev) {
+            if (ev.lengthComputable && ev.total > 0) {
+              try { onProgress(Math.min(100, Math.round(ev.loaded / ev.total * 100))); } catch (e) { /* noop */ }
+            }
+          };
+          xhr.onload = function () {
+            if (xhr.status >= 200 && xhr.status < 300) { try { onProgress(100); } catch (e) { /* noop */ } resolve(); }
+            else {
+              var msg = "Upload failed (" + xhr.status + ")";
+              try { var j = JSON.parse(xhr.responseText); if (j && (j.message || j.error)) msg = j.message || j.error; } catch (e) { /* noop */ }
+              reject(new Error(msg));
+            }
+          };
+          xhr.onerror = function () { reject(new Error("Upload failed — check your connection")); };
+          xhr.onabort = function () { reject(new Error("Upload cancelled")); };
+          xhr.send(file);
+        });
+        return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+      }
+    }
     var up = await sb.storage.from("media").upload(path, file,
       { upsert: true, contentType: file.type || undefined });
     if (up.error) throw up.error;
+    if (onProgress) { try { onProgress(100); } catch (e) { /* noop */ } }
     return sb.storage.from("media").getPublicUrl(path).data.publicUrl;
+  }
+
+  // P8: ভিডিও ফাইল থেকে থাম্বনেইল ছবি (প্রথম দিকের ফ্রেম) — ব্যর্থ হলে null,
+  // পোস্ট কখনো আটকায় না। ফেরত: JPEG File (সর্বোচ্চ 720px চওড়া)।
+  function captureVideoThumbnail(file) {
+    return new Promise(function (resolve) {
+      var done = false, url = null;
+      function finish(out) {
+        if (done) return; done = true;
+        if (url) { try { URL.revokeObjectURL(url); } catch (e) { /* noop */ } }
+        resolve(out || null);
+      }
+      try {
+        if (!file || !/^video\//.test(file.type || "")) return finish(null);
+        var vid = document.createElement("video");
+        vid.muted = true; vid.playsInline = true; vid.preload = "auto";
+        url = URL.createObjectURL(file);
+        var timer = setTimeout(function () { finish(null); }, 8000);
+        vid.onloadedmetadata = function () {
+          var dur = isFinite(vid.duration) ? vid.duration : 0;
+          var at = dur > 2 ? Math.min(1, dur / 4) : 0;
+          if (at > 0) { try { vid.currentTime = at; } catch (e) { /* seeked আসবে না */ } }
+          else vid.onseeked && vid.onseeked();
+        };
+        vid.onseeked = function () {
+          try {
+            var w = vid.videoWidth || 0, h = vid.videoHeight || 0;
+            if (!w || !h) { clearTimeout(timer); return finish(null); }
+            var scale = Math.min(1, 720 / w);
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(w * scale));
+            canvas.height = Math.max(1, Math.round(h * scale));
+            canvas.getContext("2d").drawImage(vid, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(function (blob) {
+              clearTimeout(timer);
+              if (!blob) return finish(null);
+              finish(new File([blob], "video-thumb.jpg", { type: "image/jpeg", lastModified: Date.now() }));
+            }, "image/jpeg", 0.82);
+          } catch (e) { clearTimeout(timer); finish(null); }
+        };
+        vid.onerror = function () { clearTimeout(timer); finish(null); };
+        vid.src = url;
+      } catch (e) { finish(null); }
+    });
+  }
+  // থাম্বনেইল আপলোড (best-effort) — URL বা null
+  async function uploadVideoThumbnail(file) {
+    try {
+      var thumb = await captureVideoThumbnail(file);
+      if (!thumb) return null;
+      return await uploadImageTo(thumb, "video-thumbs");
+    } catch (e) { return null; }
+  }
+  // আপলোড প্রোগ্রেস বার (কম্পোজার/রিল মডাল) — pct null হলে লুকাই
+  function paintUploadProgress(prefix, pct) {
+    var wrap = $(prefix + "UploadProgress"), fill = $(prefix + "UploadFill"), label = $(prefix + "UploadLabel");
+    if (!wrap) return;
+    if (pct == null) { wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    if (fill) fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    if (label) label.textContent = t("uploading_video") + " " + bn(pct) + "%";
+    wrap.setAttribute("aria-valuenow", String(pct));
   }
 
   // সাবফোল্ডারে আপলোড (স্টোরি/চ্যাট) — পাথ: <uid>/<folder>/<file>
@@ -7087,7 +7213,7 @@
 
   // ---------------- ফিড ও পোস্ট ----------------
   var POST_SELECT =
-    "id, user_id, content, image_url, video_url, audio_url, audio_duration, created_at, visibility, shared_post_id, is_edited, is_pinned, status, scheduled_at, " +
+    "id, user_id, content, image_url, video_url, video_thumbnail_url, audio_url, audio_duration, created_at, visibility, shared_post_id, is_edited, is_pinned, status, scheduled_at, " +
     "tagged, location, feeling, bg_color, is_poll, group_id, page_id, " +
     "poll_options ( id, option_text, position ), poll_votes ( user_id, option_id ), " +
     "profiles!posts_user_id_fkey ( id, name, username, avatar_url, verified, is_private ), " +
@@ -7107,6 +7233,7 @@
       id: p.id, user_id: p.user_id, content: p.content, image_url: p.image_url,
       images: [], // মাল্টি-ছবি (v8.3) — enrichPosts post_images থেকে ভরে
       video_url: p.video_url || null,
+      video_thumbnail_url: p.video_thumbnail_url || null,
       // ভয়েস পোস্ট (v35): রেকর্ড করা অডিও + দৈর্ঘ্য (সেকেন্ড)
       audio_url: p.audio_url || null,
       audio_duration: (p.audio_duration != null && isFinite(+p.audio_duration)) ? Math.max(0, Math.round(+p.audio_duration)) : null,
@@ -7210,7 +7337,8 @@
     if (state.me) {
       var myIds = [];
       posts.forEach(function (p) {
-        if (p.user_id === state.me.id && myIds.indexOf(p.id) === -1) myIds.push(p.id);
+        // P8: নিজের সব পোস্ট + সবার ভিডিও পোস্টের ভিউ-সংখ্যা
+        if ((p.user_id === state.me.id || p.video_url) && myIds.indexOf(p.id) === -1) myIds.push(p.id);
       });
       if (myIds.length) {
         try {
@@ -10930,7 +11058,7 @@
           (i === 3 && ogal.length > 4 ? '<span class="pg-more">+' + (ogal.length - 4) + "</span>" : "") + "</div>";
       }).join("") + "</div>";
     }
-    if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '" controls preload="metadata" playsinline></video>';
+    if (orig.video_url) inner += '<video class="post-video" src="' + esc(orig.video_url) + '"' + (orig.video_thumbnail_url ? ' poster="' + esc(orig.video_thumbnail_url) + '"' : "") + ' controls preload="metadata" playsinline></video>';
     if (orig.audio_url) inner += '<div class="post-audio-wrap"><span class="post-audio-ic">' + icon("mic", 18) + '</span><audio class="post-audio" src="' + esc(orig.audio_url) + '" controls preload="metadata"></audio>' + (orig.audio_duration != null ? '<span class="post-audio-dur">' + esc(fmtRecTime(orig.audio_duration * 1000)) + '</span>' : '') + '</div>';
     if (orig.is_poll && orig.pollOptions && orig.pollOptions.length) inner += '<div data-embed-poll="' + orig.id + '"></div>';
     inner += '<div class="shared-embed-stats">' + reactionSummaryHtml(orig.reactionCounts, orig.likeCount) +
@@ -11013,7 +11141,7 @@
         entries.forEach(function (en) {
           var v = en.target;
           if (en.intersectionRatio >= 0.5) {
-            if (!v._userPaused) playVideoSmart(v);
+            if (videoAutoplay && !v._userPaused) playVideoSmart(v);
           } else {
             v._autoPausing = true;
             try { v.pause(); } catch (e) { /* noop */ }
@@ -11312,6 +11440,7 @@
     if (p.video_url) {
       var vid = el("video", "post-video");
       vid.src = p.video_url;
+      if (p.video_thumbnail_url) vid.poster = p.video_thumbnail_url;
       vid.controls = true;
       vid.preload = "metadata";
       vid.setAttribute("playsinline", "");
@@ -12994,6 +13123,7 @@
       // ড্রাফট থেকে ফেরানো (v30): আগেই আপলোড করা মিডিয়ার URL + ড্রাফটের id
       imageUrls: [],      // [url, ...] — নতুন ফাইলের সঙ্গে মিলিয়ে প্রকাশ হয়
       videoUrl: null,     // আগেই আপলোড করা ভিডিওর URL
+      videoThumbUrl: null, // P8: ভিডিওর থাম্বনেইল URL (ড্রাফট থেকে)
       draftId: null,      // ড্রাফট থেকে ফেরানো হলে তার id (প্রকাশে মুছে যায়)
       // ভয়েস পোস্ট (v35): রেকর্ড করা Blob, বা ড্রাফট থেকে ফেরানো URL + দৈর্ঘ্য
       audioFile: null,
@@ -13338,9 +13468,9 @@
         arr = arr.slice(0, Math.max(room, 0));
       }
       ncState.imageFiles = ncState.imageFiles.concat(arr);
-      ncState.videoFile = null; ncState.videoUrl = null; $("ncVideoFile").value = "";
+      ncState.videoFile = null; ncState.videoUrl = null; ncState.videoThumbUrl = null; $("ncVideoFile").value = "";
     }
-    else { ncState.videoFile = file; ncState.videoUrl = null; ncState.imageFiles = []; ncState.imageUrls = []; $("ncPhotoFile").value = ""; }
+    else { ncState.videoFile = file; ncState.videoUrl = null; ncState.videoThumbUrl = null; ncState.imageFiles = []; ncState.imageUrls = []; $("ncPhotoFile").value = ""; }
     // ভয়েস পোস্ট (v35): ছবি/ভিডিও এলে ভয়েস বাতিল (এক পোস্টে এক মিডিয়া)
     ncState.audioFile = null; ncState.audioUrl = null; ncState.audioDuration = null;
     if (ncState.bg) { ncState.bg = ""; paintNcBg(); } // মিডিয়া এলে ব্যাকগ্রাউন্ড বাতিল (FB-নিয়ম)
@@ -13391,7 +13521,7 @@
   $("ncPreviewRemove").addEventListener("click", function () {
     if (!ncState) return;
     ncState.imageFiles = []; ncState.imageUrls = [];
-    ncState.videoFile = null; ncState.videoUrl = null;
+    ncState.videoFile = null; ncState.videoUrl = null; ncState.videoThumbUrl = null;
     ncState.audioFile = null; ncState.audioUrl = null; ncState.audioDuration = null;
     $("ncPhotoFile").value = ""; $("ncVideoFile").value = "";
     paintNcPreview();
@@ -13559,8 +13689,15 @@
     btn.disabled = true; btn.textContent = "Posting…";
     try {
       var imageUrls = (snap.imageUrls || []).slice(), videoUrl = snap.videoUrl || null;
+      var videoThumbUrl = snap.videoThumbUrl || null;
       for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
-      if (vfile) videoUrl = await uploadMediaFile(vfile, "videos", 50);
+      if (vfile) {
+        paintUploadProgress("nc", 0);
+        try {
+          videoUrl = await uploadMediaFile(vfile, "videos", 50, function (pct) { paintUploadProgress("nc", pct); });
+          videoThumbUrl = await uploadVideoThumbnail(vfile);
+        } finally { paintUploadProgress("nc", null); }
+      }
       var audioUrl = snap.audioUrl || null, audioDuration = snap.audioDuration || null;
       if (snap.audioFile) {
         audioUrl = await uploadMediaFile(snap.audioFile, "voice-posts", 25);
@@ -13569,6 +13706,7 @@
       var imageUrl = imageUrls.length ? imageUrls[0] : null;
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: imageUrl, video_url: videoUrl,
+        video_thumbnail_url: videoUrl ? videoThumbUrl : null,
         audio_url: audioUrl, audio_duration: audioDuration,
         visibility: (snap.pageId || snap.groupId) ? "public" : (snap.audience || "public"),
         tagged: snap.tags.map(function (t) { return t.id; }),
@@ -13677,13 +13815,20 @@
     var files = (snap.imageFiles || []).slice();
     for (var fi = 0; fi < files.length; fi++) imageUrls.push(await uploadImage(files[fi], "post"));
     var videoUrl = snap.videoUrl || null;
-    if (snap.videoFile) videoUrl = await uploadMediaFile(snap.videoFile, "videos", 50);
+    var videoThumbUrl = snap.videoThumbUrl || null;
+    if (snap.videoFile) {
+      paintUploadProgress("nc", 0);
+      try {
+        videoUrl = await uploadMediaFile(snap.videoFile, "videos", 50, function (pct) { paintUploadProgress("nc", pct); });
+        videoThumbUrl = await uploadVideoThumbnail(snap.videoFile);
+      } finally { paintUploadProgress("nc", null); }
+    }
     var audioUrl = snap.audioUrl || null, audioDuration = snap.audioDuration || null;
     if (snap.audioFile) {
       audioUrl = await uploadMediaFile(snap.audioFile, "voice-posts", 25);
       audioDuration = snap.audioDuration || null;
     }
-    return { imageUrls: imageUrls, videoUrl: videoUrl, audioUrl: audioUrl, audioDuration: audioDuration };
+    return { imageUrls: imageUrls, videoUrl: videoUrl, videoThumbUrl: videoThumbUrl, audioUrl: audioUrl, audioDuration: audioDuration };
   }
   // নির্ধারণ (Schedule) শুধু ব্যক্তিগত পোস্টে — গ্রুপ/পেজে নয়
   function paintNcScheduleBtn() {
@@ -13705,7 +13850,7 @@
       var media = await collectNcMedia(snap);
       var row = {
         user_id: state.me.id, content: text,
-        image_urls: media.imageUrls, video_url: media.videoUrl,
+        image_urls: media.imageUrls, video_url: media.videoUrl, video_thumbnail_url: media.videoThumbUrl || null,
         audio_url: media.audioUrl, audio_duration: media.audioDuration,
         visibility: (snap.pageId || snap.groupId) ? "public" : (snap.audience || "public"),
         tagged: snap.tags.map(function (tg) { return tg.id; }),
@@ -13773,7 +13918,7 @@
       if (at.getTime() <= Date.now()) throw new Error(t("schedule_in_past"));
       var ins = await sb.from("posts").insert({
         user_id: state.me.id, content: text, image_url: media.imageUrls.length ? media.imageUrls[0] : null,
-        video_url: media.videoUrl,
+        video_url: media.videoUrl, video_thumbnail_url: media.videoUrl ? (media.videoThumbUrl || null) : null,
         audio_url: media.audioUrl, audio_duration: media.audioDuration,
         visibility: snap.audience || "public",
         tagged: snap.tags.map(function (tg) { return tg.id; }),
@@ -13984,6 +14129,7 @@
     ncState.bg = d.bg_color || "";
     ncState.imageUrls = (d.image_urls || []).slice();
     ncState.videoUrl = d.video_url || null;
+    ncState.videoThumbUrl = d.video_thumbnail_url || null;
     ncState.audioUrl = d.audio_url || null;
     ncState.audioDuration = (d.audio_duration != null) ? d.audio_duration : null;
     if (Array.isArray(d.poll_options) && d.poll_options.length) {
@@ -14014,7 +14160,7 @@
         var v = en.target.querySelector("video");
         if (!v) return;
         if (en.intersectionRatio >= 0.6) {
-          if (!v._userPaused) playVideoSmart(v);
+          if (videoAutoplay && !v._userPaused) playVideoSmart(v);
           var pid = en.target.getAttribute("data-reel-id");
           var puid = en.target.getAttribute("data-reel-author");
           if (pid && !en.target._viewLogged) {
@@ -15382,6 +15528,7 @@
     vid.loop = true;
     vid.playsInline = true;
     vid.preload = "metadata";
+    if (p.video_thumbnail_url) vid.poster = p.video_thumbnail_url;
     wireSoundSync(vid); // গ্লোবাল সাউন্ড সেটিং (item 5)
     slide.appendChild(vid);
 
@@ -15456,6 +15603,15 @@
     shrBtn.addEventListener("click", function () { openShareSheet(p); });
     shrWrap.appendChild(shrBtn);
     rail.appendChild(shrWrap);
+
+    // P8: রিলের ভিউ-সংখ্যা (সবার জন্য)
+    var viewWrap = el("div", "reel-action-wrap");
+    var viewBtn = el("div", "reel-action-btn reel-view-stat");
+    viewBtn.setAttribute("aria-label", t("post_views"));
+    viewBtn.innerHTML = icon("eye", 26) +
+      '<span class="reel-count" data-reel-view-count>' + bn(p.viewCount || 0) + "</span>";
+    viewWrap.appendChild(viewBtn);
+    rail.appendChild(viewWrap);
 
     slide.appendChild(rail);
 
@@ -15573,14 +15729,19 @@
     var btn = $("reelSubmitBtn");
     reelSubmitting = true;
     btn.disabled = true; btn.textContent = "Posting…";
-    var uploadedUrl = null;
+    var uploadedUrl = null, uploadedThumb = null;
     try {
-      var url = await uploadMediaFile(file, "videos", 50);
+      paintUploadProgress("reel", 0);
+      var url;
+      try {
+        url = await uploadMediaFile(file, "videos", 50, function (pct) { paintUploadProgress("reel", pct); });
+      } finally { paintUploadProgress("reel", null); }
       uploadedUrl = url;
+      uploadedThumb = await uploadVideoThumbnail(file);
       var ins = await sb.from("posts").insert({
         user_id: state.me.id,
         content: caption,
-        image_url: null, video_url: url,
+        image_url: null, video_url: url, video_thumbnail_url: uploadedThumb,
         visibility: audience,
       });
       if (ins.error) throw ins.error;
@@ -15591,6 +15752,7 @@
       else if (state.page === "feed") loadFeed();
     } catch (e) {
       if (uploadedUrl) deleteMediaByUrl(uploadedUrl);
+      if (uploadedThumb) deleteMediaByUrl(uploadedThumb);
       toast(errMsg(e), "error");
     } finally {
       reelSubmitting = false;
@@ -23145,6 +23307,8 @@
     if (at) at.checked = state.me.ask_enabled !== false;
     var dt = $("darkToggle");
     if (dt) dt.checked = document.documentElement.getAttribute("data-theme") === "dark";
+    var vt = $("videoAutoplayToggle");
+    if (vt) vt.checked = videoAutoplay;
     $("setBlockCount").textContent = bn(state.blockedByMe.size);
     var hc = $("setHiddenCount");
     if (hc) hc.textContent = bn(state.hiddenPosts.size);

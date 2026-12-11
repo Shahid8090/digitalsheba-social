@@ -3566,3 +3566,11 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 .orphan-row:last-child { border-bottom: 0; }
 .orphan-path { overflow-wrap: anywhere; color: var(--text-2); }
 .orphan-size { flex: none; font-weight: 600; }
+
+/* ===== Batch-4 P8: video upload progress + reel view stat ===== */
+.upload-progress { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; }
+.upload-progress.hidden { display: none; }
+.upload-progress-track { flex: 1; height: 8px; border-radius: 999px; background: var(--chip-bg, #e4eaf4); overflow: hidden; }
+.upload-progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--primary, #1b4fb8), var(--accent, #0ea5d8)); transition: width .25s ease; }
+.upload-progress-label { font-size: 13px; font-weight: 600; color: var(--text-secondary, #54657f); white-space: nowrap; }
+.reel-view-stat { cursor: default; }

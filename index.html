@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=147">
+<link rel="stylesheet" href="styles.css?v=148">
 </head>
 <body>
 
@@ -732,6 +732,10 @@ try {
           <div class="settings-row set-item row-toggle">
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 13.8A8.4 8.4 0 1 1 10.2 3.8a6.8 6.8 0 0 0 10 10z"/></svg></span><span data-i18n="dark_mode">Dark mode</span></span>
             <label class="switch"><input type="checkbox" id="darkToggle"><span class="track"></span></label>
+          </div>
+          <div class="settings-row set-item row-toggle">
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="6.8" width="12.7" height="10.4" rx="2"/><path d="m15.5 10.6 5.3-3.1v9L15.5 13.4"/></svg></span><span data-i18n="video_autoplay">Autoplay videos</span></span>
+            <label class="switch"><input type="checkbox" id="videoAutoplayToggle"><span class="track"></span></label>
           </div>
           <div class="settings-row set-item" id="installRow">
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8v10.2M8.2 10.4 12 14.2l3.8-3.8"/><path d="M4 16.8V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.2"/></svg></span><span data-i18n="install_app">Install app</span></span>
@@ -1987,6 +1991,10 @@ try {
             <button type="button" class="tile-btn" id="ncBgTile"><span class="tile-a">A</span><span data-i18n="background">Background</span></button>
             <button type="button" class="tile-btn" id="ncPollTile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-6M12 20V6M19 20v-9"/></svg><span data-i18n="poll">Poll</span></button>
           </div>
+          <div id="ncUploadProgress" class="upload-progress hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="upload-progress-track"><div id="ncUploadFill" class="upload-progress-fill"></div></div>
+            <span id="ncUploadLabel" class="upload-progress-label"></span>
+          </div>
           <div class="nc-actions">
             <button type="button" class="btn btn-light btn-sm" id="ncSaveDraftBtn" data-i18n="save_draft">Save draft</button>
             <button type="button" class="btn btn-light btn-sm" id="ncScheduleBtn" data-i18n="schedule_post">Schedule</button>
@@ -2660,6 +2668,10 @@ try {
           <option value="only_me">Only me</option>
         </select>
       </label>
+      <div id="reelUploadProgress" class="upload-progress hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="upload-progress-track"><div id="reelUploadFill" class="upload-progress-fill"></div></div>
+        <span id="reelUploadLabel" class="upload-progress-label"></span>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-light" id="reelCancelBtn">Cancel</button>
         <button type="submit" class="btn btn-primary" id="reelSubmitBtn">Post reel</button>
@@ -2961,6 +2973,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=147"></script>
+<script src="app.js?v=148"></script>
 </body>
 </html>
