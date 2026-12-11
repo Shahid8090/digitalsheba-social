@@ -200,7 +200,7 @@ class Query {
   is(c, v) { if (v === null) this._isNull = c; return this; }
   not() { return this; }
   or(s) { this._or = s; return this; } match() { return this; } filter() { return this; }
-  contains() { return this; } textSearch() { return this; }
+  contains(c, v) { this._contains = [c, v]; return this; } textSearch() { return this; }
   insert(row) { this._op = "insert"; this._row = row; return this; }
   update(row) { this._op = "update"; this._row = row; return this; }
   delete() { this._op = "delete"; return this; }
@@ -211,6 +211,10 @@ class Query {
     const eqVal = (col) => { const f = this._filters.find((x) => x[0] === col); return f ? f[1] : undefined; };
     const applyFilters = (rows) => rows.filter((r) => {
       for (const [c, v] of this._filters) if (r[c] !== v) return false;
+      if (this._contains) {
+        const uid = this._contains[1].players[0].user_id;
+        if (!((r.state && r.state.players) || []).some((x) => x.user_id === uid)) return false;
+      }
       if (this._in && this._in.vals.indexOf(r[this._in.col]) === -1) return false;
       if (this._isNull && r[this._isNull] !== null && r[this._isNull] !== undefined) return false;
       for (const [c, v] of this._neq) if (r[c] === v) return false;
@@ -274,6 +278,7 @@ class Query {
     if (this._op === "delete") {
       if (this.table === "ludo_games") {
         const matched = applyFilters(FAKE_GAMES);
+        this._deletedRows = matched.map((g) => ({ id: g.id }));
         matched.forEach((x) => { const i = FAKE_GAMES.indexOf(x); if (i !== -1) FAKE_GAMES.splice(i, 1); });
       }
     }
@@ -297,7 +302,9 @@ class Query {
     } else if (this.table === "posts") {
       data = [];
     } else if (this.table === "ludo_games") {
-      if (this._op === "update") {
+      if (this._op === "delete") {
+        data = this._deletedRows || [];
+      } else if (this._op === "update") {
         data = (this._matchedRows || []).map((g) => ({ ...g, state: JSON.parse(JSON.stringify(g.state)) }));
       } else {
         data = sortRows(applyFilters(FAKE_GAMES)).map((g) => ({ ...g, state: JSON.parse(JSON.stringify(g.state)) }));
@@ -342,6 +349,31 @@ const stubClient = {
     }
     if (fn === "ludo_start_game") {
       const out = emulateStart(params || {}, FAKE_USER.id);
+      RPC_CALLS.push({ fn, params: { ...(params || {}) }, data: out });
+      return { data: out, error: null };
+    }
+    if (fn === "ludo_save_state") {
+      const g = findGame(params.p_game_id);
+      let out;
+      if (!g) out = { ok: false, error: "game_not_found" };
+      else if (g.updated_at !== params.p_expected_updated_at) out = { ok: false, error: "conflict" };
+      else {
+        g.state = JSON.parse(JSON.stringify(params.p_state));
+        if (g.state.phase === "over") { g.status = "finished"; g.winner_id = FAKE_USER.id; g.finished_at = new Date().toISOString(); }
+        g.updated_at = new Date(Date.now() + 1).toISOString();
+        out = { ok: true, game: { ...g, state: JSON.parse(JSON.stringify(g.state)) } };
+      }
+      RPC_CALLS.push({ fn, params: { ...(params || {}) }, data: out });
+      return { data: out, error: null };
+    }
+    if (fn === "ludo_kick_player") {
+      const g = findGame(params.p_game_id);
+      let out = { ok: false, error: "not_a_player" };
+      if (g && g.host_id === FAKE_USER.id && g.status === "waiting") {
+        const before = g.state.players.length;
+        g.state.players = g.state.players.filter((x) => x.user_id !== params.p_user_id);
+        if (g.state.players.length < before) out = { ok: true, players: g.state.players.length };
+      }
       RPC_CALLS.push({ fn, params: { ...(params || {}) }, data: out });
       return { data: out, error: null };
     }
@@ -574,9 +606,10 @@ async function main() {
     st.tokens.red[0] === 1 && st.turn === "yellow" && st.phase === "roll" && st.sixes === 0,
     JSON.stringify(st));
   check("boot A: Roll disabled when not my turn", w.document.getElementById("ludoRollBtn").disabled === true);
-  check("boot A: state updates went through the updated_at guard",
-    UPDATE_CALLS.length >= 3 && UPDATE_CALLS.every((u) => u.matched === 1),
-    JSON.stringify(UPDATE_CALLS));
+  const saveCalls = RPC_CALLS.filter((c) => c.fn === "ludo_save_state");
+  check("boot A: state saves went through ludo_save_state RPC (B11)",
+    saveCalls.length >= 3 && saveCalls.every((c) => c.data && c.data.ok === true && c.params.p_expected_updated_at),
+    JSON.stringify(saveCalls.map((c) => c.data)));
   // মাঝখানে গেম ছাড়ি — Sakib একা থাকে, সে-ই জয়ী
   w.document.getElementById("ludoPlayingLeaveBtn").click();
   await sleep(700);
@@ -703,6 +736,7 @@ async function main() {
     process.exit(1);
   }
   console.log("\nPASS: ludo probe — all checks passed");
+  process.exit(0);
 }
 
 main().catch((e) => { console.error("probe crashed: " + (e && e.stack ? e.stack : e)); process.exit(1); });

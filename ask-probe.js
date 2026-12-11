@@ -62,7 +62,7 @@ function profileEmbed(p) {
   return { id: p.id, name: p.name, username: p.username, avatar_url: p.avatar_url, verified: p.verified, is_private: p.is_private };
 }
 function makePost(id, author, content) {
-  return { id, user_id: author.id, content, image_url: null, video_url: null, audio_url: null, audio_duration: null, created_at: new Date().toISOString(), visibility: "public", shared_post_id: null, is_edited: false, is_pinned: false, status: "published", scheduled_at: null, tagged: [], location: null, feeling: null, bg_color: null, is_poll: false, group_id: null, page_id: null, anon_question_id: null, anon_questions: null, profiles: profileEmbed(author), likes: [], comments: [], poll_options: [], poll_votes: [] };
+  return { id, user_id: author.id, content, image_url: null, video_url: null, audio_url: null, audio_duration: null, created_at: new Date().toISOString(), visibility: "public", shared_post_id: null, is_edited: false, is_pinned: false, status: "published", scheduled_at: null, tagged: [], location: null, feeling: null, bg_color: null, is_poll: false, group_id: null, page_id: null, anon_question_id: null, anon_question_text: null, profiles: profileEmbed(author), likes: [], comments: [], poll_options: [], poll_votes: [] };
 }
 function makeQuestion(id, target, question, answer, postId) {
   return { id, target_id: target.id, question, answer: answer || null, answered_at: answer ? new Date().toISOString() : null, post_id: postId || null, created_at: new Date().toISOString() };
@@ -129,6 +129,7 @@ class Query {
     if (this._op === "delete") {
       DELETES.push({ table: this.table, filters: this._filters });
       if (this.table === "anon_questions") {
+        this._deletedRows = FAKE_QUESTIONS.filter((r) => applyFilters([r]).length).map((r) => ({ id: r.id }));
         FAKE_QUESTIONS = FAKE_QUESTIONS.filter((r) => !applyFilters([r]).length);
       }
     }
@@ -149,7 +150,8 @@ class Query {
     } else if (this.table === "posts") {
       data = applyFilters(FAKE_POSTS).map((p) => ({ ...p, profiles: { ...p.profiles }, likes: [], comments: [], poll_options: [], poll_votes: [] }));
     } else if (this.table === "anon_questions") {
-      data = applyFilters(FAKE_QUESTIONS).map((q) => ({ ...q }));
+      data = this._op === "delete" ? (this._deletedRows || [])
+        : applyFilters(FAKE_QUESTIONS).map((q) => ({ ...q }));
     } else if (this.table === "follows") {
       data = applyFilters(FAKE_FOLLOWS).map((r) => ({ ...r }));
     } else if (this.table === "friend_requests") {
@@ -189,11 +191,11 @@ function makeStubClient() {
       if (fn === "answer_anon_question") {
         const q = FAKE_QUESTIONS.find((x) => x.id === (args && args.p_question_id));
         if (!q) return { data: { ok: false, error: "question_not_found" }, error: null };
-        if (q.answer != null) return { data: { ok: false, error: "already_answered" }, error: null };
+        if (q.answer != null && q.post_id != null) return { data: { ok: false, error: "already_answered" }, error: null };
         const postId = "p-ans-" + (ansSeq++);
         const post = makePost(postId, CURRENT_PROFILE, args.p_answer);
         post.anon_question_id = q.id;
-        post.anon_questions = { id: q.id, question: q.question };
+        post.anon_question_text = q.question;
         FAKE_POSTS.push(post);
         q.answer = args.p_answer; q.answered_at = new Date().toISOString(); q.post_id = postId;
         return { data: { ok: true, post_id: postId }, error: null };
@@ -263,7 +265,7 @@ async function boot(url) {
 function resetFixtures() {
   const qa = makePost("p-qa", ME, "Because the moon was shy.");
   qa.anon_question_id = "q2";
-  qa.anon_questions = { id: "q2", question: "Why is the sky blue?" };
+  qa.anon_question_text = "Why is the sky blue?";
   const share = makePost("p-share", SAKIB, "Sharing this answer");
   share.shared_post_id = "p-qa";
   FAKE_POSTS = [qa, share];
@@ -300,7 +302,7 @@ async function main() {
     appSrc.indexOf("showGuestAsk") !== -1 && appSrc.indexOf("guest-ask") !== -1 &&
     appSrc.indexOf("anon_questions") !== -1 && appSrc.indexOf("ask_enabled") !== -1 &&
     appSrc.indexOf("refreshAskBadge") !== -1 && appSrc.indexOf("askCooldownUntil") !== -1 &&
-    appSrc.indexOf("posts_anon_question_id_fkey") !== -1 &&
+    appSrc.indexOf("anon_question_text") !== -1 &&
     appSrc.indexOf('"ask"') !== -1 && appSrc.indexOf('"askinbox"') !== -1);
   check("Q&A card rendered in postCard + shared embed",
     (appSrc.match(/data-qa-card/g) || []).length >= 1 &&
