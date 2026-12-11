@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=140">
+<link rel="stylesheet" href="styles.css?v=141">
 </head>
 <body>
 
@@ -181,6 +181,7 @@ try {
       <div class="logo-big logo-ds">DS</div>
       <h3 class="verify-title" id="gateTitle">Account suspended</h3>
       <p class="verify-text" id="gateText"></p>
+      <button type="button" class="btn btn-login hidden" id="gateReactivateBtn" data-i18n="reactivate_account">Reactivate my account</button>
       <button type="button" class="btn btn-login" id="gateLogoutBtn" data-i18n="log_out">Log out</button>
     </div>
   </div>
@@ -762,6 +763,10 @@ try {
             <button type="button" class="btn btn-light" id="downloadDataBtn" data-i18n="download_btn">Download</button>
           </div>
           <p class="admin-note set-item" data-i18n="download_data_desc">Get a copy of your profile, posts, comments and friends list as a JSON file.</p>
+          <div class="settings-row set-item row-link" data-nav="security">
+            <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/></svg></span><span data-i18n="deactivate_account">Deactivate account</span></span>
+            <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5" /></svg></span>
+          </div>
           <div class="settings-row set-item row-link row-danger" id="deleteAccountRow">
             <span class="set-label"><span class="set-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V5.4A1.4 1.4 0 0 1 10.9 4h2.2a1.4 1.4 0 0 1 1.4 1.4V7M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11v5.5M14 11v5.5"/></svg></span><span data-i18n="delete_account">Delete account</span></span>
             <span class="set-chevron"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span>
@@ -1140,6 +1145,23 @@ try {
             <button class="btn btn-danger" id="globalLogoutBtn">Log out</button>
           </div>
           <p class="about-text">Logging out of all devices will sign you out everywhere you are logged in, including this phone.</p>
+        </div>
+        <div class="card settings-card">
+          <h3 data-i18n="active_sessions">Active sessions</h3>
+          <div id="sessionInfo" class="info-rows"></div>
+          <p class="about-text" data-i18n="sessions_note">For your security, other devices can't be listed here — but you can log them all out below.</p>
+          <p class="help-actions"><button type="button" class="btn btn-light" id="othersLogoutBtn" data-i18n="logout_other_devices">Log out of other devices</button></p>
+        </div>
+        <div class="card settings-card">
+          <h3 data-i18n="login_history">Login history</h3>
+          <p class="about-text" data-i18n="login_history_note">Recent sign-ins to your account. If you see a device you don't recognise, change your password and log out of all devices.</p>
+          <div id="loginHistoryList" class="info-rows"></div>
+          <p class="help-actions"><button type="button" class="btn btn-light hidden" id="clearLoginHistoryBtn" data-i18n="clear_login_history">Clear history</button></p>
+        </div>
+        <div class="card settings-card">
+          <h3 data-i18n="deactivate_account">Deactivate account</h3>
+          <p class="about-text" data-i18n="deactivate_desc">Temporarily hide your profile, posts and stories from everyone. Nothing is deleted — logging in again reactivates your account.</p>
+          <p class="help-actions"><button type="button" class="btn btn-danger" id="deactivateBtn" data-i18n="deactivate_account">Deactivate account</button></p>
         </div>
       </section>
 
@@ -2758,6 +2780,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=140"></script>
+<script src="app.js?v=141"></script>
 </body>
 </html>

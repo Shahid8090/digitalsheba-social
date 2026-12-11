@@ -144,7 +144,7 @@
   // B10/v57: bio/city/work/education/website/status_note/gender/
   // hide_read_receipts column-level গোপন — সরাসরি select ব্যর্থ হবে;
   // get_visible_profile_details RPC দিয়ে শুধু অনুমোদিত দর্শক পায়।
-  var PROFILE_COLS = "id, name, username, avatar_url, cover_url, last_seen, show_active, verified, created_at, role, is_banned, is_private, ask_enabled";
+  var PROFILE_COLS = "id, name, username, avatar_url, cover_url, last_seen, show_active, verified, created_at, role, is_banned, is_private, ask_enabled, deactivated_at";
   async function mergeProfileDetails(map) {
     var ids = Object.keys(map || {});
     if (!ids.length) return map;
@@ -348,13 +348,13 @@
             var fids = Array.from(state.friends || []).filter(function (id) { return !isBlockedEither(id); }).slice(0, 20);
             var fmap = await fetchProfilesByIds(fids);
             items = fids.map(function (id) { return fmap[id]; })
-              .filter(function (p) { return p && p.username && !p.is_banned; }).slice(0, 8)
+              .filter(function (p) { return p && p.username && !p.is_banned && !p.deactivated_at; }).slice(0, 8)
               .map(function (p) { return { kind: "person", profile: p }; });
           } else {
-            var r = await sb.from("profiles").select("id, name, username, avatar_url, is_banned")
+            var r = await sb.from("profiles").select("id, name, username, avatar_url, is_banned, deactivated_at")
               .or("username.ilike.%" + q + "%,name.ilike.%" + q + "%")
               .neq("id", state.me.id).limit(24);
-            items = (r.data || []).filter(function (p) { return p && p.username && !p.is_banned && p.id !== state.me.id && !isBlockedEither(p.id); })
+            items = (r.data || []).filter(function (p) { return p && p.username && !p.is_banned && !p.deactivated_at && p.id !== state.me.id && !isBlockedEither(p.id); })
               .sort(function (a, b) {
                 var tq = tokNow.token.toLowerCase();
                 var ea = (a.username || "").toLowerCase() === tq ? 0 : 1;
@@ -483,7 +483,7 @@
 
   // অনলাইন অবস্থা: show_active চালু + শেষ ৫ মিনিটে last_seen
   function isOnline(p) {
-    if (!p || p.show_active === false || !p.last_seen) return false;
+    if (!p || p.deactivated_at || p.show_active === false || !p.last_seen) return false;
     return Date.now() - new Date(p.last_seen).getTime() < 5 * 60 * 1000;
   }
   function onlineDotHtml(p) {
@@ -1348,6 +1348,27 @@
       cancel_scheduled_confirm: "Cancel this scheduled post?", scheduled_cancelled: "Scheduled post cancelled",
       account_suspended: "Account suspended",
       account_suspended_text: "Your account has been suspended by an admin. If you think this is a mistake, please contact the site owner.",
+      account_deactivated: "Account deactivated",
+      account_deactivated_text: "Your account is deactivated, so your profile and posts are hidden from everyone. Tap below to reactivate it, or log out and come back any time — logging in again also reactivates it.",
+      reactivate_account: "Reactivate my account",
+      welcome_back_reactivated: "Welcome back — your account has been reactivated",
+      deactivate_account: "Deactivate account",
+      deactivate_desc: "Temporarily hide your profile, posts and stories from everyone. Nothing is deleted — logging in again reactivates your account.",
+      deactivate_confirm: "Deactivate your account? Your profile and posts will be hidden and you'll be logged out everywhere. Logging in again brings everything back.",
+      deactivated_label: "Deactivated",
+      active_sessions: "Active sessions",
+      this_device: "This device",
+      signed_in_at: "Signed in",
+      session_valid_until: "Session valid until",
+      sessions_note: "For your security, other devices can't be listed here — but you can log them all out below.",
+      logout_other_devices: "Log out of other devices",
+      logout_others_confirm: "Log out of all other devices? This device stays logged in.",
+      logged_out_others: "Logged out of other devices",
+      login_history: "Login history",
+      login_history_note: "Recent sign-ins to your account. If you see a device you don't recognise, change your password and log out of all devices.",
+      no_login_history: "No sign-ins recorded yet.",
+      clear_login_history: "Clear history",
+      login_history_cleared: "Login history cleared",
       under_maintenance: "Under maintenance",
       under_maintenance_text: "The site is temporarily down for maintenance. Please check back soon.",
       total_users: "Total users", total_posts: "Total posts",
@@ -1890,6 +1911,27 @@
       cancel_scheduled_confirm: "এই নির্ধারিত পোস্টটি বাতিল করবেন?", scheduled_cancelled: "নির্ধারিত পোস্ট বাতিল করা হয়েছে",
       account_suspended: "অ্যাকাউন্ট স্থগিত",
       account_suspended_text: "একজন অ্যাডমিন আপনার অ্যাকাউন্ট স্থগিত করেছেন। ভুল মনে হলে অনুগ্রহ করে সাইটের মালিকের সাথে যোগাযোগ করুন।",
+      account_deactivated: "অ্যাকাউন্ট ডিঅ্যাক্টিভেট করা",
+      account_deactivated_text: "আপনার অ্যাকাউন্ট ডিঅ্যাক্টিভেট করা আছে, তাই প্রোফাইল ও পোস্ট সবার কাছ থেকে লুকানো। নিচে চাপ দিয়ে আবার চালু করুন, অথবা লগআউট করে পরে আসুন — আবার লগইন করলেই অ্যাকাউন্ট ফিরে আসবে।",
+      reactivate_account: "আমার অ্যাকাউন্ট আবার চালু করুন",
+      welcome_back_reactivated: "ফিরে আসায় স্বাগতম — আপনার অ্যাকাউন্ট আবার চালু হয়েছে",
+      deactivate_account: "অ্যাকাউন্ট ডিঅ্যাক্টিভেট করুন",
+      deactivate_desc: "প্রোফাইল, পোস্ট ও স্টোরি সাময়িকভাবে সবার কাছ থেকে লুকিয়ে রাখুন। কিছুই মোছা হবে না — আবার লগইন করলেই অ্যাকাউন্ট ফিরে আসবে।",
+      deactivate_confirm: "অ্যাকাউন্ট ডিঅ্যাক্টিভেট করবেন? প্রোফাইল ও পোস্ট লুকিয়ে যাবে এবং সব ডিভাইস থেকে লগআউট হয়ে যাবেন। আবার লগইন করলেই সব ফিরে আসবে।",
+      deactivated_label: "ডিঅ্যাক্টিভেট",
+      active_sessions: "সক্রিয় সেশন",
+      this_device: "এই ডিভাইস",
+      signed_in_at: "লগইন করেছেন",
+      session_valid_until: "সেশন বৈধ থাকবে",
+      sessions_note: "নিরাপত্তার জন্য অন্য ডিভাইসের তালিকা এখানে দেখানো যায় না — তবে নিচ থেকে সবগুলো থেকে লগআউট করতে পারবেন।",
+      logout_other_devices: "অন্য ডিভাইস থেকে লগআউট",
+      logout_others_confirm: "অন্য সব ডিভাইস থেকে লগআউট করবেন? এই ডিভাইসে লগইন থাকবে।",
+      logged_out_others: "অন্য ডিভাইস থেকে লগআউট হয়েছে",
+      login_history: "লগইনের ইতিহাস",
+      login_history_note: "আপনার অ্যাকাউন্টে সাম্প্রতিক লগইনগুলো। অচেনা ডিভাইস দেখলে পাসওয়ার্ড বদলে সব ডিভাইস থেকে লগআউট করুন।",
+      no_login_history: "এখনো কোনো লগইন রেকর্ড হয়নি।",
+      clear_login_history: "ইতিহাস মুছুন",
+      login_history_cleared: "লগইনের ইতিহাস মোছা হয়েছে",
       under_maintenance: "রক্ষণাবেক্ষণ চলছে",
       under_maintenance_text: "সাইটে সাময়িক রক্ষণাবেক্ষণ চলছে। অনুগ্রহ করে কিছুক্ষণ পরে আবার আসুন।",
       total_users: "মোট ব্যবহারকারী", total_posts: "মোট পোস্ট",
@@ -2772,6 +2814,21 @@
     // গেট: নিষিদ্ধ অ্যাকাউন্ট অ্যাপে ঢুকতে পারে না; রক্ষণাবেক্ষণ মোডে
     // অ্যাডমিন ছাড়া কেউ ঢুকতে পারে না (migration v11-এর সেটিংস)
     if (state.me.is_banned) { showGate("banned"); return; }
+    // P1: ডিঅ্যাক্টিভেট অ্যাকাউন্ট — ডিঅ্যাক্টিভেশনের পরে নতুন লগইন হলে
+    // নিজে থেকেই রি-অ্যাক্টিভেট হয় (তার প্রতিশ্রুতি); পুরনো সেশন হলে গেট।
+    if (state.me.deactivated_at) {
+      var _ls = user.last_sign_in_at ? new Date(user.last_sign_in_at).getTime() : 0;
+      var _da = new Date(state.me.deactivated_at).getTime();
+      if (_ls > _da) {
+        var _re = await sb.from("profiles").update({ deactivated_at: null })
+          .eq("id", state.me.id).select("id, deactivated_at").single();
+        if (!_re.error && _re.data && !_re.data.deactivated_at) {
+          state.me.deactivated_at = null;
+          setTimeout(function () { toast(t("welcome_back_reactivated"), "success"); }, 600);
+        } else { showGate("deactivated"); return; }
+      } else { showGate("deactivated"); return; }
+    }
+    recordLoginEvent(user); // P1: লগইন ইতিহাস (best-effort, বুট আটকায় না)
     if (state.siteSettings.maintenance === "on" && !isAdmin()) { showGate("maintenance"); return; }
     resetChatState(); // আগের অ্যাকাউন্টের চ্যাট/ড্রাফট/ব্যাজ কিছুই থাকবে না (B5)
     resetFriendState(); // আগের অ্যাকাউন্টের বন্ধু/ব্লক/অনুরোধ/mutual-cache নয় (B7)
@@ -2936,6 +2993,9 @@
     if (kind === "banned") {
       $("gateTitle").textContent = t("account_suspended");
       $("gateText").textContent = t("account_suspended_text");
+    } else if (kind === "deactivated") {
+      $("gateTitle").textContent = t("account_deactivated");
+      $("gateText").textContent = t("account_deactivated_text");
     } else if (kind === "gone") {
       $("gateTitle").textContent = t("account_gone");
       $("gateText").textContent = t("account_gone_text");
@@ -2943,8 +3003,24 @@
       $("gateTitle").textContent = t("under_maintenance");
       $("gateText").textContent = t("under_maintenance_text");
     }
+    $("gateReactivateBtn").classList.toggle("hidden", kind !== "deactivated");
     $("gateView").classList.remove("hidden");
   }
+  $("gateReactivateBtn").addEventListener("click", async function () {
+    if (!state.me || !state.user) return;
+    this.disabled = true;
+    try {
+      var r = await sb.from("profiles").update({ deactivated_at: null })
+        .eq("id", state.me.id).select("id, deactivated_at").single();
+      if (r.error) throw r.error;
+      if (!r.data || r.data.deactivated_at) throw new Error("reactivation failed");
+      state.me.deactivated_at = null;
+      $("gateView").classList.add("hidden");
+      await enterApp(state.user);
+      toast(t("welcome_back_reactivated"), "success");
+    } catch (e) { toast(errMsg(e), "error"); }
+    this.disabled = false;
+  });
   $("gateLogoutBtn").addEventListener("click", async function () {
     userInitiatedLogout = true;
     try { teardownCallOnExit(); } catch (e) { /* noop */ }
@@ -3304,7 +3380,7 @@
     if (!append) list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
       var query = sb.from("profiles")
-        .select("id, name, username, avatar_url, verified, role, is_banned, created_at")
+        .select("id, name, username, avatar_url, verified, role, is_banned, created_at, deactivated_at")
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .range(page.offset, page.offset + 49);
@@ -3353,6 +3429,7 @@
     if (u.role === "super_admin") chips += '<span class="role-chip super">' + esc(t("role_super_admin")) + "</span>";
     else if (u.role === "admin") chips += '<span class="role-chip">' + esc(t("role_admin")) + "</span>";
     if (u.is_banned) chips += '<span class="banned-chip">' + esc(t("banned_label")) + "</span>";
+    if (u.deactivated_at) chips += '<span class="banned-chip">' + esc(t("deactivated_label")) + "</span>";
     info.innerHTML = '<div class="p-name">' + nameHtml(u) + chips + '</div><div class="p-user">@' + esc(u.username || "") + "</div>";
     info.addEventListener("click", function () { navTo("profile", u.id); });
     row.appendChild(info);
@@ -3486,7 +3563,7 @@
     var gen = ++adminEditGen;
     try {
       var r = await sb.from("profiles")
-        .select("id, name, username, avatar_url, verified, role, is_banned, created_at")
+        .select("id, name, username, avatar_url, verified, role, is_banned, created_at, deactivated_at")
         .eq("id", u.id).maybeSingle();
       if (r.error) throw r.error;
       if (!r.data) throw new Error("User no longer exists");
@@ -3577,7 +3654,7 @@
     var oldRole = u.role;
     try {
       var r = await sb.from("profiles").update(patch).eq("id", u.id)
-        .select("id, name, username, avatar_url, verified, role, is_banned, created_at");
+        .select("id, name, username, avatar_url, verified, role, is_banned, created_at, deactivated_at");
       if (r.error) throw r.error;
       if (!r.data || !r.data.length) throw new Error("Profile could not be updated");
       Object.assign(u, r.data[0], patch);
@@ -3745,6 +3822,7 @@
       : "";
     var chips = "";
     if (u.is_banned) chips += ' <span class="banned-chip">' + esc(t("banned_label")) + "</span>";
+    if (u.deactivated_at) chips += ' <span class="banned-chip">' + esc(t("deactivated_label")) + "</span>";
     if (u.role === "admin" || u.role === "super_admin") {
       chips += ' <span class="role-chip">' + esc(t(u.role === "super_admin" ? "role_super_admin" : "role_admin")) + "</span>";
     }
@@ -4691,6 +4769,7 @@
     else if (page === "hidden") loadHiddenPage();
     else if (page === "legal") renderLegal(param || "terms");
     else if (page === "account") loadAccountPage();
+    else if (page === "security") loadSecurityPage();
     else if (page === "gallery") loadGallery();
     else if (page === "reels") loadReels();
     else if (page === "watch") loadWatch();
@@ -5034,13 +5113,13 @@
     var names = onlyNames || extractMentions(text);
     if (!names.length || !postId) return;
     try {
-      var r = await sb.from("profiles").select("id, username, is_banned").in("username", names);
+      var r = await sb.from("profiles").select("id, username, is_banned, deactivated_at").in("username", names);
       if (r.error || !r.data) return;
       var skip = skipIds || [];
       var seen = {};
       for (var i = 0; i < r.data.length; i++) {
         var u = r.data[i];
-        if (!u || !u.id || u.is_banned || u.id === state.me.id || seen[u.id] || skip.indexOf(u.id) !== -1 || isBlockedEither(u.id)) continue;
+        if (!u || !u.id || (u.is_banned || u.deactivated_at) || u.id === state.me.id || seen[u.id] || skip.indexOf(u.id) !== -1 || isBlockedEither(u.id)) continue;
         seen[u.id] = true;
         await notify(u.id, "mention", postId, kind);
       }
@@ -5444,6 +5523,7 @@
             .or("setter_id.eq." + me.id + ",target_id.eq." + me.id);
         }),
         notification_preferences: await section(byUser("notification_preferences")),
+        login_history: await section(byUser("login_events")),
         profile_views_received: await section(function () {
           return sb.from("profile_views").select("*").eq("profile_id", me.id);
         }),
@@ -6177,7 +6257,7 @@
     // সারফেসে দেখে না — লেখকের জায়গা শুধু "Scheduled" তালিকা (v30/B2)।
     if (!isDuePost(p)) return false;
     if (p.user_id === state.me.id) return true;
-    if (p.author && p.author.is_banned && !isAdmin()) return false; // B9: banned লেখক কোথাও নয়
+    if (p.author && (p.author.is_banned || p.author.deactivated_at) && !isAdmin()) return false; // B9: banned লেখক কোথাও নয়
     if (isBlockedEither(p.user_id)) return false;
     // ব্যক্তিগত অ্যাকাউন্টের ব্যক্তিগত পোস্ট শুধু ফলোয়ার/অ্যাডমিন দেখে (v27)।
     // গ্রুপ/পেজের পোস্টে এই নিয়ম খাটে না — সর্বজনীন গ্রুপে বা পেজে লেখক
@@ -6404,7 +6484,7 @@
           await mergeVisibleDobs(profs);
           for (var i = 0; i < ids.length; i++) {
             var p = profs[ids[i]];
-            if (!p || !p.dob || p.is_banned) continue;
+            if (!p || !p.dob || p.is_banned || p.deactivated_at) continue;
             var b = parseDateOnly(p.dob);
             if (!b) continue;
             var bd = birthdayInYear(b, ty);
@@ -7390,7 +7470,7 @@
   function canViewHighlightsOf(owner) {
     if (!owner) return false;
     if (owner.id === state.me.id) return true;
-    if (owner.is_banned && !isAdmin()) return false;
+    if ((owner.is_banned || owner.deactivated_at) && !isAdmin()) return false;
     if (isBlockedEither(owner.id)) return false;
     if (owner.is_private && !isFollowing(owner.id) && !state.friends.has(owner.id) && !isAdmin()) return false;
     return true;
@@ -7862,7 +7942,7 @@
   function canViewAlbumsOf(owner) {
     if (!owner) return false;
     if (owner.id === state.me.id) return true;
-    if (owner.is_banned && !isAdmin()) return false;
+    if ((owner.is_banned || owner.deactivated_at) && !isAdmin()) return false;
     if (isBlockedEither(owner.id)) return false;
     if (owner.is_private && !isFollowing(owner.id) && !state.friends.has(owner.id) && !isAdmin()) return false;
     return true;
@@ -7872,7 +7952,7 @@
     if (!a || !owner) return false;
     if (owner.id === state.me.id) return true;
     if (isAdmin()) return true;
-    if (owner.is_banned) return false;
+    if (owner.is_banned || owner.deactivated_at) return false;
     if (isBlockedEither(owner.id)) return false;
     if (owner.is_private && !isFollowing(owner.id) && !state.friends.has(owner.id) && !isAdmin()) return false;
     var pr = a.privacy || "public";
@@ -8568,7 +8648,7 @@
       function evVisible(e) {
         var c = creators[e.created_by];
         return e.created_by === state.me.id || isAdmin() ||
-          (!isBlockedEither(e.created_by) && !(c && c.is_banned));
+          (!isBlockedEither(e.created_by) && !(c && (c.is_banned || c.deactivated_at)));
       }
       upcoming = upcoming.filter(evVisible);
       past = past.filter(evVisible);
@@ -8681,7 +8761,7 @@
     var evOver = new Date(ev.ends_at || ev.starts_at).getTime() < Date.now();
     // B9: blocked/banned নির্মাতার ইভেন্টে RSVP নয় (সার্ভারও আটকায়)
     var creatorBlocked = ev.created_by !== state.me.id && !isAdmin() &&
-      (isBlockedEither(ev.created_by) || !!(creator && creator.is_banned));
+      (isBlockedEither(ev.created_by) || !!(creator && (creator.is_banned || creator.deactivated_at)));
     if (creatorBlocked) evOver = true;
     document.querySelectorAll("#evRsvpRow [data-rsvp]").forEach(function (b) {
       var st = b.getAttribute("data-rsvp");
@@ -8697,7 +8777,7 @@
       var p = x.profiles || { name: "User" };
       // B9: blocked/banned অংশগ্রহণকারী তালিকায় নয় (নিজে ছাড়া)
       if (x.user_id !== state.me.id && !isAdmin() &&
-          (isBlockedEither(x.user_id) || p.is_banned)) return;
+          (isBlockedEither(x.user_id) || p.is_banned || p.deactivated_at)) return;
       var row = el("button", "member-row");
       row.type = "button";
       row.innerHTML = avatarHTML(p) + '<span class="member-row-meta"><b>' + nameHtml(p) + "</b><br>" +
@@ -8850,7 +8930,7 @@
       events = events.filter(function (e) {
         var c = creators[e.created_by];
         return e.created_by === meId || isAdmin() ||
-          (!isBlockedEither(e.created_by) && !(c && c.is_banned));
+          (!isBlockedEither(e.created_by) && !(c && (c.is_banned || c.deactivated_at)));
       });
       var ids = events.map(function (e) { return e.id; });
       var rsvps = [];
@@ -8869,7 +8949,7 @@
         await mergeVisibleDobs(fprofs); // dob শুধু বন্ধুদের (B9/v56)
         fids.forEach(function (id) {
           var p = fprofs[id];
-          if (!p || !p.dob || p.is_banned) return;
+          if (!p || !p.dob || p.is_banned || p.deactivated_at) return;
           var bd = calBirthdayInYear(p.dob, y);
           // B9: জন্মের আগের বছরে ঋণাত্মক বয়স নয়
           if (bd && bd.age >= 0 && bd.date.getMonth() === m) bdays.push({ p: p, date: bd.date, age: bd.age });
@@ -9743,7 +9823,7 @@
         if (gen !== ludoInviteGen || !ludoGame || ludoGame.id !== g.id) return;
         friendIds.forEach(function (fid) {
           var p = map[fid];
-          if (!p || p.is_banned) return;
+          if (!p || p.is_banned || p.deactivated_at) return;
           var opt = document.createElement("option");
           opt.value = fid;
           opt.textContent = p.name;
@@ -13255,7 +13335,7 @@
       });
       var map = await fetchProfilesByIds(ids);
       addMembersCache = ids.map(function (id) { return map[id]; })
-        .filter(function (p) { return p && !p.is_banned; });
+        .filter(function (p) { return p && !p.is_banned && !p.deactivated_at; });
     } catch (e) { addMembersCache = []; }
     renderAddMembersList($("addMembersSearch").value.trim());
   }
@@ -14047,7 +14127,7 @@
     }
     authorRow.appendChild(authorBtn);
     if (!p.page && !isMine && !state.friends.has(p.user_id) &&
-        !isBlockedEither(p.user_id) && !(author && author.is_banned)) {
+        !isBlockedEither(p.user_id) && !(author && (author.is_banned || author.deactivated_at))) {
       // Follow বাটন নেই (2026-12-11) — রিলেও শুধু Add Friend
       var followBtn = el("button", "reel-follow-btn" + (state.friendReqOut[p.user_id] ? " following" : ""));
       followBtn.type = "button";
@@ -14225,7 +14305,7 @@
       if (seq !== profileSeq || !state.me) return;
       var mine = p.id === state.me.id;
       // blocked (দুই দিকই) / banned: শুধু নাম+ছবির কার্ড, আর কিছু নয় (B10)
-      var unavailable = !mine && !isAdmin() && (isBlockedEither(p.id) || !!p.is_banned);
+      var unavailable = !mine && !isAdmin() && (isBlockedEither(p.id) || !!(p.is_banned || p.deactivated_at) && !p.deactivated_at);
       // ব্যক্তিগত অ্যাকাউন্ট + ফলোয়ার/বন্ধু নই + অ্যাডমিন নই → লক (v27)
       var locked = !unavailable && !!p.is_private && !mine && !isFollowing(p.id)
         && !state.friends.has(p.id) && !isAdmin();
@@ -14469,7 +14549,7 @@
     fsBtn.onclick = null;
     // QR বাটন — নিজের ও অন্যের প্রোফাইল দুটোতেই (লক করা প্রোফাইলেও);
     // blocked/banned প্রোফাইলে নয় (B10)
-    if (p.id === state.me.id || (!isBlockedEither(p.id) && !p.is_banned)) {
+    if (p.id === state.me.id || (!isBlockedEither(p.id) && !p.is_banned && !p.deactivated_at)) {
       qrBtn.classList.remove("hidden");
       qrBtn.onclick = function () { openQrModal(p); };
     }
@@ -14479,14 +14559,14 @@
       askInboxBtn.onclick = function () { navTo("askinbox"); };
       return;
     }
-    if (p.is_banned && !isAdmin()) return; // banned প্রোফাইলে কোনো অ্যাকশন নয় (B10)
+    if ((p.is_banned || p.deactivated_at) && !isAdmin()) return; // banned প্রোফাইলে কোনো অ্যাকশন নয় (B10)
     if (state.blockedMe.has(p.id)) return; // তিনি আমাকে ব্লক করেছেন — নীরবে কিছুই দেখাই না
     // প্রোফাইল রিপোর্ট (B10) — blocked হলেও রিপোর্ট করা যায়
     reportBtn.classList.remove("hidden");
     reportBtn.onclick = function () { openReportProfile(p); };
     // বেনামে প্রশ্ন (v8.24) — তিনি বন্ধ করলে বাটন দেখাই না; লক করা
     // প্রোফাইলেও প্রশ্ন পাঠানো যায় (পোস্ট দেখা যায় না, প্রশ্ন যায়)
-    if (p.ask_enabled !== false && !p.is_banned && !isBlockedEither(p.id)) {
+    if (p.ask_enabled !== false && !p.is_banned && !p.deactivated_at && !isBlockedEither(p.id)) {
       askBtn.classList.remove("hidden");
       askBtn.onclick = function () { navTo("ask", p.username); };
     }
@@ -14918,12 +14998,12 @@
     showAskState("loading");
     if (!uname) { showAskState("notfound"); return; }
     try {
-      var r = await sb.from("profiles").select("id, name, username, avatar_url, verified, ask_enabled, is_banned").eq("username", uname).maybeSingle();
+      var r = await sb.from("profiles").select("id, name, username, avatar_url, verified, ask_enabled, is_banned, deactivated_at").eq("username", uname).maybeSingle();
       if (seq !== askSeq) return;
       if (r.error) throw r.error;
       if (!r.data) { showAskState("notfound"); return; }
       askTarget = r.data;
-      if (askTarget.ask_enabled === false || askTarget.is_banned) { showAskState("off"); return; }
+      if (askTarget.ask_enabled === false || (askTarget.is_banned || askTarget.deactivated_at)) { showAskState("off"); return; }
       setAvatar("askAvatar", "askAvatarFallback", askTarget);
       $("askName").innerHTML = nameHtml(askTarget);
       var mine = !!(state.me && askTarget.id === state.me.id);
@@ -15202,7 +15282,7 @@
       var profiles = await fetchProfilesByIds(visible);
       if (seq !== profileViewersSeq || !state.me || state.me.id !== meId) return;
       // banned/মুছে-যাওয়া দর্শক তালিকাতেও নয়, গণনাতেও নয় (B10)
-      visible = visible.filter(function (id) { return profiles[id] && !profiles[id].is_banned; });
+      visible = visible.filter(function (id) { return profiles[id] && !profiles[id].is_banned && !profiles[id].deactivated_at; });
       var totalViews = total.error ? rows.length : (total.count || 0);
       summary.textContent = t("viewers_summary").replace("{v}", bn(totalViews)).replace("{p}", bn(visible.length));
       list.innerHTML = "";
@@ -15269,7 +15349,7 @@
         return id !== meId && state.friends.has(id) && !isBlockedEither(id);
       });
       var profs = cand.length ? await fetchProfilesByIds(cand) : {};
-      return cand.filter(function (id) { return profs[id] && !profs[id].is_banned; }).length;
+      return cand.filter(function (id) { return profs[id] && !profs[id].is_banned && !profs[id].deactivated_at; }).length;
     })();
     state._mutualInflight[targetId] = job;
     try {
@@ -15305,7 +15385,7 @@
       var profiles = await fetchProfilesByIds(visible);
       if (seq !== profileFriendsSeq || state.profileId !== userId) return;
       var ordered = visible.map(function (id) { return profiles[id]; })
-        .filter(function (p) { return !!p && !p.is_banned; });
+        .filter(function (p) { return !!p && !p.is_banned && !p.deactivated_at; });
       // স্ট্রিপ: সর্বোচ্চ ৬ জন (৩ কলাম × ২ সারি)
       var strip = $("stripGrid");
       strip.innerHTML = "";
@@ -15391,7 +15471,7 @@
         var theirIds = await fetchProfileFriendIds(other);
         mutualIds = theirIds.filter(function (id) { return state.friends.has(id) && !isBlockedEither(id); });
         var _mp = await fetchProfilesByIds(mutualIds);
-        mutualIds = mutualIds.filter(function (id) { return _mp[id] && !_mp[id].is_banned; });
+        mutualIds = mutualIds.filter(function (id) { return _mp[id] && !_mp[id].is_banned && !_mp[id].deactivated_at; });
       } catch (e) { /* ঐচ্ছিক */ }
       var mutualProfs = await fetchProfilesByIds(mutualIds);
       // (গ) একে অপরকে ট্যাগ/মেনশন করা পোস্ট (দুজনেরই, নতুন আগে; সর্বোচ্চ ৫০)
@@ -15728,10 +15808,10 @@
     try {
       var n = 0;
       for (var i = 0; i < ids.length; i += 200) {
-        var r = await sb.from("profiles").select("id, last_seen, show_active, is_banned")
+        var r = await sb.from("profiles").select("id, last_seen, show_active, is_banned, deactivated_at")
           .in("id", ids.slice(i, i + 200));
         if (r.error) throw r.error;
-        n += (r.data || []).filter(function (x) { return !x.is_banned && isOnline(x); }).length;
+        n += (r.data || []).filter(function (x) { return !x.is_banned && !x.deactivated_at && isOnline(x); }).length;
       }
       return n;
     } catch (e) { return 0; }
@@ -15775,7 +15855,7 @@
         if (r.error) throw r.error;
         var batch = r.data || [];
         batch.forEach(function (pr) {
-          if (!isBlockedEither(pr.id) && !pr.is_banned && rows.length < 60) rows.push(pr);
+          if (!isBlockedEither(pr.id) && !pr.is_banned && !pr.deactivated_at && rows.length < 60) rows.push(pr);
         });
         offset += batch.length;
         if (batch.length < 60) break;
@@ -15855,7 +15935,7 @@
           var foundEvents = (egr.data || []).filter(function (e) {
             var c = evCreators[e.created_by];
             return e.created_by === state.me.id || isAdmin() ||
-              (!isBlockedEither(e.created_by) && !(c && c.is_banned));
+              (!isBlockedEither(e.created_by) && !(c && (c.is_banned || c.deactivated_at)));
           }).slice(0, 10);
           if (foundEvents.length) {
             eventCount = foundEvents.length;
@@ -15935,7 +16015,7 @@
       var rendered = 0;
       reqs.forEach(function (req) {
         var pr = profiles[req.sender_id];
-        if (!pr || pr.is_banned || isBlockedEither(pr.id)) return;
+        if (!pr || pr.is_banned || pr.deactivated_at || isBlockedEither(pr.id)) return;
         list.appendChild(requestRow(pr, req));
         rendered++;
       });
@@ -15943,7 +16023,7 @@
       // heading শুধু সারি থাকলেই (B7: খালি heading ঝুলে থাকত)
       var frows = freqs.filter(function (req) {
         var fp = fprofiles[req.requester_id];
-        return fp && !fp.is_banned && !isBlockedEither(fp.id);
+        return fp && !fp.is_banned && !fp.deactivated_at && !isBlockedEither(fp.id);
       });
       if (frows.length) {
         list.appendChild(el("h3", "section-title", t("follow_requests_h")));
@@ -16060,7 +16140,7 @@
       await mergeVisibleDobs(profiles); // বন্ধুদের জন্মদিনের জন্য dob (B9)
       if (seq !== peopleSeq) return;
       var visibleIds = ids.filter(function (id) {
-        return profiles[id] && !profiles[id].is_banned;
+        return profiles[id] && !profiles[id].is_banned && !profiles[id].deactivated_at;
       });
       list.innerHTML = "";
       var bdays = visibleIds.map(function (id) { return profiles[id]; })
@@ -16121,7 +16201,7 @@
         var batch = r.data || [];
         batch.forEach(function (pr) {
           if (rows.length >= 60) return;
-          if (isBlockedEither(pr.id) || pr.is_banned || state.friends.has(pr.id) ||
+          if (isBlockedEither(pr.id) || pr.is_banned || pr.deactivated_at || state.friends.has(pr.id) ||
               state.friendReqIn[pr.id] || state.friendReqOut[pr.id] ||
               state.followReqIn[pr.id] || state.followReqOut[pr.id]) return;
           rows.push(pr);
@@ -16198,7 +16278,7 @@
     paintMutual(info.querySelector(".p-mutual"), p.id);
     var acts = el("div", "person-actions");
     acts.innerHTML = friendBtnHTML(p);
-    if (!isBlockedEither(p.id) && !p.is_banned) {
+    if (!isBlockedEither(p.id) && !p.is_banned && !p.deactivated_at) {
       var msgBtn = el("button", "btn btn-light");
       msgBtn.innerHTML = icon("messenger", 18);
       msgBtn.title = "Send message";
@@ -16219,7 +16299,7 @@
         if (r.error) throw r.error;
         var batch = r.data || [];
         batch.forEach(function (pr) {
-          if (!isBlockedEither(pr.id) && !pr.is_banned && rows.length < 15) rows.push(pr);
+          if (!isBlockedEither(pr.id) && !pr.is_banned && !pr.deactivated_at && rows.length < 15) rows.push(pr);
         });
         offset += batch.length;
         if (batch.length < 15) break;
@@ -16368,7 +16448,7 @@
   var NOTIF_PAGE = 60;
   async function fetchNotifPage(meId, beforeIso) {
     var q = sb.from("notifications")
-      .select("*, profiles!notifications_actor_id_fkey ( id, name, username, avatar_url, verified, is_banned )")
+      .select("*, profiles!notifications_actor_id_fkey ( id, name, username, avatar_url, verified, is_banned, deactivated_at )")
       .eq("user_id", meId).order("created_at", { ascending: false }).limit(NOTIF_PAGE);
     if (beforeIso) q = q.lt("created_at", beforeIso);
     var r = await q;
@@ -16378,7 +16458,7 @@
   function visibleNotifs(rows) {
     return (rows || []).filter(function (n) {
       return notifTypeOn(n.type) && !isBlockedEither(n.actor_id) &&
-        !(n.profiles && n.profiles.is_banned);
+        !(n.profiles && (n.profiles.is_banned || n.profiles.deactivated_at));
     });
   }
   async function loadNotifications() {
@@ -19061,7 +19141,7 @@
     try {
       var map = await fetchProfilesByIds([uid]);
       var prof = map[uid];
-      if (!prof || prof.is_banned) return null;
+      if (!prof || prof.is_banned || prof.deactivated_at) return null;
       return { id: prof.id, name: prof.name, username: prof.username,
         avatar_url: prof.avatar_url || null, verified: !!prof.verified };
     } catch (e) { return null; }
@@ -19342,7 +19422,7 @@
     var peer = state.chatPeer;
     if (!peer || !state.me) return;
     if (peer.id === state.me.id) { toast("You can't call yourself", "error"); return; }
-    if (peer.is_banned) { toast("You can't call this person", "error"); return; }
+    if (peer.is_banned || peer.deactivated_at) { toast("You can't call this person", "error"); return; }
     if (call || gcall || room || callStartPending) { toast("You're already in a call", "error"); return; }
     if (isBlockedEither(peer.id)) { toast("You can't call this person", "error"); return; }
     var meId = state.me.id;
@@ -21823,6 +21903,138 @@
   // আমার ডেটা ডাউনলোড (JSON) — সম্পূর্ণ ক্লায়েন্ট-সাইড; একই downloadMyData
   // সেটিংসের "Your data" কার্ড ও মোছার মোডালের বোতামেও চলে (v8.21)
   $("downloadDataBtnAccount").addEventListener("click", function () { downloadMyData(this); });
+
+
+  // ---------------- P1: ডিভাইস লেবেল + লগইন ইতিহাস + সেশন + ডিঅ্যাক্টিভেশন ----
+  function deviceLabel() {
+    var ua = navigator.userAgent || "";
+    var os = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iPhone/iPad"
+      : /Windows/i.test(ua) ? "Windows" : /Macintosh|Mac OS/i.test(ua) ? "Mac"
+      : /Linux/i.test(ua) ? "Linux" : "Unknown device";
+    var br = /Edg\//i.test(ua) ? "Edge" : /OPR\/|Opera/i.test(ua) ? "Opera"
+      : /SamsungBrowser/i.test(ua) ? "Samsung Internet" : /Firefox\//i.test(ua) ? "Firefox"
+      : /Chrome\//i.test(ua) ? "Chrome" : /Safari\//i.test(ua) ? "Safari" : "Browser";
+    var pwa = "";
+    try {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) pwa = " app";
+    } catch (e) { /* noop */ }
+    return br + pwa + " · " + os;
+  }
+  // প্রতিটি নতুন সাইন-ইনে এক সারি (last_sign_in_at বদলালেই); পেজ রিফ্রেশে নয়।
+  // best-effort — ব্যর্থ হলে নীরব, পরের বুটে আবার চেষ্টা হবে।
+  function recordLoginEvent(user) {
+    try {
+      if (!user || !user.id || !user.last_sign_in_at) return;
+      var key = "ds_login_evt_" + user.id;
+      if (localStorage.getItem(key) === user.last_sign_in_at) return;
+      sb.from("login_events").insert({ user_id: user.id, device_label: deviceLabel() })
+        .then(function (r) {
+          if (!r.error) { try { localStorage.setItem(key, user.last_sign_in_at); } catch (e) { /* noop */ } }
+        }, function () { /* noop */ });
+    } catch (e) { /* noop */ }
+  }
+  var securitySeq = 0;
+  async function loadSecurityPage() {
+    if (!state.me) return;
+    var seq = ++securitySeq, meId = state.me.id;
+    var info = $("sessionInfo"), list = $("loginHistoryList");
+    info.innerHTML = '<div class="loading-row">Loading…</div>';
+    list.innerHTML = '<div class="loading-row">Loading…</div>';
+    try {
+      var ses = await sb.auth.getSession();
+      if (seq !== securitySeq || !state.me || state.me.id !== meId) return;
+      var s = ses.data && ses.data.session;
+      var rows = [[t("this_device"), deviceLabel()]];
+      if (state.user && state.user.last_sign_in_at)
+        rows.push([t("signed_in_at"), new Date(state.user.last_sign_in_at).toLocaleString()]);
+      if (s && s.expires_at)
+        rows.push([t("session_valid_until"), new Date(s.expires_at * 1000).toLocaleString()]);
+      info.innerHTML = rows.map(function (r) {
+        return '<div class="info-row"><span class="info-label">' + esc(r[0]) +
+          '</span><span class="info-value">' + esc(r[1]) + "</span></div>";
+      }).join("");
+    } catch (e) {
+      if (seq === securitySeq) info.innerHTML = "";
+    }
+    try {
+      var r = await sb.from("login_events").select("id, device_label, created_at")
+        .eq("user_id", meId).order("created_at", { ascending: false }).limit(20);
+      if (seq !== securitySeq || !state.me || state.me.id !== meId) return;
+      if (r.error) throw r.error;
+      var evs = r.data || [];
+      $("clearLoginHistoryBtn").classList.toggle("hidden", !evs.length);
+      if (!evs.length) {
+        list.innerHTML = '<p class="about-text">' + esc(t("no_login_history")) + "</p>";
+        return;
+      }
+      list.innerHTML = evs.map(function (ev) {
+        return '<div class="info-row"><span class="info-label">' +
+          esc(ev.device_label || "—") + '</span><span class="info-value">' +
+          esc(new Date(ev.created_at).toLocaleString()) + " · " + esc(timeAgo(ev.created_at)) +
+          "</span></div>";
+      }).join("");
+    } catch (e) {
+      if (seq === securitySeq) {
+        list.innerHTML = "";
+        toast(errMsg(e), "error");
+      }
+    }
+  }
+  $("othersLogoutBtn").addEventListener("click", async function () {
+    if (!confirm(t("logout_others_confirm"))) return;
+    this.disabled = true;
+    try {
+      var r = await sb.auth.signOut({ scope: "others" });
+      if (r && r.error) throw r.error;
+      toast(t("logged_out_others"), "success");
+    } catch (e) { toast(errMsg(e), "error"); }
+    this.disabled = false;
+  });
+  $("clearLoginHistoryBtn").addEventListener("click", async function () {
+    if (!state.me) return;
+    this.disabled = true;
+    try {
+      var r = await sb.from("login_events").delete().eq("user_id", state.me.id).select("id");
+      if (r.error) throw r.error;
+      toast(t("login_history_cleared"), "success");
+      loadSecurityPage();
+    } catch (e) { toast(errMsg(e), "error"); }
+    this.disabled = false;
+  });
+  var deactivateBusy = false;
+  $("deactivateBtn").addEventListener("click", async function () {
+    if (!state.me || deactivateBusy) return;
+    if (!confirm(t("deactivate_confirm"))) return;
+    deactivateBusy = true;
+    this.disabled = true;
+    var meId = state.me.id;
+    try {
+      var r = await sb.from("profiles")
+        .update({ deactivated_at: new Date().toISOString() })
+        .eq("id", meId).select("id, deactivated_at").single();
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.deactivated_at) throw new Error("deactivation failed");
+      // সব ডিভাইস থেকে লগআউট — ডিঅ্যাক্টিভেট অবস্থায় কোনো সেশন বেঁচে নয়
+      userInitiatedLogout = true;
+      try { teardownCallOnExit(); } catch (e) { /* noop */ }
+      resetChatState();
+      if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
+      try {
+        var _psub = await getPushSubscription();
+        if (_psub) await sb.from("push_subscriptions").delete()
+          .eq("user_id", meId).eq("endpoint", _psub.endpoint);
+      } catch (e) { /* best-effort */ }
+      try { await sb.auth.signOut({ scope: "global" }); } catch (e) { /* noop */ }
+      state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set();
+      showLoginScreen();
+      toast(t("account_deactivated"), "success");
+      userInitiatedLogout = false;
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    deactivateBusy = false;
+    this.disabled = false;
+  });
 
   // ---------------- নিরাপত্তা: সব ডিভাইস থেকে লগআউট ----------------
   $("globalLogoutBtn").addEventListener("click", async function () {
