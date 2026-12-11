@@ -38,7 +38,7 @@
     }
     state.user = null; state.me = null;
     try { resetFriendState(); } catch (e) { /* noop */ }
-    state.savedPosts = new Set();
+    state.savedPosts = new Set(); state.savedCollections = []; state.savedFilter = "all";
     document.body.classList.remove("chat-open");
     document.body.classList.remove("reels-open");
     try { releaseReels(); $("reelsList").innerHTML = ""; } catch (e) { /* noop */ }
@@ -878,6 +878,8 @@
     blockedByMe: new Set(), // যাদের আমি ব্লক করেছি
     blockedMe: new Set(),   // যারা আমাকে ব্লক করেছে
     savedPosts: new Set(),  // সংরক্ষিত পোস্টের id
+    savedCollections: [],   // আমার saved collections (P4)
+    savedFilter: "all",     // saved পেজের ফিল্টার: "all" অথবা collection id
     hiddenPosts: new Set(), // এই ডিভাইসে লুকানো পোস্টের id (enterApp-এ ব্যবহারকারী অনুযায়ী লোড)
     peopleTab: "all",       // মানুষ পেজের সক্রিয় ট্যাব
     profileTab: "posts",    // প্রোফাইল পেজের সক্রিয় সাব-ট্যাব
@@ -1163,6 +1165,22 @@
       forward_message: "Forward message", forwarded_label: "Forwarded",
       edit_message: "Edit message", message_edited: "Edited",
       forwarded_to: "Forwarded to {name}", message_updated: "Message updated",
+      collections: "Collections", new_collection: "New collection",
+      collection_name: "Collection name", collection_name_ph: "e.g. Recipes, Funny, Important",
+      create_collection: "Create collection", rename_collection: "Rename collection",
+      delete_collection: "Delete collection",
+      delete_collection_confirm: "Delete the collection \"{name}\"? The saved posts themselves will stay in Saved.",
+      collection_created: "Collection created", collection_renamed: "Collection renamed",
+      collection_deleted: "Collection deleted",
+      add_to_collection: "Add to collection", added_to_collection: "Added to {name}",
+      removed_from_collection: "Removed from {name}",
+      all_saved: "All saved", no_collections_yet: "No collections yet — create one to organise your saved posts.",
+      collection_empty: "Nothing in this collection yet. Use \"Add to collection\" on a saved post.",
+      collection_posts_count: "{n} posts", collection_one_post: "1 post",
+      in_collection: "In this collection", not_in_collection: "Add",
+      collection_name_needed: "Give the collection a name first",
+      collection_name_long: "Collection name is too long (max 60 characters)",
+      collection_name_taken: "You already have a collection with that name",
       open_chat: "Open chat", no_people: "No people found", sent_to: "Sent to {name}",
       share_to_group: "Share to a group", search_groups: "Search groups…",
       no_groups: "You're not a member of any group yet", browse_groups: "Browse groups",
@@ -1750,6 +1768,22 @@
       forward_message: "মেসেজ ফরওয়ার্ড করুন", forwarded_label: "ফরওয়ার্ড করা",
       edit_message: "মেসেজ এডিট করুন", message_edited: "এডিট করা",
       forwarded_to: "{name}-কে ফরওয়ার্ড করা হয়েছে", message_updated: "মেসেজ হালনাগাদ হয়েছে",
+      collections: "কালেকশন", new_collection: "নতুন কালেকশন",
+      collection_name: "কালেকশনের নাম", collection_name_ph: "যেমন: রান্না, মজার, জরুরি",
+      create_collection: "কালেকশন তৈরি করুন", rename_collection: "কালেকশনের নাম বদলান",
+      delete_collection: "কালেকশন মুছুন",
+      delete_collection_confirm: "\"{name}\" কালেকশনটি মুছবেন? সংরক্ষিত পোস্টগুলো Saved-এই থেকে যাবে।",
+      collection_created: "কালেকশন তৈরি হয়েছে", collection_renamed: "কালেকশনের নাম বদলেছে",
+      collection_deleted: "কালেকশন মোছা হয়েছে",
+      add_to_collection: "কালেকশনে যোগ করুন", added_to_collection: "{name}-এ যোগ হয়েছে",
+      removed_from_collection: "{name} থেকে সরানো হয়েছে",
+      all_saved: "সব সংরক্ষিত", no_collections_yet: "এখনো কোনো কালেকশন নেই — সংরক্ষিত পোস্ট সাজাতে একটি তৈরি করুন।",
+      collection_empty: "এই কালেকশনে এখনো কিছু নেই। সংরক্ষিত পোস্টে \"কালেকশনে যোগ করুন\" ব্যবহার করুন।",
+      collection_posts_count: "{n}টি পোস্ট", collection_one_post: "১টি পোস্ট",
+      in_collection: "এই কালেকশনে আছে", not_in_collection: "যোগ করুন",
+      collection_name_needed: "আগে কালেকশনের একটি নাম দিন",
+      collection_name_long: "কালেকশনের নাম বেশি লম্বা (সর্বোচ্চ ৬০ অক্ষর)",
+      collection_name_taken: "এই নামে আপনার ইতিমধ্যে একটি কালেকশন আছে",
       open_chat: "চ্যাট খুলুন", no_people: "কাউকে পাওয়া যায়নি", sent_to: "{name}-কে পাঠানো হয়েছে",
       share_to_group: "গ্রুপে শেয়ার করুন", search_groups: "গ্রুপ খুঁজুন…",
       no_groups: "আপনি এখনো কোনো গ্রুপের সদস্য নন", browse_groups: "গ্রুপ দেখুন",
@@ -3210,7 +3244,7 @@
       }
     } catch (e) { /* best-effort */ }
     await sb.auth.signOut();
-    state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set();
+    state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set(); state.savedCollections = []; state.savedFilter = "all";
     localRead1to1 = {}; localReadGroup = {}; // এই ডিভাইসের পড়া-চিহ্ন মুছি (v47)
     showLoginScreen();
     userInitiatedLogout = false;
@@ -5781,6 +5815,8 @@
         message_reactions: await section(byUser("message_reactions")),
         conversations: convs,
         saved_posts: await section(byUser("saves")),
+        saved_collections: await section(byUser("saved_collections")),
+        saved_collection_items: await section(byUser("saved_collection_items")),
         blocked_users: await section(function () {
           return sb.from("blocks").select("*").eq("blocker_id", me.id);
         }),
@@ -10563,6 +10599,14 @@
       });
     });
     menuList.appendChild(saveItem);
+    var collItem = el("button");
+    collItem.setAttribute("data-collection-menu", "");
+    collItem.innerHTML = icon("bookmark", 18) + " " + esc(t("add_to_collection"));
+    collItem.addEventListener("click", function () {
+      menuList.classList.add("hidden");
+      openCollectionPicker(p);
+    });
+    menuList.appendChild(collItem);
     var shareItem = el("button");
     shareItem.innerHTML = icon("link", 18) + " Copy link";
     shareItem.addEventListener("click", function () { sharePost(p.id); menuList.classList.add("hidden"); });
@@ -11466,6 +11510,17 @@
       state.savedPosts = new Set((r.data || []).map(function (x) { return x.post_id; }));
     } catch (e) { /* ঐচ্ছিক */ }
   }
+  function paintSaveButtons(p) {
+    // একই পোস্টের সব সংরক্ষণ বাটন হালনাগাদ
+    document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) {
+      var on = state.savedPosts.has(p.id);
+      x.innerHTML = saveLabel(on);
+      x.classList.toggle("saved", on);
+      var cardEl = x.closest ? x.closest("[data-post-id]") : null;
+      var menuItem = cardEl ? cardEl.querySelector("[data-save-menu]") : null;
+      if (menuItem) menuItem.innerHTML = icon(on ? "bookmarkFill" : "bookmark", 18) + (on ? " Unsave post" : " Save post");
+    });
+  }
   async function toggleSave(p, btn) {
     if (btn && btn.disabled) return;
     var was = state.savedPosts.has(p.id);
@@ -11482,20 +11537,58 @@
         state.savedPosts.add(p.id);
         toast("Post saved", "success");
       }
-      // একই পোস্টের সব সংরক্ষণ বাটন হালনাগাদ
-      document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) {
-        var on = state.savedPosts.has(p.id);
-        x.innerHTML = saveLabel(on);
-        x.classList.toggle("saved", on);
-        var cardEl = x.closest ? x.closest("[data-post-id]") : null;
-        var menuItem = cardEl ? cardEl.querySelector("[data-save-menu]") : null;
-        if (menuItem) menuItem.innerHTML = icon(on ? "bookmarkFill" : "bookmark", 18) + (on ? " Unsave post" : " Save post");
-      });
-      if (state.page === "saved" && was) loadSaved();
+      paintSaveButtons(p);
+      if (state.page === "saved") loadSaved();
     } catch (e) {
       toast(errMsg(e), "error");
     } finally {
       document.querySelectorAll('[data-save-btn="' + p.id + '"]').forEach(function (x) { x.disabled = false; });
+    }
+  }
+  // ---------------- Saved collections (Phase 3 P4, migration v62) ----------------
+  var collectionCounts = {}; // collection_id -> পোস্ট সংখ্যা (saved পেজে হিসাব)
+  function collectionCountLabel(n) {
+    return n === 1 ? t("collection_one_post")
+      : t("collection_posts_count").replace("{n}", n);
+  }
+  async function fetchCollections() {
+    var r = await sb.from("saved_collections").select("id, name, created_at")
+      .eq("user_id", state.me.id).order("created_at", { ascending: true });
+    if (r.error) throw r.error;
+    state.savedCollections = r.data || [];
+    return state.savedCollections;
+  }
+  function renderCollectionChips() {
+    var wrap = $("collectionChips");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    var all = el("button", "collection-chip" + (state.savedFilter === "all" ? " active" : ""));
+    all.type = "button";
+    all.textContent = t("all_saved");
+    all.addEventListener("click", function () { state.savedFilter = "all"; loadSaved(); });
+    wrap.appendChild(all);
+    state.savedCollections.forEach(function (c) {
+      var chip = el("button", "collection-chip" + (state.savedFilter === c.id ? " active" : ""));
+      chip.type = "button";
+      chip.setAttribute("data-collection-chip", c.id);
+      chip.innerHTML = esc(c.name) + ' <span class="collection-chip-count">' +
+        (collectionCounts[c.id] || 0) + "</span>";
+      chip.addEventListener("click", function () { state.savedFilter = c.id; loadSaved(); });
+      wrap.appendChild(chip);
+    });
+    if (!state.savedCollections.length) {
+      var hint = el("span", "collection-hint", t("no_collections_yet"));
+      wrap.appendChild(hint);
+    }
+    // নির্বাচিত কালেকশনের নাম বদল/মোছা
+    var cur = state.savedCollections.filter(function (c) { return c.id === state.savedFilter; })[0];
+    var bar = $("collectionActions");
+    if (bar) {
+      bar.classList.toggle("hidden", !cur);
+      if (cur) {
+        $("collectionActionsName").textContent = cur.name;
+        $("collectionActionsCount").textContent = collectionCountLabel(collectionCounts[cur.id] || 0);
+      }
     }
   }
   async function loadSaved() {
@@ -11508,23 +11601,250 @@
       if (r.error) throw r.error;
       var order = (r.data || []).map(function (x) { return x.post_id; });
       order.forEach(function (id) { state.savedPosts.add(id); }); // ১০০-র বেশি সেভ থাকলেও সেট ছোট করি না
+      await fetchCollections();
+      var items = [];
+      if (state.savedCollections.length) {
+        var ir = await sb.from("saved_collection_items").select("collection_id, post_id, created_at")
+          .eq("user_id", state.me.id).order("created_at", { ascending: false }).limit(5000);
+        if (ir.error) throw ir.error;
+        items = ir.data || [];
+      }
+      collectionCounts = {};
+      items.forEach(function (x) {
+        collectionCounts[x.collection_id] = (collectionCounts[x.collection_id] || 0) + 1;
+      });
+      // ফিল্টারে থাকা কালেকশন মুছে গেলে সব-সংরক্ষিতে ফিরি
+      if (state.savedFilter !== "all" &&
+          !state.savedCollections.some(function (c) { return c.id === state.savedFilter; })) {
+        state.savedFilter = "all";
+      }
+      renderCollectionChips();
+      var showIds = order;
+      if (state.savedFilter !== "all") {
+        var inColl = {};
+        items.forEach(function (x) {
+          if (x.collection_id === state.savedFilter) inColl[x.post_id] = true;
+        });
+        showIds = order.filter(function (id) { return inColl[id]; });
+        // ১০০-র বাইরের পুরনো সেভও কালেকশনে থাকলে দেখাই
+        items.forEach(function (x) {
+          if (x.collection_id === state.savedFilter && showIds.indexOf(x.post_id) === -1) {
+            showIds.push(x.post_id);
+          }
+        });
+      }
       var posts = [];
-      if (order.length) {
-        var pr = await sb.from("posts").select(POST_SELECT).in("id", order);
+      if (showIds.length) {
+        var pr = await sb.from("posts").select(POST_SELECT).in("id", showIds);
         if (pr.error) throw pr.error;
         var byId = {};
         (pr.data || []).forEach(function (x) { byId[x.id] = normalizePost(x); });
-        posts = await enrichPosts(order.map(function (id) { return byId[id]; })
+        posts = await enrichPosts(showIds.map(function (id) { return byId[id]; })
           .filter(function (p) { return p && canViewPost(p); }));
       }
       wrap.innerHTML = "";
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
-      $("savedEmpty").classList.toggle("hidden", posts.length > 0);
+      $("savedEmpty").classList.toggle("hidden", !(state.savedFilter === "all" && posts.length === 0));
+      $("collectionEmpty").classList.toggle("hidden", !(state.savedFilter !== "all" && posts.length === 0));
     } catch (e) {
       wrap.innerHTML = "";
       toast("Couldn't load: " + errMsg(e), "error");
     }
   }
+
+  // কালেকশন তৈরি/নাম বদল (একই মোডাল)
+  var editingCollection = null; // null = নতুন
+  function openCollectionEditor(c) {
+    editingCollection = c || null;
+    $("collectionModalTitle").textContent = c ? t("rename_collection") : t("new_collection");
+    $("collectionNameInput").value = c ? c.name : "";
+    $("collectionModal").classList.remove("hidden");
+    $("collectionNameInput").focus();
+  }
+  function closeCollectionEditor() {
+    $("collectionModal").classList.add("hidden");
+    editingCollection = null;
+  }
+  function collectionNameError(name, exceptId) {
+    if (!name) return t("collection_name_needed");
+    if (name.length > 60) return t("collection_name_long");
+    var taken = state.savedCollections.some(function (c) {
+      return c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase();
+    });
+    return taken ? t("collection_name_taken") : "";
+  }
+  async function createCollectionNamed(name) {
+    var ins = await sb.from("saved_collections")
+      .insert({ user_id: state.me.id, name: name }).select();
+    if (ins.error) throw ins.error;
+    var row = (ins.data || [])[0];
+    if (!row) throw new Error("Couldn't create collection");
+    state.savedCollections.push(row);
+    return row;
+  }
+  $("newCollectionBtn").addEventListener("click", function () { openCollectionEditor(null); });
+  $("collectionRenameBtn").addEventListener("click", function () {
+    var cur = state.savedCollections.filter(function (c) { return c.id === state.savedFilter; })[0];
+    if (cur) openCollectionEditor(cur);
+  });
+  $("collectionDeleteBtn").addEventListener("click", async function () {
+    var cur = state.savedCollections.filter(function (c) { return c.id === state.savedFilter; })[0];
+    if (!cur) return;
+    if (!confirm(t("delete_collection_confirm").replace("{name}", cur.name))) return;
+    this.disabled = true;
+    try {
+      var d = await sb.from("saved_collections").delete()
+        .eq("id", cur.id).eq("user_id", state.me.id).select();
+      if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error("Couldn't delete collection");
+      state.savedCollections = state.savedCollections.filter(function (c) { return c.id !== cur.id; });
+      state.savedFilter = "all";
+      toast(t("collection_deleted"), "success");
+      loadSaved();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      this.disabled = false;
+    }
+  });
+  $("collectionCloseBtn").addEventListener("click", closeCollectionEditor);
+  $("collectionCancelBtn").addEventListener("click", closeCollectionEditor);
+  $("collectionModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeCollectionEditor();
+  });
+  $("collectionForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var name = $("collectionNameInput").value.trim();
+    var err = collectionNameError(name, editingCollection ? editingCollection.id : null);
+    if (err) { toast(err, "error"); return; }
+    var btn = $("collectionSaveBtn");
+    btn.disabled = true;
+    try {
+      if (editingCollection) {
+        var upd = await sb.from("saved_collections").update({ name: name })
+          .eq("id", editingCollection.id).eq("user_id", state.me.id).select();
+        if (upd.error) throw upd.error;
+        if (!upd.data || !upd.data.length) throw new Error("Couldn't rename collection");
+        editingCollection.name = name;
+        toast(t("collection_renamed"), "success");
+      } else {
+        await createCollectionNamed(name);
+        toast(t("collection_created"), "success");
+      }
+      closeCollectionEditor();
+      if (state.page === "saved") loadSaved();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // পোস্ট কোন কালেকশনে যাবে — picker
+  var pickerPost = null;
+  var pickerMemberOf = {}; // collection_id -> true (pickerPost-এর জন্য)
+  async function openCollectionPicker(p) {
+    pickerPost = p;
+    pickerMemberOf = {};
+    $("collectionPickerModal").classList.remove("hidden");
+    $("collectionPickerNewName").value = "";
+    renderCollectionPicker();
+    try {
+      await fetchCollections();
+      var ir = await sb.from("saved_collection_items").select("collection_id")
+        .eq("user_id", state.me.id).eq("post_id", p.id);
+      if (ir.error) throw ir.error;
+      pickerMemberOf = {};
+      (ir.data || []).forEach(function (x) { pickerMemberOf[x.collection_id] = true; });
+      if (pickerPost === p) renderCollectionPicker();
+    } catch (e) {
+      toast("Couldn't load: " + errMsg(e), "error");
+    }
+  }
+  function closeCollectionPicker() {
+    $("collectionPickerModal").classList.add("hidden");
+    pickerPost = null;
+  }
+  function renderCollectionPicker() {
+    var list = $("collectionPickerList");
+    list.innerHTML = "";
+    state.savedCollections.forEach(function (c) {
+      var inside = !!pickerMemberOf[c.id];
+      var row = el("div", "collection-row");
+      var info = el("div", "collection-row-info");
+      info.innerHTML = '<div class="collection-row-name">' + esc(c.name) + "</div>";
+      row.appendChild(info);
+      var btn = el("button", "btn " + (inside ? "btn-primary" : "btn-light"),
+        inside ? t("in_collection") : t("not_in_collection"));
+      btn.type = "button";
+      btn.setAttribute("data-collection-toggle", c.id);
+      btn.addEventListener("click", function () { toggleCollectionItem(c, btn); });
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+    $("collectionPickerEmpty").classList.toggle("hidden", state.savedCollections.length > 0);
+  }
+  async function ensureSavedForCollection(p) {
+    if (state.savedPosts.has(p.id)) return;
+    var i = await sb.from("saves").insert({ user_id: state.me.id, post_id: p.id });
+    if (i.error) throw i.error;
+    state.savedPosts.add(p.id);
+    paintSaveButtons(p);
+  }
+  async function toggleCollectionItem(c, btn) {
+    var p = pickerPost;
+    if (!p || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      if (pickerMemberOf[c.id]) {
+        var d = await sb.from("saved_collection_items").delete()
+          .eq("collection_id", c.id).eq("post_id", p.id).eq("user_id", state.me.id);
+        if (d.error) throw d.error;
+        delete pickerMemberOf[c.id];
+        toast(t("removed_from_collection").replace("{name}", c.name));
+      } else {
+        await ensureSavedForCollection(p); // কালেকশনে যোগ = সংরক্ষিতও
+        var ins = await sb.from("saved_collection_items")
+          .insert({ collection_id: c.id, post_id: p.id, user_id: state.me.id });
+        if (ins.error) throw ins.error;
+        pickerMemberOf[c.id] = true;
+        toast(t("added_to_collection").replace("{name}", c.name), "success");
+      }
+      renderCollectionPicker();
+      if (state.page === "saved") loadSaved();
+    } catch (e) {
+      toast(errMsg(e), "error");
+      btn.disabled = false;
+    }
+  }
+  $("collectionPickerCloseBtn").addEventListener("click", closeCollectionPicker);
+  $("collectionPickerModal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeCollectionPicker();
+  });
+  $("collectionPickerCreateBtn").addEventListener("click", async function () {
+    var p = pickerPost;
+    if (!p) return;
+    var name = $("collectionPickerNewName").value.trim();
+    var err = collectionNameError(name, null);
+    if (err) { toast(err, "error"); return; }
+    this.disabled = true;
+    try {
+      var c = await createCollectionNamed(name);
+      $("collectionPickerNewName").value = "";
+      await ensureSavedForCollection(p);
+      var ins = await sb.from("saved_collection_items")
+        .insert({ collection_id: c.id, post_id: p.id, user_id: state.me.id });
+      if (ins.error) throw ins.error;
+      pickerMemberOf[c.id] = true;
+      toast(t("added_to_collection").replace("{name}", c.name), "success");
+      renderCollectionPicker();
+      if (state.page === "saved") loadSaved();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      this.disabled = false;
+    }
+  });
 
   // ---------------- স্মৃতি ----------------
   async function loadMemories() {
@@ -22524,7 +22844,7 @@
           .eq("user_id", meId).eq("endpoint", _psub.endpoint);
       } catch (e) { /* best-effort */ }
       try { await sb.auth.signOut({ scope: "global" }); } catch (e) { /* noop */ }
-      state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set();
+      state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set(); state.savedCollections = []; state.savedFilter = "all";
       showLoginScreen();
       toast(t("account_deactivated"), "success");
       userInitiatedLogout = false;
@@ -22545,7 +22865,7 @@
       if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }
       await sb.auth.signOut({ scope: "global" });
     } catch (e) { /* সেশন যেভাবেই হোক শেষ */ }
-    state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set();
+    state.user = null; state.me = null; resetFriendState(); state.savedPosts = new Set(); state.savedCollections = []; state.savedFilter = "all";
     showLoginScreen();
     toast("Logged out of all devices");
     userInitiatedLogout = false;
@@ -22628,3 +22948,4 @@
     }
   })();
 })();
+

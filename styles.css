@@ -3441,3 +3441,56 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 }
 .msg-bubble-col > .msg-forwarded-label { margin-bottom: 1px; }
 .msg-row.mine .msg-forwarded-label { justify-content: flex-end; }
+
+/* Phase 3 P4: saved collections */
+.saved-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.saved-head .section-title { margin: 0; }
+.collection-chips {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  margin-bottom: 14px;
+}
+.collection-chip {
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+  border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px;
+  font-weight: 600; cursor: pointer; display: inline-flex; gap: 7px; align-items: center;
+}
+.collection-chip:hover { border-color: var(--primary); }
+.collection-chip.active {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+}
+.collection-chip-count {
+  background: var(--primary-soft, var(--input-bg)); color: var(--primary);
+  border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700;
+}
+.collection-chip.active .collection-chip-count {
+  background: rgba(255,255,255,.25); color: #fff;
+}
+.collection-hint { color: var(--text-secondary, var(--muted)); font-size: 13px; }
+.collection-actions {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 12px 14px; margin-bottom: 14px;
+}
+.collection-actions-info {
+  display: flex; flex-direction: column; margin-right: auto; min-width: 0;
+}
+.collection-actions-name { font-weight: 700; overflow-wrap: anywhere; }
+.collection-actions-count { color: var(--text-secondary, var(--muted)); font-size: 13px; }
+.collection-delete-btn { color: #c62828; }
+.collection-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 4px; border-bottom: 1px solid var(--line);
+}
+.collection-row-info { flex: 1; min-width: 0; }
+.collection-row-name { font-weight: 600; overflow-wrap: anywhere; }
+.collection-picker-new {
+  display: flex; gap: 10px; margin-top: 14px; align-items: stretch;
+}
+.collection-picker-new input { flex: 1; min-width: 0; }
+@media (max-width: 560px) {
+  .collection-picker-new { flex-direction: column; }
+  .collection-actions .btn { flex: 1 1 auto; }
+}

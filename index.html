@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=143">
+<link rel="stylesheet" href="styles.css?v=144">
 </head>
 <body>
 
@@ -998,8 +998,24 @@ try {
 
       <!-- সংরক্ষিত পোস্ট -->
       <section id="page-saved" class="page hidden">
-        <h3 class="section-title">Saved posts</h3>
+        <div class="saved-head">
+          <h3 class="section-title" data-i18n="saved_posts">Saved posts</h3>
+          <button type="button" class="btn btn-primary" id="newCollectionBtn">+ <span data-i18n="new_collection">New collection</span></button>
+        </div>
+        <div id="collectionChips" class="collection-chips"></div>
+        <div id="collectionActions" class="collection-actions hidden">
+          <div class="collection-actions-info">
+            <span id="collectionActionsName" class="collection-actions-name"></span>
+            <span id="collectionActionsCount" class="collection-actions-count"></span>
+          </div>
+          <button type="button" class="btn btn-light" id="collectionRenameBtn" data-i18n="rename_collection">Rename collection</button>
+          <button type="button" class="btn btn-light collection-delete-btn" id="collectionDeleteBtn" data-i18n="delete_collection">Delete collection</button>
+        </div>
         <div id="savedList"></div>
+        <div id="collectionEmpty" class="empty-state hidden">
+          <h3 data-i18n="collections">Collections</h3>
+          <p data-i18n="collection_empty">Nothing in this collection yet. Use "Add to collection" on a saved post.</p>
+        </div>
         <div id="savedEmpty" class="empty-state hidden">
           <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z"/></svg></div>
           <h3>Nothing saved yet</h3>
@@ -2341,6 +2357,40 @@ try {
   </div>
 </div>
 
+<!-- ===================== Saved collection তৈরি/নাম বদল ===================== -->
+<div id="collectionModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="collectionModalTitle">New collection</h3>
+      <button class="icon-btn" id="collectionCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="collectionForm" class="modal-form">
+      <label for="collectionNameInput" data-i18n="collection_name">Collection name</label>
+      <input type="text" id="collectionNameInput" maxlength="60" data-i18n-ph="collection_name_ph" placeholder="e.g. Recipes, Funny, Important">
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" id="collectionCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="collectionSaveBtn" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== পোস্ট কালেকশনে যোগ ===================== -->
+<div id="collectionPickerModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 data-i18n="add_to_collection">Add to collection</h3>
+      <button class="icon-btn" id="collectionPickerCloseBtn" title="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="collectionPickerList"></div>
+    <div id="collectionPickerEmpty" class="empty-state small hidden"><p data-i18n="no_collections_yet">No collections yet — create one to organise your saved posts.</p></div>
+    <div class="modal-form collection-picker-new">
+      <input type="text" id="collectionPickerNewName" maxlength="60" data-i18n-ph="collection_name_ph" placeholder="e.g. Recipes, Funny, Important" aria-label="Collection name">
+      <button type="button" class="btn btn-primary" id="collectionPickerCreateBtn" data-i18n="create_collection">Create collection</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== গ্রুপে শেয়ার ===================== -->
 <div id="shareGroupModal" class="modal hidden">
   <div class="modal-card">
@@ -2848,6 +2898,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=143"></script>
+<script src="app.js?v=144"></script>
 </body>
 </html>
