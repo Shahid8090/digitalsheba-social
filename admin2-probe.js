@@ -136,8 +136,8 @@ function makeStub(db, meProfile, log) {
     lt(col, val) { this._filters.push({ col, op: "lt", val }); return this; }
     gte(col, val) { this._filters.push({ col, op: "gte", val }); return this; }
     lte(col, val) { this._filters.push({ col, op: "lte", val }); return this; }
-    is(col, val) { this._filters.push({ col, op: "eq", val }); return this; }
-    not() { return this; } like() { return this; } ilike() { return this; }
+    is(col, val) { this._filters.push({ col, op: "is", val }); return this; }
+    not(col, op, val) { this._filters.push({ col, op: "not-" + op, val }); return this; } like() { return this; } ilike() { return this; }
     match(obj) { Object.keys(obj || {}).forEach((k) => this._filters.push({ col: k, op: "eq", val: obj[k] })); return this; }
     filter() { return this; } contains() { return this; } textSearch() { return this; } range() { return this; }
     or(str) { this._or = str; return this; }
@@ -153,6 +153,8 @@ function makeStub(db, meProfile, log) {
       for (const f of this._filters) {
         const v = row[f.col];
         if (f.op === "eq" && v !== f.val) return false;
+        if (f.op === "is" && (v == null ? null : v) !== f.val) return false;
+        if (f.op === "not-is" && (v == null ? null : v) === f.val) return false;
         if (f.op === "neq" && v === f.val) return false;
         if (f.op === "in" && f.val.indexOf(v) === -1) return false;
         if (f.op === "gt" && !(String(v) > String(f.val))) return false;
@@ -187,6 +189,7 @@ function makeStub(db, meProfile, log) {
     }
     _exec() {
       const table = this.table;
+      if (!db[table]) db[table] = [];
       const eqLog = this._filters.filter((f) => f.op === "eq").map((f) => [f.col, f.val]);
       if (this._op === "insert") {
         const rows = Array.isArray(this._payload) ? this._payload : [this._payload];
@@ -212,10 +215,10 @@ function makeStub(db, meProfile, log) {
         return { data: this._single ? (out[0] || null) : out, error: null, count: out.length };
       }
       if (this._op === "delete") {
-        const before = db[table].length;
+        const gone = db[table].filter((r) => this._match(r));
         db[table] = db[table].filter((r) => !this._match(r));
         log.push({ table, op: "delete", payload: null, eq: eqLog });
-        return { data: [], error: null, count: before - db[table].length };
+        return { data: clone(gone), error: null, count: gone.length };
       }
       let rows = db[table].filter((r) => this._match(r));
       if (this._order) {
@@ -252,7 +255,34 @@ function makeStub(db, meProfile, log) {
       resend: async () => ({ data: {}, error: null }),
     },
     from: (table) => new Query(table),
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (fn, args) => {
+      if (fn === "admin_dashboard_counts") return { data: {
+        users: db.profiles.length, posts: db.posts.length,
+        comments: (db.comments || []).length, groups: db.groups.length,
+        stories: db.stories.length, reports: db.reports.length,
+        open_reports: db.reports.filter((r) => r.status === "open").length,
+        messages: db.messages.length, pages: (db.pages || []).length,
+        pending_verifications: 0, anon_questions: 0 }, error: null };
+      if (fn === "admin_erase_user") {
+        const id = args.p_target;
+        log.push({ table: "rpc:admin_erase_user", op: "rpc", payload: args, eq: [] });
+        const createdGroups = db.groups.filter((g) => g.created_by === id).map((g) => g.id);
+        db.posts = db.posts.filter((r) => r.user_id !== id && createdGroups.indexOf(r.group_id) === -1);
+        db.group_members = db.group_members.filter((r) => r.user_id !== id && createdGroups.indexOf(r.group_id) === -1);
+        db.groups = db.groups.filter((g) => g.created_by !== id);
+        ["notifications", "messages", "likes", "comment_likes", "comments",
+         "poll_votes", "saves", "blocks", "follows", "friend_requests",
+         "follow_requests", "reports", "story_views", "stories"].forEach((tb) => {
+          if (!db[tb]) return;
+          db[tb] = db[tb].filter((r) => Object.keys(r).every((k) => r[k] !== id));
+        });
+        db.profiles = db.profiles.filter((r) => r.id !== id);
+        return { data: { username: "regular_user" }, error: null };
+      }
+      if (fn === "admin_delete_group" || fn === "admin_delete_page") return { data: true, error: null };
+      if (fn === "get_visible_profile_details") return { data: (args.p_ids || []).map((id) => ({ id, bio: "", city: "", work: "", education: "", website: "", status_note: "", gender: "" })), error: null };
+      return { data: null, error: null };
+    },
     channel: () => channelStub(),
     removeChannel: () => {},
     storage: { from: () => ({ upload: async () => ({ data: { path: "x" }, error: null }), getPublicUrl: () => ({ data: { publicUrl: "https://example.com/x" } }), remove: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), download: async () => ({ data: new Blob([]), error: null }) }) },
@@ -396,7 +426,7 @@ async function main() {
     const pairRows = () => [...doc.querySelectorAll("#adminMsgList .person-row")];
     check("E: messages tab lists 2 conversation pairs", pairRows().length === 2, "got " + pairRows().length);
     const pairRow = pairRows().find((r) => r.textContent.indexOf("Regular User") !== -1 && r.textContent.indexOf("Helper Renamed") !== -1);
-    check("E: U1–U2 pair row found with count", !!pairRow && pairRow.textContent.indexOf("2 messages") !== -1, pairRow ? pairRow.textContent : "");
+    check("E: U1–U2 pair row found with count", !!pairRow && pairRow.textContent.indexOf("2 recent messages") !== -1, pairRow ? pairRow.textContent : "");
     const msgLogBefore = log.length;
     if (pairRow) pairRow.querySelector(".person-info").click();
     await sleep(700);
@@ -430,16 +460,8 @@ async function main() {
     const delAcctBtn2 = btnByText(rowFor("regular_user"), "Delete account");
     if (delAcctBtn2) delAcctBtn2.click();
     await sleep(900);
-    const dels = log.slice(logBeforeErase).filter((m) => m.op === "delete");
-    const delIdx = (table, col, val) => dels.findIndex((m) => m.table === table && m.eq.some(([c, v]) => c === col && v === val));
-    check("E: erasure deleted notifications both ways", delIdx("notifications", "user_id", U1) !== -1 && delIdx("notifications", "actor_id", U1) !== -1);
-    check("E: erasure deleted messages both ways", delIdx("messages", "sender_id", U1) !== -1 && delIdx("messages", "receiver_id", U1) !== -1);
-    check("E: order — notifications before messages", delIdx("notifications", "user_id", U1) < delIdx("messages", "sender_id", U1));
-    check("E: order — story_views before stories", delIdx("story_views", "viewer_id", U1) !== -1 && delIdx("story_views", "viewer_id", U1) < delIdx("stories", "user_id", U1));
-    check("E: order — group_members before posts", delIdx("group_members", "user_id", U1) !== -1 && delIdx("group_members", "user_id", U1) < delIdx("posts", "user_id", U1));
-    check("E: created group deleted too", delIdx("groups", "id", G1) !== -1);
-    check("E: order — profile deleted LAST", dels.length > 0 && dels[dels.length - 1].table === "profiles" && dels[dels.length - 1].eq.some(([c, v]) => c === "id" && v === U1),
-      dels.map((m) => m.table).join(","));
+    const rpcs = log.slice(logBeforeErase).filter((m) => m.op === "rpc" && m.table === "rpc:admin_erase_user");
+    check("E: erasure via single admin_erase_user RPC (atomic, B12)", rpcs.length === 1 && rpcs[0].payload.p_target === U1);
     check("E: db — profile gone", !db.profiles.some((p) => p.id === U1));
     check("E: db — U1 posts gone", !db.posts.some((p) => p.user_id === U1));
     check("E: db — U1 messages gone", !db.messages.some((m) => m.sender_id === U1 || m.receiver_id === U1));

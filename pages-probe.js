@@ -218,7 +218,14 @@ const stubClient = {
     getUser: async () => ({ data: { user: FAKE_USER }, error: null }),
   },
   from: (table) => new Query(table),
-  rpc: async () => ({ data: null, error: null }),
+  rpc: async (fn, args) => {
+    if (fn === "admin_delete_page") {
+      deletedRows.push({ table: "pages", filters: [["id", args.p_page]] });
+      return { data: true, error: null };
+    }
+    if (fn === "admin_dashboard_counts") return { data: { users: 3, posts: 0, comments: 0, groups: 0, stories: 0, reports: 0, open_reports: 0, messages: 0, pages: 2, pending_verifications: 0 }, error: null };
+    return { data: null, error: null };
+  },
   channel: () => channelStub(),
   removeChannel: () => {},
   storage: { from: () => ({ upload: async () => ({ data: { path: "x" }, error: null }), getPublicUrl: () => ({ data: { publicUrl: "https://example.com/x" } }), remove: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), download: async () => ({ data: new Blob([]), error: null }) }) },
@@ -301,7 +308,7 @@ async function main() {
   check("app.js: composer pageId + chip + forced public", appSrc.indexOf("pageId: null, pageName:") !== -1 && appSrc.indexOf('(snap.pageId || snap.groupId) ? "public"') !== -1);
   check("app.js: feed merges followed pages", appSrc.indexOf('["page_id", Array.from(state.myPageIds)]') !== -1);
   check("app.js: refreshMyPages at boot", appSrc.indexOf("await refreshMyPages();") !== -1);
-  check("app.js: admin Pages tab loader", appSrc.indexOf("function loadAdminPages()") !== -1 && appSrc.indexOf('tab === "pages"') !== -1);
+  check("app.js: admin Pages tab loader", appSrc.indexOf("function loadAdminPages(") !== -1 && appSrc.indexOf('tab === "pages"') !== -1);
   check("migration-v20: tables + FK", migSrc.indexOf("create table if not exists public.pages") !== -1 && migSrc.indexOf("create table if not exists public.page_admins") !== -1 && migSrc.indexOf("create table if not exists public.page_followers") !== -1 && migSrc.indexOf("add column if not exists page_id") !== -1);
   check("migration-v20: is_page_admin + policies", migSrc.indexOf("create or replace function public.is_page_admin") !== -1 && migSrc.indexOf("pages_update_page_admin") !== -1 && migSrc.indexOf("pages_delete_admin") !== -1 && migSrc.indexOf("page_followers_one_per_user") !== -1);
   check("migration-v20: posts insert tightened + page-admin delete", migSrc.indexOf("posts_delete_page_admin") !== -1 && migSrc.indexOf("public.is_page_admin(page_id, auth.uid())") !== -1);
@@ -394,7 +401,7 @@ async function main() {
   doc.getElementById("pageFollowBtn").click();
   await sleep(700);
   check("follow: page_followers insert recorded", insertedRows.some((r) => r.table === "page_followers" && r.row.page_id === "pg3" && r.row.user_id === FAKE_USER.id));
-  check("follow: admin notified (detail page)", FAKE_NOTIFICATIONS.length > notifBefore && FAKE_NOTIFICATIONS.some((n) => n.type === "follow" && n.detail === "page" && n.user_id === THIRD.id));
+  check("follow: admin notified (detail page)", FAKE_NOTIFICATIONS.length > notifBefore && FAKE_NOTIFICATIONS.some((n) => n.type === "follow" && n.detail.indexOf("page:") === 0 && n.user_id === THIRD.id));
   check("follow: button becomes Following", textOf(window, "pageFollowBtn").indexOf("Following") !== -1);
   check("follow: counts 1 follower", textOf(window, "pageCounts").indexOf("1 follower") !== -1);
   doc.getElementById("pageFollowBtn").click();

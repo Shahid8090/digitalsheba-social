@@ -167,10 +167,10 @@ function makeStub(db, meProfile, log) {
         return { data: this._single ? (out[0] || null) : out, error: null, count: out.length };
       }
       if (this._op === "delete") {
-        const before = db[table].length;
+        const gone = db[table].filter((r) => this._match(r));
         db[table] = db[table].filter((r) => !this._match(r));
         log.push({ table, op: "delete", payload: null, eq: eqLog });
-        return { data: [], error: null, count: before - db[table].length };
+        return { data: clone(gone), error: null, count: gone.length };
       }
       let rows = db[table].filter((r) => this._match(r));
       if (this._order) {
@@ -203,7 +203,25 @@ function makeStub(db, meProfile, log) {
       resend: async () => ({ data: {}, error: null }),
     },
     from: (table) => new Query(table),
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (fn, args) => {
+      if (fn === "admin_dashboard_counts") return { data: {
+        users: db.profiles.length, posts: db.posts.length,
+        comments: (db.comments || []).length, groups: db.groups.length,
+        stories: db.stories.length, reports: db.reports.length,
+        open_reports: db.reports.filter((r) => r.status === "open").length,
+        messages: db.messages.length, pages: (db.pages || []).length,
+        pending_verifications: 0, anon_questions: 0 }, error: null };
+      if (fn === "admin_delete_group") {
+        db.posts = db.posts.filter((r) => r.group_id !== args.p_group);
+        db.group_members = db.group_members.filter((r) => r.group_id !== args.p_group);
+        db.groups = db.groups.filter((r) => r.id !== args.p_group);
+        log.push({ table: "rpc:admin_delete_group", op: "rpc", payload: args, eq: [] });
+        return { data: true, error: null };
+      }
+      if (fn === "admin_delete_page") return { data: true, error: null };
+      if (fn === "get_visible_profile_details") return { data: [], error: null };
+      return { data: null, error: null };
+    },
     channel: () => channelStub(),
     removeChannel: () => {},
     storage: { from: () => ({ upload: async () => ({ data: { path: "x" }, error: null }), getPublicUrl: () => ({ data: { publicUrl: "https://example.com/x" } }), remove: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), download: async () => ({ data: new Blob([]), error: null }) }) },
@@ -369,9 +387,9 @@ async function main() {
     const logBefore = log.length;
     if (delGrpBtn) delGrpBtn.click();
     await sleep(500);
-    const grpMutations = log.slice(logBefore).filter((m) => m.op === "delete").map((m) => m.table + ":" + (m.eq.map(([c, v]) => c + "=" + (v === GROUP1_ID ? "G" : v)).join(",")));
-    check("A: group delete order posts→members→group",
-      grpMutations.length === 3 && grpMutations[0].indexOf("posts:") === 0 && grpMutations[1].indexOf("group_members:") === 0 && grpMutations[2].indexOf("groups:") === 0,
+    const grpMutations = log.slice(logBefore).filter((m) => m.op === "rpc").map((m) => m.table);
+    check("A: group delete via admin_delete_group RPC (atomic, B12)",
+      grpMutations.length === 1 && grpMutations[0] === "rpc:admin_delete_group",
       grpMutations.join(" | "));
     check("A: group row removed", grpRows().length === 0);
 
