@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=139">
+<link rel="stylesheet" href="styles.css?v=140">
 </head>
 <body>
 
@@ -841,6 +841,7 @@ try {
           <button type="button" class="tab-btn" data-atab="stories" data-i18n="stories_tab">Stories</button>
           <button type="button" class="tab-btn" data-atab="groups" data-i18n="groups">Groups</button>
           <button type="button" class="tab-btn" data-atab="pages" data-i18n="pages">Pages</button>
+          <button type="button" class="tab-btn" data-atab="questions" data-i18n="anon_questions">Anonymous questions</button>
           <button type="button" class="tab-btn hidden" id="adminMessagesTabBtn" data-atab="messages" data-i18n="messages">Messages</button>
           <button type="button" class="tab-btn hidden" id="adminSettingsTabBtn" data-atab="settings" data-i18n="site_settings">Site Settings</button>
           <button type="button" class="tab-btn hidden" id="adminAuditTabBtn" data-atab="audit" data-i18n="audit_log">Audit Log</button>
@@ -856,6 +857,7 @@ try {
             <input type="text" id="adminUserSearch" data-i18n-ph="search_people" placeholder="Search people…" aria-label="Search users">
           </div>
           <div id="adminUserList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminUsersMore" data-i18n="load_more">Load more</button>
           <div id="adminUserEmpty" class="empty-state hidden">
             <h3>No users found</h3>
             <p>Try a different name or username.</p>
@@ -864,6 +866,7 @@ try {
 
         <div id="adminViewReports" class="admin-view hidden">
           <div id="adminReportList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminReportsMore" data-i18n="load_more">Load more</button>
           <div id="adminReportEmpty" class="empty-state hidden">
             <h3>No open reports</h3>
             <p>Reports people send about posts will appear here.</p>
@@ -872,6 +875,7 @@ try {
 
         <div id="adminViewVerification" class="admin-view hidden">
           <div id="adminVerifList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminVerifMore" data-i18n="load_more">Load more</button>
           <div id="adminVerifEmpty" class="empty-state hidden">
             <h3 data-i18n="verification_none">No verification requests</h3>
             <p data-i18n="verification_desc">Verified accounts get a blue tick next to their name. An admin reviews each request.</p>
@@ -885,6 +889,7 @@ try {
 
         <div id="adminViewPosts" class="admin-view hidden">
           <div id="adminPostList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminPostsMore" data-i18n="load_more">Load more</button>
           <div id="adminPostEmpty" class="empty-state hidden">
             <h3>No posts yet</h3>
             <p>Posts from everyone will appear here.</p>
@@ -893,6 +898,7 @@ try {
 
         <div id="adminViewStories" class="admin-view hidden">
           <div id="adminStoryList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminStoriesMore" data-i18n="load_more">Load more</button>
           <div id="adminStoryEmpty" class="empty-state hidden">
             <h3>No active stories</h3>
             <p>Stories from the last 24 hours will appear here.</p>
@@ -901,6 +907,7 @@ try {
 
         <div id="adminViewGroups" class="admin-view hidden">
           <div id="adminGroupList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminGroupsMore" data-i18n="load_more">Load more</button>
           <div id="adminGroupEmpty" class="empty-state hidden">
             <h3>No groups yet</h3>
             <p>Groups people create will appear here.</p>
@@ -909,9 +916,19 @@ try {
 
         <div id="adminViewPages" class="admin-view hidden">
           <div id="adminPageList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminPagesMore" data-i18n="load_more">Load more</button>
           <div id="adminPageEmpty" class="empty-state hidden">
             <h3>No pages yet</h3>
             <p>Pages people create will appear here.</p>
+          </div>
+        </div>
+
+        <div id="adminViewQuestions" class="admin-view hidden">
+          <div id="adminQuestionList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminQuestionsMore" data-i18n="load_more">Load more</button>
+          <div id="adminQuestionEmpty" class="empty-state hidden">
+            <h3>No anonymous questions</h3>
+            <p>Anonymous questions people receive will appear here for moderation.</p>
           </div>
         </div>
 
@@ -957,6 +974,7 @@ try {
 
         <div id="adminViewAudit" class="admin-view hidden">
           <div id="adminAuditList"></div>
+          <button type="button" class="btn btn-light load-more-btn hidden" id="adminAuditMore" data-i18n="load_more">Load more</button>
           <div id="adminAuditEmpty" class="empty-state hidden">
             <h3 data-i18n="audit_empty_h">No audit entries yet</h3>
             <p data-i18n="audit_empty_p">Admin actions will appear here.</p>
@@ -2740,6 +2758,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=139"></script>
+<script src="app.js?v=140"></script>
 </body>
 </html>

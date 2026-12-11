@@ -3408,3 +3408,6 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 .ludo-kick-btn { flex: none; }
 #askInboxMore { display: block; margin: 14px auto; }
 #askInboxMore.hidden { display: none; }
+
+/* Batch-4 B12: admin load-more */
+.load-more-btn{display:block;margin:14px auto;min-width:180px}
