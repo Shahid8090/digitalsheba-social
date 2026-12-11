@@ -47,9 +47,13 @@ const ME_ID = "11111111-2222-3333-4444-555555555555";
 const SAKIB_ID = "22222222-3333-4444-5555-666666666666";
 const RAHIM_ID = "33333333-4444-5555-6666-777777777777";
 let FAKE_USER = { id: ME_ID, email: "smoke@test.local", user_metadata: { name: "Smoke Test", username: "smoke_test" } };
-const NOW = new Date();
+// B9: app+server Asia/Dhaka তারিখে হিসাব করে — probe-ও তাই
+const _dp = {};
+new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" })
+  .formatToParts(new Date()).forEach((x) => { _dp[x.type] = +x.value; });
+const NOW = new Date(_dp.year, _dp.month - 1, _dp.day, 12);
 const pad2 = (n) => String(n).padStart(2, "0");
-const atLocal = (y, m, d, h) => new Date(y, m, d, h || 9).toISOString();
+const atLocal = (y, m, d, h) => new Date(Date.UTC(y, m, d, (h || 9) - 6)).toISOString();
 const TOM = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 1);
 const DAYAFTER = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 2);
 let FAKE_PROFILE = { id: ME_ID, name: "Smoke Test", username: "smoke_test", email: FAKE_USER.email, avatar_url: null, cover_url: null, city: "Dhaka", bio: "", verified: false, show_active: true, dob: "1990-01-15", created_at: new Date().toISOString() };

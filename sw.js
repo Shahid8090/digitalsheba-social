@@ -10,13 +10,13 @@
  *   it, and 'notificationclick' opens/focuses the app at the payload URL.
  * Bump CACHE_VERSION together with the ?v= cache-buster in index.html.
  */
-var CACHE_VERSION = "v136";
+var CACHE_VERSION = "v137";
 var CACHE_NAME = "digitalsheba-shell-" + CACHE_VERSION;
 var SHELL = [
   "/",
   "index.html",
-  "styles.css?v=136",
-  "app.js?v=136",
+  "styles.css?v=137",
+  "app.js?v=137",
   "config.js",
   "favicon.svg",
   "manifest.json",
@@ -87,7 +87,12 @@ self.addEventListener("push", function (event) {
   var data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
   var title = data.title || "DigitalSheba";
-  var url = data.url || "/#notifications";
+  // B9: শুধু same-origin পথ — বাইরের URL-এ কখনো নয়
+  var url = "/#notifications";
+  try {
+    var u = new URL(data.url || "/#notifications", self.location.origin);
+    if (u.origin === self.location.origin) url = u.pathname + u.search + u.hash;
+  } catch (e) { /* default থাকে */ }
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
@@ -104,7 +109,11 @@ self.addEventListener("push", function (event) {
 // payload URL) or opens a fresh tab; the notification itself is dismissed.
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
-  var url = (event.notification.data && event.notification.data.url) || "/#notifications";
+  var url = "/#notifications";
+  try {
+    var u2 = new URL((event.notification.data && event.notification.data.url) || "/#notifications", self.location.origin);
+    if (u2.origin === self.location.origin) url = u2.pathname + u2.search + u2.hash;
+  } catch (e) { /* default থাকে */ }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
@@ -116,5 +125,17 @@ self.addEventListener("notificationclick", function (event) {
       if (self.clients.openWindow) return self.clients.openWindow(url);
       return undefined;
     })
+  );
+});
+
+// B9: ব্রাউজার subscription ঘোরালে (rotate) নতুন করে subscribe করি —
+// নইলে push নীরবে বন্ধ হয়ে যেত। DB সারি পরের "Turn on"-এ হালনাগাদ হয়।
+self.addEventListener("pushsubscriptionchange", function (event) {
+  var key = event.oldSubscription && event.oldSubscription.options
+    ? event.oldSubscription.options.applicationServerKey : null;
+  if (!key) return;
+  event.waitUntil(
+    self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+      .catch(function () { return undefined; })
   );
 });

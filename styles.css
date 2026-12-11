@@ -3388,3 +3388,11 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
 }
 .chat-load-older:disabled { opacity: .55; cursor: default; }
 .msg-bubble.msg-blocked { color: var(--text-2); }
+
+/* Batch-4 B9: calendar legend + hashtag/explore head premium-blue */
+.cal-legend { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.cal-legend .cal-dot { display: inline-block; flex: none; }
+.hashtag-head { border-radius: 20px; background: linear-gradient(135deg, var(--primary-soft), var(--card)); }
+.mention-suggest-item .ms-tag { color: var(--primary); }
+#notifLoadMoreBtn { display: block; margin: 12px auto; }
+#notifLoadMoreBtn.hidden { display: none; }

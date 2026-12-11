@@ -42,7 +42,7 @@ try {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DigitalSheba">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=136">
+<link rel="stylesheet" href="styles.css?v=137">
 </head>
 <body>
 
@@ -510,6 +510,7 @@ try {
           <button class="tab-btn" data-ntab="unread" type="button">Unread</button>
         </div>
         <div id="notifList"></div>
+        <button class="btn btn-light hidden" id="notifLoadMoreBtn" type="button">Load more</button>
         <div id="notifEmpty" class="empty-state hidden">
           <div class="empty-ico"><svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg></div>
           <h3>No notifications</h3>
@@ -1510,12 +1511,13 @@ try {
         </div>
         <div class="card cal-card">
           <div class="cal-nav">
-            <button type="button" class="btn btn-light cal-nav-btn" id="calPrevBtn" data-i18n-title="cal_prev_month" title="Previous month">‹</button>
+            <button type="button" class="btn btn-light cal-nav-btn" id="calPrevBtn" data-i18n-title="cal_prev_month" title="Previous month" aria-label="Previous month">‹</button>
             <h3 class="cal-month-title" id="calMonthTitle">…</h3>
-            <button type="button" class="btn btn-light cal-nav-btn" id="calNextBtn" data-i18n-title="cal_next_month" title="Next month">›</button>
+            <button type="button" class="btn btn-light cal-nav-btn" id="calNextBtn" data-i18n-title="cal_next_month" title="Next month" aria-label="Next month">›</button>
           </div>
           <div class="cal-week-head" id="calWeekHead"></div>
           <div class="cal-grid" id="calGrid"></div>
+          <p class="cal-legend"><span class="cal-dot cal-dot-event"></span> Events &nbsp; <span class="cal-dot cal-dot-bday"></span> Birthdays</p>
           <div id="calLoading" class="loading-row hidden">Loading…</div>
         </div>
         <div id="calDayDetail" class="hidden">
@@ -2729,6 +2731,6 @@ try {
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=136"></script>
+<script src="app.js?v=137"></script>
 </body>
 </html>

@@ -183,7 +183,7 @@ async function main() {
   check("explore nav entries (sidebar + menu; tab bar has Groups since urgent 7)",
     (html.match(/data-nav="explore"/g) || []).length >= 2, "found " + ((html.match(/data-nav="explore"/g) || []).length));
   check("app.js has explore code", appSrc.indexOf("loadExplore") !== -1 && appSrc.indexOf("EXPLORE_DAYS") !== -1 &&
-    appSrc.indexOf("fetchPosts(null, 100, since)") !== -1 && appSrc.indexOf('page === "explore"') !== -1 &&
+    appSrc.indexOf("fetchPosts(null, 100, since, before)") !== -1 && appSrc.indexOf('page === "explore"') !== -1 &&
     appSrc.indexOf('"explore"') !== -1);
   check("fetchPosts accepts a since filter", appSrc.indexOf("function fetchPosts(userIds, limit, since, before)") !== -1 &&
     appSrc.indexOf('.gte("created_at", since)') !== -1);

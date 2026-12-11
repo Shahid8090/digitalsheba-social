@@ -334,7 +334,7 @@ async function main() {
   check("app.js has daily-notifications code",
     appSrc.indexOf("checkDailyNotifications") !== -1 &&
     appSrc.indexOf('sb.rpc("create_daily_notification"') !== -1 &&
-    appSrc.indexOf('await checkDailyNotifications();') !== -1 &&
+    appSrc.indexOf('checkDailyNotifications().then') !== -1 &&
     appSrc.indexOf('"birthday", "memory"') !== -1 &&
     appSrc.indexOf('birthday: "has a birthday today"') !== -1 &&
     appSrc.indexOf('posted this 1 year ago') !== -1 &&

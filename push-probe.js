@@ -126,7 +126,16 @@ const stubClient = {
     getUser: async () => ({ data: { user: FAKE_USER }, error: null }),
   },
   from: (table) => new Query(table),
-  rpc: async () => ({ data: null, error: null }),
+  rpc: async (fn, args) => {
+    if (fn === "register_push_subscription") {
+      const row = { user_id: FAKE_USER.id, endpoint: args.p_endpoint, p256dh: args.p_p256dh, auth: args.p_auth };
+      upsertedRows.push({ table: "push_subscriptions", row, onConflict: "rpc" });
+      FAKE_SUBS = FAKE_SUBS.filter((x) => x.endpoint !== row.endpoint);
+      FAKE_SUBS.push({ id: "ps-rpc", ...row });
+      return { data: true, error: null };
+    }
+    return { data: null, error: null };
+  },
   channel: () => channelStub(),
   removeChannel: () => {},
   storage: { from: () => ({ upload: async () => ({ data: { path: "x" }, error: null }), getPublicUrl: () => ({ data: { publicUrl: "https://example.com/x" } }), remove: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), download: async () => ({ data: new Blob([]), error: null }) }) },
@@ -222,7 +231,8 @@ async function openSettings(window) {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=82 cache-buster in index.html", html.indexOf("styles.css?v=82") !== -1 && html.indexOf("app.js?v=82") !== -1);
+  const _V = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+  check("?v= cache-buster in index.html", !!_V && html.indexOf("styles.css?v=" + _V) !== -1);
   check("push row markup in index.html",
     html.indexOf('id="pushRow"') !== -1 && html.indexOf('id="pushState"') !== -1 &&
     html.indexOf('id="pushToggleBtn"') !== -1 && html.indexOf('data-i18n="push_notifications"') !== -1);
@@ -240,8 +250,8 @@ async function main() {
     appSrc.indexOf('push_notifications: "পুশ নোটিফিকেশন"') !== -1 &&
     appSrc.indexOf('push_turn_on: "চালু করুন"') !== -1 &&
     appSrc.indexOf('push_unsupported: "এই ব্রাউজারে সমর্থিত নয়"') !== -1);
-  check("sw.js CACHE_VERSION v82", swSrc.indexOf('CACHE_VERSION = "v82"') !== -1 &&
-    swSrc.indexOf("styles.css?v=82") !== -1 && swSrc.indexOf("app.js?v=82") !== -1);
+  check("sw.js CACHE_VERSION matches ?v=", swSrc.indexOf('CACHE_VERSION = "v' + _V + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + _V) !== -1 && swSrc.indexOf("app.js?v=" + _V) !== -1);
   check("sw.js push + notificationclick handlers",
     swSrc.indexOf('addEventListener("push"') !== -1 &&
     swSrc.indexOf("showNotification") !== -1 &&
@@ -308,11 +318,11 @@ async function main() {
   check("subscribe: userVisibleOnly + 65-byte VAPID applicationServerKey",
     subOpts.userVisibleOnly === true && subOpts.applicationServerKey instanceof a.window.Uint8Array &&
     subOpts.applicationServerKey.length === 65, "len=" + (subOpts.applicationServerKey && subOpts.applicationServerKey.length));
-  check("subscribe: upsert to push_subscriptions onConflict user_id,endpoint",
-    upsertedRows.length === 1 && upsertedRows[0].onConflict === "user_id,endpoint",
+  check("subscribe: register_push_subscription RPC (B9)",
+    upsertedRows.length === 1 && upsertedRows[0].onConflict === "rpc",
     JSON.stringify(upsertedRows));
   const upRow = upsertedRows[0] && upsertedRows[0].row;
-  check("subscribe: upsert row has endpoint + p256dh + auth for me",
+  check("subscribe: RPC row has endpoint + p256dh + auth for me",
     !!upRow && upRow.endpoint === FAKE_ENDPOINT && upRow.p256dh === "fake-p256dh-key" &&
     upRow.auth === "fake-auth-key" && upRow.user_id === FAKE_USER.id, JSON.stringify(upRow));
   s = { state: docA.getElementById("pushState").textContent, btn: docA.getElementById("pushToggleBtn") };
