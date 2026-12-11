@@ -947,6 +947,8 @@
       female: "Female", male: "Male", other: "Other",
       home: "Home", friends: "Friends", find_people: "Find people", reels: "Reels", watch: "Watch", groups: "Groups", messages: "Messages",
       notifications: "Notifications", menu: "Menu", create: "Create", search: "Search",
+      recent_searches: "Recent searches", clear_all: "Clear all", trending_hashtags: "Trending hashtags",
+      search_for: "Search for \"{q}\"", remove_recent: "Remove",
       dark_mode: "Dark mode", view_profile: "View profile",
       install_app: "Install app", install_app_sub: "Add DigitalSheba to your home screen for quick access",
       app_installed: "Installed", install_hint: "Use your browser menu → Add to Home screen",
@@ -1550,6 +1552,8 @@
       female: "মহিলা", male: "পুরুষ", other: "অন্যান্য",
       home: "হোম", friends: "বন্ধুরা", find_people: "মানুষ খুঁজুন", reels: "রিলস", watch: "ওয়াচ", groups: "গ্রুপ", messages: "বার্তা",
       notifications: "বিজ্ঞপ্তি", menu: "মেনু", create: "তৈরি করুন", search: "খুঁজুন",
+      recent_searches: "সাম্প্রতিক অনুসন্ধান", clear_all: "সব মুছুন", trending_hashtags: "ট্রেন্ডিং হ্যাশট্যাগ",
+      search_for: "\"{q}\" খুঁজুন", remove_recent: "মুছুন",
       dark_mode: "ডার্ক মোড", view_profile: "প্রোফাইল দেখুন",
       install_app: "অ্যাপ ইনস্টল করুন", install_app_sub: "দ্রুত ব্যবহারের জন্য DigitalSheba হোম স্ক্রিনে যোগ করুন",
       app_installed: "ইনস্টল করা আছে", install_hint: "ব্রাউজারের মেনু থেকে Add to Home screen বেছে নিন",
@@ -5275,19 +5279,251 @@
   });
 
   var searchTimer = null;
-  function onSearchInput(value) {
-    clearTimeout(searchTimer);
-    // গ্লোবাল সার্চ সবসময় All ট্যাবে ফলাফল দেখায় (B7: আগে শেষ ট্যাবেই আটকে থাকত)
-    searchTimer = setTimeout(function () {
-      // B9: এর মধ্যে অন্য পেজে গেলে/কোয়েরি মুছলে জোর করে People-এ নেব না
-      if (document.activeElement !== $("globalSearch")) return;
-      if (!$("globalSearch").value.trim()) return;
-      state.peopleTab = "all"; navTo("people", "all");
-    }, 350);
+
+  // ---------------- P5: recent searches + live suggestions + trending hashtags ----------------
+  // Recent searches are per-account localStorage (never another account's list).
+  function recentSearchKey() { return state.me ? "ds_recent_searches_" + state.me.id : null; }
+  function getRecentSearches() {
+    var k = recentSearchKey(); if (!k) return [];
+    try {
+      var a = JSON.parse(localStorage.getItem(k) || "[]");
+      return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string" && x.trim(); }).slice(0, 10) : [];
+    } catch (e) { return []; }
   }
+  function saveRecentSearches(a) {
+    var k = recentSearchKey(); if (!k) return;
+    try { localStorage.setItem(k, JSON.stringify(a.slice(0, 10))); } catch (e) { /* noop */ }
+  }
+  function recordRecentSearch(q) {
+    q = String(q || "").trim().slice(0, 80);
+    if (q.length < 2 || !state.me) return;
+    var a = getRecentSearches().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); });
+    a.unshift(q); saveRecentSearches(a);
+  }
+  function removeRecentSearch(q) {
+    saveRecentSearches(getRecentSearches().filter(function (x) { return x !== q; }));
+  }
+
+  // Trending hashtags: counted from the last 7 days of public, published,
+  // non-group posts the viewer may see (RLS also applies). Cached 5 minutes.
+  var trendingTagsCache = null, trendingTagsAt = 0, trendingTagsFor = null;
+  async function getTrendingHashtags() {
+    if (!state.me) return [];
+    if (trendingTagsCache && trendingTagsFor === state.me.id && Date.now() - trendingTagsAt < 300000)
+      return trendingTagsCache;
+    var meId = state.me.id;
+    var since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    var counts = {}, latest = {};
+    try {
+      var r = await sb.from("posts").select("content, created_at, visibility, status, group_id")
+        .eq("visibility", "public").gte("created_at", since)
+        .order("created_at", { ascending: false }).limit(500);
+      if (r.error) throw r.error;
+      (r.data || []).forEach(function (post) {
+        if (post.group_id) return; // private-group tags never surface here
+        if (post.status && post.status !== "published") return;
+        if (new Date(post.created_at).getTime() > Date.now()) return; // scheduled
+        extractHashtags(post.content || "").forEach(function (tg) {
+          counts[tg] = (counts[tg] || 0) + 1;
+          if (!latest[tg] || post.created_at > latest[tg]) latest[tg] = post.created_at;
+        });
+      });
+    } catch (e) { return trendingTagsCache || []; }
+    var out = Object.keys(counts).map(function (tg) { return { tag: tg, count: counts[tg], latest: latest[tg] }; })
+      .sort(function (a, b) { return b.count - a.count || (a.latest < b.latest ? 1 : -1); })
+      .slice(0, 10);
+    if (state.me && state.me.id === meId) {
+      trendingTagsCache = out; trendingTagsAt = Date.now(); trendingTagsFor = meId;
+      out.forEach(function (x) { knownHashtags.add(x.tag); });
+    }
+    return out;
+  }
+
+  var searchSuggestEl = null, searchSuggestInput = null, searchSuggestSeq = 0, searchSuggestTimer = null;
+  function closeSearchSuggest() {
+    searchSuggestSeq++;
+    if (searchSuggestTimer) { clearTimeout(searchSuggestTimer); searchSuggestTimer = null; }
+    if (searchSuggestEl) { searchSuggestEl.remove(); searchSuggestEl = null; }
+    searchSuggestInput = null;
+  }
+  function runSearch(q) {
+    q = String(q || "").trim();
+    if (!q) return;
+    recordRecentSearch(q);
+    closeSearchSuggest();
+    $("globalSearch").value = q; $("peopleSearch").value = q;
+    state.peopleTab = "all";
+    if (state.page === "people") { pushRoute("people"); loadPeople(q); }
+    else navTo("people", "all");
+  }
+  function searchSuggestRow(cls, html, onPick) {
+    var b = el("button", "search-suggest-item " + (cls || ""));
+    b.type = "button"; b.innerHTML = html;
+    b.addEventListener("mousedown", function (ev) { ev.preventDefault(); onPick(); });
+    return b;
+  }
+  function positionSearchSuggest(input) {
+    if (!searchSuggestEl) return;
+    var r = input.getBoundingClientRect();
+    var w = Math.max(r.width, Math.min(360, window.innerWidth - 16));
+    searchSuggestEl.style.width = w + "px";
+    searchSuggestEl.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+    searchSuggestEl.style.top = (r.bottom + 6) + "px";
+  }
+  async function showSearchSuggest(input) {
+    if (!state.me || !input) return;
+    var seq = ++searchSuggestSeq;
+    var q = input.value.trim();
+    if (!searchSuggestEl) {
+      searchSuggestEl = el("div", "search-suggest");
+      searchSuggestEl.id = "searchSuggest";
+      searchSuggestEl.setAttribute("role", "listbox");
+      document.body.appendChild(searchSuggestEl);
+    }
+    searchSuggestInput = input;
+    var box = searchSuggestEl;
+    box.innerHTML = "";
+    positionSearchSuggest(input);
+
+    if (!q) {
+      var recents = getRecentSearches();
+      if (recents.length) {
+        var head = el("div", "search-suggest-head");
+        head.appendChild(el("span", "", t("recent_searches")));
+        var clear = el("button", "search-suggest-clear", t("clear_all"));
+        clear.type = "button";
+        clear.addEventListener("mousedown", function (ev) {
+          ev.preventDefault(); saveRecentSearches([]); showSearchSuggest(input);
+        });
+        head.appendChild(clear); box.appendChild(head);
+        recents.forEach(function (rq) {
+          var row = el("div", "search-suggest-recent");
+          row.appendChild(searchSuggestRow("", icon("clock", 16) + '<span class="ss-name">' + esc(rq) + "</span>",
+            function () { runSearch(rq); }));
+          var rm = el("button", "search-suggest-remove", "×");
+          rm.type = "button"; rm.title = t("remove_recent"); rm.setAttribute("aria-label", t("remove_recent"));
+          rm.addEventListener("mousedown", function (ev) {
+            ev.preventDefault(); removeRecentSearch(rq); showSearchSuggest(input);
+          });
+          row.appendChild(rm); box.appendChild(row);
+        });
+      }
+      var tags = await getTrendingHashtags();
+      if (seq !== searchSuggestSeq || searchSuggestInput !== input || input.value.trim()) return;
+      if (tags.length) {
+        box.appendChild(el("div", "search-suggest-head", t("trending_hashtags")));
+        tags.slice(0, 8).forEach(function (x) {
+          box.appendChild(searchSuggestRow("ss-tag-row",
+            '<span class="ss-tag">#' + esc(x.tag) + '</span><span class="ss-sub">' +
+            esc(t("hashtag_posts").replace("{n}", String(x.count))) + "</span>",
+            function () { recordRecentSearch("#" + x.tag); closeSearchSuggest(); navTo("hashtag", x.tag); }));
+        });
+      }
+      if (!box.children.length) closeSearchSuggest(); else positionSearchSuggest(input);
+      return;
+    }
+
+    // Live suggestions for a typed query (debounced by caller).
+    var clean = q.replace(/^[@#]/, "").trim();
+    if (!clean) { closeSearchSuggest(); return; }
+    var pat = ilikePat(clean);
+    var results = await Promise.all([
+      Promise.resolve(sb.from("profiles").select("id, name, username, avatar_url, is_banned, deactivated_at, verified")
+        .or("name.ilike." + pat + ",username.ilike." + pat).neq("id", state.me.id).limit(12))
+        .then(function (r) { return r.data || []; }, function () { return []; }),
+      Promise.resolve(sb.from("groups").select("id, name, privacy").ilike("name", pat).limit(5))
+        .then(function (r) { return r.data || []; }, function () { return []; }),
+      Promise.resolve(sb.from("pages").select("id, name, category, avatar_url").ilike("name", pat).limit(5))
+        .then(function (r) { return r.data || []; }, function () { return []; }),
+      getTrendingHashtags()
+    ]);
+    if (seq !== searchSuggestSeq || searchSuggestInput !== input) return;
+    if (input.value.trim() !== q) return; // query moved on
+    box.innerHTML = "";
+    box.appendChild(searchSuggestRow("ss-search-row",
+      icon("search", 16) + '<span class="ss-name">' + esc(t("search_for").replace("{q}", q)) + "</span>",
+      function () { runSearch(q); }));
+    var people = results[0].filter(function (p) {
+      return p && !p.is_banned && !p.deactivated_at && !isBlockedEither(p.id);
+    }).sort(function (a, b) {
+      var ql = clean.toLowerCase();
+      function score(p) {
+        if ((p.username || "").toLowerCase() === ql) return 0;
+        if ((p.name || "").toLowerCase().indexOf(ql) === 0) return 1;
+        return 2;
+      }
+      return score(a) - score(b);
+    }).slice(0, 6);
+    people.forEach(function (p) {
+      box.appendChild(searchSuggestRow("",
+        avatarHTML(p, "avatar-img") + '<span class="ss-name">' + esc(p.name || "User") + "</span>",
+        function () { recordRecentSearch(p.name || q); closeSearchSuggest(); navTo("profile", p.id); }));
+    });
+    results[1].forEach(function (g) {
+      box.appendChild(searchSuggestRow("",
+        icon("groups", 18) + '<span class="ss-name">' + esc(g.name || "") + '</span><span class="ss-sub">' + esc(t("groups")) + "</span>",
+        function () { recordRecentSearch(g.name || q); closeSearchSuggest(); navTo("group", g.id); }));
+    });
+    results[2].forEach(function (pg) {
+      box.appendChild(searchSuggestRow("",
+        avatarHTML(pg, "avatar-img") + '<span class="ss-name">' + esc(pg.name || "") + '</span><span class="ss-sub">' + esc(t("pages")) + "</span>",
+        function () { recordRecentSearch(pg.name || q); closeSearchSuggest(); navTo("page", pg.id); }));
+    });
+    var ql2 = clean.toLowerCase();
+    var tagHits = {};
+    results[3].forEach(function (x) { if (x.tag.indexOf(ql2) !== -1) tagHits[x.tag] = x.count; });
+    Array.from(knownHashtags).forEach(function (tg) {
+      if (tg.indexOf(ql2) === 0 && tagHits[tg] == null) tagHits[tg] = 0;
+    });
+    Object.keys(tagHits).slice(0, 5).forEach(function (tg) {
+      box.appendChild(searchSuggestRow("ss-tag-row",
+        '<span class="ss-tag">#' + esc(tg) + "</span>" +
+        (tagHits[tg] ? '<span class="ss-sub">' + esc(t("hashtag_posts").replace("{n}", String(tagHits[tg]))) + "</span>" : ""),
+        function () { recordRecentSearch("#" + tg); closeSearchSuggest(); navTo("hashtag", tg); }));
+    });
+    positionSearchSuggest(input);
+  }
+  function queueSearchSuggest(input) {
+    if (searchSuggestTimer) clearTimeout(searchSuggestTimer);
+    searchSuggestTimer = setTimeout(function () { showSearchSuggest(input); }, 200);
+  }
+  function attachSearchSuggest(input) {
+    if (!input) return;
+    input.setAttribute("autocomplete", "off");
+    input.addEventListener("focus", function () { showSearchSuggest(input); });
+    input.addEventListener("keydown", function (ev) {
+      var items = searchSuggestEl && searchSuggestInput === input
+        ? Array.from(searchSuggestEl.querySelectorAll(".search-suggest-item")) : [];
+      var active = items.findIndex(function (x) { return x.classList.contains("active"); });
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        if (!items.length) return;
+        ev.preventDefault();
+        var n = ev.key === "ArrowDown"
+          ? (active + 1) % items.length
+          : (active <= 0 ? items.length - 1 : active - 1);
+        items.forEach(function (x, i) { x.classList.toggle("active", i === n); });
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (active >= 0 && items[active]) items[active].dispatchEvent(new Event("mousedown"));
+        else runSearch(input.value);
+      } else if (ev.key === "Escape") {
+        closeSearchSuggest();
+      }
+    });
+    input.addEventListener("blur", function () {
+      setTimeout(function () { if (searchSuggestInput === input) closeSearchSuggest(); }, 180);
+    });
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (searchSuggestEl && !searchSuggestEl.contains(ev.target) && ev.target !== searchSuggestInput)
+      closeSearchSuggest();
+  });
+  attachSearchSuggest($("globalSearch"));
+  attachSearchSuggest($("peopleSearch"));
+
   $("globalSearch").addEventListener("input", function () {
     $("peopleSearch").value = this.value;
-    onSearchInput(this.value);
+    queueSearchSuggest(this); // P5: live suggestions instead of forced navigation
   });
   $("peopleSearch").addEventListener("input", function () {
     $("globalSearch").value = this.value;
@@ -5296,6 +5532,7 @@
     state.peopleTab = "all"; // খুঁজলে সবাই ট্যাবেই ফলাফল
     pushRoute("people");
     searchTimer = setTimeout(function () { loadPeople(v); }, 300);
+    queueSearchSuggest(this);
   });
 
   // ---------------- ফলো ----------------
@@ -5332,6 +5569,7 @@
     // B9: নোটিফিকেশন/ক্যালেন্ডার/সার্চ/hashtag state-ও আগের অ্যাকাউন্টের নয়
     try { resetNotifState(); } catch (e) { /* noop */ }
     try { knownHashtags.clear(); } catch (e) { /* noop */ }
+    try { closeSearchSuggest(); trendingTagsCache = null; trendingTagsFor = null; } catch (e) { /* noop */ }
     try { calendarSeq++; calData = null; calYear = null; calMonth = null; calSelected = null; } catch (e) { /* noop */ }
     try { exploreSeq++; hashtagSeq++; } catch (e) { /* noop */ }
     try {

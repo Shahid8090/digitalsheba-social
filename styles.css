@@ -3494,3 +3494,39 @@ button.note-bubble:not(:disabled):hover::after { border-top-color: var(--primary
   .collection-picker-new { flex-direction: column; }
   .collection-actions .btn { flex: 1 1 auto; }
 }
+
+/* Phase 3 P5: search suggestions (recent + live + trending hashtags) */
+.search-suggest {
+  position: fixed; z-index: 300; background: var(--card);
+  border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: var(--shadow-lg); max-height: min(70dvh, 520px);
+  overflow-y: auto; padding: 8px;
+}
+.search-suggest-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; font-weight: 700; color: var(--text-2, var(--muted));
+  padding: 8px 10px 4px;
+}
+.search-suggest-clear {
+  border: 0; background: none; color: var(--primary); font: inherit;
+  font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 4px;
+}
+.search-suggest-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; background: none; border: 0; border-radius: 12px;
+  text-align: left; color: var(--text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.search-suggest-item:hover, .search-suggest-item.active { background: var(--primary-soft); }
+.search-suggest-item .avatar-img, .search-suggest-item .avatar-fallback {
+  width: 34px; height: 34px; flex: none;
+}
+.search-suggest-item .ss-name { font-weight: 600; overflow-wrap: anywhere; }
+.search-suggest-item .ss-tag { font-weight: 700; color: var(--primary); }
+.search-suggest-item .ss-sub { margin-left: auto; color: var(--text-2, var(--muted)); font-size: 12px; flex: none; }
+.search-suggest-recent { display: flex; align-items: center; }
+.search-suggest-recent .search-suggest-item { flex: 1; min-width: 0; }
+.search-suggest-remove {
+  border: 0; background: none; color: var(--text-2, var(--muted));
+  font-size: 18px; line-height: 1; cursor: pointer; padding: 6px 10px; flex: none;
+}
+.search-suggest-remove:hover { color: var(--text); }
