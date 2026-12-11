@@ -160,7 +160,8 @@ class Query {
       }
     }
     let data = [];
-    if (this._single) {
+    if (this._op === "delete" || this._op === "update") data = [{ id: "affected" }];
+    else if (this._single) {
       if (this.table === "profiles") {
         if (eqVal("username")) data = ALL_PROFILES.find((p) => p.username === eqVal("username")) || null;
         else if (eqVal("id")) data = ALL_PROFILES.find((p) => p.id === eqVal("id")) || null;
@@ -298,7 +299,7 @@ async function main() {
   check("app.js: POST_SELECT + normalizePost carry page_id", appSrc.indexOf("group_id, page_id,") !== -1 && appSrc.indexOf("page_id: p.page_id || null,") !== -1);
   check("app.js: enrichPosts fetches pages", appSrc.indexOf('sb.from("pages").select("id, name, category, avatar_url")') !== -1);
   check("app.js: composer pageId + chip + forced public", appSrc.indexOf("pageId: null, pageName:") !== -1 && appSrc.indexOf('(snap.pageId || snap.groupId) ? "public"') !== -1);
-  check("app.js: feed merges followed pages", appSrc.indexOf('.in("page_id", Array.from(state.myPageIds))') !== -1);
+  check("app.js: feed merges followed pages", appSrc.indexOf('["page_id", Array.from(state.myPageIds)]') !== -1);
   check("app.js: refreshMyPages at boot", appSrc.indexOf("await refreshMyPages();") !== -1);
   check("app.js: admin Pages tab loader", appSrc.indexOf("function loadAdminPages()") !== -1 && appSrc.indexOf('tab === "pages"') !== -1);
   check("migration-v20: tables + FK", migSrc.indexOf("create table if not exists public.pages") !== -1 && migSrc.indexOf("create table if not exists public.page_admins") !== -1 && migSrc.indexOf("create table if not exists public.page_followers") !== -1 && migSrc.indexOf("add column if not exists page_id") !== -1);

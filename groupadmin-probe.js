@@ -189,7 +189,8 @@ class Query {
       }
     }
     let data = [];
-    if (this._single) {
+    if (this._op === "delete" || this._op === "update") data = [{ id: "affected" }];
+    else if (this._single) {
       if (this.table === "profiles") {
         if (eqVal("username")) data = ALL_PROFILES.find((p) => p.username === eqVal("username")) || null;
         else if (eqVal("id")) data = ALL_PROFILES.find((p) => p.id === eqVal("id")) || null;
@@ -297,7 +298,8 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=94 cache-buster in index.html", html.indexOf("styles.css?v=94") !== -1 && html.indexOf("app.js?v=94") !== -1);
+  const V = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+  check("?v= cache-buster in index.html", !!V && html.indexOf("styles.css?v=" + V) !== -1);
   check("group admin markup in index.html",
     html.indexOf('id="grpChatRenameWrap"') !== -1 && html.indexOf('id="grpChatRenameInput"') !== -1 &&
     html.indexOf('id="grpChatRenameBtn"') !== -1 && html.indexOf('id="groupMembersModal"') !== -1 &&
@@ -317,8 +319,8 @@ async function main() {
     appSrc.indexOf('made_admin: "{name} এখন অ্যাডমিন"') !== -1 &&
     appSrc.indexOf('admin_removed: "{name} আর অ্যাডমিন নন"') !== -1);
   check("group admin CSS present", css.indexOf(".grp-rename-row") !== -1);
-  check("sw.js CACHE_VERSION v94", swSrc.indexOf('CACHE_VERSION = "v94"') !== -1 &&
-    swSrc.indexOf("styles.css?v=94") !== -1 && swSrc.indexOf("app.js?v=94") !== -1);
+  check("sw.js CACHE_VERSION matches", swSrc.indexOf('CACHE_VERSION = "v' + V + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + V) !== -1 && swSrc.indexOf("app.js?v=" + V) !== -1);
   check("migration-v31 content",
     migSrc.indexOf("conversations_update_admin") !== -1 &&
     migSrc.indexOf("conversation_members_update_creator_admin") !== -1 &&

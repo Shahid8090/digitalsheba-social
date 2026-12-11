@@ -299,9 +299,10 @@ const reminderCalls = () => RPC_CALLS.filter((c) => c.fn === "create_event_remin
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=103 cache-buster in index.html", html.indexOf("styles.css?v=103") !== -1 && html.indexOf("app.js?v=103") !== -1);
-  check("sw.js CACHE_VERSION v103", swSrc.indexOf('CACHE_VERSION = "v103"') !== -1 &&
-    swSrc.indexOf("styles.css?v=103") !== -1 && swSrc.indexOf("app.js?v=103") !== -1);
+  const V = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+  check("?v= cache-buster in index.html", !!V && html.indexOf("styles.css?v=" + V) !== -1);
+  check("sw.js CACHE_VERSION matches", swSrc.indexOf('CACHE_VERSION = "v' + V + '"') !== -1 &&
+    swSrc.indexOf("styles.css?v=" + V) !== -1 && swSrc.indexOf("app.js?v=" + V) !== -1);
   check("app.js has event-reminder code",
     appSrc.indexOf("create_event_reminder") !== -1 &&
     appSrc.indexOf('"event_reminder"') !== -1 &&
@@ -376,7 +377,7 @@ async function main() {
   const evCb = prefsList && prefsList.querySelector('input[data-ntype="event_reminder"]');
   check("boot B: settings event_reminder toggle OFF", !!evCb && evCb.checked === false);
   const allToggles = prefsList ? [...prefsList.querySelectorAll('input[data-ntype]')] : [];
-  check("boot B: 16 notif pref toggles", allToggles.length === 16, "got " + allToggles.length);
+  check("boot B: 17 notif pref toggles", allToggles.length === 17, "got " + allToggles.length);
 
   // ---------- boot C: rendering + navigation ----------
   FAKE_NOTIFICATIONS = [

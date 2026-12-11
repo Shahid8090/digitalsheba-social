@@ -131,7 +131,8 @@ class Query {
       }
     }
     let data = [];
-    if (this.table === "profiles") data = ALL_PROFILES.filter((p) => matches(p, this._filters, this._inFilters));
+    if (this._op === "delete" || this._op === "update") data = [{ id: "affected" }];
+    else if (this.table === "profiles") data = ALL_PROFILES.filter((p) => matches(p, this._filters, this._inFilters));
     else if (this.table === "groups") data = FAKE_GROUPS.filter((g) => matches(g, this._filters, this._inFilters)).map((g) => ({ ...g }));
     else if (this.table === "group_members") data = memberships
       .filter((m) => matches(m, this._filters, this._inFilters))
@@ -168,7 +169,18 @@ const stubClient = {
     getUser: async () => ({ data: { user: FAKE_USER }, error: null }),
   },
   from: (table) => new Query(table),
-  rpc: async () => ({ data: null, error: null }),
+  rpc: async (fn, args) => {
+    if (fn === "approve_group_join_request") {
+      const req = requests.find((q) => q.id === (args && args.p_request_id));
+      if (!req) return { data: false, error: null };
+      insertedRows.push({ table: "group_members", row: { group_id: req.group_id, user_id: req.user_id, role: "member" }, filters: [] });
+      memberships.push({ id: "m-rpc", group_id: req.group_id, user_id: req.user_id, role: "member", created_at: new Date().toISOString(), profiles: (ALL_PROFILES.find((p) => p.id === req.user_id) || { name: "User" }) });
+      deletedRows.push({ table: "group_join_requests", filters: [["id", req.id]] });
+      requests = requests.filter((q) => q.id !== req.id);
+      return { data: true, error: null };
+    }
+    return { data: null, error: null };
+  },
   channel: () => channelStub(),
   removeChannel: () => {},
   storage: { from: () => ({ upload: async () => ({ data: { path: "x" }, error: null }), getPublicUrl: () => ({ data: { publicUrl: "https://example.com/x" } }), remove: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), download: async () => ({ data: new Blob([]), error: null }) }) },
@@ -213,9 +225,10 @@ async function main() {
     console.log((cond ? "ok   " : "FAIL ") + name + (extra ? " — " + extra : ""));
     if (!cond) errors.push("check failed: " + name);
   };
-  check("static: ?v=87 in index.html", html.indexOf("app.js?v=87") !== -1 && html.indexOf("styles.css?v=87") !== -1);
+  const V = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+  check("static: ?v= in index.html", !!V && html.indexOf("styles.css?v=" + V) !== -1);
   check("static: google-site-verification intact", html.indexOf("google-site-verification") !== -1);
-  check("static: sw.js CACHE_VERSION v87", swSrc.indexOf('CACHE_VERSION = "v87"') !== -1 && swSrc.indexOf("app.js?v=87") !== -1);
+  check("static: sw.js CACHE_VERSION matches", swSrc.indexOf('CACHE_VERSION = "v' + V + '"') !== -1 && swSrc.indexOf("app.js?v=" + V) !== -1);
   ["groupPrivacyInput", "grpEditBtn", "grpCancelReqBtn", "grpPrivateNotice", "grpRulesCard", "grpRulesText",
     "grpRequestsCard", "grpRequestsList", "grpRequestsEmpty", "groupEditModal", "grpEditName", "grpEditDesc",
     "grpEditPrivacy", "grpEditRules", "grpEditSave", "grpEditCancelBtn", "groupEditCloseBtn", "grpMembersTitle"

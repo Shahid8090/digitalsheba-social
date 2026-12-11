@@ -172,6 +172,10 @@ class Query {
       data = applyEqs(applyIn(FAKE_PAGE_ADMINS)).map((r) => ({ ...r, profiles: { ...(profOf(r.user_id) || {}) } }));
     } else if (this.table === "page_followers") {
       data = applyEqs(applyIn(FAKE_PAGE_FOLLOWERS)).map((r) => ({ ...r, profiles: { ...(profOf(r.user_id) || {}) } }));
+    } else if (this.table === "likes") {
+      data = [];
+      FAKE_POSTS.forEach((p) => (p.likes || []).forEach((l) => data.push({ post_id: p.id, user_id: l.user_id })));
+      data = applyIn(data);
     } else if (this.table === "posts") {
       data = FAKE_POSTS.map((p) => ({ ...p, profiles: { ...(p.profiles || {}) }, likes: p.likes || [], comments: p.comments || [], poll_options: p.poll_options || [], poll_votes: p.poll_votes || [] }));
       data = applyIn(data);
@@ -193,7 +197,7 @@ function channelStub() {
 }
 async function rpcStub(fn, args) {
   rpcCalls.push({ fn, args: JSON.parse(JSON.stringify(args || {})) });
-  if (fn === "page_post_view_counts") return { data: PAGE_VIEW_COUNTS.map((r) => ({ ...r })), error: null };
+  if (fn === "page_post_view_counts") return { data: (args && args.p_page_id === "pg1") ? PAGE_VIEW_COUNTS.map((r) => ({ ...r })) : [], error: null };
   if (fn === "post_view_counts") return { data: [{ post_id: "p1", view_count: 12 }], error: null };
   return { data: null, error: null };
 }
@@ -277,8 +281,9 @@ async function boot() {
 async function main() {
   // ---------- static file checks ----------
   check("google-site-verification meta still present", html.indexOf("google-site-verification") !== -1);
-  check("?v=115 cache-buster in index.html", html.indexOf("styles.css?v=115") !== -1 && html.indexOf("app.js?v=115") !== -1);
-  check("sw.js CACHE_VERSION v115", swSrc.indexOf('"v115"') !== -1 && swSrc.indexOf("app.js?v=115") !== -1);
+  const V = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+  check("?v= cache-buster in index.html", !!V && html.indexOf("styles.css?v=" + V) !== -1);
+  check("sw.js CACHE_VERSION matches", swSrc.indexOf('"v' + V + '"') !== -1 && swSrc.indexOf("app.js?v=" + V) !== -1 && swSrc.indexOf("styles.css?v=" + V) !== -1);
   check("markup: Insights tab button + insights view ids",
     ["pageInsightsTabBtn", "pageViewInsights", "pgInsLoading", "pgInsBody", "pgInsFollowers",
      "pgInsNewWeek", "pgInsViews", "pgInsLikes", "pgInsFollowersChart", "pgInsFollowersEmpty",

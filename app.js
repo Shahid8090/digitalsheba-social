@@ -1176,6 +1176,7 @@
       event_title_required: "Give your event a title",
       event_start_required: "Pick a start date and time",
       event_end_after_start: "The end must be after the start",
+      event_in_past: "The event cannot start in the past",
       delete_event: "Delete event",
       delete_event_confirm: "Delete this event? This can't be undone.",
       event_created_by: "Created by {name}",
@@ -1699,6 +1700,7 @@
       event_title_required: "ইভেন্টের একটি নাম দিন",
       event_start_required: "শুরুর তারিখ ও সময় দিন",
       event_end_after_start: "শেষের সময় শুরুর পরে হতে হবে",
+      event_in_past: "ইভেন্ট অতীতে শুরু হতে পারে না",
       delete_event: "ইভেন্ট মুছুন",
       delete_event_confirm: "এই ইভেন্টটি মুছবেন? এটি আর ফেরানো যাবে না।",
       event_created_by: "{name} তৈরি করেছেন",
@@ -2692,6 +2694,7 @@
     subscribeCallInbox(); // আসা কলের জন্য "calls-<আমার id>" চ্যানেল
     await refreshFollowing();
     await refreshMyPages();
+    await refreshMyGroups();
     await refreshFriends();
     await refreshFollowRequests(); // ফলো অনুরোধের স্টেট (ব্যক্তিগত অ্যাকাউন্ট, v27)
     await refreshMyVerifReq(); // আমার pending যাচাই-অনুরোধ (v28)
@@ -4267,6 +4270,10 @@
     state.followReqIn = {}; state.followReqOut = {}; state.followReqById = {};
     state.blockedByMe = new Set(); state.blockedMe = new Set();
     state.myPageIds = new Set(); state.myPageAdminIds = new Set();
+    myGroupIds = new Set(); // আগের অ্যাকাউন্টের গ্রুপ-সদস্যপদ নয় (B8)
+    currentGroup = null; currentGroupMembers = []; myJoinRequestId = null;
+    currentPage = null; currentPageAdmins = []; currentPageFollowers = []; currentPagePosts = [];
+    currentEvent = null; currentEventRsvps = []; myEventRsvp = null;
     state._mutualCache = {}; state._mutualInflight = {};
     try { paintReqBadge(); } catch (e) { /* DOM তৈরি না হলে noop */ }
   }
@@ -4300,6 +4307,19 @@
       if (state.me && state.me.id === meId)
         state.myPageAdminIds = new Set(a.map(function (x) { return x.page_id; }));
     } catch (e) { /* error-এ শেষ ভালো state থাকে (B7) */ }
+  }
+  // আমার গ্রুপগুলো — ফিডে সদস্য-গ্রুপের পোস্ট + private পোস্টের গেট (B8:
+  // আগে শুধু গ্রুপ তালিকা খুললেই myGroupIds ভরত, ফিডে গ্রুপ পোস্ট আসত না)
+  async function refreshMyGroups() {
+    if (!state.me) return;
+    var meId = state.me.id;
+    try {
+      var rows = await fetchAllRows(function () {
+        return sb.from("group_members").select("group_id").eq("user_id", meId);
+      });
+      if (state.me && state.me.id === meId)
+        myGroupIds = new Set(rows.map(function (x) { return x.group_id; }));
+    } catch (e) { /* error-এ শেষ ভালো state থাকে */ }
   }
   function isPageAdmin(pageId) { return !!pageId && state.myPageAdminIds.has(pageId); }
   function isPageFollower(pageId) { return !!pageId && state.myPageIds.has(pageId); }
@@ -5648,23 +5668,30 @@
       hasMore = (batch.rawCount || 0) >= limit;
       if (!hasMore || !batch.rawCursor) break;
     }
-    if (ids && state.myPageIds.size) {
-      try {
-        var pq = sb.from("posts").select(POST_SELECT)
-          .in("page_id", Array.from(state.myPageIds))
-          .order("created_at", { ascending: false }).limit(limit);
-        if (cursor) pq = pq.lt("created_at", cursor);
-        var pr = await pq;
-        if (!pr.error) {
-          var pagePosts = (await enrichPosts((pr.data || []).map(normalizePost)))
-            .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
-          var seen2 = {};
-          posts.forEach(function (p) { seen2[p.id] = true; });
-          pagePosts.forEach(function (p) { if (!seen2[p.id]) { seen2[p.id] = true; posts.push(p); } });
-          posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
-          if (posts.length > limit) { posts = posts.slice(0, limit); hasMore = true; }
-        }
-      } catch (e) { /* পেজের পোস্ট না পেলেও ফিড চলবে */ }
+    // ফলো করা পেজ + সদস্য গ্রুপের পোস্টও ফিডে (B8: গ্রুপ পোস্ট আগে শুধু
+    // লেখককে ফলো করলেই আসত)
+    if (ids && (state.myPageIds.size || myGroupIds.size)) {
+      var extraQueries = [];
+      if (state.myPageIds.size) extraQueries.push(["page_id", Array.from(state.myPageIds)]);
+      if (myGroupIds.size) extraQueries.push(["group_id", Array.from(myGroupIds)]);
+      for (var eq = 0; eq < extraQueries.length; eq++) {
+        try {
+          var pq = sb.from("posts").select(POST_SELECT)
+            .in(extraQueries[eq][0], extraQueries[eq][1])
+            .order("created_at", { ascending: false }).limit(limit);
+          if (cursor) pq = pq.lt("created_at", cursor);
+          var pr = await pq;
+          if (!pr.error) {
+            var extraPosts = (await enrichPosts((pr.data || []).map(normalizePost)))
+              .filter(function (p) { return canViewPost(p) && !isHiddenPost(p.id); });
+            var seen2 = {};
+            posts.forEach(function (p) { seen2[p.id] = true; });
+            extraPosts.forEach(function (p) { if (!seen2[p.id]) { seen2[p.id] = true; posts.push(p); } });
+          }
+        } catch (e) { /* পেজ/গ্রুপের পোস্ট না পেলেও ফিড চলবে */ }
+      }
+      posts.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+      if (posts.length > limit) { posts = posts.slice(0, limit); hasMore = true; }
     }
     return { posts: posts, cursor: posts.length ? posts[posts.length - 1].created_at : cur, hasMore: hasMore };
   }
@@ -7599,25 +7626,36 @@
     $("pastEventsEmpty").classList.add("hidden");
     $("eventsLoading").classList.remove("hidden");
     try {
-      var r = await sb.from("events").select("id, title, description, location, starts_at, ends_at, cover_url, created_by, created_at")
+      // B8: আগে starts_at asc + limit 100 — পুরনো ইভেন্ট ১০০টা হলেই
+      // আসন্ন ইভেন্ট তালিকা থেকে হারিয়ে যেত। এখন আলাদা query; চলমান
+      // ইভেন্ট (শুরু হয়েছে, শেষ হয়নি) আসন্নতেই থাকে।
+      var nowIso = new Date().toISOString();
+      var cols = "id, title, description, location, starts_at, ends_at, cover_url, created_by, created_at";
+      var upR = await sb.from("events").select(cols)
+        .or("starts_at.gte." + nowIso + ",ends_at.gte." + nowIso)
         .order("starts_at", { ascending: true }).limit(100);
-      if (r.error) throw r.error;
-      var all = r.data || [];
+      if (upR.error) throw upR.error;
+      var pastR = await sb.from("events").select(cols)
+        .lt("starts_at", nowIso)
+        .order("starts_at", { ascending: false }).limit(100);
+      if (pastR.error) throw pastR.error;
+      var now = Date.now();
+      var upcoming = (upR.data || []).filter(function (e) {
+        return new Date(e.ends_at || e.starts_at).getTime() >= now;
+      });
+      var past = (pastR.data || []).filter(function (e) {
+        return new Date(e.ends_at || e.starts_at).getTime() < now;
+      });
+      var all = upcoming.concat(past);
       var ids = all.map(function (e) { return e.id; });
       var rsvps = [];
       if (ids.length) {
-        var rr = await sb.from("event_rsvps").select("event_id, user_id, status").in("event_id", ids);
-        if (!rr.error) rsvps = rr.data || [];
+        rsvps = await fetchAllRows(function () {
+          return sb.from("event_rsvps").select("event_id, user_id, status").in("event_id", ids);
+        });
       }
       var creators = await fetchProfilesByIds(all.map(function (e) { return e.created_by; }));
       if (seq !== eventsSeq) return;
-      var now = Date.now();
-      var upcoming = [], past = [];
-      all.forEach(function (e) {
-        if (new Date(e.starts_at).getTime() >= now) upcoming.push(e);
-        else past.push(e);
-      });
-      past.sort(function (a, b) { return new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime(); });
       var byEvent = {};
       rsvps.forEach(function (x) { (byEvent[x.event_id] = byEvent[x.event_id] || []).push(x); });
       upcoming.forEach(function (e) { upList.appendChild(renderEventRow(e, eventRsvpCounts(byEvent[e.id]), creators[e.created_by])); });
@@ -7654,6 +7692,10 @@
     try {
       var startsAt = new Date(startVal).toISOString();
       var endsAt = endVal ? new Date(endVal).toISOString() : null;
+      if (new Date(startsAt).getTime() < Date.now() - 5 * 60 * 1000) {
+        toast(t("event_in_past"), "error");
+        return;
+      }
       if (endsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()) {
         toast(t("event_end_after_start"), "error");
         return;
@@ -7688,16 +7730,17 @@
       if (r.error) throw r.error;
       var ev = r.data;
       if (!ev) { toast(t("event_not_found"), "error"); navTo("events"); return; }
+      var rsvpRows = await fetchAllRows(function () {
+        return sb.from("event_rsvps")
+          .select("id, event_id, user_id, status, created_at, profiles!event_rsvps_user_id_fkey ( id, name, username, avatar_url, verified )")
+          .eq("event_id", eid).order("created_at", { ascending: true });
+      });
+      var creators = await fetchProfilesByIds([ev.created_by]);
+      if (seq !== eventSeq) return; // পুরনো লোড currentEvent দখল করবে না (B8)
       currentEvent = ev;
-      var rr = await sb.from("event_rsvps")
-        .select("id, event_id, user_id, status, created_at, profiles!event_rsvps_user_id_fkey ( id, name, username, avatar_url, verified )")
-        .eq("event_id", eid).order("created_at", { ascending: true });
-      if (rr.error) throw rr.error;
-      currentEventRsvps = rr.data || [];
+      currentEventRsvps = rsvpRows;
       myEventRsvp = null;
       currentEventRsvps.forEach(function (x) { if (x.user_id === state.me.id) myEventRsvp = x; });
-      var creators = await fetchProfilesByIds([ev.created_by]);
-      if (seq !== eventSeq) return;
       paintEventDetail(ev, creators[ev.created_by]);
     } catch (e) {
       $("eventLoading").classList.add("hidden");
@@ -7719,10 +7762,12 @@
     $("evCreator").textContent = creator ? t("event_created_by").replace("{name}", creator.name || "User") : "";
     var counts = eventRsvpCounts(currentEventRsvps);
     $("evCounts").textContent = eventRsvpCountsText(counts, true);
+    var evOver = new Date(ev.ends_at || ev.starts_at).getTime() < Date.now();
     document.querySelectorAll("#evRsvpRow [data-rsvp]").forEach(function (b) {
       var st = b.getAttribute("data-rsvp");
       b.textContent = t("rsvp_" + st) + " · " + bn(counts[st] || 0);
       b.classList.toggle("active", !!(myEventRsvp && myEventRsvp.status === st));
+      b.disabled = evOver; // শেষ ইভেন্টে RSVP নয় (B8, সার্ভারেও বাঁধা)
     });
     var canManage = ev.created_by === state.me.id || isAdmin();
     $("evOwnerActions").classList.toggle("hidden", !canManage);
@@ -7747,13 +7792,15 @@
       try {
         if (myEventRsvp && myEventRsvp.status === status) {
           var del = await sb.from("event_rsvps").delete()
-            .eq("event_id", currentEvent.id).eq("user_id", state.me.id);
+            .eq("event_id", currentEvent.id).eq("user_id", state.me.id).select("id");
           if (del.error) throw del.error;
+          if (!del.data || !del.data.length) throw new Error(t("event_not_found"));
         } else {
           var up = await sb.from("event_rsvps").upsert(
             { event_id: currentEvent.id, user_id: state.me.id, status: status },
-            { onConflict: "event_id,user_id" });
+            { onConflict: "event_id,user_id" }).select("id");
           if (up.error) throw up.error;
+          if (!up.data || !up.data.length) throw new Error(t("event_not_found"));
         }
         await loadEvent(currentEvent.id);
       } catch (e) {
@@ -7796,8 +7843,9 @@
       var patch = { title: title, description: desc, location: loc, starts_at: startsAt, ends_at: endsAt };
       var coverFile = $("evEditCoverInput").files && $("evEditCoverInput").files[0];
       if (coverFile) patch.cover_url = await uploadImage(coverFile, "event-cover");
-      var up = await sb.from("events").update(patch).eq("id", currentEvent.id);
+      var up = await sb.from("events").update(patch).eq("id", currentEvent.id).select("id");
       if (up.error) throw up.error;
+      if (!up.data || !up.data.length) throw new Error(t("event_not_found"));
       $("eventEditForm").classList.add("hidden");
       toast(t("event_updated"));
       await loadEvent(currentEvent.id);
@@ -7810,8 +7858,9 @@
     if (!confirm(t("delete_event_confirm"))) return;
     var btn = this; btn.disabled = true;
     try {
-      var del = await sb.from("events").delete().eq("id", currentEvent.id);
+      var del = await sb.from("events").delete().eq("id", currentEvent.id).select("id");
       if (del.error) throw del.error;
+      if (!del.data || !del.data.length) throw new Error(t("event_not_found"));
       toast(t("event_deleted"));
       navTo("events");
     } catch (e) {
@@ -9836,11 +9885,12 @@
     var list = $("shareGroupList");
     list.innerHTML = "";
     try {
-      var m = await sb.from("group_members").select("group_id").eq("user_id", state.me.id);
-      var ids = (m.data || []).map(function (x) { return x.group_id; });
+      await refreshMyGroups();
+      var ids = Array.from(myGroupIds);
       if (ids.length) {
         var g = await sb.from("groups").select("id, name, description")
           .in("id", ids).order("created_at", { ascending: false });
+        if (g.error) throw g.error;
         shareGroupCache = g.data || [];
         var counts = await groupMemberCounts(ids);
         shareGroupCache.forEach(function (gr) { gr.memberCount = counts[gr.id] || 0; });
@@ -11658,8 +11708,17 @@
     var counts = {};
     if (!ids.length) return counts;
     try {
-      var r = await sb.from("group_members").select("group_id").in("group_id", ids);
-      (r.data || []).forEach(function (x) { counts[x.group_id] = (counts[x.group_id] || 0) + 1; });
+      // v55 RPC: private গ্রুপের সদস্য-তালিকা বন্ধ, কিন্তু সংখ্যা ঠিক থাকে;
+      // ১০০০-সারির cap-ও নেই (B8)
+      var rpc = await sb.rpc("group_member_counts", { p_ids: ids });
+      if (!rpc.error && rpc.data) {
+        rpc.data.forEach(function (x) { counts[x.group_id] = +x.member_count || 0; });
+        return counts;
+      }
+      var rows = await fetchAllRows(function () {
+        return sb.from("group_members").select("group_id").in("group_id", ids);
+      });
+      rows.forEach(function (x) { counts[x.group_id] = (counts[x.group_id] || 0) + 1; });
     } catch (e) { /* সদস্য-সংখ্যা ঐচ্ছিক */ }
     return counts;
   }
@@ -11685,8 +11744,17 @@
         .order("created_at", { ascending: false }).limit(100);
       if (r.error) throw r.error;
       var all = r.data || [];
-      var m = await sb.from("group_members").select("group_id").eq("user_id", state.me.id);
-      myGroupIds = new Set((m.data || []).map(function (x) { return x.group_id; }));
+      await refreshMyGroups();
+      // B8: আমার গ্রুপ নতুন ১০০-র বাইরে হলেও "My groups"-এ থাকবে
+      var missingMine = Array.from(myGroupIds).filter(function (gid) {
+        return !all.some(function (g) { return g.id === gid; });
+      });
+      if (missingMine.length) {
+        var mr2 = await sb.from("groups")
+          .select("id, name, description, privacy, created_by, created_at")
+          .in("id", missingMine);
+        if (!mr2.error) all = all.concat(mr2.data || []);
+      }
       var counts = await groupMemberCounts(all.map(function (g) { return g.id; }));
       if (seq !== groupsSeq) return;
       var mine = all.filter(function (g) { return myGroupIds.has(g.id); });
@@ -11722,7 +11790,12 @@
       var gid = ins.data && ins.data.id;
       if (!gid) throw new Error("Group was not created");
       var mi = await sb.from("group_members").insert({ group_id: gid, user_id: state.me.id, role: "admin" });
-      if (mi.error) throw mi.error;
+      if (mi.error) {
+        // সদস্যপদ বসেনি — অনাথ গ্রুপ ফেলে রাখি না (B8)
+        try { await sb.from("groups").delete().eq("id", gid); } catch (e2) { /* noop */ }
+        throw mi.error;
+      }
+      myGroupIds.add(gid);
       $("groupCreateForm").classList.add("hidden");
       $("groupNameInput").value = ""; $("groupDescInput").value = "";
       $("groupPrivacyInput").value = "public";
@@ -11750,24 +11823,24 @@
       if (r.error) throw r.error;
       var g = r.data;
       if (!g) { toast("Group not found", "error"); navTo("groups"); return; }
-      currentGroup = g;
-      var mr = await sb.from("group_members")
-        .select("user_id, role, profiles!group_members_user_id_fkey ( id, name, username, avatar_url, verified )")
-        .eq("group_id", gid).order("created_at", { ascending: true });
-      currentGroupMembers = mr.data || [];
-      var isMember = currentGroupMembers.some(function (x) { return x.user_id === state.me.id; });
+      var memberRows = await fetchAllRows(function () {
+        return sb.from("group_members")
+          .select("user_id, role, profiles!group_members_user_id_fkey ( id, name, username, avatar_url, verified )")
+          .eq("group_id", gid).order("created_at", { ascending: true });
+      });
+      var isMember = memberRows.some(function (x) { return x.user_id === state.me.id; });
       var isCreator = g.created_by === state.me.id;
-      var isAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
+      var isAdmin = memberRows.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
       var isPrivate = g.privacy === "private";
       // ব্যক্তিগত গ্রুপের ভেতর (পোস্ট/সদস্য-তালিকা) শুধু সদস্যরাই দেখে
       var canSeeInside = isMember || !isPrivate;
       // ব্যক্তিগত গ্রুপে সদস্য না হলে আমার মুলতুবি অনুরোধ আছে কি না
-      myJoinRequestId = null;
+      var pendingReqId = null;
       if (isPrivate && !isMember) {
         try {
           var qr = await sb.from("group_join_requests").select("id")
             .eq("group_id", gid).eq("user_id", state.me.id).maybeSingle();
-          if (qr.data && qr.data.id) myJoinRequestId = qr.data.id;
+          if (qr.data && qr.data.id) pendingReqId = qr.data.id;
         } catch (e) { /* অনুরোধ না থাকলে Join-ই দেখাই */ }
       }
       var posts = [];
@@ -11778,7 +11851,11 @@
         posts = await enrichPosts((pr.data || []).map(normalizePost));
         posts = posts.filter(function (p) { return canViewPost(p); });
       }
-      if (seq !== groupSeq) return;
+      if (seq !== groupSeq) return; // পুরনো লোড currentGroup দখল করবে না (B8)
+      currentGroup = g;
+      currentGroupMembers = memberRows;
+      myJoinRequestId = pendingReqId;
+      if (isMember) myGroupIds.add(gid); else myGroupIds.delete(gid);
       $("grpName").textContent = g.name;
       $("grpDesc").textContent = g.description || "";
       paintGrpMeta();
@@ -11828,7 +11905,7 @@
       wrap.innerHTML = "";
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
       // অ্যাডমিনের কাছে মুলতুবি যোগদানের অনুরোধের তালিকা (v8.6)
-      if (isAdmin) loadGroupJoinRequests();
+      if (isAdmin) loadGroupJoinRequests(gid, seq);
       else { $("grpRequestsCard").classList.add("hidden"); }
     } catch (e) {
       toast("Couldn't load group: " + errMsg(e), "error");
@@ -11858,8 +11935,10 @@
     try {
       var res;
       if (isMember) {
-        res = await sb.from("group_members").delete().eq("group_id", currentGroup.id).eq("user_id", state.me.id);
+        res = await sb.from("group_members").delete().eq("group_id", currentGroup.id).eq("user_id", state.me.id).select("id");
         if (res.error) throw res.error;
+        if (!res.data || !res.data.length) throw new Error("Could not leave the group");
+        myGroupIds.delete(currentGroup.id);
         toast("You left " + currentGroup.name);
       } else if (currentGroup.privacy === "private") {
         // ব্যক্তিগত গ্রুপ: অনুরোধ পাঠাই — সরাসরি সদস্য হওয়া যায় না (v25 পলিসি)
@@ -11871,6 +11950,7 @@
       } else {
         res = await sb.from("group_members").insert({ group_id: currentGroup.id, user_id: state.me.id, role: "member" });
         if (res.error) throw res.error;
+        myGroupIds.add(currentGroup.id);
         toast("You joined " + currentGroup.name);
       }
       loadGroup(currentGroup.id);
@@ -11882,8 +11962,9 @@
     if (!currentGroup || !myJoinRequestId) return;
     var btn = this; btn.disabled = true;
     try {
-      var res = await sb.from("group_join_requests").delete().eq("id", myJoinRequestId);
+      var res = await sb.from("group_join_requests").delete().eq("id", myJoinRequestId).select("id");
       if (res.error) throw res.error;
+      if (!res.data || !res.data.length) throw new Error("Request no longer exists");
       myJoinRequestId = null;
       toast(t("request_cancelled"));
       loadGroup(currentGroup.id);
@@ -11893,16 +11974,20 @@
   });
 
   // ---------------- যোগদানের অনুরোধ (অ্যাডমিন: অনুমোদন/প্রত্যাখ্যান) ----------------
-  async function loadGroupJoinRequests() {
+  async function loadGroupJoinRequests(gid, seq) {
+    gid = gid || (currentGroup && currentGroup.id);
+    if (!gid) return;
     var card = $("grpRequestsCard"), list = $("grpRequestsList");
     card.classList.remove("hidden");
     list.innerHTML = '<div class="loading-row">Loading…</div>';
     try {
-      var r = await sb.from("group_join_requests").select("id, user_id, created_at")
-        .eq("group_id", currentGroup.id).order("created_at", { ascending: true });
-      if (r.error) throw r.error;
-      var reqs = r.data || [];
+      var reqs = await fetchAllRows(function () {
+        return sb.from("group_join_requests").select("id, user_id, created_at")
+          .eq("group_id", gid).order("created_at", { ascending: true });
+      });
       var map = await fetchProfilesByIds(reqs.map(function (x) { return x.user_id; }));
+      if (!currentGroup || currentGroup.id !== gid) return; // অন্য গ্রুপে চলে গেছি
+      if (seq != null && seq !== groupSeq) return;
       list.innerHTML = "";
       reqs.forEach(function (req) {
         var p = map[req.user_id] || { name: "User" };
@@ -11935,11 +12020,11 @@
     if (!currentGroup || !req) return;
     btn.disabled = true;
     try {
-      // অ্যাডমিন-যোগ (v25 পলিসি অনুমোদন করে), তারপর অনুরোধ মুছে অনুরোধকারীকে জানাই
-      var ins = await sb.from("group_members").insert({ group_id: currentGroup.id, user_id: req.user_id, role: "member" });
-      if (ins.error) throw ins.error;
-      var del = await sb.from("group_join_requests").delete().eq("id", req.id);
-      if (del.error) throw del.error;
+      // v55 atomic RPC: সদস্য যোগ + অনুরোধ মোছা একসাথে (আগে মাঝখানে
+      // ব্যর্থ হলে অনুরোধ আটকে যেত, B8)
+      var rpc = await sb.rpc("approve_group_join_request", { p_request_id: req.id });
+      if (rpc.error) throw rpc.error;
+      if (rpc.data !== true) throw new Error("Request no longer exists");
       await notifyGroupRequest(req.user_id, "approved", currentGroup.id);
       toast(t("request_approved").replace("{name}", (person && person.name) || "User"), "success");
       loadGroup(currentGroup.id);
@@ -11952,8 +12037,9 @@
     if (!currentGroup || !req) return;
     btn.disabled = true;
     try {
-      var del = await sb.from("group_join_requests").delete().eq("id", req.id);
+      var del = await sb.from("group_join_requests").delete().eq("id", req.id).select("id");
       if (del.error) throw del.error;
+      if (!del.data || !del.data.length) throw new Error("Request no longer exists");
       toast(t("request_declined"));
       loadGroup(currentGroup.id);
     } catch (e) {
@@ -11990,8 +12076,9 @@
         description: $("grpEditDesc").value.trim(),
         privacy: $("grpEditPrivacy").value === "private" ? "private" : "public",
         rules: $("grpEditRules").value.trim(),
-      }).eq("id", currentGroup.id);
+      }).eq("id", currentGroup.id).select("id");
       if (upd.error) throw upd.error;
+      if (!upd.data || !upd.data.length) throw new Error("Group not found");
       closeGroupEditModal();
       toast(t("group_updated"), "success");
       loadGroup(currentGroup.id);
@@ -12013,9 +12100,11 @@
       '<span class="member-row-sub">' + (mm.role === "admin" ? "Admin" : "Member") + "</span></span>";
     row.addEventListener("click", function () { navTo("profile", p.id); });
     wrap.appendChild(row);
-    // অ্যাডমিন অন্য সদস্যকে সরাতে পারে — নিজেকে বা নির্মাতাকে নয়
+    // নির্মাতা যেকোনো সদস্য, অ্যাডমিন শুধু সাধারণ সদস্য সরাতে পারে (B8)
     var iAmAdmin = currentGroupMembers.some(function (x) { return x.user_id === state.me.id && x.role === "admin"; });
-    if (iAmAdmin && p.id && p.id !== state.me.id && currentGroup && p.id !== currentGroup.created_by) {
+    var iAmCreator = currentGroup && currentGroup.created_by === state.me.id;
+    if (p.id && p.id !== state.me.id && currentGroup && p.id !== currentGroup.created_by &&
+        (iAmCreator || (iAmAdmin && mm.role !== "admin"))) {
       var rmBtn = el("button", "btn btn-light", t("remove_member"));
       rmBtn.addEventListener("click", function () { removeMemberFromGroup(mm, wrap, rmBtn); });
       wrap.appendChild(rmBtn);
@@ -12029,8 +12118,9 @@
     btn.disabled = true;
     try {
       var res = await sb.from("group_members").delete()
-        .eq("group_id", currentGroup.id).eq("user_id", mm.profiles.id);
+        .eq("group_id", currentGroup.id).eq("user_id", mm.profiles.id).select("id");
       if (res.error) throw res.error;
+      if (!res.data || !res.data.length) throw new Error("Could not remove this member");
       currentGroupMembers = currentGroupMembers.filter(function (x) { return x.user_id !== mm.profiles.id; });
       wrap.remove();
       paintGrpMeta();
@@ -12067,7 +12157,8 @@
         return id !== state.me.id && !memberIds.has(id) && !isBlockedEither(id);
       });
       var map = await fetchProfilesByIds(ids);
-      addMembersCache = ids.map(function (id) { return map[id]; }).filter(Boolean);
+      addMembersCache = ids.map(function (id) { return map[id]; })
+        .filter(function (p) { return p && !p.is_banned; });
     } catch (e) { addMembersCache = []; }
     renderAddMembersList($("addMembersSearch").value.trim());
   }
@@ -12132,8 +12223,15 @@
     var counts = {};
     if (!ids.length) return counts;
     try {
-      var r = await sb.from("page_followers").select("page_id").in("page_id", ids);
-      (r.data || []).forEach(function (x) { counts[x.page_id] = (counts[x.page_id] || 0) + 1; });
+      var rpc = await sb.rpc("page_follower_counts", { p_ids: ids });
+      if (!rpc.error && rpc.data) {
+        rpc.data.forEach(function (x) { counts[x.page_id] = +x.follower_count || 0; });
+        return counts;
+      }
+      var rows = await fetchAllRows(function () {
+        return sb.from("page_followers").select("page_id").in("page_id", ids);
+      });
+      rows.forEach(function (x) { counts[x.page_id] = (counts[x.page_id] || 0) + 1; });
     } catch (e) { /* ফলোয়ার-সংখ্যা ঐচ্ছিক */ }
     return counts;
   }
@@ -12161,6 +12259,15 @@
         .order("created_at", { ascending: false }).limit(100);
       if (r.error) throw r.error;
       var all = r.data || [];
+      await refreshMyPages();
+      var wantIds = Array.from(state.myPageAdminIds).concat(Array.from(state.myPageIds))
+        .filter(function (pid) { return !all.some(function (pg) { return pg.id === pid; }); });
+      if (wantIds.length) {
+        var wr = await sb.from("pages")
+          .select("id, name, category, about, avatar_url, cover_url, created_by, created_at")
+          .in("id", wantIds);
+        if (!wr.error) all = all.concat(wr.data || []);
+      }
       var counts = await pageFollowerCounts(all.map(function (pg) { return pg.id; }));
       if (seq !== pagesSeq) return;
       var mine = all.filter(function (pg) { return isPageAdmin(pg.id); });
@@ -12209,7 +12316,10 @@
       // নির্মাতা নিজেই প্রথম অ্যাডমিন (RLS: page_admins_insert_admin —
       // is_page_admin(নির্মাতা) সত্য, তাই এই insert চলে)
       var ai = await sb.from("page_admins").insert({ page_id: pid, user_id: state.me.id });
-      if (ai.error) throw ai.error;
+      if (ai.error) {
+        try { await sb.from("pages").delete().eq("id", pid); } catch (e2) { /* noop */ }
+        throw ai.error;
+      }
       state.myPageAdminIds.add(pid);
       $("pageCreateForm").classList.add("hidden");
       $("pageNameInput").value = ""; $("pageCategoryInput").value = ""; $("pageAboutInput").value = "";
@@ -12251,18 +12361,21 @@
   function insightsWeekBuckets(rows, weeks) {
     var now = new Date();
     var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    // B8: rolling ৭-দিনের বাকেট, লেবেল = বাকেটের প্রথম দিন; চলতি
+    // বাকেট = আজসহ শেষ ৭ দিন (আগে লেবেল ছিল বাকেটের শেষ দিন)
     var buckets = [];
-    for (var i = weeks - 1; i >= 0; i--) {
-      var start = todayStart - i * 7 * 86400000;
+    var firstStart = todayStart - (weeks * 7 - 1) * 86400000;
+    for (var i = 0; i < weeks; i++) {
+      var start = firstStart + i * 7 * 86400000;
       var d = new Date(start);
       buckets.push({ start: start, label: d.getDate() + " " + MONTH_NAMES[d.getMonth()], count: 0 });
     }
     (rows || []).forEach(function (r) {
       var t = new Date(r.created_at).getTime();
       if (isNaN(t)) return;
-      var idx = Math.floor((todayStart - t) / (7 * 86400000));
-      if (idx < 0) idx = 0; // আজকের (বা ভবিষ্যতের ঘড়ি-গরমিলের) সারি চলতি সপ্তাহেই
-      if (idx < weeks) buckets[weeks - 1 - idx].count++;
+      var idx = Math.floor((t - firstStart) / (7 * 86400000));
+      if (idx >= weeks) idx = weeks - 1; // ভবিষ্যতের ঘড়ি-গরমিল চলতি সপ্তাহে
+      if (idx >= 0) buckets[idx].count++;
     });
     return buckets;
   }
@@ -12323,9 +12436,9 @@
     try {
       // ফলোয়ার: created_at সারি (select পলিসি using(true) — v20);
       // ১০০০-সারির ক্যাপ আছে, তাই মোট ফলোয়ারও এই তালিকার দৈর্ঘ্যই
-      var fr = await sb.from("page_followers").select("created_at").eq("page_id", currentPage.id).limit(1000);
-      if (fr.error) throw fr.error;
-      var followers = fr.data || [];
+      var followers = await fetchAllRows(function () {
+        return sb.from("page_followers").select("created_at").eq("page_id", currentPage.id);
+      });
       var buckets = insightsWeekBuckets(followers, INSIGHTS_WEEKS);
       var newWeek = buckets.length ? buckets[buckets.length - 1].count : 0;
       // ভিউ: পেজের সব পোস্টের সংখ্যা এক RPC-তে (v49 — অন্য অ্যাডমিনের
@@ -12334,14 +12447,26 @@
       if (vc.error) throw vc.error;
       var vmap = {};
       (vc.data || []).forEach(function (r) { vmap[r.post_id] = +r.view_count || 0; });
-      // মোট ভিউ/লাইক: পেজ ভিউয়ে লোড হওয়া পোস্টগুলো (সর্বশেষ ৫০টি)
+      // মোট ভিউ: RPC সব পোস্টেরই দেয়। মোট লাইক: সব পেজ-পোস্টের likes
+      // (B8: আগে শুধু সর্বশেষ ৫০ পোস্টের যোগফলকে "মোট" বলা হতো)
       var posts = (currentPagePosts || []).slice();
       var totalViews = 0, totalLikes = 0;
-      posts.forEach(function (p) {
-        p.insViews = vmap[p.id] || 0;
-        totalViews += p.insViews;
-        totalLikes += p.likeCount || 0;
-      });
+      Object.keys(vmap).forEach(function (k) { totalViews += vmap[k]; });
+      posts.forEach(function (p) { p.insViews = vmap[p.id] || 0; });
+      try {
+        var allPostIds = (await fetchAllRows(function () {
+          return sb.from("posts").select("id").eq("page_id", currentPage.id);
+        })).map(function (x) { return x.id; });
+        for (var ci = 0; ci < allPostIds.length; ci += 200) {
+          var chunk = allPostIds.slice(ci, ci + 200);
+          var likeRows = await fetchAllRows(function () {
+            return sb.from("likes").select("post_id").in("post_id", chunk);
+          });
+          totalLikes += likeRows.length;
+        }
+      } catch (e2) {
+        posts.forEach(function (p) { totalLikes += p.likeCount || 0; });
+      }
       if (seq !== pageInsightsSeq) return;
       // সারাংশ কার্ড
       $("pgInsFollowers").textContent = bn(followers.length);
@@ -12391,22 +12516,33 @@
       if (r.error) throw r.error;
       var pg = r.data;
       if (!pg) { toast(t("page_not_found"), "error"); navTo("pages"); return; }
-      currentPage = pg;
-      var ar = await sb.from("page_admins")
-        .select("user_id, profiles!page_admins_user_id_fkey ( id, name, username, avatar_url, verified )")
-        .eq("page_id", pid).order("created_at", { ascending: true });
-      currentPageAdmins = ar.data || [];
-      var fr = await sb.from("page_followers")
-        .select("user_id, profiles!page_followers_user_id_fkey ( id, name, username, avatar_url, verified )")
-        .eq("page_id", pid).order("created_at", { ascending: false }).limit(100);
-      currentPageFollowers = fr.data || [];
+      var adminRows = await fetchAllRows(function () {
+        return sb.from("page_admins")
+          .select("user_id, profiles!page_admins_user_id_fkey ( id, name, username, avatar_url, verified )")
+          .eq("page_id", pid).order("created_at", { ascending: true });
+      });
+      var followerRows = await fetchAllRows(function () {
+        return sb.from("page_followers")
+          .select("user_id, profiles!page_followers_user_id_fkey ( id, name, username, avatar_url, verified )")
+          .eq("page_id", pid).order("created_at", { ascending: false });
+      });
       var pr = await sb.from("posts").select(POST_SELECT).eq("page_id", pid)
         .order("created_at", { ascending: false }).limit(50);
       if (pr.error) throw pr.error;
       var posts = await enrichPosts((pr.data || []).map(normalizePost));
       posts = posts.filter(function (p) { return canViewPost(p); });
+      // মোট পোস্ট সংখ্যা exact count (B8: আগে সর্বশেষ ৫০-ই "মোট" ছিল)
+      var postTotal = posts.length;
+      try {
+        var pc = await sb.from("posts").select("id", { count: "exact", head: true })
+          .eq("page_id", pid);
+        if (!pc.error && pc.count != null) postTotal = pc.count;
+      } catch (e2) { /* লোড হওয়া সংখ্যাই থাকে */ }
+      if (seq !== pageSeq) return; // পুরনো লোড currentPage দখল করবে না (B8)
+      currentPage = pg;
+      currentPageAdmins = adminRows;
+      currentPageFollowers = followerRows;
       currentPagePosts = posts;
-      if (seq !== pageSeq) return;
       var iAmAdmin = isPageAdmin(pid);
       var iAmCreator = pg.created_by === state.me.id;
       // ইনসাইটস ট্যাব শুধু অ্যাডমিনের; অন্য পেজে গেলে চলমান লোড বাতিল
@@ -12426,7 +12562,7 @@
       $("pageCategory").textContent = pg.category || "Page";
       $("pageCounts").innerHTML = "<b>" + bn(currentPageFollowers.length) + "</b> " +
         (currentPageFollowers.length === 1 ? "follower" : "followers") +
-        " · <b>" + bn(posts.length) + "</b> " + (posts.length === 1 ? "post" : "posts");
+        " · <b>" + bn(postTotal) + "</b> " + (postTotal === 1 ? "post" : "posts");
       $("pageAboutShort").textContent = pg.about || "";
       // ফলো বাটন (নির্মাতাও ফলো করতে পারে — নিজের পেজের খবর ফিডে পেতে)
       var followBtn = $("pageFollowBtn");
@@ -12445,16 +12581,20 @@
       posts.forEach(function (p) { wrap.appendChild(postCard(p)); });
       $("pagePostEmpty").classList.toggle("hidden", posts.length > 0);
       // ছবি ট্যাব
-      var photos = posts.filter(function (p) { return !!p.image_url; });
+      var photoUrls = [];
+      posts.forEach(function (p) {
+        (p.images && p.images.length ? p.images : (p.image_url ? [p.image_url] : []))
+          .forEach(function (u) { photoUrls.push(u); });
+      });
       var gw = $("pagePhotos");
       gw.innerHTML = "";
-      photos.forEach(function (p) {
+      photoUrls.forEach(function (u) {
         var img = document.createElement("img");
-        img.src = p.image_url; img.alt = "Page photo"; img.loading = "lazy";
-        img.addEventListener("click", function () { openLightbox(p.image_url); });
+        img.src = u; img.alt = "Page photo"; img.loading = "lazy";
+        img.addEventListener("click", function () { openLightbox(u); });
         gw.appendChild(img);
       });
-      $("pagePhotosEmpty").classList.toggle("hidden", photos.length > 0);
+      $("pagePhotosEmpty").classList.toggle("hidden", photoUrls.length > 0);
       // পরিচিতি ট্যাব: বিবরণ + নির্মাতা + অ্যাডমিন তালিকা
       $("pageAboutText").textContent = pg.about || "";
       $("pageAboutCategory").textContent = pg.category || "—";
@@ -12499,8 +12639,9 @@
     btn.disabled = true;
     try {
       var res = await sb.from("page_admins").delete()
-        .eq("page_id", currentPage.id).eq("user_id", a.profiles.id);
+        .eq("page_id", currentPage.id).eq("user_id", a.profiles.id).select("id");
       if (res.error) throw res.error;
+      if (!res.data || !res.data.length) throw new Error("Could not remove this admin");
       currentPageAdmins = currentPageAdmins.filter(function (x) { return x.user_id !== a.profiles.id; });
       if (a.profiles.id === state.me.id) {
         state.myPageAdminIds.delete(currentPage.id);
@@ -12561,8 +12702,9 @@
     try {
       if (following) {
         var d = await sb.from("page_followers").delete()
-          .eq("page_id", currentPage.id).eq("user_id", state.me.id);
+          .eq("page_id", currentPage.id).eq("user_id", state.me.id).select("id");
         if (d.error) throw d.error;
+        if (!d.data || !d.data.length) throw new Error(t("page_not_found"));
         state.myPageIds.delete(currentPage.id);
         toast(t("page_unfollowed"));
       } else {
@@ -12617,8 +12759,9 @@
       if ($("pageEditCoverInput").files && $("pageEditCoverInput").files[0]) {
         patch.cover_url = await uploadImage($("pageEditCoverInput").files[0], "page-cover");
       }
-      var upd = await sb.from("pages").update(patch).eq("id", currentPage.id);
+      var upd = await sb.from("pages").update(patch).eq("id", currentPage.id).select("id");
       if (upd.error) throw upd.error;
+      if (!upd.data || !upd.data.length) throw new Error(t("page_not_found"));
       $("pageEditForm").classList.add("hidden");
       toast(t("page_updated"), "success");
       loadPage(currentPage.id);
@@ -12638,8 +12781,9 @@
       if (df.error) throw df.error;
       var da = await sb.from("page_admins").delete().eq("page_id", currentPage.id);
       if (da.error) throw da.error;
-      var dg = await sb.from("pages").delete().eq("id", currentPage.id);
+      var dg = await sb.from("pages").delete().eq("id", currentPage.id).select("id");
       if (dg.error) throw dg.error;
+      if (!dg.data || !dg.data.length) throw new Error(t("page_not_found"));
       state.myPageIds.delete(currentPage.id);
       state.myPageAdminIds.delete(currentPage.id);
       toast(t("page_deleted"), "success");
@@ -14036,9 +14180,7 @@
         if (sharedIds.length) {
           var gr = await sb.from("groups").select("id, name, privacy").in("id", sharedIds);
           sharedGroups = gr.data || [];
-          var counts = {};
-          var gmAll = await sb.from("group_members").select("group_id").in("group_id", sharedIds);
-          (gmAll.data || []).forEach(function (x) { counts[x.group_id] = (counts[x.group_id] || 0) + 1; });
+          var counts = await groupMemberCounts(sharedIds);
           sharedGroups.forEach(function (g) { g.memberCount = counts[g.id] || 0; });
         }
       } catch (e) { /* ঐচ্ছিক */ }
