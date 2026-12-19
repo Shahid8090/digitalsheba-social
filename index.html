@@ -6,9 +6,29 @@
 <title>ShebaKaj — দোকানের ড্যাশবোর্ড | ছবি, ডকুমেন্ট, হিসাব, প্রিন্ট</title>
 <meta name="description" content="ShebaKaj: AI পাসপোর্ট ছবি, ব্যাকগ্রাউন্ড রিমুভ, আবেদনপত্র, ক্যাশ মেমো, ভিজিটিং কার্ড, প্রশ্নপত্র ও ফ্রি টুলস — দোকানের সব কাজ এক জায়গায়।">
 <meta name="google-site-verification" content="ICRLDvpwPK05e7ZKRr2m59wCFF-UZfN1p1SsdTNG06Y">
+<link rel="canonical" href="https://digitalsheba.pro.bd/">
+<meta name="theme-color" content="#ea580c">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ShebaKaj">
+<meta property="og:title" content="ShebaKaj — দোকানের ড্যাশবোর্ড | ছবি, ডকুমেন্ট, হিসাব, প্রিন্ট">
+<meta property="og:description" content="AI পাসপোর্ট ছবি, ব্যাকগ্রাউন্ড রিমুভ, আবেদনপত্র, ক্যাশ মেমো, প্রশ্নপত্র ও ১১৯+ ফ্রি টুলস — দোকানের সব কাজ এক জায়গায়।">
+<meta property="og:url" content="https://digitalsheba.pro.bd/">
+<meta property="og:image" content="https://digitalsheba.pro.bd/og-image.png">
+<meta property="og:locale" content="bn_BD">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ShebaKaj — দোকানের সব কাজ এক জায়গায়">
+<meta name="twitter:description" content="AI ছবি, ডকুমেন্ট, হিসাব, প্রিন্ট ও ফ্রি টুলস।">
+<meta name="twitter:image" content="https://digitalsheba.pro.bd/og-image.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ShebaKaj">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230ea5b7'/><text x='50' y='68' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -3400,6 +3420,657 @@ delDoc=function(i){const s=LS.get('sk_docs',[]);s.splice(i,1);LS.set('sk_docs',s
 if(typeof wizSave==='function'){const _wizSave=wizSave;wizSave=function(){_wizSave();
  const s=LS.get('sk_docs',[]);let changed=false;s.forEach(x=>{if(!x.id){x.id=uid();changed=true}});
  if(changed)LS.set('sk_docs',s)}}
+
+/* ================= Round 3 improvements ================= */
+/* ---- JPEG 300 DPI metadata (JFIF APP0) for every JPG download ---- */
+async function jpegWithDpi(blob,dpi=300){
+ try{const buf=new Uint8Array(await blob.arrayBuffer());
+  if(buf.length<4||buf[0]!==0xFF||buf[1]!==0xD8)return blob;
+  const isApp0=buf[2]===0xFF&&buf[3]===0xE0&&buf.length>20&&
+   String.fromCharCode(buf[6],buf[7],buf[8],buf[9])==='JFIF';
+  if(isApp0){const out=new Uint8Array(buf);out[13]=1; /* units: dots per inch */
+   out[14]=dpi>>8;out[15]=dpi&255;out[16]=dpi>>8;out[17]=dpi&255;
+   return new Blob([out],{type:'image/jpeg'})}
+  const seg=new Uint8Array([0xFF,0xE0,0,16,0x4A,0x46,0x49,0x46,0,1,1,1,dpi>>8,dpi&255,dpi>>8,dpi&255,0,0]);
+  const out=new Uint8Array(2+seg.length+buf.length-2);
+  out.set(buf.slice(0,2),0);out.set(seg,2);out.set(buf.slice(2),2+seg.length);
+  return new Blob([out],{type:'image/jpeg'})}catch(e){return blob}}
+const _dl3=dl;
+dl=function(blob,name){
+ if(blob&&blob.type==='image/jpeg'&&/\.jpe?g$/i.test(name||'')){
+  jpegWithDpi(blob,300).then(b=>_dl3(b,name));return}
+ _dl3(blob,name)};
+/* ---- lazy images ---- */
+try{const lazyObs=new MutationObserver(()=>{$$('img:not([loading])').forEach(im=>{im.loading='lazy';im.decoding='async'})});
+ lazyObs.observe(document.body,{childList:true,subtree:true})}catch(e){}
+/* ---- PWA: service worker + install button ---- */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+ window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(reg=>{
+  reg.addEventListener('updatefound',()=>{const nw=reg.installing;
+   if(nw)nw.addEventListener('statechange',()=>{if(nw.state==='installed'&&navigator.serviceWorker.controller){
+    const b=document.createElement('button');b.className='btn sm';b.textContent='নতুন সংস্করণ এসেছে — রিফ্রেশ করুন';
+    b.style.cssText='position:fixed;bottom:86px;right:16px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+    b.onclick=()=>location.reload();document.body.appendChild(b)}})})}).catch(()=>{})})}
+window.addEventListener('beforeinstallprompt',()=>{
+ if(document.getElementById('pwaInstallBtn'))return;
+ const b=document.createElement('button');b.id='pwaInstallBtn';b.className='btn sm';
+ b.textContent='📲 অ্যাপ ইনস্টল করুন';
+ b.style.cssText='position:fixed;bottom:86px;left:16px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.35)';
+ b.onclick=async()=>{await installApp();b.remove()};document.body.appendChild(b)});
+window.addEventListener('appinstalled',()=>{const b=document.getElementById('pwaInstallBtn');if(b)b.remove()});
+/* ---- ISNet preload (optional, idle) ---- */
+let imglyPreloaded=false;
+async function preloadImgly(btn){
+ if(imglyPreloaded){if(btn)btn.textContent='AI মডেল প্রস্তুত ✓';return}
+ if(btn){btn.disabled=true;btn.textContent='AI মডেল লোড হচ্ছে…'}
+ try{if(!imglyMod)imglyMod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  imglyPreloaded=true;if(btn)btn.textContent='AI মডেল প্রস্তুত ✓ (প্রথম কাটায় মডেল ফাইল নামবে)'}
+ catch(e){if(btn){btn.disabled=false;btn.textContent='মডেল লোড হয়নি — আবার চেষ্টা করুন'}}}
+if(LS.get('sk_preload_isnet',false)&&'requestIdleCallback' in window)
+ requestIdleCallback(()=>preloadImgly(null),{timeout:8000});
+function togglePreloadIsnet(cb){LS.set('sk_preload_isnet',cb.checked);if(cb.checked)preloadImgly(null)}
+
+/* ================= 1) Photo editor pro ================= */
+const SCENE_GALLERY=[
+ ['স্টুডিও নীল','#1e3a8a','#38bdf8'],['স্টুডিও ধূসর','#111827','#9ca3af'],
+ ['সাদা স্টুডিও','#f8fafc','#cbd5e1'],['সোনালি','#78350f','#fbbf24'],
+ ['সবুজ বাগান','#064e3b','#4ade80'],['সমুদ্র আকাশ','#075985','#7dd3fc'],
+ ['সূর্যাস্ত','#7c2d12','#fb923c'],['বিয়ের গোলাপি','#831843','#f9a8d4'],
+ ['বেগুনি রাজকীয়','#4c1d95','#c084fc'],['অফিস হালকা','#334155','#e2e8f0'],
+ ['লাল কার্পেট','#7f1d1d','#ef4444'],['মিন্ট','#134e4a','#5eead4']];
+Object.assign(BGS,{'সূর্যাস্ত':['#7c2d12','#fb923c'],'বিয়ের গোলাপি':['#831843','#f9a8d4'],
+ 'বেগুনি রাজকীয়':['#4c1d95','#c084fc'],'সমুদ্র আকাশ':['#075985','#7dd3fc'],
+ 'সবুজ বাগান':['#064e3b','#4ade80'],'লাল কার্পেট':['#7f1d1d','#ef4444'],
+ 'মিন্ট':['#134e4a','#5eead4'],'অফিস হালকা':['#334155','#e2e8f0']});
+P.sat=100;P.smooth=0;P.sharp=0;P.bgGrad=null;P.dualImg=null;P.dualOn=false;
+PE.adj={bright:100,contrast:100,sat:100,smooth:0,sharp:0};PE.compare=0;PE.bgGrad=null;
+S.compare=0;
+const _drawOutfit3=drawOutfit;
+drawOutfit=function(x,w,h,kind){
+ const extra={saree:'#be123c',kurta:'#0f766e',coat:'#111827',tshirt:'#2563eb',hijab:'#7c3aed'};
+ if(!extra[kind])return _drawOutfit3(x,w,h,kind);
+ const cx=w/2,top=h*0.86,bw=w*0.78;x.fillStyle=extra[kind];
+ x.beginPath();x.moveTo(cx-bw/2,h);x.lineTo(cx-bw/2,top);
+ x.quadraticCurveTo(cx,top-h*0.1,cx+bw/2,top);x.lineTo(cx+bw/2,h);x.closePath();x.fill();
+ if(kind==='saree'){x.strokeStyle='#fbbf24';x.lineWidth=Math.max(4,w*0.02);
+  x.beginPath();x.moveTo(cx-bw/2,top+h*0.04);x.lineTo(cx+bw/2,h*0.98);x.stroke()}
+ if(kind==='kurta'||kind==='coat'){x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=3;
+  x.beginPath();x.moveTo(cx,top);x.lineTo(cx,h);x.stroke();
+  x.fillStyle='#fff';for(let i=0;i<3;i++){x.beginPath();x.arc(cx,top+h*0.05+i*h*0.045,4,0,7);x.fill()}}
+ if(kind==='tshirt'){x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=5;
+  x.beginPath();x.arc(cx,top-h*0.01,w*0.11,0.15*Math.PI,0.85*Math.PI);x.stroke()}
+ if(kind==='hijab'){x.fillStyle=extra[kind];x.beginPath();
+  x.ellipse(cx,h*0.34,w*0.30,h*0.30,0,Math.PI,0);x.fill();
+  x.fillRect(cx-w*0.30,h*0.34,w*0.09,h*0.5);x.fillRect(cx+w*0.21,h*0.34,w*0.09,h*0.5)}};
+function retouchFilter(adj){return `brightness(${adj.bright??100}%) contrast(${(adj.contrast??100)+(adj.sharp||0)/2}%) saturate(${adj.sat??100}%)`}
+function drawCover(x,im,w,h,zoom,ox,oy,filter){
+ const s=Math.max(w/im.width,h/im.height)*(zoom||1),dw=im.width*s,dh=im.height*s;
+ if(filter)x.filter=filter;
+ x.drawImage(im,(w-dw)/2+(ox||0),(h-dh)/2+(oy||0),dw,dh);x.filter='none';
+ return{dw,dh}}
+function smoothOverlay(x,im,w,h,zoom,ox,oy,amount){
+ if(!amount)return;const s=Math.max(w/im.width,h/im.height)*(zoom||1);
+ x.save();x.globalAlpha=Math.min(.65,amount/100);x.filter=`blur(${2+amount/12}px) brightness(1.04)`;
+ x.drawImage(im,(w-im.width*s)/2+(ox||0),(h-im.height*s)/2+(oy||0),im.width*s,im.height*s);
+ x.restore();x.filter='none'}
+const _drawP3=drawP;
+drawP=function(){
+ const c=$('#pc');if(!c||(!P.img&&!P.cut)){_drawP3();return}
+ const[w,h]=SIZES[P.size];
+ if(P.dualOn&&P.dualImg){c.width=w*2+12;c.height=h;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,h);
+  [[P.cut||P.img,0],[P.dualImg,w+12]].forEach(([im,dx])=>{
+   x.save();x.beginPath();x.rect(dx,0,w,h);x.clip();
+   if(P.bgGrad){const g=x.createLinearGradient(dx,0,dx,h);g.addColorStop(0,P.bgGrad[1]);g.addColorStop(1,P.bgGrad[0]);
+    x.fillStyle=g;x.fillRect(dx,0,w,h)}else{x.fillStyle=P.bg;x.fillRect(dx,0,w,h)}
+   const s=Math.max(w/im.width,h/im.height)*P.zoom;
+   x.filter=retouchFilter(P);x.drawImage(im,dx+(w-im.width*s)/2+P.ox,(h-im.height*s)/2+P.oy,im.width*s,im.height*s);
+   x.filter='none';x.restore()});
+  return}
+ c.width=w;c.height=h;const x=c.getContext('2d');
+ if(P.bgGrad){const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,P.bgGrad[1]);g.addColorStop(1,P.bgGrad[0]);
+  x.fillStyle=g}else x.fillStyle=P.bg;
+ x.fillRect(0,0,w,h);
+ const im=P.cut||P.img;
+ if(P.feather>0&&P.cut){
+  const off=document.createElement('canvas');off.width=w;off.height=h;const ox2=off.getContext('2d');
+  drawCover(ox2,im,w,h,P.zoom,P.ox,P.oy,retouchFilter(P));
+  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mx=mask.getContext('2d');
+  mx.filter=`blur(${P.feather}px)`;mx.drawImage(off,0,0);mx.filter='none';
+  ox2.globalCompositeOperation='destination-in';ox2.drawImage(mask,0,0);x.drawImage(off,0,0);
+ }else drawCover(x,im,w,h,P.zoom,P.ox,P.oy,retouchFilter(P));
+ smoothOverlay(x,im,w,h,P.zoom,P.ox,P.oy,P.smooth);
+ drawOutfit(x,w,h,P.outfit);
+ if(P.compare>0&&P.img){const cw=w*P.compare/100;
+  x.save();x.beginPath();x.rect(0,0,cw,h);x.clip();
+  drawCover(x,P.img,w,h,P.zoom,P.ox,P.oy,null);x.restore();
+  x.fillStyle='#ea580c';x.fillRect(cw-1.5,0,3,h);
+  x.font='bold 15px sans-serif';x.textAlign='left';x.fillText('আগে',8,22);
+  x.textAlign='right';x.fillText('পরে',w-8,22)}};
+const _drawPE3=drawPE;
+drawPE=function(){
+ const c=$('#pec');if(!c){_drawPE3();return}
+ peInit();const[w,h]=SIZES[PE.size];c.width=w;c.height=h;const x=c.getContext('2d');
+ if(PE.bgGrad){const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,PE.bgGrad[1]);g.addColorStop(1,PE.bgGrad[0]);
+  x.fillStyle=g}else x.fillStyle=PE.bg;
+ x.fillRect(0,0,w,h);
+ const d=PE[PE.active]||PE.left||PE.right;
+ if(!d){x.fillStyle='#a08b78';x.font='22px sans-serif';x.textAlign='center';
+  x.fillText('এখানে ছবি দেখাবে',w/2,h/2);return}
+ const im=d.cut||d.img;
+ drawCover(x,im,w,h,1,0,0,retouchFilter(PE.adj));
+ smoothOverlay(x,im,w,h,1,0,0,PE.adj.smooth);
+ drawOutfit(x,w,h,PE.outfit);
+ if(PE.compare>0&&d.img){const cw=w*PE.compare/100;
+  x.save();x.beginPath();x.rect(0,0,cw,h);x.clip();
+  drawCover(x,d.img,w,h,1,0,0,null);x.restore();
+  x.fillStyle='#ea580c';x.fillRect(cw-1.5,0,3,h);
+  x.font='bold 15px sans-serif';x.textAlign='left';x.fillText('আগে',8,22);
+  x.textAlign='right';x.fillText('পরে',w-8,22)}};
+const _drawS3=drawS;
+drawS=function(){_drawS3();const c=$('#sc');
+ if(!c||!S.compare||!S.img)return;const x=c.getContext('2d');
+ const cw=c.width*S.compare/100;
+ x.save();x.beginPath();x.rect(0,0,cw,c.height);x.clip();
+ drawCover(x,S.img,c.width,c.height,1,0,0,null);x.restore();
+ x.fillStyle='#ea580c';x.fillRect(cw-1.5,0,3,c.height);
+ x.font='bold 20px sans-serif';x.textAlign='left';x.fillText('আগে',10,30);
+ x.textAlign='right';x.fillText('পরে',c.width-10,30)};
+/* batch print layouts: paper x photo size, auto grid, cut marks, 300dpi */
+const PRINT_PAPERS={'4R (৪×৬ ইঞ্চি)':[1800,1200],'5R (৫×৭ ইঞ্চি)':[2100,1500],'A4':[2480,3508]};
+const PRINT_PHOTOS={'পাসপোর্ট ৩৫×৪৫ মিমি':[413,531],'পাসপোর্ট ৪০×৫০ মিমি':[472,590],
+ 'স্ট্যাম্প ২০×২৫ মিমি':[236,295],'ভিসা ২×২ ইঞ্চি':[600,600]};
+function printLayoutPro(srcId,paper,photo){
+ const src=document.getElementById(srcId);
+ if(!src||!src.width)return alert('আগে ছবি তৈরি করুন');
+ const[PW,PH]=PRINT_PAPERS[paper]||PRINT_PAPERS['4R (৪×৬ ইঞ্চি)'];
+ const[pw,ph]=PRINT_PHOTOS[photo]||PRINT_PHOTOS['পাসপোর্ট ৩৫×৪৫ মিমি'];
+ const margin=36,gap=18;
+ const cols=Math.max(1,Math.floor((PW-2*margin+gap)/(pw+gap)));
+ const rows=Math.max(1,Math.floor((PH-2*margin+gap)/(ph+gap)));
+ const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,PW,PH);
+ const totalW=cols*pw+(cols-1)*gap,totalH=rows*ph+(rows-1)*gap;
+ const ox=(PW-totalW)/2,oy=(PH-totalH)/2;let n=0;
+ for(let r=0;r<rows;r++)for(let col=0;col<cols;col++){
+  const px=ox+col*(pw+gap),py=oy+r*(ph+gap);
+  const k=Math.max(pw/src.width,ph/src.height),sw=pw/k,sh=ph/k;
+  x.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,px,py,pw,ph);
+  x.strokeStyle='#d6d3d1';x.lineWidth=1;x.strokeRect(px+.5,py+.5,pw-1,ph-1);
+  x.strokeStyle='#a8a29e';const m=12;
+  [[px,py],[px+pw,py],[px,py+ph],[px+pw,py+ph]].forEach(([cx,cy])=>{
+   x.beginPath();x.moveTo(cx-m,cy);x.lineTo(cx+m,cy);x.moveTo(cx,cy-m);x.lineTo(cx,cy+m);x.stroke()});
+  n++}
+ c.toBlob(b=>dl(b,'print-layout-'+paper.split(' ')[0]+'-'+n+'copy-300dpi.jpg'),'image/jpeg',.95);
+ return n}
+function sceneGalleryHTML(kind){
+ return `<label>দৃশ্য / সিন গ্যালারি</label><div class="row">${SCENE_GALLERY.map((s,i)=>
+ `<button class="chip" style="background:linear-gradient(145deg,${s[2]},${s[1]});color:#fff;border:0;text-shadow:0 1px 3px rgba(0,0,0,.6)"
+  onclick="applyScene('${kind}',${i})">${s[0]}</button>`).join('')}</div>`}
+function applyScene(kind,i){const s=SCENE_GALLERY[i];
+ if(kind==='passport'){P.bgGrad=[s[1],s[2]];drawP()}
+ else if(kind==='pe'){PE.bgGrad=[s[1],s[2]];drawPE()}
+ else{S.bg=s[0];if(typeof applyStudioAdj==='function')applyStudioAdj();else drawS()}}
+function retouchHTML(kind,adj,redraw){
+ const sl=(k,label,min,max)=>`<label>${label} <input type="range" min="${min}" max="${max}" value="${adj[k]}"
+  oninput="${kind==='passport'?'P':'PE.adj'}.${k}=+this.value;${redraw}()"></label>`;
+ return `<div class="row" style="flex-wrap:wrap">${sl('sat','রঙের গাঢ়ত্ব',0,200)}
+ ${sl('smooth','ত্বক নরম (স্মুথ)',0,80)}${sl('sharp','শার্পনেস',0,100)}
+ ${kind==='pe'?sl('bright','আলো',60,150)+sl('contrast','কনট্রাস্ট',60,150):''}</div>`}
+function printLayoutHTML(srcId){
+ return `<div class="row" style="flex-wrap:wrap"><label>প্রিন্ট লেআউট</label>
+ <select id="plPaper_${srcId}">${Object.keys(PRINT_PAPERS).map(p=>`<option>${p}</option>`).join('')}</select>
+ <select id="plPhoto_${srcId}">${Object.keys(PRINT_PHOTOS).map(p=>`<option>${p}</option>`).join('')}</select>
+ <button class="btn ghost sm" onclick="printLayoutPro('${srcId}',document.getElementById('plPaper_${srcId}').value,document.getElementById('plPhoto_${srcId}').value)">শিট ডাউনলোড (300 DPI)</button>
+ <span class="muted">পাসপোর্ট ৪R-এ ৮, A4-এ অনেক কপি — মাপ অনুযায়ী নিজে সাজবে, কাটার দাগসহ।</span></div>`}
+function addPhotoPro(kind){
+ const panel=$('#app .panel');if(!panel||panel.querySelector('.photo-pro'))return;
+ const d=document.createElement('div');d.className='photo-pro';
+ let inner=`<h3 style="margin:24px 0 6px">প্রো এডিট</h3>`;
+ if(kind==='passport'){
+  inner+=sceneGalleryHTML('passport')+retouchHTML('passport',P,'drawP')+
+  `<label>আরও পোশাক</label><div class="row">${[['saree','শাড়ি'],['kurta','কুর্তা'],['coat','কোট'],['tshirt','টি-শার্ট'],['hijab','হিজাব']]
+   .map(o=>`<button class="chip ${P.outfit===o[0]?'on':''}" onclick="P.outfit='${o[0]}';vPassport();drawP()">${o[1]}</button>`).join('')}</div>
+  <div class="row" style="flex-wrap:wrap"><label>দ্বিতীয় ছবি (ডুয়াল)</label>
+  <input type="file" accept="image/*" style="width:auto" onchange="loadDualP(this.files[0])">
+  <label><input type="checkbox" ${P.dualOn?'checked':''} onchange="P.dualOn=this.checked;drawP()"> দুই ছবি পাশাপাশি</label></div>`
+  +printLayoutHTML('pc')}
+ else if(kind==='pe'){
+  inner+=sceneGalleryHTML('pe')+retouchHTML('pe',PE.adj,'drawPE')+
+  `<div class="row"><label>আগে/পরে তুলনা <input type="range" min="0" max="100" value="${PE.compare}"
+   oninput="PE.compare=+this.value;drawPE()"></label>
+  <label>আরও পোশাক</label>${[['saree','শাড়ি'],['kurta','কুর্তা'],['coat','কোট'],['hijab','হিজাব']]
+   .map(o=>`<button class="chip ${PE.outfit===o[0]?'on':''}" onclick="PE.outfit='${o[0]}';vPhotoEditor()">${o[1]}</button>`).join('')}</div>`
+  +printLayoutHTML('pec')}
+ else{
+  inner+=sceneGalleryHTML('studio')+
+  `<div class="row"><label>আগে/পরে তুলনা <input type="range" min="0" max="100" value="${S.compare}"
+   oninput="S.compare=+this.value;applyStudioAdj()"></label></div>`+printLayoutHTML('sc')}
+ inner+=`<div class="row" style="flex-wrap:wrap">
+  <button class="btn ghost sm" onclick="preloadImgly(this)">${imglyPreloaded?'AI মডেল প্রস্তুত ✓':'AI ব্যাকগ্রাউন্ড মডেল আগে লোড করুন'}</button>
+  <label><input type="checkbox" ${LS.get('sk_preload_isnet',false)?'checked':''}
+   onchange="togglePreloadIsnet(this)"> খালি সময়ে নিজে লোড হোক</label>
+  <span class="muted">সব JPG ডাউনলোডে এখন 300 DPI তথ্য বসে।</span></div>`;
+ d.innerHTML=inner;panel.appendChild(d)}
+async function loadDualP(f){if(!f)return;P.dualImg=await fileToImg(f);P.dualOn=true;vPassport();drawP();
+ msg($('#pm'),'দ্বিতীয় ছবি বসেছে — দুই ছবি পাশাপাশি দেখাচ্ছে ✓','ok')}
+const _vPassport3=vPassport;
+vPassport=function(){_vPassport3();addPhotoPro('passport')};
+const _vPhotoEditor3=vPhotoEditor;
+vPhotoEditor=function(){_vPhotoEditor3();addPhotoPro('pe')};
+const _vStudio3=vStudio;
+vStudio=function(){_vStudio3();addPhotoPro('studio')};
+
+/* ================= 2) Documents: distinct templates ================= */
+let DOC_OPTS={letterhead:true,seal:true,sign:true};
+function docLetterhead(){
+ const p=profile();
+ return `${p.shopName||'ShebaKaj'}\n${p.shopAddress||p.address||''}${(p.shopPhone||p.phone)?' · মোবাইল: '+(p.shopPhone||p.phone):''}\n${'—'.repeat(46)}`}
+function buildDoc(type,f){
+ f=f||{};const n=f.name||'………………',fa=f.father||'',ad=f.addr||'',ph=f.phone||'',
+  rs=f.reason||'',to=f.to||'',date=f.date||new Date().toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'});
+ const intro=`আমি ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''}`;
+ const signBlock=DOC_OPTS.sign?`\n\n${' '.repeat(34)}বিনীত নিবেদক,\n${' '.repeat(34)}${n}${ad?'\n'+' '.repeat(34)+ad:''}${ph?'\n'+' '.repeat(34)+'মোবাইল: '+ph:''}`:'';
+ const sealBlock=DOC_OPTS.seal?`\n\nস্বাক্ষর ও সিলের জায়গা:\n┌────────────────────────┐\n│                        │\n│      (সিল ও স্বাক্ষর)     │\n└────────────────────────┘`:'';
+ const head=(addr,subject)=>`তারিখ: ${date}\nবরাবর,\n${addr}\n\nবিষয়: ${subject}।\n\nজনাব,\nযথাযথ সম্মান প্রদর্শনপূর্বক বিনীত নিবেদন এই যে, `;
+ const T={
+ 'ছুটির আবেদন':()=>head(to||'প্রধান শিক্ষক / ব্যবস্থাপক','ছুটি মঞ্জুরের জন্য আবেদন')+
+  `${intro}। ${rs||'পারিবারিক প্রয়োজনে'} আমার কয়েক দিনের ছুটির প্রয়োজন। ছুটির সময়ে আমার দায়িত্বসমূহ যথাযথভাবে হস্তান্তর করে যাব এবং ফিরে এসে বকেয়া কাজ সম্পন্ন করব।\n\nঅতএব, মহোদয়ের নিকট বিনীত প্রার্থনা, আমাকে ছুটি মঞ্জুর করে বাধিত করবেন।`+signBlock,
+ 'চাকরির আবেদন':()=>head(to||'ব্যবস্থাপনা পরিচালক','শূন্য পদে নিয়োগের জন্য আবেদন')+
+  `আপনার প্রতিষ্ঠানের বিজ্ঞপ্তির প্রেক্ষিতে আমি ${n} উক্ত পদের জন্য আবেদন করছি। ${fa?'পিতা: '+fa+'। ':''}${ad?'ঠিকানা: '+ad+'। ':''}${rs||'আমার শিক্ষাগত যোগ্যতা ও অভিজ্ঞতা এই পদের জন্য উপযুক্ত বলে আমি মনে করি।'} সুযোগ পেলে নিষ্ঠা ও সততার সাথে দায়িত্ব পালন করব।\n\nঅতএব, আমার আবেদনটি বিবেচনা করে সাক্ষাৎকারের সুযোগ দানে আপনার সদয় মর্জি হয়। সংযুক্তি: জীবনবৃত্তান্ত ও সনদের কপি।`+signBlock,
+ 'স্কুলে ভর্তির আবেদন':()=>head(to||'প্রধান শিক্ষক','ভর্তির জন্য আবেদন')+
+  `${intro}। আমার সন্তানকে আপনার বিদ্যালয়ে ${rs||'উপযুক্ত শ্রেণিতে'} ভর্তি করাতে ইচ্ছুক। বিদ্যালয়ের সকল নিয়ম-কানুন মেনে চলতে আমরা অঙ্গীকারবদ্ধ। প্রয়োজনীয় কাগজপত্র (জন্ম নিবন্ধন, ছবি, পূর্ববর্তী প্রতিষ্ঠানের ছাড়পত্র) সংযুক্ত করা হলো।\n\nঅতএব, ভর্তির অনুমতি দানে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'বৃত্তির আবেদন':()=>head(to||'অধ্যক্ষ / প্রধান শিক্ষক','বৃত্তির জন্য আবেদন')+
+  `${intro}। আমি নিয়মিত ও মেধাবী শিক্ষার্থী হলেও ${rs||'পারিবারিক আর্থিক অসচ্ছলতার কারণে'} পড়াশোনা চালিয়ে যাওয়া কঠিন হয়ে পড়েছে। বৃত্তি পেলে আমি আরও মনোযোগসহকারে পড়াশোনা করে ভালো ফলাফল অর্জনে সচেষ্ট থাকব।\n\nঅতএব, আমাকে বৃত্তি প্রদান করে পড়াশোনা চালিয়ে যাওয়ার সুযোগ দানে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'ব্যাংক অ্যাকাউন্ট খোলার আবেদন':()=>head(to||'ব্যবস্থাপক, সংশ্লিষ্ট শাখা','নতুন হিসাব খোলার জন্য আবেদন')+
+  `${intro}। আমি আপনার ব্যাংকে একটি ${rs||'সঞ্চয়ী'} হিসাব খুলতে ইচ্ছুক। হিসাব পরিচালনার ক্ষেত্রে ব্যাংকের সকল নিয়ম-কানুন মেনে চলব। আমার জাতীয় পরিচয়পত্র, ছবি ও প্রয়োজনীয় কাগজপত্র সংযুক্ত করা হলো।\n\nঅতএব, আমার নামে হিসাবটি খোলার ব্যবস্থা গ্রহণে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'ঋণের আবেদন':()=>head(to||'ব্যবস্থাপক, সংশ্লিষ্ট শাখা','ঋণের জন্য আবেদন')+
+  `${intro}। ${rs||'ব্যবসায়িক প্রয়োজনে'} আমার একটি ঋণের প্রয়োজন। ঋণের কিস্তি নির্ধারিত সময়ে নিয়মিত পরিশোধে আমি অঙ্গীকারবদ্ধ এবং প্রয়োজনীয় জামানত/কাগজপত্র দিতে প্রস্তুত আছি।\n\nঅতএব, আমার ঋণের আবেদনটি বিবেচনা করে অনুমোদন দানে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'জন্ম নিবন্ধন সংশোধনের আবেদন':()=>head(to||'চেয়ারম্যান, ইউনিয়ন পরিষদ / পৌরসভা','জন্ম নিবন্ধন সংশোধনের জন্য আবেদন')+
+  `${intro}। আমার জন্ম নিবন্ধন সনদে ${rs||'তথ্যগত ভুল'} রয়েছে, যা সংশোধন করা একান্ত প্রয়োজন। সঠিক তথ্যের প্রমাণস্বরূপ প্রয়োজনীয় কাগজপত্র সংযুক্ত করা হলো।\n\nঅতএব, জন্ম নিবন্ধনটি সংশোধনের ব্যবস্থা গ্রহণে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'NID সংশোধনের আবেদন':()=>head(to||'উপজেলা নির্বাচন অফিসার','জাতীয় পরিচয়পত্র সংশোধনের জন্য আবেদন')+
+  `${intro}। আমার জাতীয় পরিচয়পত্রে ${rs||'তথ্যগত ভুল'} রয়েছে। সঠিক তথ্যের সমর্থনে জন্ম নিবন্ধন/সনদসহ প্রয়োজনীয় কাগজপত্র সংযুক্ত করা হলো।\n\nঅতএব, তথ্য সংশোধন করে নতুন পরিচয়পত্র প্রদানে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'চারিত্রিক সনদ':()=>`চারিত্রিক সনদপত্র\n\nএই মর্মে প্রত্যয়ন করা যাচ্ছে যে, ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''} — তিনি আমার পরিচিত এবং তাঁর চরিত্র ও আচরণ ভালো। তিনি কোনো রাষ্ট্রবিরোধী বা অসামাজিক কাজে জড়িত নন বলে আমার জানা নেই। ${rs||''}\n\nআমি তাঁর সর্বাঙ্গীণ উন্নতি ও সাফল্য কামনা করি।\n\nতারিখ: ${date}`+sealBlock,
+ 'নাগরিক সনদ':()=>`নাগরিক সনদপত্র\n\nএই মর্মে প্রত্যয়ন করা যাচ্ছে যে, ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''} — তিনি এই এলাকার স্থায়ী বাসিন্দা এবং বাংলাদেশের একজন নাগরিক। ${rs||''}\n\nতারিখ: ${date}`+sealBlock,
+ 'আয়ের সনদ':()=>`আয়ের সনদপত্র\n\nএই মর্মে প্রত্যয়ন করা যাচ্ছে যে, ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''} — তাঁর ${rs||'মাসিক আয় সম্পর্কে আমার জানামতে তথ্য সঠিক'}। এই সনদ তাঁর আবেদনের প্রেক্ষিতে প্রদান করা হলো।\n\nতারিখ: ${date}`+sealBlock,
+ 'অভিজ্ঞতার সনদ':()=>`অভিজ্ঞতার সনদপত্র\n\nএই মর্মে প্রত্যয়ন করা যাচ্ছে যে, ${n} আমাদের প্রতিষ্ঠানে ${rs||'নিষ্ঠা ও দক্ষতার সাথে দায়িত্ব পালন করেছেন'}। কর্মকালীন সময়ে তাঁর আচরণ ও কর্মদক্ষতা ছিল সন্তোষজনক।\n\nআমরা তাঁর ভবিষ্যৎ জীবনের সাফল্য কামনা করি।\n\nতারিখ: ${date}`+sealBlock,
+ 'ভাড়া চুক্তিপত্র':()=>`বাড়ি/দোকান ভাড়া চুক্তিপত্র\n\nপ্রথম পক্ষ (মালিক): ${to||'………………'}\nদ্বিতীয় পক্ষ (ভাড়াটিয়া): ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''}\n\nউভয় পক্ষের সম্মতিতে নিম্নলিখিত শর্তে এই ভাড়া চুক্তি সম্পাদিত হলো:\n১. মাসিক ভাড়া ও অগ্রিম উভয় পক্ষের সম্মতিতে নির্ধারিত হবে। ${rs||''}\n২. ভাড়াটিয়া প্রতি মাসের নির্ধারিত তারিখে ভাড়া পরিশোধ করবেন।\n৩. ভাড়াটিয়া সম্পত্তির কোনো ক্ষতি করবেন না; মেরামতের প্রয়োজন হলে মালিককে জানাবেন।\n৪. চুক্তি বাতিল করতে চাইলে যেকোনো পক্ষ অন্তত এক মাস আগে লিখিত নোটিশ দেবেন।\n৫. বিদ্যুৎ/পানির বিল ভাড়াটিয়া বহন করবেন (অন্যথা সম্মতি না থাকলে)।\n\nতারিখ: ${date}\n\nপ্রথম পক্ষের স্বাক্ষর: __________    দ্বিতীয় পক্ষের স্বাক্ষর: __________\nসাক্ষী ১: __________    সাক্ষী ২: __________`,
+ 'বায়না চুক্তিপত্র':()=>`বায়না চুক্তিপত্র\n\nবিক্রেতা: ${to||'………………'}\nক্রেতা: ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''}\n\nউভয় পক্ষের সম্মতিতে সম্পত্তি/পণ্য ক্রয়-বিক্রয়ের উদ্দেশ্যে এই বায়না চুক্তি সম্পাদিত হলো। ${rs||'মোট মূল্য, বায়নার পরিমাণ ও বাকি টাকা পরিশোধের তারিখ উভয় পক্ষের সম্মতিতে নির্ধারিত হয়েছে।'} নির্ধারিত সময়ে বাকি মূল্য পরিশোধ সাপেক্ষে দলিল/হস্তান্তর সম্পন্ন হবে। কোনো পক্ষ চুক্তি ভঙ্গ করলে প্রচলিত আইন অনুযায়ী ব্যবস্থা গ্রহণ করা যাবে।\n\nতারিখ: ${date}\n\nবিক্রেতার স্বাক্ষর: __________    ক্রেতার স্বাক্ষর: __________\nসাক্ষী ১: __________    সাক্ষী ২: __________`,
+ 'অঙ্গীকারনামা':()=>`অঙ্গীকারনামা\n\nআমি ${n}${fa?', পিতা: '+fa:''}${ad?', ঠিকানা: '+ad:''} — এই মর্মে অঙ্গীকার করছি যে, ${rs||'উল্লিখিত শর্তসমূহ আমি যথাযথভাবে পালন করব'}। আমার এই অঙ্গীকার ভঙ্গ হলে সংশ্লিষ্ট কর্তৃপক্ষ যেকোনো ব্যবস্থা গ্রহণ করতে পারবেন, তাতে আমার কোনো আপত্তি থাকবে না।\n\nতারিখ: ${date}\n\nঅঙ্গীকারকারীর স্বাক্ষর: __________\nসাক্ষী: __________`,
+ 'ক্ষমা প্রার্থনার আবেদন':()=>head(to||'প্রধান শিক্ষক / ব্যবস্থাপক','ক্ষমা প্রার্থনার আবেদন')+
+  `${intro}। ${rs||'অনিচ্ছাকৃত ভুলের জন্য'} আমি আন্তরিকভাবে দুঃখিত ও ক্ষমাপ্রার্থী। ভবিষ্যতে এ ধরনের ভুল যাতে আর না হয়, সে বিষয়ে আমি সর্বোচ্চ সতর্ক থাকব।\n\nঅতএব, আমার ভুল ক্ষমা করে সুযোগ দানে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'বদলির আবেদন':()=>head(to||'যথাযথ কর্তৃপক্ষ','বদলির জন্য আবেদন')+
+  `${intro}। ${rs||'পারিবারিক প্রয়োজনে'} আমাকে বর্তমান কর্মস্থল থেকে বদলি করা হলে আমি কৃতজ্ঞ থাকব। বদলির আদেশ হলে নির্ধারিত সময়ে নতুন কর্মস্থলে যোগদান করব।\n\nঅতএব, আমার বদলির আবেদনটি বিবেচনায় আপনার সদয় মর্জি হয়।`+signBlock,
+ 'পদত্যাগপত্র':()=>head(to||'ব্যবস্থাপনা কর্তৃপক্ষ','পদত্যাগ প্রসঙ্গে')+
+  `${intro}। ব্যক্তিগত কারণে আমি আমার পদ থেকে পদত্যাগ করার সিদ্ধান্ত নিয়েছি। ${rs||''} কর্মকালীন সময়ে সহযোগিতার জন্য আমি কর্তৃপক্ষের নিকট কৃতজ্ঞ। হস্তান্তরযোগ্য সকল দায়িত্ব ও কাগজপত্র বুঝিয়ে দিতে আমি প্রস্তুত আছি।\n\nঅতএব, আমার পদত্যাগপত্রটি গ্রহণ করে অব্যাহতি দানে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'অভিযোগপত্র':()=>head(to||'যথাযথ কর্তৃপক্ষ','অভিযোগ প্রসঙ্গে')+
+  `${intro}। আমি এই মর্মে অভিযোগ করছি যে, ${rs||'উল্লিখিত ঘটনায় আমি ক্ষতিগ্রস্ত হয়েছি'}। বিষয়টি তদন্ত করে প্রয়োজনীয় ব্যবস্থা গ্রহণ করা হলে আমি কৃতজ্ঞ থাকব। প্রমাণস্বরূপ সংশ্লিষ্ট কাগজপত্র (যদি থাকে) সংযুক্ত করা হলো।\n\nঅতএব, অভিযোগটির সুষ্ঠু তদন্ত ও প্রতিকারে আপনার সদয় মর্জি হয়।`+signBlock,
+ 'সাধারণ ডায়েরি (GD)':()=>head(to||'ভারপ্রাপ্ত কর্মকর্তা, সংশ্লিষ্ট থানা','সাধারণ ডায়েরি (GD) করার জন্য আবেদন')+
+  `${intro}। আমি এই মর্মে জানাচ্ছি যে, ${rs||'আমার একটি গুরুত্বপূর্ণ কাগজ/বস্তু হারিয়ে গেছে'}। ভবিষ্যৎ নিরাপত্তা ও আইনি প্রয়োজনে বিষয়টি সাধারণ ডায়েরিতে লিপিবদ্ধ করা প্রয়োজন।\n\nঅতএব, ঘটনাটি GD হিসেবে লিপিবদ্ধ করে একটি কপি প্রদানে আপনার সদয় মর্জি হয়।`+signBlock};
+ const body=T[type]?T[type]():
+  head(to||'যথাযথ কর্তৃপক্ষ',type+' প্রসঙ্গে আবেদন')+
+  `${intro}। ${rs||'আমার ব্যক্তিগত প্রয়োজনে এই আবেদনটি করা হচ্ছে।'}\n\nঅতএব, মহোদয়ের নিকট বিনীত প্রার্থনা, উপরোক্ত বিষয়টি বিবেচনা করে প্রয়োজনীয় ব্যবস্থা গ্রহণে আপনার সদয় মর্জি হয়।`+signBlock;
+ const isCert=type.includes('সনদ')||type.includes('চুক্তি')||type==='অঙ্গীকারনামা';
+ return (DOC_OPTS.letterhead&&isCert?docLetterhead()+'\n\n':'')+body+
+  (DOC_OPTS.seal&&!body.includes('সিল ও স্বাক্ষর')&&!isCert?sealBlock:'')}
+function docWordExport(text,title){
+ const lines=String(text||'').split('\n');
+ const html=lines.map((l,i)=>{
+  const t=esc(l)||'&nbsp;';
+  if(i===0&&DOC_OPTS.letterhead)return `<h1 style="text-align:center;font-size:20pt;margin:0">${t}</h1>`;
+  if(l.startsWith('বিষয়:'))return `<p style="font-weight:bold;margin:14pt 0">${t}</p>`;
+  if(l.startsWith('তারিখ:'))return `<p style="text-align:right;margin:0">${t}</p>`;
+  if(/সনদপত্র|চুক্তিপত্র|অঙ্গীকারনামা/.test(l)&&l.length<40)
+   return `<h2 style="text-align:center;text-decoration:underline;margin:10pt 0">${t}</h2>`;
+  if(l.trim().startsWith('বিনীত নিবেদক')||l.includes('স্বাক্ষর:'))
+   return `<p style="text-align:right;margin:2pt 0">${t.trim()}</p>`;
+  return `<p style="margin:4pt 0;text-align:justify">${t}</p>`}).join('');
+ const doc=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+<head><meta charset="utf-8"><title>${esc(title||'ডকুমেন্ট')}</title>
+<style>@page{size:A4;margin:2.2cm 2cm}body{font-family:'Hind Siliguri','Nirmala UI','Nikosh',sans-serif;
+font-size:12.5pt;line-height:1.9;color:#111}</style></head><body>${html}</body></html>`;
+ dl(new Blob(['\ufeff'+doc],{type:'application/msword'}),(title||'document')+'.doc')}
+function docOptsHTML(){
+ return `<div class="row" style="flex-wrap:wrap"><label><input type="checkbox" ${DOC_OPTS.letterhead?'checked':''}
+  onchange="DOC_OPTS.letterhead=this.checked"> দোকানের লেটারহেড</label>
+ <label><input type="checkbox" ${DOC_OPTS.sign?'checked':''} onchange="DOC_OPTS.sign=this.checked"> স্বাক্ষরের জায়গা</label>
+ <label><input type="checkbox" ${DOC_OPTS.seal?'checked':''} onchange="DOC_OPTS.seal=this.checked"> সিলের জায়গা</label></div>`}
+genDoc=function(){if(typeof bump==='function')bump('docs');
+ const n=$('#dn').value.trim();if(!n)return alert('নাম লিখুন');
+ $('#dout').value=buildDoc($('#dt').value,{name:n,father:$('#df').value.trim(),
+  addr:$('#da').value.trim(),phone:$('#dp').value.trim(),reason:$('#dr').value.trim(),
+  to:$('#dto').value.trim()})};
+const _wizGenerate3=wizGenerate;
+wizGenerate=async function(ai){
+ if(ai)return _wizGenerate3(true);
+ WZ={name:$('#wzName').value.trim(),father:$('#wzFather').value.trim(),addr:$('#wzAddr').value.trim(),
+  phone:$('#wzPhone').value.trim(),to:$('#wzTo').value.trim(),reason:$('#wzReason').value.trim(),
+  page:$('#wzPage').value};
+ if(!WZ.name)return msg($('#wzm'),'নাম লিখুন','err');
+ WZ.out=buildDoc(MD.sel,WZ);bump('docs');MD.step=3;vDocWizard()};
+const _vDocs3=vDocs;
+vDocs=function(){_vDocs3();const panel=$('#app .panel');if(!panel)return;
+ const d=document.createElement('div');
+ const custs=LS.get('sk_customers',[]);
+ d.innerHTML=docOptsHTML()+
+ `<div class="row" style="flex-wrap:wrap">
+ ${custs.length?`<label>গ্রাহক থেকে তথ্য</label><select id="docCustSel">
+  <option value="">— গ্রাহক বাছুন —</option>${custs.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join('')}</select>
+  <button class="btn ghost sm" onclick="docAutofillCustomer()">তথ্য বসান</button>`:''}
+ <button class="btn ghost sm" onclick="docWordExport($('#dout').value,$('#dt').value)">সাজানো Word ডাউনলোড</button>
+ <span class="muted">প্রথম ২০ ধরনের আলাদা আলাদা কাঠামো তৈরি হয়; বাকিগুলো সাধারণ আবেদন কাঠামোতে।</span></div>`;
+ panel.appendChild(d)};
+function docAutofillCustomer(){const i=$('#docCustSel')?.value;if(i===''||i==null)return;
+ const c=LS.get('sk_customers',[])[+i];if(!c)return;
+ if($('#dn'))$('#dn').value=c.name||'';if($('#dp'))$('#dp').value=c.phone||'';
+ if($('#da'))$('#da').value=c.addr||c.address||''}
+const _vDocWizard3=vDocWizard;
+vDocWizard=function(){_vDocWizard3();
+ if(MD.step===1){const el=$('#app .doc');
+  if(el)el.textContent=buildDoc(MD.sel,{name:'………………',father:'………………',
+   addr:'………………',phone:'………………',reason:'……………………………………'})}
+ if(MD.step===2){const panel=$('#app .panel');
+  if(panel){const d=document.createElement('div');d.innerHTML=docOptsHTML();panel.appendChild(d)}}
+ if(MD.step===3){const panel=$('#app .panel');
+  if(panel){const d=document.createElement('div');d.className='row';
+   d.innerHTML=`<button class="btn ghost" onclick="docWordExport($('#wzOut').value,MD.sel)">সাজানো Word ডাউনলোড</button>`;
+   panel.appendChild(d)}}};
+
+/* ================= 3) Templates & print media ================= */
+['পূজা','রমজান','বর্ষা','শীত','খেলাধুলা','ব্যবসা'].forEach(c=>{
+ if(!TPL_CATS.includes(c))TPL_CATS.push(c);
+ const hues={'পূজা':'#7c2d12,#f59e0b','রমজান':'#064e3b,#fbbf24','বর্ষা':'#0c4a6e,#38bdf8',
+  'শীত':'#164e63,#e0f2fe','খেলাধুলা':'#14532d,#4ade80','ব্যবসা':'#1e293b,#f59e0b'};
+ const labels={'পূজা':'🪔 শুভ পূজা','রমজান':'🌙 রমজান মোবারক','বর্ষা':'🌧️ বর্ষার দিন',
+  'শীত':'❄️ শীতের সকাল','খেলাধুলা':'🏆 জয় হোক','ব্যবসা':'💼 ব্যবসায়িক'};
+ STYLES[c]=[...hues[c].split(','),labels[c]];
+ for(let i=0;i<4;i++)TPL_LIST.push({id:c+'-'+i,cat:c,name:c+' স্টাইল '+(i+1),
+  gender:['সবার জন্য','পুরুষ','নারী','শিশু'][i],orient:['চারকোণা','লম্বা','চওড়া','চারকোণা'][i],
+  hue:hues[c],prompt:c+' themed professional photo template design, elegant frame and background, keep the same person and face unchanged, photorealistic, high quality'})});
+Object.assign(PM_TYPES,{certificate:['সনদপত্র',1414,1000],menu:['মেনু / দর তালিকা',1000,1414],
+ idcard:['ID কার্ড',640,1000],pricetag:['দামের ট্যাগ',1000,700]});
+[['গোলাপি','#be185d','#f9a8d4'],['কালো-সোনালি','#111827','#f59e0b'],
+ ['আকাশি','#0369a1','#7dd3fc'],['মেরুন','#7f1d1d','#fca5a5']].forEach(c=>{
+ Object.entries(PM_TYPES).forEach(([k,v])=>PM_LIB.push({type:k,label:v[0],
+  name:v[0]+' — '+c[0],color:c[1],color2:c[2]}))});
+const _drawPM3=drawPM;
+drawPM=function(){
+ if(!['certificate','menu','idcard','pricetag'].includes(PM.type))return _drawPM3();
+ const c=$('#pmc');if(!c)return;const[label,W,H]=PM_TYPES[PM.type];c.width=W;c.height=H;
+ const x=c.getContext('2d'),title=$('#pmTitle')?.value||'',sub=$('#pmSub')?.value||'',
+  name=$('#pmName')?.value||'',phone=$('#pmPhone')?.value||'',addr=$('#pmAddr')?.value||'',items=pmLines();
+ const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,PM.color2);g.addColorStop(1,PM.color);
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);
+ x.strokeStyle=PM.color;x.lineWidth=8;x.strokeRect(24,24,W-48,H-48);
+ x.textAlign='center';
+ if(PM.type==='certificate'){
+  x.fillStyle=g;x.fillRect(24,24,W-48,150);
+  x.fillStyle='#fff';x.font="bold 64px 'Hind Siliguri',sans-serif";x.fillText(title,W/2,110);
+  x.font="36px 'Hind Siliguri',sans-serif";x.fillText(sub,W/2,155);
+  x.fillStyle='#111';x.font="bold 58px 'Hind Siliguri',sans-serif";x.fillText('সনদপত্র',W/2,300);
+  x.font="40px 'Hind Siliguri',sans-serif";x.fillText('এই মর্মে সনদ দেওয়া যাচ্ছে যে,',W/2,400);
+  x.fillStyle=PM.color;x.font="bold 76px 'Hind Siliguri',sans-serif";x.fillText(name||'………………',W/2,510);
+  x.fillStyle='#333';x.font="40px 'Hind Siliguri',sans-serif";
+  wrapText(x,items.map(i=>i.name).join(' · ')||'তিনি সফলভাবে কোর্স সম্পন্ন করেছেন।',W/2,620,W-260,58);
+  x.textAlign='left';x.font="34px 'Hind Siliguri',sans-serif";
+  x.fillText('তারিখ: '+new Date().toLocaleDateString('bn-BD'),80,H-90);
+  x.textAlign='right';x.fillText('স্বাক্ষর ও সিল: __________',W-80,H-90);
+  if(PM.logo)x.drawImage(PM.logo,W/2-60,H-250,120,120);
+ }else if(PM.type==='menu'){
+  x.fillStyle=g;x.fillRect(24,24,W-48,210);
+  x.fillStyle='#fff';x.font="bold 60px 'Hind Siliguri',sans-serif";x.fillText(title,W/2,120);
+  x.font="38px 'Hind Siliguri',sans-serif";x.fillText(sub,W/2,180);
+  let y=340;x.textAlign='left';
+  items.forEach((it,i)=>{if(i%2){x.fillStyle='#fff7ed';x.fillRect(60,y-46,W-120,68)}
+   x.fillStyle='#111';x.font="40px 'Hind Siliguri',sans-serif";x.fillText(it.name,90,y);
+   x.textAlign='right';x.fillStyle=PM.color;x.font="bold 42px 'Hind Siliguri',sans-serif";
+   x.fillText('৳'+bn(it.price),W-90,y);x.textAlign='left';y+=84});
+  x.fillStyle=g;x.fillRect(24,H-110,W-48,86);x.fillStyle='#fff';
+  x.font="36px 'Hind Siliguri',sans-serif";x.textAlign='center';
+  x.fillText('📞 '+phone+'   📍 '+addr,W/2,H-55);
+ }else if(PM.type==='idcard'){
+  x.fillStyle=g;x.fillRect(24,24,W-48,220);
+  x.fillStyle='#fff';x.font="bold 44px 'Hind Siliguri',sans-serif";
+  wrapText(x,title,W/2,110,W-120,56);
+  x.font="32px 'Hind Siliguri',sans-serif";x.fillText(sub,W/2,205);
+  if(PM.logo){x.save();x.beginPath();x.roundRect(W/2-110,280,220,260,18);x.clip();
+   x.drawImage(PM.logo,W/2-110,280,220,260);x.restore()}
+  else{x.strokeStyle='#d6d3d1';x.strokeRect(W/2-110,280,220,260);
+   x.fillStyle='#a8a29e';x.font="30px 'Hind Siliguri',sans-serif";x.fillText('ছবি',W/2,420)}
+  x.fillStyle='#111';x.font="bold 54px 'Hind Siliguri',sans-serif";x.fillText(name||'নাম',W/2,640);
+  x.font="36px 'Hind Siliguri',sans-serif";let y=710;
+  items.forEach(it=>{x.fillText(it.name+(it.price?' : '+it.price:''),W/2,y);y+=56});
+  x.fillStyle=g;x.fillRect(24,H-100,W-48,76);x.fillStyle='#fff';
+  x.font="34px 'Hind Siliguri',sans-serif";x.fillText('📞 '+phone,W/2,H-50);
+ }else{ /* pricetag */
+  x.fillStyle=g;x.fillRect(24,24,W-48,130);
+  x.fillStyle='#fff';x.font="bold 56px 'Hind Siliguri',sans-serif";x.fillText(title,W/2,105);
+  x.fillStyle='#111';x.font="bold 64px 'Hind Siliguri',sans-serif";
+  x.fillText(name||items[0]?.name||'পণ্য',W/2,300);
+  x.fillStyle=PM.color;x.font="bold 150px 'Hind Siliguri',sans-serif";
+  x.fillText('৳'+bn(items[0]?.price||0),W/2,500);
+  x.fillStyle='#555';x.font="38px 'Hind Siliguri',sans-serif";x.fillText(sub,W/2,600);
+  x.fillText('📞 '+phone,W/2,H-60)}
+ x.textAlign='left'};
+/* canvas editor text layers */
+PMX.layers=PMX.layers||[];
+const _drawPMx3=drawPMx;
+drawPMx=function(){_drawPMx3();const c=$('#pmc');if(!c)return;const x=c.getContext('2d');
+ (PMX.layers||[]).forEach(l=>{
+  x.save();x.font=`${l.weight||'bold'} ${l.size||48}px '${l.font||'Hind Siliguri'}',sans-serif`;
+  x.fillStyle=l.color||'#111827';x.textAlign='center';
+  x.shadowColor='rgba(255,255,255,.65)';x.shadowBlur=4;
+  x.fillText(l.text||'',c.width*(l.x??50)/100,c.height*(l.y??50)/100);x.restore()})};
+function pmLayersHTML(){
+ return (PMX.layers||[]).map((l,i)=>`<div class="row" style="flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px">
+ <input value="${esc(l.text)}" style="flex:1;min-width:140px" oninput="PMX.layers[${i}].text=this.value;drawPMx()">
+ <select onchange="PMX.layers[${i}].font=this.value;drawPMx()">
+ ${['Hind Siliguri','Inter','serif','monospace'].map(f=>`<option ${l.font===f?'selected':''}>${f}</option>`).join('')}</select>
+ <input type="color" value="${l.color}" oninput="PMX.layers[${i}].color=this.value;drawPMx()">
+ <label>মাপ <input type="range" min="20" max="140" value="${l.size}" oninput="PMX.layers[${i}].size=+this.value;drawPMx()"></label>
+ <label>ডানে-বামে <input type="range" min="5" max="95" value="${l.x}" oninput="PMX.layers[${i}].x=+this.value;drawPMx()"></label>
+ <label>উপরে-নিচে <input type="range" min="5" max="98" value="${l.y}" oninput="PMX.layers[${i}].y=+this.value;drawPMx()"></label>
+ <button class="btn ghost sm" onclick="PMX.layers.splice(${i},1);vPrint()">✕</button></div>`).join('')
+ ||'<p class="muted">কোনো লেখার লেয়ার নেই — নিচে যোগ করুন।</p>'}
+function pmAddLayer(){pmSnap();PMX.layers.push({text:'নতুন লেখা',x:50,y:50,size:56,
+ color:'#111827',font:'Hind Siliguri',weight:'bold'});vPrint()}
+function pmAutofillCustomer(){const i=$('#pmCustSel')?.value;if(i===''||i==null)return;
+ const c=LS.get('sk_customers',[])[+i];if(!c)return;
+ const set=(id,v)=>{const e=$id(id);if(e&&v)e.value=v};
+ set('pmName',c.name);set('pmPhone',c.phone);set('pmAddr',c.addr||c.address);drawPMx();
+ msg($('#pmm'),'গ্রাহকের তথ্য বসেছে ✓','ok')}
+const _vPrint3=vPrint;
+vPrint=function(){_vPrint3();const panel=$('#app .panel');if(!panel)return;
+ const custs=LS.get('sk_customers',[]);
+ const d=document.createElement('div');
+ d.innerHTML=`<h3 style="margin:24px 0 6px">লেখার লেয়ার ও গ্রাহক অটোফিল</h3>
+ ${custs.length?`<div class="row"><label>গ্রাহক বাছুন</label><select id="pmCustSel">
+  <option value="">— গ্রাহক —</option>${custs.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join('')}</select>
+  <button class="btn ghost sm" onclick="pmAutofillCustomer()">নাম/মোবাইল/ঠিকানা বসান</button></div>`
+  :'<p class="muted">গ্রাহক তালিকায় কেউ নেই — গ্রাহক পাতায় যোগ করলে এখানে অটোফিল হবে।</p>'}
+ <div id="pmLayers">${pmLayersHTML()}</div>
+ <div class="row"><button class="btn ghost sm" onclick="pmAddLayer()">+ লেখার লেয়ার যোগ করুন</button>
+ <span class="muted">লেয়ার PNG/PDF ডাউনলোডেও থাকবে।</span></div>`;
+ panel.appendChild(d);drawPMx()};
+
+/* ================= 4) Tools: PDF sign + watermark/numbers options + maker polish ================= */
+if(!T90.find(t=>t.id==='pdf-sign'))
+ t90('pdf-sign','PDF-এ স্বাক্ষর বসান','PDF টুলস','pdf','pdf',{op:'sign'});
+const _tool90HTML3=tool90HTML;
+tool90HTML=function(t){
+ if(t.kind==='pdf'&&t.opt.op==='sign'){
+  return `<div class="panel" style="margin-top:18px"><h2>${esc(t.name)}</h2>
+  <p class="sub">PDF টুলস · সম্পূর্ণ ফ্রি · ব্রাউজারেই হয়</p><div class="msg" id="t90m"></div>
+  <div class="row" style="flex-wrap:wrap"><input type="file" accept="application/pdf" id="t90f" style="flex:1;min-width:200px">
+  <label>স্বাক্ষরের ছবি (স্বচ্ছ PNG ভালো)</label><input type="file" accept="image/*" id="t90signImg" style="width:auto"></div>
+  <div class="row" style="flex-wrap:wrap"><label>অথবা স্বাক্ষরের লেখা (ইংরেজি)</label>
+  <input id="t90signText" placeholder="যেমন: Shahid Hossen" style="width:200px">
+  <label>পৃষ্ঠা</label><input type="number" id="t90page" value="1" style="width:80px">
+  <label>জায়গা</label><select id="t90signPos">
+   <option value="br">নিচে ডানে</option><option value="bl">নিচে বামে</option>
+   <option value="bc">নিচে মাঝে</option><option value="tr">উপরে ডানে</option></select>
+  <label>মাপ</label><input type="range" id="t90signSize" min="60" max="320" value="160">
+  <button class="btn" onclick="runPdfSign()">স্বাক্ষর বসিয়ে ডাউনলোড</button></div>
+  <p class="muted">এটি ছবি/লেখা হিসেবে স্বাক্ষর বসায় — ডিজিটাল সার্টিফিকেট স্বাক্ষর নয়।</p></div>`}
+ if(t.kind==='pdf'&&t.opt.op==='watermark'){
+  return _tool90HTML3(t).replace('</div><div id="t90out">',
+  `<label>হালকা-গাঢ়</label><input type="range" id="t90wmOp" min="8" max="80" value="35">
+   <label>মাপ</label><input type="range" id="t90wmSize" min="20" max="90" value="44">
+   <label>কোণ</label><input type="range" id="t90wmAngle" min="0" max="60" value="35">
+   </div><div id="t90out">`)}
+ if(t.kind==='pdf'&&t.opt.op==='numbers'){
+  return _tool90HTML3(t).replace('</div><div id="t90out">',
+  `<label>শুরুর নম্বর</label><input type="number" id="t90numStart" value="1" style="width:80px">
+   <label>জায়গা</label><select id="t90numPos"><option value="bc">নিচে মাঝে</option>
+   <option value="br">নিচে ডানে</option><option value="bl">নিচে বামে</option>
+   <option value="tc">উপরে মাঝে</option></select>
+   </div><div id="t90out">`)}
+ return _tool90HTML3(t)};
+async function runPdfSign(){
+ const f=$('#t90f').files[0];if(!f)return msg($('#t90m'),'আগে PDF বাছুন','err');
+ try{msg($('#t90m'),'কাজ হচ্ছে…','info');
+  const{PDFDocument,StandardFonts,rgb}=PDFLib;
+  const doc=await PDFDocument.load(await f.arrayBuffer());
+  const n=doc.getPageCount(),p=Math.min(Math.max(1,+$('#t90page').value||1),n)-1;
+  const page=doc.getPage(p),{width:W,height:H}=page.getSize();
+  const size=+$('#t90signSize').value||160,pos=$('#t90signPos').value;
+  const xy=(w,h)=>({br:[W-w-40,40],bl:[40,40],bc:[(W-w)/2,40],tr:[W-w-40,H-h-40]}[pos]||[W-w-40,40]);
+  const imgFile=$('#t90signImg').files[0];
+  if(imgFile){const bytes=new Uint8Array(await imgFile.arrayBuffer());
+   let emb;try{emb=await doc.embedPng(bytes)}catch(e){emb=await doc.embedJpg(bytes)}
+   const ratio=emb.height/emb.width,h=size*ratio,[x,y]=xy(size,h);
+   page.drawImage(emb,{x,y,width:size,height:h})}
+  else{const txt=$('#t90signText').value.trim();
+   if(!txt)return msg($('#t90m'),'স্বাক্ষরের ছবি বা লেখা দিন','err');
+   const font=await doc.embedFont(StandardFonts.TimesRomanItalic);
+   const fs=Math.max(16,size/6),tw=font.widthOfTextAtSize(txt,fs),[x,y]=xy(tw,fs);
+   page.drawText(txt,{x,y,size:fs,font,color:rgb(.1,.15,.55)});
+   page.drawLine({start:{x,y:y-6},end:{x:x+tw,y:y-6},thickness:1,color:rgb(.4,.4,.4)})}
+  dl(new Blob([await doc.save()],{type:'application/pdf'}),'signed.pdf');
+  msg($('#t90m'),'স্বাক্ষর বসেছে ✓','ok')}
+ catch(e){msg($('#t90m'),'সমস্যা: '+e.message,'err')}}
+const _runPdf903=runPdf90;
+runPdf90=async function(id){
+ const t=T90.find(x=>x.id===id),op=t?.opt?.op;
+ if(op==='sign')return runPdfSign();
+ if(op!=='watermark'&&op!=='numbers')return _runPdf903(id);
+ const files=[...$('#t90f').files];if(!files.length)return msg($('#t90m'),'আগে ফাইল বাছুন','err');
+ try{msg($('#t90m'),'কাজ হচ্ছে…','info');
+  const{PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
+  const doc=await PDFDocument.load(await files[0].arrayBuffer());
+  const n=doc.getPageCount(),font=await doc.embedFont(StandardFonts.HelveticaBold);
+  doc.getPages().forEach((page,i)=>{const{width:W,height:H}=page.getSize();
+   if(op==='numbers'){const start=+($('#t90numStart')?.value||1);
+    const label=String(start+i)+' / '+String(start+n-1);
+    const pos=$('#t90numPos')?.value||'bc',tw=font.widthOfTextAtSize(label,12);
+    const[x,y]={bc:[(W-tw)/2,24],br:[W-tw-36,24],bl:[36,24],tc:[(W-tw)/2,H-36]}[pos];
+    page.drawText(label,{x,y,size:12,font,color:rgb(.35,.35,.35)})}
+   else{const txt=$('#t90txt').value||'ShebaKaj';
+    const size=+($('#t90wmSize')?.value||44),opac=(+($('#t90wmOp')?.value||35))/100,
+     ang=+($('#t90wmAngle')?.value||35),tw=font.widthOfTextAtSize(txt,size);
+    page.drawText(txt,{x:(W-tw)/2,y:H/2,size,font,color:rgb(.85,.6,.4),
+     opacity:opac,rotate:degrees(ang)})}});
+  dl(new Blob([await doc.save()],{type:'application/pdf'}),
+   op==='numbers'?'numbered.pdf':'watermarked.pdf');
+  msg($('#t90m'),'হয়ে গেছে ✓','ok')}
+ catch(e){msg($('#t90m'),'সমস্যা: '+e.message,'err')}};
+/* maker extra fields + polish */
+if(MAKER_FIELDS.voter&&!MAKER_FIELDS.voter.find(f=>f[0]==='dob'))
+ MAKER_FIELDS.voter.push(['dob','জন্ম তারিখ'],['blood','রক্তের গ্রুপ']);
+if(MAKER_FIELDS.idcard&&!MAKER_FIELDS.idcard.find(f=>f[0]==='blood'))
+ MAKER_FIELDS.idcard.push(['blood','রক্তের গ্রুপ'],['valid','মেয়াদ']);
+if(MAKER_FIELDS.admit&&!MAKER_FIELDS.admit.find(f=>f[0]==='center'))
+ MAKER_FIELDS.admit.push(['center','পরীক্ষা কেন্দ্র'],['seat','আসন নম্বর']);
+if(MAKER_FIELDS.certificate&&!MAKER_FIELDS.certificate.find(f=>f[0]==='reg'))
+ MAKER_FIELDS.certificate.push(['reg','রেজিস্ট্রেশন নম্বর']);
+const _drawMaker903=drawMaker90;
+drawMaker90=async function(op){
+ await _drawMaker903(op);
+ const c=$('#t90mk');if(!c||!c.width)return;const x=c.getContext('2d');
+ const W=c.width,H=c.height,col=$('#mkColor')?.value||'#ea580c';
+ x.strokeStyle=col;x.globalAlpha=.45;x.lineWidth=2;x.strokeRect(30,30,W-60,H-60);x.globalAlpha=1;
+ if(['voter','admit','certificate','idcard'].includes(op)){
+  const cx=W-120,cy=H-110;x.save();x.strokeStyle=col;x.lineWidth=3;
+  x.beginPath();x.arc(cx,cy,62,0,7);x.stroke();
+  x.beginPath();x.arc(cx,cy,50,0,7);x.stroke();
+  x.fillStyle=col;x.textAlign='center';x.font="bold 22px 'Hind Siliguri',sans-serif";
+  x.fillText('সিল',cx,cy+8);x.restore()}
+ const reg=$id('mk_reg')?.value?.trim();
+ if(op==='certificate'&&reg){x.fillStyle='#555';x.textAlign='left';
+  x.font="30px 'Hind Siliguri',sans-serif";x.fillText('রেজি. নং: '+reg,70,205)}
+ if(['voter','admit','idcard'].includes(op)){
+  x.strokeStyle='#999';x.lineWidth=2;x.beginPath();
+  x.moveTo(60,H-70);x.lineTo(300,H-70);x.stroke();
+  x.fillStyle='#555';x.textAlign='left';x.font="28px 'Hind Siliguri',sans-serif";
+  x.fillText('স্বাক্ষর',60,H-38)}};
+/* land calculator label fix: 33 shotok = 1 bigha */
+if(CALCS.land)CALCS.land[2]=v=>bn(v.s)+' শতক = '+bn((v.s/33).toFixed(2))+' বিঘা = '+
+ bn((v.s/1.65).toFixed(2))+' কাঠা = '+bn((v.s/100).toFixed(3))+' একর = '+
+ bn(Math.round(v.s*435.6))+' বর্গফুট';
+
+/* ================= 5) Dashboard chart / activity / quick actions ================= */
+function dashChartHTML(){
+ const days=[],tx=txAll();
+ for(let i=6;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);
+  const next=new Date(d);next.setDate(next.getDate()+1);
+  const inDay=tx.filter(x=>{const t=new Date(x.date);return t>=d&&t<next});
+  const sum=ty=>inDay.filter(x=>x.type===ty).reduce((s,x)=>s+(+x.amount||0),0);
+  days.push({label:d.toLocaleDateString('bn-BD',{weekday:'short'}),
+   income:sum('income'),expense:sum('expense')})}
+ const max=Math.max(1,...days.flatMap(d=>[d.income,d.expense]));
+ const W=640,H=190,base=H-34,slot=W/7,bw=26;
+ let bars='';
+ days.forEach((d,i)=>{const cx=slot*i+slot/2;
+  const ih=Math.round((H-70)*d.income/max),eh=Math.round((H-70)*d.expense/max);
+  bars+=`<rect x="${cx-bw-3}" y="${base-ih}" width="${bw}" height="${ih}" rx="5" fill="#059669">
+   <title>${d.label} আয় ${money(d.income)}</title></rect>
+  <rect x="${cx+3}" y="${base-eh}" width="${bw}" height="${eh}" rx="5" fill="#ea580c">
+   <title>${d.label} ব্যয় ${money(d.expense)}</title></rect>
+  <text x="${cx}" y="${H-10}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".65">${d.label}</text>`});
+ const totI=days.reduce((s,d)=>s+d.income,0),totE=days.reduce((s,d)=>s+d.expense,0);
+ return `<section class="panel dash-panel"><div class="sec-head" style="margin-top:0">
+ <h2>গত ৭ দিনের আয়-ব্যয়</h2><span><span style="color:#059669">■</span> আয় ${money(totI)}
+ · <span style="color:#ea580c">■</span> ব্যয় ${money(totE)}</span></div>
+ <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img"
+  aria-label="গত ৭ দিনের আয় ব্যয়ের চার্ট">${bars}
+ <line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="currentColor" opacity=".2"/></svg>
+ ${totI+totE===0?'<p class="muted">এই সপ্তাহে এখনো হিসাব যোগ হয়নি — হিসাব যোগ করলেই চার্টে দেখাবে।</p>':''}
+ </section>`}
+function recentActivityHTML(){
+ const items=[];
+ txAll().slice(0,30).forEach(x=>items.push({t:new Date(x.date).getTime()||0,
+  icon:x.type==='income'?'⬆️':x.type==='expense'?'⬇️':'🤝',
+  text:(x.type==='income'?'আয়':x.type==='expense'?'ব্যয়':x.type==='baki_out'?'বাকি দিলাম':'বাকি নিলাম')+
+   ' '+money(x.amount)+(x.category?' · '+x.category:'')+(x.note?' · '+x.note:''),v:'ledger'}));
+ LS.get('sk_docs',[]).slice(0,10).forEach(d=>items.push({t:d.d||0,icon:'📄',
+  text:'ডকুমেন্ট সেভ: '+(d.t||''),v:'myfiles'}));
+ LS.get('sk_files',[]).slice(0,10).forEach(f=>items.push({t:new Date(f.date).getTime()||0,
+  icon:'⬇️',text:'ডাউনলোড: '+(f.name||''),v:'myfiles'}));
+ items.sort((a,b)=>b.t-a.t);
+ const top=items.slice(0,6);
+ return `<section class="panel dash-panel"><div class="sec-head" style="margin-top:0">
+ <h2>সাম্প্রতিক কার্যকলাপ</h2><button class="btn ghost sm" onclick="go('myfiles')">আমার ফাইল</button></div>
+ ${top.length?top.map(a=>`<div class="list-row" style="cursor:pointer" onclick="go('${a.v}')">
+  <span style="flex:1">${a.icon} ${esc(a.text)}</span>
+  <small class="muted">${a.t?new Date(a.t).toLocaleDateString('bn-BD',{day:'numeric',month:'short'}):''}</small></div>`).join('')
+  :'<p class="muted">এখনো কোনো কার্যকলাপ নেই — নিচের দ্রুত কাজ থেকে শুরু করুন।</p>'}
+ </section>`}
+function quickActionsHTML(){
+ const acts=[['passport','পাসপোর্ট ছবি'],['photoeditor','ফটো এডিটর'],['docs','আবেদন তৈরি'],
+  ['ledger','হিসাব যোগ'],['invoice','ইনভয়েস'],['freetools','ফ্রি টুলস']];
+ return `<div class="row" style="flex-wrap:wrap;margin:14px 0">
+ <b>দ্রুত কাজ:</b>${acts.map(a=>`<button class="chip" onclick="go('${a[0]}')">${a[1]}</button>`).join('')}
+ <button class="chip" onclick="installApp()">📲 অ্যাপ ইনস্টল</button></div>`}
+const _vHomeDash3=vHomeDash;
+vHomeDash=function(){_vHomeDash3();
+ const app=$('#app');if(!app)return;
+ const search=app.querySelector('.search');
+ if(search)search.insertAdjacentHTML('afterend',quickActionsHTML());
+ const credit=app.querySelector('.credit-card');
+ const html=dashChartHTML()+recentActivityHTML();
+ if(credit)credit.insertAdjacentHTML('afterend',html);
+ else app.insertAdjacentHTML('beforeend',html)};
+
 go('home');
 </script>
 </body>
