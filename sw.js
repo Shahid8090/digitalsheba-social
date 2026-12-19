@@ -6,9 +6,9 @@
    - CDN libs (jsdelivr: pdf-lib, jszip, jsbarcode, tesseract, supabase-js, imgly module;
      tessdata language files): cache-first in permanent lib cache.
    - Supabase API / Google AI API: never cached. */
-const SHELL_CACHE = 'shebakaj-shell-v5';
+const SHELL_CACHE = 'shebakaj-shell-v6';
 const MODEL_CACHE = 'shebakaj-model-imgly1.7.0-v1';
-const LIB_CACHE = 'shebakaj-libs-v1';
+const LIB_CACHE = 'shebakaj-libs-v2';
 const KEEP = [SHELL_CACHE, MODEL_CACHE, LIB_CACHE];
 const SHELL = ['./', './index.html', './admin.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const LIBS = [
@@ -16,7 +16,7 @@ const LIBS = [
   'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
   'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js',
   'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm'
 ];
 
