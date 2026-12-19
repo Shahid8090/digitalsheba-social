@@ -2918,7 +2918,8 @@ renderDrawer=function(){_renderDrawer();const body=$('#drawerBody');if(!body)ret
  ${drawerItem('formfill','ফর্ম অটো ফিলআপ','form','AI')}
  ${drawerItem('rebrand','রি-ব্র্যান্ডিং','spark')}
  ${drawerItem('operators','দোকান ও অপারেটর','users')}
- ${drawerItem('settings','সব সেটিংস','gear')}`;
+ ${drawerItem('settings','সব সেটিংস','gear')}
+ ${drawerItem('admin','অ্যাডমিন প্যানেল','shield')}`;
  if(anchor)body.insertBefore(d,anchor);else body.appendChild(d)};
 const _render=render;
 render=function(){const extra={manualdocs:vManualDocs,formfill:vFormFill,rebrand:vRebrand,operators:vOperators};
@@ -2926,6 +2927,142 @@ render=function(){const extra={manualdocs:vManualDocs,formfill:vFormFill,rebrand
   document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===view));return}
  _render()};
 applyBrand();applyThemeLang();
+
+/* ---------- ShebaKaj backend (Supabase) — central AI, accounts, credits ----------
+   Fill SK_CONFIG after creating the NEW Supabase project. Empty = local test mode fallback. */
+const SK_CONFIG={supabaseUrl:'https://bzcomgmppqsyiikmcaso.supabase.co',supabaseAnonKey:'sb_publishable_ddk-434VMfEW8EP8HI8UOQ_cKFfETLT'}; // e.g. https://xxxx.supabase.co
+let SK={client:null,user:null,profile:null,settings:null};
+async function skInit(){
+ if(!SK_CONFIG.supabaseUrl||!SK_CONFIG.supabaseAnonKey)return false;
+ try{
+  if(!window.supabase)await new Promise((res,rej)=>{const sc=document.createElement('script');
+   sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+  SK.client=window.supabase.createClient(SK_CONFIG.supabaseUrl,SK_CONFIG.supabaseAnonKey);
+  const {data}=await SK.client.auth.getSession();
+  SK.user=data.session?.user||null;
+  const st=await SK.client.from('app_settings').select('*').eq('id',1).single();
+  SK.settings=st.data||null;
+  if(SK.user)await skLoadProfile();
+  renderUser();return true;
+ }catch(e){console.warn('Supabase init failed, local mode',e);return false}
+}
+async function skLoadProfile(){
+ const {data}=await SK.client.from('profiles').select('*').eq('id',SK.user.id).single();
+ SK.profile=data||null;
+ if(data){DB.me=data.full_name||data.email;
+  const bal=await SK.client.rpc('credit_balance',{p_user:SK.user.id});
+  if(typeof bal.data==='number')LS.set('sk_credits',{balance:bal.data,total:Math.max(bal.data,20),used:0,bonus:!!data.bonus_granted});}
+}
+const _doLoginLocal=doLogin;
+doLogin=async function(){
+ if(!SK.client)return _doLoginLocal();
+ const n=$('#ln').value.trim(),e=$('#le').value.trim().toLowerCase(),pw=$('#lp').value;
+ if(!e||pw.length<6)return msg($('#lm'),'ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন','err');
+ msg($('#lm'),'অপেক্ষা করুন…','info');
+ let r=await SK.client.auth.signInWithPassword({email:e,password:pw});
+ if(r.error){
+  r=await SK.client.auth.signUp({email:e,password:pw,options:{data:{full_name:n}}});
+  if(r.error)return msg($('#lm'),'ত্রুটি: '+r.error.message,'err');
+  if(!r.data.session)return msg($('#lm'),'অ্যাকাউন্ট তৈরি হয়েছে — ইমেইলে পাঠানো লিংকে ক্লিক করে যাচাই করে লগইন করুন','ok');
+ }
+ SK.user=r.data.user;await skLoadProfile();renderUser();go('home');
+};
+const _logoutLocal=logout;
+logout=async function(){if(SK.client){await SK.client.auth.signOut();SK.user=null;SK.profile=null} _logoutLocal()};
+async function skAI(action,prompt,file,module){
+ if(!SK.client||!SK.user)throw new Error('কেন্দ্রীয় AI ব্যবহারে আগে লগইন করুন');
+ let b64=null;
+ if(file)b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(file)});
+ const {data,error}=await SK.client.functions.invoke('ai',{body:{action,prompt,module,image_base64:b64,mime_type:file?.type||'image/jpeg'}});
+ if(error)throw new Error('AI ত্রুটি: '+(data?.error||error.message));
+ if(data?.error)throw new Error(data.error);
+ if(typeof data.balance==='number'){const c=credits();c.balance=data.balance;LS.set('sk_credits',c)}
+ return data;
+}
+const _geminiEditLocal=geminiEdit,_geminiTextLocal=geminiText,_geminiPromptLocal=(typeof geminiPrompt==='function')?geminiPrompt:null;
+geminiEdit=async function(file,prompt){
+ if(SK.client&&SK.user){const d=await skAI('image_edit',prompt,file);
+  const bin=atob(d.image_base64),arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:'image/png'})}
+ return _geminiEditLocal(file,prompt)};
+geminiText=async function(file,prompt){
+ if(SK.client&&SK.user){const d=await skAI('ocr_extract',prompt,file);return d.text||''}
+ return _geminiTextLocal(file,prompt)};
+if(_geminiPromptLocal)geminiPrompt=async function(prompt){
+ if(SK.client&&SK.user){const d=await skAI('document_write',prompt,null);return d.text||''}
+ return _geminiPromptLocal(prompt)};
+/* admin panel */
+async function vAdmin(){
+ if(!SK.client){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>অ্যাডমিন প্যানেল</h2><p class="sub">ব্যাকএন্ড (Supabase) এখনো বসানো হয়নি — সাইট টেস্ট মোডে চলছে। backend/README.md অনুযায়ী প্রজেক্ট তৈরি করে SK_CONFIG বসালেই অ্যাডমিন চালু হবে।</p></div>`;return}
+ if(!SK.profile||SK.profile.role!=='admin'){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>অ্যাডমিন প্যানেল</h2><p class="sub">শুধু অ্যাডমিনের জন্য।</p></div>`;return}
+ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>অ্যাডমিন প্যানেল</h2><div class="msg" id="adm"></div>
+ <div class="row"><button class="btn sm" onclick="admUsers()">ইউজার</button>
+ <button class="btn sm ghost" onclick="admPayments()">পেমেন্ট যাচাই</button>
+ <button class="btn sm ghost" onclick="admJobs()">চাকরি</button>
+ <button class="btn sm ghost" onclick="admSettings()">সেটিংস ও টেস্ট মোড</button></div>
+ <div id="admBody" style="margin-top:14px"></div></div>`;
+ admUsers();
+}
+async function admUsers(){
+ const {data}=await SK.client.from('profiles').select('*').order('created_at',{ascending:false}).limit(100);
+ $('#admBody').innerHTML='<h3>ইউজার ('+(data?.length||0)+')</h3>'+(data||[]).map(u=>
+  `<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
+   <span>${esc(u.full_name||'')} · ${esc(u.email||'')} · ${esc(u.role)}</span>
+   <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট দিন</button></div>`).join('');
+}
+async function admGrant(id){const a=prompt('কত ক্রেডিট দেবেন?');if(!a)return;
+ const {error}=await SK.client.rpc('admin_grant_credits',{p_user:id,p_amount:parseInt(a)});
+ msg($('#adm'),error?('ত্রুটি: '+error.message):'ক্রেডিট দেওয়া হয়েছে ✓',error?'err':'ok')}
+async function admPayments(){
+ const {data}=await SK.client.from('payment_submissions').select('*').eq('status','pending').order('created_at',{ascending:false});
+ $('#admBody').innerHTML='<h3>পেমেন্ট যাচাই ('+(data?.length||0)+')</h3>'+((data||[]).map(p=>
+  `<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
+   <span>${esc(p.method)} · ${esc(p.sender_number||'')} · TrxID ${esc(p.trxid)} · ৳${bn(p.amount_bdt||0)}</span>
+   <span><button class="btn sm" onclick="admReview('${p.id}',true)">অনুমোদন</button>
+   <button class="btn sm ghost" onclick="admReview('${p.id}',false)">বাতিল</button></span></div>`).join('')||'<p class="sub">কোনো পেমেন্ট অপেক্ষমাণ নেই</p>');
+}
+async function admReview(id,ok){const {error}=await SK.client.rpc('admin_review_payment',{p_payment:id,p_approve:ok});
+ msg($('#adm'),error?('ত্রুটি: '+error.message):'হয়ে গেছে ✓',error?'err':'ok');admPayments()}
+async function admJobs(){
+ const {data}=await SK.client.from('jobs').select('*').order('created_at',{ascending:false});
+ $('#admBody').innerHTML=`<h3>চাকরি</h3>
+ <input id="jOrg" placeholder="প্রতিষ্ঠান" style="width:100%"><br><br>
+ <input id="jTitle" placeholder="পদ" style="width:100%"><br><br>
+ <div class="row"><input id="jPosts" type="number" placeholder="পদ সংখ্যা"><input id="jDeadline" type="date">
+ <input id="jUrl" placeholder="আবেদনের লিংক" style="flex:1"></div><br>
+ <button class="btn sm" onclick="admAddJob()">যোগ করুন</button>`+
+ (data||[]).map(j=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee">
+  <span>${esc(j.org)} — ${esc(j.title||'')} (${bn(j.posts||0)} পদ)</span>
+  <button class="btn sm ghost" onclick="admDelJob('${j.id}')">মুছুন</button></div>`).join('');
+}
+async function admAddJob(){const {error}=await SK.client.from('jobs').insert({org:$('#jOrg').value,title:$('#jTitle').value,
+ posts:parseInt($('#jPosts').value)||null,deadline:$('#jDeadline').value||null,apply_url:$('#jUrl').value});
+ msg($('#adm'),error?('ত্রুটি: '+error.message):'চাকরি যোগ হয়েছে ✓',error?'err':'ok');admJobs()}
+async function admDelJob(id){await SK.client.from('jobs').delete().eq('id',id);admJobs()}
+async function admSettings(){
+ const {data}=await SK.client.from('app_settings').select('*').eq('id',1).single();SK.settings=data;
+ $('#admBody').innerHTML=`<h3>সেটিংস</h3>
+ <label><input type="checkbox" id="admTest" ${data?.test_mode?'checked':''}> টেস্ট মোড (সব ফ্রি, ক্রেডিট কাটবে না)</label><br><br>
+ <label>ব্র্যান্ড নাম</label><br><input id="admBrand" value="${esc(data?.brand_name||'ShebaKaj')}" style="width:100%"><br><br>
+ <label>bKash নম্বর</label><br><input id="admBkash" value="${esc(data?.bkash_number||'')}" style="width:100%"><br><br>
+ <label>Nagad নম্বর</label><br><input id="admNagad" value="${esc(data?.nagad_number||'')}" style="width:100%"><br><br>
+ <button class="btn sm" onclick="admSaveSettings()">সেভ করুন</button>
+ <p class="sub" style="margin-top:10px">নোটিফিকেশন পাঠাতে: নিচে লিখে পাঠান (সব ইউজার পাবে)</p>
+ <input id="admNotif" placeholder="নোটিফিকেশনের লেখা" style="width:100%"><br><br>
+ <button class="btn sm ghost" onclick="admNotify()">নোটিফিকেশন পাঠান</button>`;
+}
+async function admSaveSettings(){const {error}=await SK.client.from('app_settings').update({
+ test_mode:$('#admTest').checked,brand_name:$('#admBrand').value,
+ bkash_number:$('#admBkash').value,nagad_number:$('#admNagad').value}).eq('id',1);
+ msg($('#adm'),error?('ত্রুটি: '+error.message):'সেভ হয়েছে ✓',error?'err':'ok')}
+async function admNotify(){const t=$('#admNotif').value.trim();if(!t)return;
+ const {error}=await SK.client.from('notifications').insert({title:t});
+ msg($('#adm'),error?('ত্রুটি: '+error.message):'পাঠানো হয়েছে ✓',error?'err':'ok')}
+const _renderAdmin=render;
+render=function(){if(view==='admin'){renderUser();vAdmin();
+ document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',false));return}_renderAdmin()};
+skInit();
 
 go('home');
 </script>
