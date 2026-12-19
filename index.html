@@ -3245,6 +3245,161 @@ setTimeout(async()=>{try{if(!SK.client)return;
  if(SK.settings?.brand_name&&SK.settings.brand_name!=='ShebaKaj')document.title=SK.settings.brand_name;
 }catch(e){}},2500);
 
+/* ===== Supabase sync: ledger/dena/customers/invoices/documents/files =====
+   Local-first: LS stays source of truth offline; when logged in, rows upsert to
+   Supabase and pull-merge on login (by deterministic uuid from local id, newer wins).
+   Deletions tracked as tombstones so other devices don't resurrect rows. */
+function skUuid(s){let h1=0xdeadbeef,h2=0x41c6ce57;const out=[];
+ for(let r=0;r<4;r++){for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);
+  h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  out.push((h2>>>0).toString(16).padStart(8,'0'))}
+ const x=out.join('');return x.slice(0,8)+'-'+x.slice(8,12)+'-4'+x.slice(13,16)+'-a'+x.slice(17,20)+'-'+x.slice(20,32)}
+const SYNC_MAP={
+ sk_tx:{table:'ledger_entries',
+  toRow:(x,uid)=>({id:x._srv||skUuid('tx:'+x.id),user_id:uid,entry_type:(x.type==='income'||x.type==='baki_in')?'income':'expense',
+   category:x.type,amount:+x.amount||0,entry_date:(x.date||'').slice(0,10)||null,note:x.note||'',customer_name:x.customer||null,method:x.method||null}),
+  fromRow:r=>({id:r.id,type:r.category||r.entry_type,amount:+r.amount,note:r.note||'',date:r.entry_date||'',_srv:r.id})},
+ sk_dena:{table:'dena_pawna',
+  toRow:(x,uid)=>({id:x._srv||skUuid('dena:'+x.id),user_id:uid,person:x.name||'',direction:x.type==='dena'?'taken':'given',
+   amount:+x.amount||0,settled:!!x.paid,note:JSON.stringify({n:x.note||'',d:x.date||''})}),
+  fromRow:r=>{let m={};try{m=JSON.parse(r.note||'{}')}catch(e){m={n:r.note||''}}
+   return{id:r.id,name:r.person,type:r.direction==='taken'?'dena':'paona',amount:+r.amount,note:m.n||'',date:m.d||'',paid:!!r.settled,_srv:r.id}}},
+ sk_customers:{table:'customers',
+  toRow:(x,uid)=>({id:x._srv||skUuid('cu:'+x.id),user_id:uid,name:x.name||'',phone:x.phone||'',address:x.addr||x.address||'',profile:x}),
+  fromRow:r=>Object.assign({},r.profile||{},{id:(r.profile&&r.profile.id)||r.id,name:r.name,phone:r.phone||'',addr:r.address||'',_srv:r.id})},
+ sk_invoices:{table:'invoices',
+  toRow:(x,uid)=>({id:x._srv||skUuid('inv:'+x.id),user_id:uid,number:String(x.number||x.id),items:x.items||[],
+   total:+x.total||0,paid:+x.paid||0,status:x.status||'due'}),
+  fromRow:r=>({id:r.id,number:r.number,items:r.items||[],total:+r.total,paid:+r.paid,status:r.status,_srv:r.id})},
+ sk_docs:{table:'documents',
+  toRow:(x,uid)=>({id:x._srv||skUuid('doc:'+(x.id||(x.t+'|'+x.d))),user_id:uid,title:x.t||'',doc_type:x.t||'',body:x.v||'',meta:{d:x.d||Date.now(),lid:x.id||null}}),
+  fromRow:r=>({id:(r.meta&&r.meta.lid)||r.id,t:r.title||'',v:r.body||'',d:(r.meta&&r.meta.d)||Date.parse(r.created_at)||Date.now(),_srv:r.id})},
+ sk_files:{table:'files_meta',
+  toRow:(x,uid)=>({id:x._srv||skUuid('file:'+(x.id||(x.name+'|'+x.date))),user_id:uid,name:x.name||'',kind:x.kind||'',
+   size_bytes:x.size||null,meta:{date:x.date||new Date().toISOString(),lid:x.id||null}}),
+  fromRow:r=>({id:(r.meta&&r.meta.lid)||r.id,name:r.name,kind:r.kind||'',date:(r.meta&&r.meta.date)||r.created_at,_srv:r.id})},
+};
+let syncBusy=false,syncTimer=null;
+function syncTomb(){return LS.get('sk_sync_tomb',[])}
+async function skSyncPush(){
+ if(!SK.client||!SK.user||syncBusy)return;syncBusy=true;
+ try{
+  for(const key of Object.keys(SYNC_MAP)){const m=SYNC_MAP[key];
+   const rows=(LS.get(key,[])||[]).map(x=>{try{return m.toRow(x,SK.user.id)}catch(e){return null}}).filter(Boolean);
+   if(rows.length){const {error}=await SK.client.from(m.table).upsert(rows,{onConflict:'id'});
+    if(error)console.warn('sync push',m.table,error.message)}}
+  const tomb=syncTomb();
+  for(const t of tomb){await SK.client.from(t.table).delete().eq('id',t.id).eq('user_id',SK.user.id)}
+  if(tomb.length)LS.set('sk_sync_tomb',[]);
+  LS.set('sk_sync_at',Date.now());
+ }catch(e){console.warn('sync push offline',e)}finally{syncBusy=false}}
+async function skSyncPull(){
+ if(!SK.client||!SK.user)return;
+ try{
+  for(const key of Object.keys(SYNC_MAP)){const m=SYNC_MAP[key];
+   const {data,error}=await SK.client.from(m.table).select('*').eq('user_id',SK.user.id)
+    .order('created_at',{ascending:false}).limit(500);
+   if(error||!data)continue;
+   const local=LS.get(key,[])||[];const bySrv={};
+   local.forEach(x=>{bySrv[skUuid(key.replace('sk_','').replace('tx','tx')+':'+x.id)]=x;
+    if(x._srv)bySrv[x._srv]=x});
+   const tombIds=new Set(syncTomb().map(t=>t.id));
+   const merged=[...local];
+   data.forEach(r=>{if(tombIds.has(r.id))return;
+    const ex=merged.find(x=>x._srv===r.id||skUuid(syncPrefix(key)+':'+x.id)===r.id);
+    if(!ex)merged.push(m.fromRow(r))});
+   merged.sort((a,b)=>((b.d||Date.parse(b.date)||0)-(a.d||Date.parse(a.date)||0)));
+   LS.set(key,merged.slice(0,500),true)}
+ }catch(e){console.warn('sync pull offline',e)}}
+function syncPrefix(key){return{sk_tx:'tx',sk_dena:'dena',sk_customers:'cu',sk_invoices:'inv',sk_docs:'doc',sk_files:'file'}[key]}
+async function skSyncAll(){await skSyncPull();await skSyncPush();
+ if(typeof render==='function'&&['ledger','dena','customers','myfiles','home'].includes(view))render()}
+/* hook LS.set: record tombstones + debounce push (3rd arg true = internal, skip) */
+const _lsSet=LS.set.bind(LS);
+LS.set=function(k,v,internal){
+ if(!internal&&SYNC_MAP[k]&&Array.isArray(v)){v.forEach(x=>{if(x&&typeof x==='object'&&!x.id)x.id=uid()});
+  const old=LS.get(k,[])||[];const newIds=new Set(v.map(x=>x.id));
+  const removed=old.filter(x=>x.id&&!newIds.has(x.id));
+  if(removed.length&&SK.user){const t=syncTomb();
+   removed.forEach(x=>t.push({table:SYNC_MAP[k].table,id:x._srv||skUuid(syncPrefix(k)+':'+x.id)}));
+   _lsSet('sk_sync_tomb',t.slice(-200))}}
+ _lsSet(k,v);
+ if(!internal&&SYNC_MAP[k]&&SK.client&&SK.user){
+  clearTimeout(syncTimer);syncTimer=setTimeout(skSyncPush,1500)}};
+window.addEventListener('online',()=>{if(SK.user)skSyncAll()});
+/* sync on login/profile load */
+const _skLoadProfile=skLoadProfile;
+skLoadProfile=async function(){await _skLoadProfile();if(SK.user)skSyncAll()};
+/* record invoices locally when print-media invoice saved/downloaded */
+const _savePM=typeof savePM==='function'?savePM:null;
+if(_savePM)savePM=function(){_savePM();
+ if(PM.type==='invoice'){const inv=LS.get('sk_invoices',[]);
+  inv.unshift({id:uid(),number:'INV-'+Date.now().toString().slice(-6),
+   items:[{title:$('#pmTitle')?.value||'ইনভয়েস'}],total:+($('#pmTotal')?.value||0)||0,paid:0,status:'due'});
+  LS.set('sk_invoices',inv.slice(0,200))}};
+
+/* ===== Background removal extras: feather, compare, copies, PNG ===== */
+P.feather=0;P.compare=0;P.copies=8;
+const _vPassport=vPassport;
+vPassport=function(){_vPassport();
+ const panel=$('#app .panel');if(!panel)return;
+ const d=document.createElement('div');
+ d.innerHTML=`<div class="row" style="flex-wrap:wrap;margin-top:10px">
+  <label>কিনারা নরম (feather) <input type="range" min="0" max="6" step="0.5" value="${P.feather}" oninput="P.feather=+this.value;drawP()"></label>
+  <label>আগে/পরে তুলনা <input type="range" min="0" max="100" value="${P.compare}" oninput="P.compare=+this.value;drawP()"></label>
+  <label>প্রিন্ট কপি <select onchange="P.copies=+this.value">${[4,6,8,12,16].map(n=>`<option ${n===P.copies?'selected':''}>${bn(n)}</option>`).join('')}</select></label>
+  <button class="btn ghost" onclick="dlPpng()">PNG ডাউনলোড</button>
+  <button class="btn ghost" onclick="dlPtrans()">স্বচ্ছ PNG (কাটা ছবি)</button></div>
+  <p class="sub">ব্যাকগ্রাউন্ড: সাদা/নীল/লাল বোতাম বা রঙ বাছাই থেকে যেকোনো রঙ। তুলনা স্লাইডার বাঁয়ে টানলে আসল ছবি, ডানে টানলে কাটা ছবি দেখাবে।</p>`;
+ panel.appendChild(d)};
+const _drawP=drawP;
+drawP=function(){_drawP();const c=$('#pc');if(!c||!P.cut)return;const x=c.getContext('2d');
+ if(P.feather>0){/* redraw feathered cut over bg */
+  const[w,h]=SIZES[P.size];x.fillStyle=P.bg;x.fillRect(0,0,w,h);
+  const im=P.cut,s=Math.max(w/im.width,h/im.height)*P.zoom,dw=im.width*s,dh=im.height*s;
+  const off=document.createElement('canvas');off.width=w;off.height=h;const ox=off.getContext('2d');
+  ox.filter=`brightness(${P.bright}%) contrast(${P.contrast}%)`;
+  ox.drawImage(im,(w-dw)/2+P.ox,(h-dh)/2+P.oy,dw,dh);ox.filter='none';
+  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mx=mask.getContext('2d');
+  mx.filter=`blur(${P.feather}px)`;mx.drawImage(off,0,0);mx.filter='none';
+  ox.globalCompositeOperation='destination-in';ox.drawImage(mask,0,0);
+  x.drawImage(off,0,0);drawOutfit(x,w,h,P.outfit)}
+ if(P.compare>0&&P.img){const[w,h]=SIZES[P.size];const cw=w*P.compare/100;
+  x.save();x.beginPath();x.rect(0,0,cw,h);x.clip();
+  const im=P.img,s=Math.max(w/im.width,h/im.height)*P.zoom,dw=im.width*s,dh=im.height*s;
+  x.drawImage(im,(w-dw)/2+P.ox,(h-dh)/2+P.oy,dw,dh);x.restore();
+  x.fillStyle='#ea580c';x.fillRect(cw-1.5,0,3,h);
+  x.font='bold 15px sans-serif';x.textAlign='left';x.fillText('আগে',8,22);
+  x.textAlign='right';x.fillText('পরে',w-8,22)}};
+function dlPpng(){if(!P.img)return msg($('#pm'),'আগে ছবি বাছুন','err');
+ const keep=P.compare;P.compare=0;drawP();$('#pc').toBlob(b=>{dl(b,'passport.png');P.compare=keep;drawP()},'image/png')}
+function dlPtrans(){if(!P.cut)return msg($('#pm'),'আগে ব্যাকগ্রাউন্ড কাটুন (রঙে চাপ দিন)','err');
+ const[w,h]=SIZES[P.size];const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+ const im=P.cut,s=Math.max(w/im.width,h/im.height)*P.zoom,dw=im.width*s,dh=im.height*s;
+ if(P.feather>0)x.filter=`blur(${P.feather/2}px)`;
+ x.drawImage(im,(w-dw)/2+P.ox,(h-dh)/2+P.oy,dw,dh);
+ c.toBlob(b=>dl(b,'cutout-transparent.png'),'image/png')}
+sheetP=function(){if(!P.img)return msg($('#pm'),'আগে ছবি বাছুন','err');
+ const keep=P.compare;P.compare=0;drawP();
+ const src=$('#pc'),c=document.createElement('canvas');c.width=1800;c.height=1200;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,1800,1200);
+ const n=P.copies||8,cols=n<=6?3:4,rows=Math.ceil(n/cols);
+ const slotW=Math.floor((1800-72-(cols-1)*18)/cols),slotH=Math.floor((1200-72-(rows-1)*18)/rows);
+ for(let i=0;i<n;i++){const px=36+(i%cols)*(slotW+18),py=36+Math.floor(i/cols)*(slotH+18);
+  const k=Math.max(slotW/src.width,slotH/src.height),sw=slotW/k,sh=slotH/k;
+  x.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,px,py,slotW,slotH);
+  x.strokeStyle='#ddd';x.strokeRect(px,py,slotW,slotH)}
+ c.toBlob(b=>{dl(b,'print-sheet-4r-'+n+'copy.jpg');P.compare=keep;drawP();
+  msg($('#pm'),'প্রিন্ট শিট তৈরি: 4R-এ '+bn(n)+' কপি (300 dpi-তে প্রিন্ট করুন)','ok')},'image/jpeg',0.95)};
+
+saveDoc=function(){const v=$('#dout').value;if(!v)return;const s=LS.get('sk_docs',[]);
+ s.unshift({id:uid(),t:$('#dt').value,v,d:Date.now()});LS.set('sk_docs',s.slice(0,50));showSaved()};
+delDoc=function(i){const s=LS.get('sk_docs',[]);s.splice(i,1);LS.set('sk_docs',s);showSaved()};
+if(typeof wizSave==='function'){const _wizSave=wizSave;wizSave=function(){_wizSave();
+ const s=LS.get('sk_docs',[]);let changed=false;s.forEach(x=>{if(!x.id){x.id=uid();changed=true}});
+ if(changed)LS.set('sk_docs',s)}}
 go('home');
 </script>
 </body>
