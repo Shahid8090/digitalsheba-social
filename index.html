@@ -9,7 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230ea5b7'/><text x='50' y='68' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>S</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -144,7 +144,7 @@ footer{text-align:center;color:var(--mut2);padding:28px 18px 34px;font-size:13px
  .bottom-nav button svg{width:20px;height:20px}
  .bottom-nav button.on{background:var(--surface3);color:#fff}
 }
-@media print{body>*{display:none}#printArea{display:block!important;color:#000;background:#fff;padding:20px;line-height:1.9;white-space:pre-wrap;font-size:16px}}
+@media print{body>*{display:none!important}#printArea{display:block!important;color:#000;background:#fff;padding:20px;line-height:1.9;white-space:pre-wrap;font-size:16px}}
 #printArea{display:none}
 /* ===== light warm premium theme (ShebaKaj) ===== */
 :root{--bg:#fff8f0;--bg2:#fffdf9;--surface:#ffffff;--surface2:#fff3e6;--surface3:#ffe8d1;
@@ -285,6 +285,35 @@ canvas.prev,img.prev{background:#fff7ed}
 .profile-avatar>img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .avatar-cam{position:absolute;right:0;bottom:0;width:34px;height:34px;border-radius:50%;background:#fff;color:#ea580c;border:1px solid rgba(234,122,31,.45);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow)}
 
+
+/* overnight polish */
+body{overflow-x:hidden} img,canvas,video{max-width:100%} input,select,textarea{max-width:100%}
+:root{--mut2:#7d6752;--acc2:#b34e04}
+.btn{background:linear-gradient(145deg,#ea580c,#c2410c)} .btn:hover{background:linear-gradient(145deg,#f59e0b,#ea580c)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.drawer{display:flex;flex-direction:column;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.drawer-item{min-height:44px;padding:11px 10px}
+:focus-visible{outline:2px solid #c2410c;outline-offset:2px}
+.empty{padding:28px 16px;text-align:center;color:var(--mut);border:1.5px dashed var(--line2);border-radius:14px;background:#fffaf3}
+.card,.lib-card,.tool-tile{box-shadow:0 1px 2px rgba(124,64,10,.05),0 10px 24px -16px rgba(180,100,20,.35)}
+.doc{overflow-wrap:anywhere}
+.quick-menu{bottom:calc(96px + env(safe-area-inset-bottom))}
+.money-card.baki{background:#fff7ed}.money-card.in b{color:#047857}.money-card.out b{color:#be123c}.money-card.baki b{color:#9a3412}
+@media(max-width:900px){
+ .shell>aside{display:none!important}
+ .drawer{display:flex!important}
+ #userBox{display:none}
+ .hbar{gap:8px;padding:10px 14px}
+ footer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ input,select,textarea,.search input{font-size:16px}
+ .money-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+ .money-card.baki{grid-column:1/-1}
+ .lib-grid{grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr))}
+ .tool-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+}
+@media(max-width:480px){.job-card{flex-direction:column}.dual-row{flex-direction:column}.doc{padding:18px 16px;font-size:15px}}
+@media(max-width:380px){.grad-card b{font-size:26px}.pe-tabs{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -429,11 +458,21 @@ DB.me=(f?f.name:n)||e;renderUser();go('home')}
 /* ---------- shared image AI ---------- */
 let imglyMod=null;
 async function removeBg(file,onProg){
+ // quality path: cap longest side 2048 (hair detail kept, phone OOM avoided), fp16 first, quint8 retry
+ let input=file;
+ try{const im=await fileToImg(file);const m=Math.max(im.width,im.height);
+  if(m>2048){const c=document.createElement('canvas');const k=2048/m;c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+   c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   input=await new Promise(r=>c.toBlob(r,'image/png'))}}catch(e){}
  if(!imglyMod){onProg&&onProg(5,'AI মডেল লোড হচ্ছে (প্রথমবার বড় ফাইল নামবে)…');
   imglyMod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')}
- onProg&&onProg(30,'AI ব্যাকগ্রাউন্ড কাটছে…');
- const blob=await imglyMod.removeBackground(file,{model:'isnet_fp16',proxyToWorker:false,
-  progress:(k,c,t)=>{if(t)onProg&&onProg(30+Math.round(65*c/t),'AI মডেল নামছে… '+Math.round(100*c/t)+'%')}});
+ const run=model=>imglyMod.removeBackground(input,{model,proxyToWorker:false,
+  output:{format:'image/png',quality:1,type:'foreground'},
+  progress:(k,c,t)=>{if(t)onProg&&onProg(10+Math.round(80*c/t),'AI মডেল নামছে… '+Math.round(100*c/t)+'%')}});
+ onProg&&onProg(30,'AI ব্যাকগ্রাউন্ড কাটছে (চুলের খুঁটিনাটি রাখা হচ্ছে)…');
+ let blob;
+ try{blob=await run('isnet_fp16')}
+ catch(e){onProg&&onProg(45,'আবার চেষ্টা হচ্ছে (হালকা মডেল)…');blob=await run('isnet_quint8')}
  onProg&&onProg(100,'হয়ে গেছে');
  return blob}
 function fileToImg(file){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
@@ -468,11 +507,11 @@ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>AI পাসপোর্
 <div class="msg" id="pm"></div><div class="prog" id="pp"><i></i></div>
 <div class="cols"><div>
 <canvas id="pc" class="prev" width="472" height="590" style="width:100%;max-width:420px"></canvas>
-<div class="row"><label>জুম</label><input type="range" min="50" max="250" value="100" oninput="P.zoom=this.value/100;drawP()">
-<label>ডানে-বাঁয়ে</label><input type="range" min="-200" max="200" value="0" oninput="P.ox=+this.value;drawP()">
-<label>উপরে-নিচে</label><input type="range" min="-200" max="200" value="0" oninput="P.oy=+this.value;drawP()"></div>
-<div class="row"><label>আলো</label><input type="range" min="60" max="150" value="100" oninput="P.bright=+this.value;drawP()">
-<label>কনট্রাস্ট</label><input type="range" min="60" max="150" value="100" oninput="P.contrast=+this.value;drawP()"></div>
+<div class="row"><label>জুম</label><input type="range" min="50" max="250" value="${Math.round(P.zoom*100)}" oninput="P.zoom=this.value/100;drawP()">
+<label>ডানে-বাঁয়ে</label><input type="range" min="-200" max="200" value="${P.ox}" oninput="P.ox=+this.value;drawP()">
+<label>উপরে-নিচে</label><input type="range" min="-200" max="200" value="${P.oy}" oninput="P.oy=+this.value;drawP()"></div>
+<div class="row"><label>আলো</label><input type="range" min="60" max="150" value="${P.bright}" oninput="P.bright=+this.value;drawP()">
+<label>কনট্রাস্ট</label><input type="range" min="60" max="150" value="${P.contrast}" oninput="P.contrast=+this.value;drawP()"></div>
 </div><div>
 <label>ছবি বাছুন</label><br><input type="file" accept="image/*" onchange="loadP(this.files[0])"><br><br>
 <label>ছবির মাপ</label><div class="row">${Object.keys(SIZES).map(s=>`<button class="chip ${s===P.size?'on':''}" onclick="P.size='${s}';vPassport();drawP()">${s}</button>`).join('')}</div>
@@ -492,7 +531,7 @@ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>AI পাসপোর্
 <button class="btn ghost" onclick="sheetP()">প্রিন্ট শিট (4R-এ ৮ কপি)</button></div>
 </div></div></div>`;drawP()}
 async function loadP(f){if(!f)return;P.file=f;P.cut=null;P.img=await fileToImg(f);drawP();msg($('#pm'),'ছবি এসেছে। এখন ব্যাকগ্রাউন্ডের রঙে চাপ দিন — AI কাটবে।','ok')}
-async function setBg(c){P.bg=c;vPassport();drawP();
+async function setBg(c){P.bg=c;vPassport();drawP();if(P.cut){msg($('#pm'),'ব্যাকগ্রাউন্ড বদলেছে ✓','ok');return}
  if(!P.file)return msg($('#pm'),'আগে ছবি বাছুন','err');
  const bar=$('#pp');bar.style.display='block';
  try{const blob=await removeBg(P.file,(p,t)=>{bar.querySelector('i').style.width=p+'%';msg($('#pm'),t,'info')});
@@ -943,7 +982,7 @@ function periodStart(tab){const d=new Date();d.setHours(0,0,0,0);
  if(tab==='week'){const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day)}
  if(tab==='month')d.setDate(1);return d}
 function dashStats(tab){const from=periodStart(tab),tx=txAll();
- const inP=tx.filter(x=>new Date(x.date)>=from);
+ const inP=tx.filter(x=>{const d=new Date(x.date);return d>=from&&d<=new Date()});
  const sum=(arr,t)=>arr.filter(x=>x.type===t).reduce((s,x)=>s+(+x.amount||0),0);
  const income=sum(inP,'income'),expense=sum(inP,'expense');
  const balance=sum(tx,'income')-sum(tx,'expense')+sum(tx,'baki_in')-sum(tx,'baki_out');
@@ -1495,9 +1534,10 @@ function vBooth(){const s=settings();
  <button class="btn ghost" onclick="go('photoeditor')">ফটো এডিটরে ফিরুন</button></div></div>`;
  makeQR($('#boothQr'),location.href)}
 async function boothUpload(f){if(!f)return;await loadPE('left',f);go('photoeditor')}
-function makeQR(canvas,text){if(window.QRCode&&QRCode.toCanvas){QRCode.toCanvas(canvas,text,{width:260,margin:2},()=>{})}
- else{const x=canvas.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,260,260);x.fillStyle='#333';
-  x.font='16px sans-serif';x.textAlign='center';x.fillText('QR লোড হয়নি',130,120);x.fillText('লিংকটি টাইপ করুন',130,148)}}
+function makeQR(canvas,text){const im=new Image();im.crossOrigin='anonymous';
+ im.onload=()=>{canvas.width=300;canvas.height=300;canvas.getContext('2d').drawImage(im,0,0,300,300)};
+ im.onerror=()=>{const x=canvas.getContext('2d');x.font='16px sans-serif';x.fillText('QR তৈরি হয়নি — ইন্টারনেট দেখুন',10,30)};
+ im.src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(text)}
 /* ----- profile ----- */
 function profile(){const me=DB.me;const user=DB.users.find(u=>u.name===me);
  return{name:me||'শাহিদ হোসেন',phone:'01724446328',email:user?user.email:'',country:'বাংলাদেশ',
@@ -2450,11 +2490,11 @@ function qrHTML(t){const op=t.opt.op;
  <div class="row"><button class="btn" onclick="makeQR90('vcard')">vCard QR বানান</button>
  <button class="btn ghost" onclick="$('#t90qr').toBlob(b=>dl(b,'vcard-qr.png'))">PNG ডাউনলোড</button></div>
  <canvas id="t90qr" width="280" height="280" style="background:#fff;border-radius:12px"></canvas>`;
- if(op==='barcode')return `<div class="row"><input id="qrText" placeholder="সংখ্যা / কোড — যেমন 8801234567890" style="flex:1;min-width:200px">
+ if(op==='barcode')return `<div class="row"><input id="t90QrText" placeholder="সংখ্যা / কোড — যেমন 8801234567890" style="flex:1;min-width:200px">
  <button class="btn" onclick="makeBarcode90()">বারকোড বানান</button>
  <button class="btn ghost" onclick="$('#t90bc').toBlob(b=>dl(b,'barcode.png'))">PNG ডাউনলোড</button></div>
  <canvas id="t90bc" style="background:#fff;border-radius:12px;max-width:100%"></canvas>`;
- return `<div class="row"><input id="qrText" placeholder="লিংক / মোবাইল / লেখা" style="flex:1;min-width:200px">
+ return `<div class="row"><input id="t90QrText" placeholder="লিংক / মোবাইল / লেখা" style="flex:1;min-width:200px">
  <button class="btn" onclick="makeQR90('text')">QR বানান</button>
  <button class="btn ghost" onclick="$('#t90qr').toBlob(b=>dl(b,'qr.png'))">PNG ডাউনলোড</button></div>
  <canvas id="t90qr" width="280" height="280" style="background:#fff;border-radius:12px"></canvas>`}
@@ -2462,10 +2502,10 @@ function makeQR90(kind){let text='';
  if(kind==='wifi')text='WIFI:T:WPA;S:'+$('#qrSsid').value+';P:'+$('#qrPass').value+';;';
  else if(kind==='vcard')text='BEGIN:VCARD\nVERSION:3.0\nFN:'+$('#qrName').value+'\nTEL:'+$('#qrPhone').value+
   '\nEMAIL:'+$('#qrEmail').value+'\nORG:'+$('#qrOrg').value+'\nEND:VCARD';
- else text=$('#qrText').value.trim();
+ else text=$('#t90QrText').value.trim();
  if(!text||text==='WIFI:T:WPA;S:;P:;;')return msg($('#t90m'),'তথ্য লিখুন','err');
  makeQR($('#t90qr'),text);msg($('#t90m'),'QR তৈরি ✓ স্ক্যান করে যাচাই করুন','ok')}
-async function makeBarcode90(){const v=$('#qrText').value.trim();
+async function makeBarcode90(){const v=$('#t90QrText').value.trim();
  if(!v)return msg($('#t90m'),'কোড লিখুন','err');
  try{if(!window.JsBarcode)await new Promise((res,rej)=>{const s=document.createElement('script');
    s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
@@ -3011,7 +3051,7 @@ async function admUsers(){
    <span>${esc(u.full_name||'')} · ${esc(u.email||'')} · ${esc(u.role)}</span>
    <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট দিন</button></div>`).join('');
 }
-async function admGrant(id){const a=prompt('কত ক্রেডিট দেবেন?');if(!a)return;
+async function admGrant(id){const a=prompt('কত ক্রেডিট দেবেন?');if(!a||!(parseInt(a)>0))return msg($('#adm'),'সঠিক সংখ্যা দিন','err');
  const {error}=await SK.client.rpc('admin_grant_credits',{p_user:id,p_amount:parseInt(a)});
  msg($('#adm'),error?('ত্রুটি: '+error.message):'ক্রেডিট দেওয়া হয়েছে ✓',error?'err':'ok')}
 async function admPayments(){
@@ -3063,6 +3103,147 @@ const _renderAdmin=render;
 render=function(){if(view==='admin'){renderUser();vAdmin();
  document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',false));return}_renderAdmin()};
 skInit();
+
+/* MASTER ADMIN */
+let admTab='dash',admCache={};
+function admNav(){const t=[['dash','ড্যাশবোর্ড'],['users','ইউজার'],['pay','পেমেন্ট'],['packs','প্যাকেজ'],['costs','ক্রেডিট খরচ'],['jobs','চাকরি'],['brand','ব্র্যান্ড ও সেটিংস'],['ops','অপারেটর'],['export','এক্সপোর্ট']];
+ return `<div class="row" style="flex-wrap:wrap">${t.map(x=>`<button class="btn sm ${admTab===x[0]?'':'ghost'}" onclick="admGo('${x[0]}')">${x[1]}</button>`).join('')}</div>`}
+function admGo(t){admTab=t;vAdmin()}
+vAdmin=async function(){
+ if(!SK.client){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">ব্যাকএন্ড যুক্ত হয়নি।</p></div>`;return}
+ if(!SK.user){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">আগে অ্যাডমিন অ্যাকাউন্টে লগইন করুন। প্রথম সাইনআপ করা ইউজারই অ্যাডমিন হয়।</p><button class="btn" onclick="go('login')">লগইন</button></div>`;return}
+ if(!SK.profile)await skLoadProfile();
+ if(!SK.profile||SK.profile.role!=='admin'){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">শুধু অ্যাডমিনের জন্য। আপনার রোল: ${esc(SK.profile?.role||'—')}</p></div>`;return}
+ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>🛡️ মাস্টার অ্যাডমিন প্যানেল</h2>
+ <p class="sub">টেস্ট মোড: <b>${SK.settings?.test_mode?'চালু (সব ফ্রি)':'বন্ধ (ক্রেডিট কাটবে)'}</b> · AI key: Supabase Edge Function secret GEMINI_API_KEY (সার্ভারে থাকে, এখানে দেখা যায় না)</p>
+ <div class="msg" id="adm"></div>${admNav()}<div id="admBody" style="margin-top:16px"><p class="sub">লোড হচ্ছে…</p></div></div>`;
+ try{await ({dash:admDash,users:admUsers2,pay:admPayments,packs:admPacks,costs:admCosts,jobs:admJobs,brand:admSettings,ops:admOps,export:admExport}[admTab]||admDash)()}
+ catch(e){$('#admBody').innerHTML=`<div class="empty">ত্রুটি: ${esc(e.message)}</div>`}
+};
+async function admCount(table,filter){let q=SK.client.from(table).select('*',{count:'exact',head:true});if(filter)q=filter(q);const r=await q;return r.count||0}
+async function admDash(){
+ const [users,pay,jobs,files,docs]=await Promise.all([admCount('profiles'),admCount('payment_submissions',q=>q.eq('status','pending')),admCount('jobs'),admCount('files_meta'),admCount('documents')]);
+ const led=await SK.client.from('credit_ledger').select('delta');let issued=0,spent=0;(led.data||[]).forEach(r=>r.delta>0?issued+=r.delta:spent-=r.delta);
+ const card=(t,v,c)=>`<div class="grad-card" style="background:${c}"><span>${t}</span><b>${bn(v)}</b></div>`;
+ $('#admBody').innerHTML=`<div class="stats-grid">${card('মোট ইউজার',users,'linear-gradient(135deg,#c2410c,#ea580c)')}${card('অপেক্ষমাণ পেমেন্ট',pay,'linear-gradient(135deg,#be123c,#e11d48)')}${card('ক্রেডিট দেওয়া হয়েছে',issued,'linear-gradient(135deg,#047857,#059669)')}${card('ক্রেডিট খরচ হয়েছে',spent,'linear-gradient(135deg,#0e7490,#0891b2)')}${card('চাকরি',jobs,'linear-gradient(135deg,#7c2d12,#b45309)')}${card('ফাইল / ডকুমেন্ট',files+docs,'linear-gradient(135deg,#9a3412,#d97706)')}</div>
+ <p class="sub" style="margin-top:14px">লাইভ করতে: ব্র্যান্ড ও সেটিংস থেকে টেস্ট মোড বন্ধ করুন, bKash/Nagad নম্বর বসান।</p>`;
+}
+async function admUsers2(){
+ const {data}=await SK.client.from('profiles').select('*').order('created_at',{ascending:false}).limit(500);admCache.users=data||[];
+ $('#admBody').innerHTML=`<input id="admQ" placeholder="নাম/ইমেইল/ফোন খুঁজুন" style="width:100%" oninput="admUserList()"><div id="admUserList" style="margin-top:10px"></div>`;admUserList();
+}
+async function admUserList(){
+ const q=($('#admQ')?.value||'').toLowerCase();
+ const list=(admCache.users||[]).filter(u=>!q||(u.full_name+u.email+u.phone).toLowerCase().includes(q));
+ $('#admUserList').innerHTML=`<p class="sub">ইউজার ${bn(list.length)} জন</p>`+(list.map(u=>`<div class="list-row">
+  <span style="flex:1;min-width:180px"><b>${esc(u.full_name||'—')}</b><br><small>${esc(u.email||'')} · ${esc(u.phone||'')} · ${esc(u.role)}${u.disabled?' · 🚫 বন্ধ':''}</small></span>
+  <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট</button>
+  <button class="btn sm ghost" onclick="admRole('${u.id}','${u.role==='admin'?'user':'admin'}')">${u.role==='admin'?'ইউজার করুন':'অ্যাডমিন করুন'}</button>
+  <button class="btn sm ghost" onclick="admBan('${u.id}',${u.disabled?'false':'true'})">${u.disabled?'চালু করুন':'বন্ধ করুন'}</button></div>`).join('')||'<div class="empty">কোনো ইউজার নেই</div>');
+}
+async function admRole(id,role){if(id===SK.user.id&&role!=='admin')return msg($('#adm'),'নিজের অ্যাডমিন রোল সরানো যাবে না','err');
+ const {error}=await SK.client.from('profiles').update({role}).eq('id',id);msg($('#adm'),error?'ত্রুটি: '+error.message:'রোল বদলেছে ✓',error?'err':'ok');admUsers2()}
+async function admBan(id,dis){const {error}=await SK.client.from('profiles').update({disabled:dis}).eq('id',id);
+ msg($('#adm'),error?'বন্ধ করতে backend/schema-v2.sql চালাতে হবে: '+error.message:(dis?'ইউজার বন্ধ ✓':'ইউজার চালু ✓'),error?'err':'ok');if(!error)admUsers2()}
+async function admPacks(){
+ const {data}=await SK.client.from('credit_packages').select('*').order('sort');admCache.packs=data||[];
+ $('#admBody').innerHTML=`<h3>ক্রেডিট প্যাকেজ</h3>`+(data||[]).map(p=>`<div class="list-row"><span style="flex:1"><b>${esc(p.name)}</b> · ${bn(p.credits)} ক্রেডিট · ৳${bn(p.price_bdt)} ${p.active?'':'· বন্ধ'}</span>
+ <button class="btn sm ghost" onclick="admPackEdit('${p.id}')">এডিট</button><button class="btn sm ghost" onclick="admPackDel('${p.id}')">মুছুন</button></div>`).join('')+
+ `<h3 style="margin-top:16px">নতুন প্যাকেজ</h3><div class="row"><input id="pkName" placeholder="নাম"><input id="pkCr" type="number" placeholder="ক্রেডিট"><input id="pkPr" type="number" placeholder="দাম ৳"><button class="btn sm" onclick="admPackAdd()">যোগ</button></div>`;
+}
+async function admPackAdd(){const {error}=await SK.client.from('credit_packages').insert({name:$('#pkName').value,credits:+$('#pkCr').value,price_bdt:+$('#pkPr').value,sort:99});msg($('#adm'),error?'ত্রুটি: '+error.message:'যোগ হয়েছে ✓',error?'err':'ok');admPacks()}
+async function admPackEdit(id){const p=admCache.packs.find(x=>x.id===id);const cr=prompt('ক্রেডিট',p.credits);if(cr===null)return;const pr=prompt('দাম ৳',p.price_bdt);if(pr===null)return;
+ const {error}=await SK.client.from('credit_packages').update({credits:+cr,price_bdt:+pr}).eq('id',id);msg($('#adm'),error?'ত্রুটি: '+error.message:'সেভ ✓',error?'err':'ok');admPacks()}
+async function admPackDel(id){if(!confirm('প্যাকেজ মুছবেন?'))return;await SK.client.from('credit_packages').delete().eq('id',id);admPacks()}
+async function admCosts(){
+ const {data}=await SK.client.from('credit_costs').select('*').order('module');
+ $('#admBody').innerHTML=`<h3>মডিউলপ্রতি ক্রেডিট খরচ</h3>`+(data||[]).map(c=>`<div class="list-row"><span style="flex:1">${esc(c.label_bn||c.module)} <small>(${esc(c.module)})</small></span>
+ <input id="cost_${c.module}" type="number" value="${c.cost}" style="width:90px"><button class="btn sm ghost" onclick="admCostSave('${c.module}')">সেভ</button></div>`).join('');
+}
+async function admCostSave(m){const {error}=await SK.client.from('credit_costs').update({cost:+$('#cost_'+m).value}).eq('module',m);msg($('#adm'),error?'ত্রুটি: '+error.message:'সেভ ✓',error?'err':'ok')}
+async function admOps(){
+ const {data}=await SK.client.from('operators').select('*').order('created_at',{ascending:false});
+ $('#admBody').innerHTML=`<h3>সব অপারেটর (${bn(data?.length||0)})</h3>`+((data||[]).map(o=>`<div class="list-row"><span style="flex:1"><b>${esc(o.name)}</b> · ${esc(o.role)} · ${o.active?'সক্রিয়':'বন্ধ'}</span></div>`).join('')||'<div class="empty">কোনো অপারেটর নেই</div>');
+}
+function admExport(){
+ $('#admBody').innerHTML=`<h3>ডাটা এক্সপোর্ট (CSV)</h3><div class="row" style="flex-wrap:wrap">
+ ${['profiles','credit_ledger','payment_submissions','jobs','customers'].map(t=>`<button class="btn sm ghost" onclick="admCsv('${t}')">${t}</button>`).join('')}</div>`;
+}
+async function admCsv(table){const {data,error}=await SK.client.from(table).select('*').limit(5000);if(error)return msg($('#adm'),'ত্রুটি: '+error.message,'err');
+ if(!data?.length)return msg($('#adm'),'ডাটা নেই','info');const cols=Object.keys(data[0]);
+ const csv=[cols.join(','),...data.map(r=>cols.map(c=>`"${String(r[c]??'').replace(/"/g,'""')}"`).join(','))].join('\n');
+ dl(new Blob(['\ufeff'+csv],{type:'text/csv'}),table+'.csv');msg($('#adm'),'ডাউনলোড হয়েছে ✓','ok')}
+/* extend settings with branding colors/logo/tagline */
+const _admSettings=admSettings;
+admSettings=async function(){await _admSettings();
+ const d=SK.settings||{};$('#admBody').insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">ব্র্যান্ডিং</h3>
+ <label>ট্যাগলাইন</label><br><input id="admTag" value="${esc(d.tagline||'')}" style="width:100%"><br><br>
+ <label>লোগো URL</label><br><input id="admLogo" value="${esc(d.logo_url||'')}" style="width:100%"><br><br>
+ <div class="row"><label>প্রধান রঙ <input id="admC1" type="color" value="${esc(d.primary_color||'#ea580c')}"></label>
+ <label>দ্বিতীয় রঙ <input id="admC2" type="color" value="${esc(d.secondary_color||'#c2410c')}"></label></div><br>
+ <button class="btn sm" onclick="admSaveBrand()">ব্র্যান্ড সেভ করুন</button>`)};
+async function admSaveBrand(){const {error}=await SK.client.from('app_settings').update({tagline:$('#admTag').value,logo_url:$('#admLogo').value,primary_color:$('#admC1').value,secondary_color:$('#admC2').value}).eq('id',1);
+ msg($('#adm'),error?'ত্রুটি: '+error.message:'ব্র্যান্ড সেভ ✓',error?'err':'ok')}
+
+/* overnight fixes */
+document.body.appendChild(document.getElementById('printArea'));
+takaWords=function(n){n=Math.round(+n||0);if(!n)return'শূন্য টাকা মাত্র';
+ const w=['','এক','দুই','তিন','চার','পাঁচ','ছয়','সাত','আট','নয়','দশ','এগারো','বারো','তেরো','চৌদ্দ','পনেরো','ষোলো','সতেরো','আঠারো','উনিশ','বিশ','একুশ','বাইশ','তেইশ','চব্বিশ','পঁচিশ','ছাব্বিশ','সাতাশ','আটাশ','ঊনত্রিশ','ত্রিশ','একত্রিশ','বত্রিশ','তেত্রিশ','চৌত্রিশ','পঁয়ত্রিশ','ছত্রিশ','সাঁইত্রিশ','আটত্রিশ','ঊনচল্লিশ','চল্লিশ','একচল্লিশ','বিয়াল্লিশ','তেতাল্লিশ','চুয়াল্লিশ','পঁয়তাল্লিশ','ছেচল্লিশ','সাতচল্লিশ','আটচল্লিশ','ঊনপঞ্চাশ','পঞ্চাশ','একান্ন','বাহান্ন','তিপ্পান্ন','চুয়ান্ন','পঞ্চান্ন','ছাপ্পান্ন','সাতান্ন','আটান্ন','ঊনষাট','ষাট','একষট্টি','বাষট্টি','তেষট্টি','চৌষট্টি','পঁয়ষট্টি','ছেষট্টি','সাতষট্টি','আটষট্টি','ঊনসত্তর','সত্তর','একাত্তর','বাহাত্তর','তিয়াত্তর','চুয়াত্তর','পঁচাত্তর','ছিয়াত্তর','সাতাত্তর','আটাত্তর','ঊনআশি','আশি','একাশি','বিরাশি','তিরাশি','চুরাশি','পঁচাশি','ছিয়াশি','সাতাশি','আটাশি','ঊননব্বই','নব্বই','একানব্বই','বিরানব্বই','তিরানব্বই','চুরানব্বই','পঁচানব্বই','ছিয়ানব্বই','সাতানব্বই','আটানব্বই','নিরানব্বই'];
+ const two=x=>w[x]||'';let r='';const cr=Math.floor(n/1e7),lk=Math.floor(n%1e7/1e5),th=Math.floor(n%1e5/1e3),hu=Math.floor(n%1e3/100),rest=n%100;
+ if(cr)r+=takaWords(cr).replace(' টাকা মাত্র','')+' কোটি ';if(lk)r+=two(lk)+' লক্ষ ';if(th)r+=two(th)+' হাজার ';if(hu)r+=w[hu]+' শত ';if(rest)r+=two(rest);
+ return r.trim()+' টাকা মাত্র'};
+sheetP=function(){if(!P.img)return msg($('#pm'),'আগে ছবি বাছুন','err');
+ const src=$('#pc'),c=document.createElement('canvas');c.width=1800;c.height=1200;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,1800,1200);
+ const slotW=413,slotH=531; // 35x45mm @300dpi, aspect preserved via cover crop
+ for(let i=0;i<8;i++){const px=36+(i%4)*444,py=36+Math.floor(i/4)*564;
+  const k=Math.max(slotW/src.width,slotH/src.height),sw=slotW/k,sh=slotH/k;
+  x.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,px,py,slotW,slotH);
+  x.strokeStyle='#ddd';x.strokeRect(px,py,slotW,slotH)}
+ c.toBlob(b=>{dl(b,'print-sheet-4r-35x45mm.jpg');msg($('#pm'),'প্রিন্ট শিট তৈরি: 4R-এ ৮ কপি (৩৫×৪৫ মিমি, 300 dpi-তে প্রিন্ট করুন)','ok')},'image/jpeg',0.95)};
+approvePayment=function(){msg($('#crm'),'পেমেন্ট যাচাই শুধু মাস্টার অ্যাডমিন প্যানেল থেকে হয়।','info')};
+submitPayment=async function(name,amt,price){const from=$id('payFrom').value.trim(),trx=$id('payTrx').value.trim();
+ if(!/^01[3-9]\d{8}$/.test(from))return msg($id('paym'),'সঠিক মোবাইল নম্বর লিখুন','err');
+ if(trx.length<6)return msg($id('paym'),'সঠিক TrxID লিখুন','err');
+ if(SK.client&&SK.user){
+  const pk=await SK.client.from('credit_packages').select('*').eq('credits',amt).maybeSingle();
+  const {error}=await SK.client.from('payment_submissions').insert({user_id:SK.user.id,package_id:pk.data?.id||null,
+   method:PAY_METHOD.toLowerCase(),sender_number:from,trxid:trx,amount_bdt:price});
+  if(error)return msg($id('paym'),/duplicate|unique/i.test(error.message)?'এই TrxID আগেই জমা হয়েছে':'ত্রুটি: '+error.message,'err');
+ }else{
+  const pays=LS.get('sk_payments',[]);if(pays.find(x=>x.trx===trx))return msg($id('paym'),'এই TrxID আগেই জমা হয়েছে','err');
+  pays.unshift({id:uid(),pack:name,credits:amt,price,method:PAY_METHOD,from,trx,status:'যাচাই বাকি',date:new Date().toISOString()});LS.set('sk_payments',pays);
+ }
+ $id('payOvl').remove();vCredits();msg($('#crm'),'TrxID জমা হয়েছে ✓ অ্যাডমিন যাচাই করলে ক্রেডিট যোগ হবে।','ok')};
+claimBonus=async function(){const p=profile();
+ if(!p.name||!p.phone||!p.address)return msg($('#crm'),'আগে প্রোফাইলে নাম, ফোন ও ঠিকানা পূরণ করে সেভ করুন।','err');
+ if(SK.client&&SK.user){
+  await SK.client.from('profiles').update({full_name:p.name,phone:p.phone,address:p.address}).eq('id',SK.user.id);
+  const {data,error}=await SK.client.rpc('complete_profile_bonus');
+  if(error)return msg($('#crm'),'বোনাস: '+error.message,'err');
+  await skLoadProfile();vCredits();msg($('#crm'),'অভিনন্দন! প্রোফাইল বোনাস যোগ হয়েছে ✓ ব্যালান্স '+bn(data),'ok');return;
+ }
+ const c=credits();if(c.bonus)return;c.balance+=18;c.total+=18;c.bonus=true;saveCredits(c);vCredits();
+ msg($('#crm'),'অভিনন্দন! +১৮ ক্রেডিট যোগ হয়েছে ✓','ok')};
+/* AI module routing */
+const _ge=geminiEdit,_gt=geminiText,_gp=(typeof geminiPrompt==='function')?geminiPrompt:null;
+geminiEdit=async function(file,prompt,module){if(SK.client&&SK.user){const d=await skAI('image_edit',prompt,file,module||'photo_editor');
+ const bin=atob(d.image_base64),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+ return new Blob([arr],{type:'image/png'})}return _ge(file,prompt)};
+if(_gp)geminiPrompt=async function(prompt,module){if(SK.client&&SK.user){const d=await skAI(module==='question'?'question_generate':'document_write',prompt,null,module||'ai_document');return d.text||''}return _gp(prompt)};
+/* calc guard */
+const _rc=runCalc90;runCalc90=function(id){_rc(id);const o=$id('t90out');
+ if(o&&/Infinity|NaN|∞/.test(o.textContent))o.textContent='সঠিক সংখ্যা দিন (শূন্য দিয়ে ভাগ হয় না)'};
+/* logout clears user-scoped local data */
+const _lo=logout;logout=async function(){await _lo();
+ ['sk_credits','sk_profile','sk_payments','sk_customer_profile','sk_gemini_key'].forEach(k=>localStorage.removeItem(k));renderUser();go('home')};
+/* consume server jobs/settings after init */
+setTimeout(async()=>{try{if(!SK.client)return;
+ const j=await SK.client.from('jobs').select('*').eq('active',true).order('created_at',{ascending:false});
+ if(j.data?.length){const local=LS.get('sk_jobs',[]);const ids=new Set(local.map(x=>x.id));
+  LS.set('sk_jobs',[...j.data.map(x=>({id:x.id,org:x.org,title:x.title,posts:x.posts,deadline:x.deadline,link:x.apply_url,details:x.details})),...local.filter(x=>!j.data.find(y=>y.id===x.id))])}
+ if(SK.settings?.brand_name&&SK.settings.brand_name!=='ShebaKaj')document.title=SK.settings.brand_name;
+}catch(e){}},2500);
 
 go('home');
 </script>
