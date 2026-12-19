@@ -6,11 +6,11 @@
    - CDN libs (jsdelivr: pdf-lib, jszip, jsbarcode, tesseract, supabase-js, imgly module;
      tessdata language files): cache-first in permanent lib cache.
    - Supabase API / Google AI API: never cached. */
-const SHELL_CACHE = 'shebakaj-shell-v4';
+const SHELL_CACHE = 'shebakaj-shell-v5';
 const MODEL_CACHE = 'shebakaj-model-imgly1.7.0-v1';
 const LIB_CACHE = 'shebakaj-libs-v1';
 const KEEP = [SHELL_CACHE, MODEL_CACHE, LIB_CACHE];
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const SHELL = ['./', './index.html', './admin.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
   'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
@@ -75,9 +75,12 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('supabase.co') || url.hostname.endsWith('googleapis.com')) return;
 
   if (req.mode === 'navigate') {
+    const isShell = url.pathname === '/' || url.pathname.endsWith('/index.html');
     e.respondWith(fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(SHELL_CACHE).then(c => c.put('./index.html', copy));
+      if (isShell) {
+        const copy = res.clone();
+        caches.open(SHELL_CACHE).then(c => c.put('./index.html', copy));
+      }
       return res;
     }).catch(() => caches.match('./index.html', { cacheName: SHELL_CACHE })));
     return;

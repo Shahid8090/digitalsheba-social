@@ -3099,8 +3099,7 @@ renderDrawer=function(){_renderDrawer();const body=$('#drawerBody');if(!body)ret
  ${drawerItem('formfill','ফর্ম অটো ফিলআপ','form','AI')}
  ${drawerItem('rebrand','রি-ব্র্যান্ডিং','spark')}
  ${drawerItem('operators','দোকান ও অপারেটর','users')}
- ${drawerItem('settings','সব সেটিংস','gear')}
- ${drawerItem('admin','অ্যাডমিন প্যানেল','shield')}`;
+ ${drawerItem('settings','সব সেটিংস','gear')}`;
  if(anchor)body.insertBefore(d,anchor);else body.appendChild(d)};
 const _render=render;
 render=function(){const extra={manualdocs:vManualDocs,formfill:vFormFill,rebrand:vRebrand,operators:vOperators};
@@ -3146,7 +3145,7 @@ doLogin=async function(){
   if(r.error)return msg($('#lm'),'ত্রুটি: '+r.error.message,'err');
   if(!r.data.session)return msg($('#lm'),'অ্যাকাউন্ট তৈরি হয়েছে — ইমেইলে পাঠানো লিংকে ক্লিক করে যাচাই করে লগইন করুন','ok');
  }
- SK.user=r.data.user;await skLoadProfile();renderUser();go('home');
+ SK.user=r.data.user;await skLoadProfile();renderUser();if(sessionStorage.getItem('sk_admin_return')){sessionStorage.removeItem('sk_admin_return');go('admin')}else go('home');
 };
 const _logoutLocal=logout;
 logout=async function(){if(SK.client){await SK.client.auth.signOut();SK.user=null;SK.profile=null} _logoutLocal()};
@@ -3867,7 +3866,7 @@ function docWordExport(text,title){
 <head><meta charset="utf-8"><title>${esc(title||'ডকুমেন্ট')}</title>
 <style>@page{size:A4;margin:2.2cm 2cm}body{font-family:'Hind Siliguri','Nirmala UI','Nikosh',sans-serif;
 font-size:12.5pt;line-height:1.9;color:#111}</style></head><body>${html}
-</body>
+
 </body></html>`;
  dl(new Blob(['\ufeff'+doc],{type:'application/msword'}),(title||'document')+'.doc')}
 function docOptsHTML(){
@@ -4438,6 +4437,20 @@ renderDrawer=function(){_renderDrawer4();const body=$('#drawerBody');if(!body)re
  ${drawerItem('help','সাহায্য ও গাইড','spark')}`;
  const anchor=body.querySelector('.install-banner');
  if(anchor)body.insertBefore(d,anchor);else body.appendChild(d)};
+</script>
+<script>
+/* Admin panel: ONLY via /admin (admin.html) or #admin — no UI entry anywhere else */
+function isAdminRoute(){return /(^|\/)admin(\.html)?\/?$/.test(location.pathname)||location.hash==='#admin'}
+async function openAdminRoute(){
+ if(!isAdminRoute())return;
+ sessionStorage.setItem('sk_admin_return','1');
+ const app=document.getElementById('app');
+ if(app)app.innerHTML='<div class="panel" style="max-width:480px;margin:24px auto"><h2>🛡️ মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">লোড হচ্ছে… অ্যাডমিন অ্যাকাউন্ট যাচাই করা হচ্ছে।</p></div>';
+ for(let i=0;i<50&&!(typeof SK!=='undefined'&&SK.client);i++)await new Promise(r=>setTimeout(r,200));
+ go('admin');
+}
+window.addEventListener('hashchange',()=>{if(location.hash==='#admin')openAdminRoute()});
+openAdminRoute();
 </script>
 </body>
 </html>
