@@ -19,6 +19,7 @@
 <meta name="twitter:title" content="ShebaKaj — দোকানের সব কাজ এক জায়গায়">
 <meta name="twitter:description" content="AI ছবি, ডকুমেন্ট, হিসাব, প্রিন্ট ও ফ্রি টুলস।">
 <meta name="twitter:image" content="https://digitalsheba.pro.bd/og-image.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "ShebaKaj দিয়ে পাসপোর্ট ছবি কীভাবে বানাব?", "acceptedAnswer": {"@type": "Answer", "text": "AI পাসপোর্ট ছবি টুলে ছবি দিন, ব্যাকগ্রাউন্ডের রঙ বাছুন, মাপ ঠিক করে JPG বা 4R প্রিন্ট শিট ডাউনলোড করুন।"}}, {"@type": "Question", "name": "নতুন অ্যাকাউন্টে কত ক্রেডিট ফ্রি?", "acceptedAnswer": {"@type": "Answer", "text": "সাইনআপে ২ ক্রেডিট এবং প্রোফাইল পূরণে আরও ১৮ ক্রেডিট, মোট ২০ ক্রেডিট ফ্রি।"}}, {"@type": "Question", "name": "আবেদনপত্র কীভাবে তৈরি হবে?", "acceptedAnswer": {"@type": "Answer", "text": "AI আবেদন টুলে শুধু নাম ও প্রয়োজন লিখলেই পুরো আনুষ্ঠানিক আবেদন তৈরি হয়ে PDF ও Word ডাউনলোড করা যায়।"}}, {"@type": "Question", "name": "দোকানের হিসাব কি সেভ থাকে?", "acceptedAnswer": {"@type": "Answer", "text": "লগইন থাকলে আয়-ব্যয়, বাকি, গ্রাহক ও ডকুমেন্ট সার্ভারে সিঙ্ক হয়; অফলাইনেও ব্রাউজারে সেভ থাকে।"}}]}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -335,6 +336,24 @@ body{overflow-x:hidden} img,canvas,video{max-width:100%} input,select,textarea{m
 @media(max-width:380px){.grad-card b{font-size:26px}.pe-tabs{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+
+<style id="round4css">
+/* ROUND4 visual QA fixes */
+img,canvas,video{max-width:100%}
+.panel{overflow-wrap:anywhere}
+.list-row{flex-wrap:wrap;gap:8px}
+.row{flex-wrap:wrap}
+table{display:block;overflow-x:auto;max-width:100%}
+input,select,textarea{max-width:100%}
+.r4-bar{display:flex;align-items:flex-end;gap:6px;height:120px;margin:12px 0}
+.r4-bar i{flex:1;background:linear-gradient(180deg,#f59e0b,#ea580c);border-radius:6px 6px 0 0;min-height:3px}
+.r4-prog{height:10px;background:rgba(127,127,127,.25);border-radius:99px;overflow:hidden}
+.r4-prog i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#ea580c)}
+.face-guide{position:relative;display:inline-block;max-width:420px;width:100%}
+.face-guide::after{content:'';position:absolute;left:22%;right:22%;top:6%;height:58%;border:2px dashed #f59e0b;border-radius:50%;pointer-events:none}
+.face-guide::before{content:'মুখ এই ডিম্বাকৃতির ভিতরে রাখুন';position:absolute;left:0;right:0;top:66%;text-align:center;font-size:12px;color:#f59e0b;z-index:2;pointer-events:none}
+@media(max-width:640px){.cols{grid-template-columns:1fr!important}.panel{padding:16px}.btn{min-height:40px}h2{font-size:21px}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -477,6 +496,106 @@ if(!f){u.push({name:n||e.split('@')[0],email:e,pass:p,credits:20});DB.users=u}
 DB.me=(f?f.name:n)||e;renderUser();go('home')}
 /* ---------- shared image AI ---------- */
 let imglyMod=null;
+/* ===== AI মডেল স্থায়ী ক্যাশ: একবার ডাউনলোড, এরপর আর কখনো নামবে না =====
+   মডেল চাঙ্ক আসে staticimgly.com থেকে; Cache API-তে রেখে দেওয়া হয় এবং
+   service worker (sw.js) cache-first সার্ভ করে। ক্যাশের নাম versioned —
+   সাইট আপডেট হলেও মডেল ক্যাশ মোছে না। */
+const MODEL_CACHE='shebakaj-model-imgly1.7.0-v1';
+const IMGLY_PUBLIC='https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/';
+const MODEL_KEYS={fp16:['/models/isnet_fp16','/onnxruntime-web/ort-wasm-simd-threaded.wasm','/onnxruntime-web/ort-wasm-simd-threaded.mjs'],
+ quint8:['/models/isnet_quint8']};
+let modelState={status:'unknown',pct:0}; /* unknown|downloading|ready|error */
+let _modelPromise=null;
+function bnNum(n){return String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d])}
+function setModelStatus(status,pct){
+ modelState={status,pct:pct||0};
+ const txt=status==='ready'?'AI মডেল ডাউনলোড হয়েছে ✓ (আর নামবে না)'
+  :status==='downloading'?'AI মডেল ডাউনলোড হচ্ছে… '+bnNum(modelState.pct)+'% (একবারই নামবে)'
+  :status==='error'?'AI মডেল ডাউনলোড হয়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন':'';
+ document.querySelectorAll('[data-model-status]').forEach(el=>{el.textContent=txt});
+ let pill=document.getElementById('modelPill');
+ if(status==='downloading'||status==='ready'){
+  if(!pill){pill=document.createElement('div');pill.id='modelPill';
+   pill.style.cssText='position:fixed;bottom:132px;left:16px;z-index:999;background:#111827;color:#fff;'
+    +'padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:86vw';
+   document.body.appendChild(pill)}
+  pill.textContent=(status==='ready'?'✓ ':'⬇ ')+txt;
+  pill.style.display='block';
+  if(status==='ready')setTimeout(()=>{if(pill)pill.style.display='none'},6000);
+ }else if(pill)pill.style.display='none';
+}
+async function persistStorage(){try{if(navigator.storage&&navigator.storage.persist)
+ await navigator.storage.persist()}catch(e){}}
+/* resources.json থেকে দরকারি চাঙ্কের তালিকা; ক্যাশে থাকলে ডাউনলোড বাদ */
+async function modelChunks(keys){
+ const cache=await caches.open(MODEL_CACHE);
+ const resUrl=IMGLY_PUBLIC+'resources.json';
+ let res=await cache.match(resUrl);
+ if(!res){res=await fetch(resUrl);if(!res.ok)throw new Error('resources.json '+res.status);
+  await cache.put(resUrl,res.clone())}
+ const map=await res.json();const chunks=[];
+ for(const k of keys){const e=map[k];if(!e)continue;
+  for(const ch of e.chunks)chunks.push({url:new URL(ch.name,IMGLY_PUBLIC).toString(),
+   size:ch.offsets[1]-ch.offsets[0]})}
+ return chunks;
+}
+async function modelCached(keys){
+ if(!('caches' in window))return false;
+ try{const chunks=await modelChunks(keys);const cache=await caches.open(MODEL_CACHE);
+  for(const c of chunks)if(!(await cache.match(c.url)))return false;
+  return chunks.length>0}catch(e){return false}
+}
+/* মূল মডেল (fp16+wasm) ক্যাশে নিশ্চিত করা; থাকলে সঙ্গে সঙ্গে ফেরত, না থাকলে
+   একবার ডাউনলোড করে স্থায়ী ক্যাশে রাখা হয়। quint8 পরে পেছনে নামে। */
+function ensureModelCached(onProg){
+ if(_modelPromise)return _modelPromise;
+ _modelPromise=(async()=>{
+  if(!('caches' in window))return false;
+  await persistStorage();
+  const cache=await caches.open(MODEL_CACHE);
+  const chunks=await modelChunks(MODEL_KEYS.fp16);
+  const missing=[];
+  for(const c of chunks)if(!(await cache.match(c.url)))missing.push(c);
+  if(!missing.length){setModelStatus('ready',100);cacheQuint8Later();return true}
+  const total=missing.reduce((a,c)=>a+c.size,0);let done=0;
+  setModelStatus('downloading',0);
+  for(const c of missing){
+   const res=await fetch(c.url);
+   if(!res.ok)throw new Error('মডেল ডাউনলোড ব্যর্থ ('+res.status+')');
+   const base=done;
+   const report=n=>{const pct=Math.min(99,Math.round(100*(base+n)/total));
+    setModelStatus('downloading',pct);
+    onProg&&onProg(pct,'AI মডেল ডাউনলোড হচ্ছে… '+bnNum(pct)+'% (একবারই নামবে, এরপর আর নয়)')};
+   if(res.body&&res.body.tee){ /* স্ট্রিম পড়ে আসল % দেখাও, একই সঙ্গে ক্যাশে রাখো */
+    const parts=res.body.tee();
+    const putP=cache.put(c.url,new Response(parts[0],{status:res.status,headers:res.headers}));
+    const reader=parts[1].getReader();let got=0;
+    for(;;){const r=await reader.read();if(r.done)break;got+=r.value.length;report(got)}
+    await putP;
+   }else{await cache.put(c.url,res);report(c.size)}
+   done+=c.size;
+  }
+  setModelStatus('ready',100);cacheQuint8Later();return true;
+ })().catch(e=>{setModelStatus('error',0);_modelPromise=null;throw e});
+ return _modelPromise;
+}
+let _quint8Started=false;
+function cacheQuint8Later(){
+ if(_quint8Started||!('caches' in window))return;_quint8Started=true;
+ const go=async()=>{try{const cache=await caches.open(MODEL_CACHE);
+  for(const c of await modelChunks(MODEL_KEYS.quint8))
+   if(!(await cache.match(c.url))){const r=await fetch(c.url);if(r.ok)await cache.put(c.url,r)}
+ }catch(e){_quint8Started=false}};
+ if('requestIdleCallback' in window)requestIdleCallback(go,{timeout:30000});
+ else setTimeout(go,15000);
+}
+const imglyCfg=(model,onProg)=>({model,proxyToWorker:false,
+ output:{format:'image/png',quality:1,type:'foreground'},
+ progress:(k,c,t)=>{if(t&&k.startsWith('fetch:'))
+  onProg&&onProg(Math.round(100*c/t),'AI মডেল ডাউনলোড হচ্ছে… '+bnNum(Math.round(100*c/t))+'%')}});
+async function loadImgly(){
+ if(!imglyMod)imglyMod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+ return imglyMod}
 async function removeBg(file,onProg){
  // quality path: cap longest side 2048 (hair detail kept, phone OOM avoided), fp16 first, quint8 retry
  let input=file;
@@ -484,12 +603,14 @@ async function removeBg(file,onProg){
   if(m>2048){const c=document.createElement('canvas');const k=2048/m;c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
    input=await new Promise(r=>c.toBlob(r,'image/png'))}}catch(e){}
- if(!imglyMod){onProg&&onProg(5,'AI মডেল লোড হচ্ছে (প্রথমবার বড় ফাইল নামবে)…');
-  imglyMod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm')}
- const run=model=>imglyMod.removeBackground(input,{model,proxyToWorker:false,
-  output:{format:'image/png',quality:1,type:'foreground'},
-  progress:(k,c,t)=>{if(t)onProg&&onProg(10+Math.round(80*c/t),'AI মডেল নামছে… '+Math.round(100*c/t)+'%')}});
- onProg&&onProg(30,'AI ব্যাকগ্রাউন্ড কাটছে (চুলের খুঁটিনাটি রাখা হচ্ছে)…');
+ /* মডেল আগে স্থায়ী ক্যাশে নিশ্চিত করো — ক্যাশে থাকলে ডাউনলোড ছাড়াই চলবে */
+ try{await ensureModelCached((pct,txt)=>onProg&&onProg(5+Math.round(pct*0.5),txt))}catch(e){}
+ if('serviceWorker' in navigator){try{await navigator.serviceWorker.ready}catch(e){}}
+ onProg&&onProg(55,'AI মডেল লোড হচ্ছে (ক্যাশ থেকে)…');
+ await loadImgly();
+ const run=model=>imglyMod.removeBackground(input,imglyCfg(model,
+  (pct,txt)=>onProg&&onProg(55+Math.round(pct*0.3),txt)));
+ onProg&&onProg(70,'AI ব্যাকগ্রাউন্ড কাটছে (চুলের খুঁটিনাটি রাখা হচ্ছে)…');
  let blob;
  try{blob=await run('isnet_fp16')}
  catch(e){onProg&&onProg(45,'আবার চেষ্টা হচ্ছে (হালকা মডেল)…');blob=await run('isnet_quint8')}
@@ -3445,12 +3566,12 @@ try{const lazyObs=new MutationObserver(()=>{$$('img:not([loading])').forEach(im=
  lazyObs.observe(document.body,{childList:true,subtree:true})}catch(e){}
 /* ---- PWA: service worker + install button ---- */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
- window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(reg=>{
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update&&reg.update();
   reg.addEventListener('updatefound',()=>{const nw=reg.installing;
    if(nw)nw.addEventListener('statechange',()=>{if(nw.state==='installed'&&navigator.serviceWorker.controller){
     const b=document.createElement('button');b.className='btn sm';b.textContent='নতুন সংস্করণ এসেছে — রিফ্রেশ করুন';
     b.style.cssText='position:fixed;bottom:86px;right:16px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.35)';
-    b.onclick=()=>location.reload();document.body.appendChild(b)}})})}).catch(()=>{})})}
+    b.onclick=()=>location.reload();document.body.appendChild(b)}})})}).catch(()=>{})}
 window.addEventListener('beforeinstallprompt',()=>{
  if(document.getElementById('pwaInstallBtn'))return;
  const b=document.createElement('button');b.id='pwaInstallBtn';b.className='btn sm';
@@ -3458,16 +3579,32 @@ window.addEventListener('beforeinstallprompt',()=>{
  b.style.cssText='position:fixed;bottom:86px;left:16px;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.35)';
  b.onclick=async()=>{await installApp();b.remove()};document.body.appendChild(b)});
 window.addEventListener('appinstalled',()=>{const b=document.getElementById('pwaInstallBtn');if(b)b.remove()});
-/* ---- ISNet preload (optional, idle) ---- */
+/* ---- AI মডেল: প্রথমবারই স্থায়ী ক্যাশে ডাউনলোড, এরপর আর কখনো নয় ---- */
 let imglyPreloaded=false;
 async function preloadImgly(btn){
- if(imglyPreloaded){if(btn)btn.textContent='AI মডেল প্রস্তুত ✓';return}
- if(btn){btn.disabled=true;btn.textContent='AI মডেল লোড হচ্ছে…'}
- try{if(!imglyMod)imglyMod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
-  imglyPreloaded=true;if(btn)btn.textContent='AI মডেল প্রস্তুত ✓ (প্রথম কাটায় মডেল ফাইল নামবে)'}
- catch(e){if(btn){btn.disabled=false;btn.textContent='মডেল লোড হয়নি — আবার চেষ্টা করুন'}}}
-if(LS.get('sk_preload_isnet',false)&&'requestIdleCallback' in window)
- requestIdleCallback(()=>preloadImgly(null),{timeout:8000});
+ if(imglyPreloaded||modelState.status==='ready'){
+  imglyPreloaded=true;setModelStatus('ready',100);
+  if(btn)btn.textContent='AI মডেল ডাউনলোড হয়েছে ✓';return}
+ if(btn){btn.disabled=true;btn.textContent='AI মডেল ডাউনলোড হচ্ছে…'}
+ try{
+  await ensureModelCached((pct,txt)=>{if(btn)btn.textContent=txt});
+  await loadImgly();
+  /* সেশনও তৈরি করে রাখো যাতে প্রথম কাটা দ্রুত হয় (ফাইল ক্যাশ থেকেই আসে) */
+  try{await imglyMod.preload(imglyCfg('isnet_fp16',null))}catch(e){}
+  imglyPreloaded=true;setModelStatus('ready',100);
+  if(btn)btn.textContent='AI মডেল ডাউনলোড হয়েছে ✓';
+ }catch(e){if(btn){btn.disabled=false;btn.textContent='মডেল ডাউনলোড হয়নি — আবার চেষ্টা করুন'}}}
+/* প্রথম ভিজিটে খালি সময়ে নিজে ডাউনলোড (ডাটা-সাশ্রয় মোড/ধীর নেটে নয়) */
+(async()=>{
+ persistStorage();
+ if(await modelCached(MODEL_KEYS.fp16)){imglyPreloaded=true;setModelStatus('ready',100);cacheQuint8Later();return}
+ const conn=navigator.connection||{};
+ if(conn.saveData||/2g/.test(conn.effectiveType||''))return;
+ if(!LS.get('sk_preload_isnet',true))return;
+ const go=()=>preloadImgly(null);
+ if('requestIdleCallback' in window)requestIdleCallback(go,{timeout:10000});
+ else setTimeout(go,4000);
+})();
 function togglePreloadIsnet(cb){LS.set('sk_preload_isnet',cb.checked);if(cb.checked)preloadImgly(null)}
 
 /* ================= 1) Photo editor pro ================= */
@@ -3647,9 +3784,10 @@ function addPhotoPro(kind){
   `<div class="row"><label>আগে/পরে তুলনা <input type="range" min="0" max="100" value="${S.compare}"
    oninput="S.compare=+this.value;applyStudioAdj()"></label></div>`+printLayoutHTML('sc')}
  inner+=`<div class="row" style="flex-wrap:wrap">
-  <button class="btn ghost sm" onclick="preloadImgly(this)">${imglyPreloaded?'AI মডেল প্রস্তুত ✓':'AI ব্যাকগ্রাউন্ড মডেল আগে লোড করুন'}</button>
-  <label><input type="checkbox" ${LS.get('sk_preload_isnet',false)?'checked':''}
-   onchange="togglePreloadIsnet(this)"> খালি সময়ে নিজে লোড হোক</label>
+  <button class="btn ghost sm" onclick="preloadImgly(this)">${(imglyPreloaded||modelState.status==='ready')?'AI মডেল ডাউনলোড হয়েছে ✓':'AI মডেল এখনই ডাউনলোড করুন (একবারই)'}</button>
+  <span class="muted" data-model-status>${modelState.status==='ready'?'AI মডেল ডাউনলোড হয়েছে ✓ (আর নামবে না)':modelState.status==='downloading'?'AI মডেল ডাউনলোড হচ্ছে… '+bnNum(modelState.pct)+'%':''}</span>
+  <label><input type="checkbox" ${LS.get('sk_preload_isnet',true)?'checked':''}
+   onchange="togglePreloadIsnet(this)"> খালি সময়ে নিজে ডাউনলোড হোক</label>
   <span class="muted">সব JPG ডাউনলোডে এখন 300 DPI তথ্য বসে।</span></div>`;
  d.innerHTML=inner;panel.appendChild(d)}
 async function loadDualP(f){if(!f)return;P.dualImg=await fileToImg(f);P.dualOn=true;vPassport();drawP();
@@ -3728,7 +3866,9 @@ function docWordExport(text,title){
  const doc=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
 <head><meta charset="utf-8"><title>${esc(title||'ডকুমেন্ট')}</title>
 <style>@page{size:A4;margin:2.2cm 2cm}body{font-family:'Hind Siliguri','Nirmala UI','Nikosh',sans-serif;
-font-size:12.5pt;line-height:1.9;color:#111}</style></head><body>${html}</body></html>`;
+font-size:12.5pt;line-height:1.9;color:#111}</style></head><body>${html}
+</body>
+</body></html>`;
  dl(new Blob(['\ufeff'+doc],{type:'application/msword'}),(title||'document')+'.doc')}
 function docOptsHTML(){
  return `<div class="row" style="flex-wrap:wrap"><label><input type="checkbox" ${DOC_OPTS.letterhead?'checked':''}
@@ -4072,6 +4212,232 @@ vHomeDash=function(){_vHomeDash3();
  else app.insertAdjacentHTML('beforeend',html)};
 
 go('home');
+</script>
+
+<script>
+/* ================= ROUND4 ================= */
+const R4_GUIDES={
+passport:['AI পাসপোর্ট ছবি','ছবি দিন → ব্যাকগ্রাউন্ড রঙে চাপ (AI কাটবে) → মুখ গাইডে মিলিয়ে জুম ঠিক করুন → JPG/প্রিন্ট শিট।'],
+photoeditor:['ফটো এডিটর','ছবি দিন, মাপ ও পোশাক-ব্যাকগ্রাউন্ড বাছুন, Gemini পোশাক বা ম্যানুয়াল এডিট করে ডাউনলোড।'],
+docs:['AI আবেদন ও ডকুমেন্ট','ধরন বাছুন, নাম ও কারণ লিখুন — AI পুরো আবেদন লিখে দেবে, PDF/Word নামান।'],
+scan:['AI ডকুমেন্ট স্ক্যান','NID/সনদের ছবি দিন, AI তথ্য তুলে ফর্মে বসিয়ে দেবে।'],
+ledger:['আয়-ব্যয় হিসাব','প্রতিদিনের আয়, ব্যয় ও বাকি যোগ করুন; দিন/সপ্তাহ/মাসের হিসাব অটো।'],
+stock:['স্টক / ইনভেন্টরি','পণ্য, বারকোড, ক্রয়-বিক্রয় দাম ও পরিমাণ রাখুন; কম স্টকে সতর্কবার্তা।'],
+closing:['দৈনিক ক্লোজিং রিপোর্ট','দিন শেষে আয়-ব্যয়-বাকি-ব্যালান্স এক পাতায় প্রিন্ট/শেয়ার।'],
+credits:['ক্রেডিট','সাইনআপে ২ + প্রোফাইল পূরণে ১৮ = ২০ ফ্রি। প্যাকেজ কিনতে bKash/Nagad TrxID জমা দিন।'],
+question:['প্রশ্নপত্র','বিষয়-শ্রেণি বেছে প্রশ্ন ব্যাংক/AI/ম্যানুয়াল — প্রিন্ট-রেডি প্রশ্নপত্র।'],
+freetools:['ফ্রি টুলস','PDF, ছবি, লেখা, হিসাব — ১১৯+ টুল সম্পূর্ণ ফ্রি।']};
+function profileProgress(){const p=(typeof profile==='function')?profile():{};const f=['name','phone','address','shop','district','upazila'];const done=f.filter(k=>p[k]).length;return Math.round(done/f.length*100)}
+/* ---- Auth polish ---- */
+let AUTH_MODE='login';
+const _vLogin4=vLogin;
+vLogin=function(){
+ $('#app').innerHTML=`${backBtn()}<div class="panel" style="max-width:480px;margin:24px auto"><h2>${AUTH_MODE==='forgot'?'পাসওয়ার্ড ভুলে গেছেন?':AUTH_MODE==='signup'?'নতুন অ্যাকাউন্ট':'লগইন'}</h2>
+ <p class="sub">নতুন অ্যাকাউন্টে ২ ক্রেডিট + প্রোফাইল পূরণে ১৮ = মোট ২০ ক্রেডিট ফ্রি। প্রথম সাইনআপকারীই অ্যাডমিন হন।</p>
+ <div class="row">${[['login','লগইন'],['signup','সাইনআপ'],['forgot','পাসওয়ার্ড ভুলে গেছি']].map(x=>`<button class="chip ${AUTH_MODE===x[0]?'on':''}" onclick="AUTH_MODE='${x[0]}';vLogin()">${x[1]}</button>`).join('')}</div>
+ <div class="msg" id="lm"></div>
+ ${AUTH_MODE==='signup'?'<label>নাম</label><br><input id="ln" style="width:100%"><br><br>':'<input id="ln" type="hidden">'}
+ <label>ইমেইল</label><br><input id="le" type="email" autocomplete="email" style="width:100%"><br><br>
+ ${AUTH_MODE!=='forgot'?'<label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><br><input id="lp" type="password" autocomplete="current-password" style="width:100%"><br><br>':'<input id="lp" type="hidden">'}
+ <button class="btn" style="width:100%" onclick="${AUTH_MODE==='forgot'?'authForgot()':'doLogin()'}">${AUTH_MODE==='forgot'?'রিসেট লিংক পাঠান':AUTH_MODE==='signup'?'অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button>
+ ${AUTH_MODE!=='forgot'?'<button class="btn ghost" style="width:100%;margin-top:8px" onclick="authResend()">যাচাই ইমেইল আবার পাঠান</button>':''}
+ </div>`};
+async function authForgot(){const e=$('#le').value.trim().toLowerCase();if(!e)return msg($('#lm'),'ইমেইল লিখুন','err');
+ if(!SK.client)return msg($('#lm'),'সার্ভার যুক্ত হয়নি','err');
+ const {error}=await SK.client.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
+ msg($('#lm'),error?'ত্রুটি: '+error.message:'রিসেট লিংক ইমেইলে পাঠানো হয়েছে ✓ লিংকে ক্লিক করে নতুন পাসওয়ার্ড বসান।',error?'err':'ok')}
+async function authResend(){const e=$('#le').value.trim().toLowerCase();if(!e)return msg($('#lm'),'আগে ইমেইল লিখুন','err');
+ if(!SK.client)return msg($('#lm'),'সার্ভার যুক্ত হয়নি','err');
+ const {error}=await SK.client.auth.resend({type:'signup',email:e});
+ msg($('#lm'),error?'ত্রুটি: '+error.message:'যাচাই ইমেইল আবার পাঠানো হয়েছে ✓ ইনবক্স/স্প্যাম দেখুন।',error?'err':'ok')}
+async function authResetView(){
+ $('#app').innerHTML=`${backBtn()}<div class="panel" style="max-width:460px;margin:24px auto"><h2>নতুন পাসওয়ার্ড বসান</h2>
+ <div class="msg" id="lm"></div><label>নতুন পাসওয়ার্ড</label><br><input id="np1" type="password" style="width:100%"><br><br>
+ <label>আবার লিখুন</label><br><input id="np2" type="password" style="width:100%"><br><br>
+ <button class="btn" style="width:100%" onclick="authResetSave()">পাসওয়ার্ড সেভ করুন</button></div>`}
+async function authResetSave(){const a=$('#np1').value,b=$('#np2').value;
+ if(a.length<6||a!==b)return msg($('#lm'),'দুই পাসওয়ার্ড একই ও কমপক্ষে ৬ অক্ষর হতে হবে','err');
+ const {error}=await SK.client.auth.updateUser({password:a});
+ if(error)return msg($('#lm'),'ত্রুটি: '+error.message,'err');
+ msg($('#lm'),'পাসওয়ার্ড বদলেছে ✓','ok');setTimeout(()=>go('home'),800)}
+if(/type=recovery/.test(location.hash))setTimeout(authResetView,600);
+/* profile progress inject */
+const _vProfile4=vProfile;
+vProfile=function(){_vProfile4();const pc=profileProgress();
+ $('#app').insertAdjacentHTML('afterbegin',`<div class="panel" style="margin-bottom:12px"><b>প্রোফাইল ${bn(pc)}% পূর্ণ</b>
+ <div class="r4-prog" style="margin:8px 0"><i style="width:${pc}%"></i></div>
+ <small class="muted">${pc>=100?'সম্পূর্ণ ✓ বোনাসের যোগ্য।':'নাম, ফোন, ঠিকানা, দোকান, জেলা, উপজেলা পূরণ করলে +১৮ ক্রেডিট বোনাস।'}</small></div>`)};
+/* ---- Admin extras ---- */
+const _admDash4=admDash;
+admDash=async function(){await _admDash4();
+ $('#admBody').insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:16px;flex-wrap:wrap">
+ <button class="btn sm" onclick="admCharts()">📊 চার্ট</button>
+ <button class="btn sm ghost" onclick="admAudit()">🧾 অডিট লগ</button>
+ <button class="btn sm ghost" onclick="admHealth()">🩺 সিস্টেম হেলথ</button>
+ <button class="btn sm ghost" onclick="admBulkCredit()">🎁 সবাইকে ক্রেডিট</button>
+ <button class="btn sm ghost" onclick="admExportAll()">⬇ সব এক্সপোর্ট</button></div><div id="admExtra" style="margin-top:14px"></div>`)};
+async function admCharts(){
+ const led=await SK.client.from('credit_ledger').select('delta,created_at').order('created_at',{ascending:false}).limit(2000);
+ const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return d.toISOString().slice(0,10)});
+ const spent=days.map(d=>(led.data||[]).filter(r=>r.created_at.slice(0,10)===d&&r.delta<0).reduce((a,r)=>a-r.delta,0));
+ const mx=Math.max(...spent,1);
+ $('#admExtra').innerHTML=`<h3>শেষ ৭ দিনে ক্রেডিট খরচ</h3><div class="r4-bar">${spent.map(v=>`<i style="height:${Math.max(3,v/mx*100)}%" title="${v}"></i>`).join('')}</div>
+ <div class="row" style="justify-content:space-between">${days.map(d=>`<small>${bn(d.slice(8))}/${bn(d.slice(5,7))}</small>`).join('')}</div>
+ <p class="sub">মোট খরচ (৭ দিন): ${bn(spent.reduce((a,b)=>a+b,0))} ক্রেডিট</p>`}
+async function admAudit(){
+ const {data}=await SK.client.from('credit_ledger').select('*').order('created_at',{ascending:false}).limit(100);
+ $('#admExtra').innerHTML=`<h3>অডিট লগ (শেষ ১০০ ক্রেডিট লেনদেন)</h3>`+((data||[]).map(r=>`<div class="list-row">
+ <span style="flex:1"><b style="color:${r.delta>0?'#059669':'#e11d48'}">${r.delta>0?'+':''}${bn(r.delta)}</b> · ${esc(r.reason||'')} ${r.module?'· '+esc(r.module):''}<br>
+ <small class="muted">${new Date(r.created_at).toLocaleString('bn-BD')} · ইউজার ${esc(String(r.user_id).slice(0,8))}…</small></span></div>`).join('')||'<div class="empty">লগ নেই</div>')}
+async function admHealth(){
+ $('#admExtra').innerHTML='<p class="sub">পরীক্ষা চলছে…</p>';const out=[];
+ try{const t=Date.now();const r=await SK.client.from('app_settings').select('test_mode').eq('id',1).single();
+  out.push(`Supabase ডাটাবেস: ${r.error?'❌ '+r.error.message:'✅ ঠিক আছে ('+(Date.now()-t)+'ms) · টেস্ট মোড '+(r.data.test_mode?'চালু':'বন্ধ')}`)}catch(e){out.push('Supabase: ❌ '+e.message)}
+ try{const {data,error}=await SK.client.functions.invoke('ai',{body:{action:'text',prompt:'ping'}});
+  out.push('কেন্দ্রীয় AI: '+((data&&data.text)?'✅ চলছে':('⚠️ '+(data?.error||error?.message||'সাড়া নেই — GEMINI_API_KEY secret বসানো আছে কি দেখুন'))))}catch(e){out.push('কেন্দ্রীয় AI: ⚠️ '+e.message)}
+ out.push('ব্রাউজার: '+(navigator.onLine?'✅ অনলাইন':'❌ অফলাইন'));
+ $('#admExtra').innerHTML=`<h3>সিস্টেম হেলথ</h3>`+out.map(x=>`<div class="list-row"><span>${esc(x)}</span></div>`).join('')}
+async function admBulkCredit(){const a=prompt('সব ইউজারকে কত ক্রেডিট দেবেন?');if(!a||!(+a>0))return;
+ if(!confirm('সব ইউজারকে '+a+' ক্রেডিট দেওয়া হবে — নিশ্চিত?'))return;
+ const {data}=await SK.client.from('profiles').select('id').eq('disabled',false).limit(1000);
+ let ok=0;for(const u of (data||[])){const {error}=await SK.client.rpc('admin_grant_credits',{p_user:u.id,p_amount:+a,p_reason:'bulk_bonus'});if(!error)ok++}
+ msg($('#adm'),bn(ok)+' জন ইউজারকে ক্রেডিট দেওয়া হয়েছে ✓','ok')}
+async function admExportAll(){for(const t of ['profiles','credit_ledger','payment_submissions','jobs','customers','credit_packages','credit_costs'])await admCsv(t);
+ msg($('#adm'),'সব CSV ডাউনলোড শুরু হয়েছে ✓','ok')}
+/* user filter by role/status */
+const _admUserList4=admUserList;
+admUserList=function(){const q=($('#admQ')?.value||'').toLowerCase();const f=$('#admFilter')?.value||'all';
+ const list=(admCache.users||[]).filter(u=>(!q||(u.full_name+u.email+u.phone).toLowerCase().includes(q))&&(f==='all'||(f==='admin'&&u.role==='admin')||(f==='disabled'&&u.disabled)||(f==='active'&&!u.disabled)));
+ const el=$('#admUserList');if(!el)return;
+ el.innerHTML=`<p class="sub">ইউজার ${bn(list.length)} জন</p>`+(list.map(u=>`<div class="list-row">
+  <span style="flex:1;min-width:180px"><b>${esc(u.full_name||'—')}</b><br><small>${esc(u.email||'')} · ${esc(u.phone||'')} · ${esc(u.role)}${u.disabled?' · 🚫 বন্ধ':''}</small></span>
+  <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট</button>
+  <button class="btn sm ghost" onclick="admRole('${u.id}','${u.role==='admin'?'user':'admin'}')">${u.role==='admin'?'ইউজার করুন':'অ্যাডমিন করুন'}</button>
+  <button class="btn sm ghost" onclick="admBan('${u.id}',${u.disabled?'false':'true'})">${u.disabled?'চালু করুন':'বন্ধ করুন'}</button></div>`).join('')||'<div class="empty">কোনো ইউজার নেই</div>')};
+const _admUsers2_4=admUsers2;
+admUsers2=async function(){await _admUsers2_4();
+ $('#admQ')?.insertAdjacentHTML('afterend',`<select id="admFilter" onchange="admUserList()" style="margin-top:8px">
+ <option value="all">সব ইউজার</option><option value="admin">শুধু অ্যাডমিন</option><option value="active">সক্রিয়</option><option value="disabled">বন্ধ করা</option></select>`);admUserList()};
+/* ---- Photo extras ---- */
+const _drawOutfit4=drawOutfit;
+drawOutfit=function(x,w,h,kind){const extra={navy:'#1e3a8a',grey:'#4b5563',maroon:'#7f1d1d',kurta:'#b45309',saree:'#be185d',black:'#111827'};
+ if(extra[kind]){const cx=w/2,top=h*0.86,bw=w*0.78;x.fillStyle=extra[kind];
+  x.beginPath();x.moveTo(cx-bw/2,h);x.lineTo(cx-bw/2,top);x.quadraticCurveTo(cx,top-h*0.1,cx+bw/2,top);x.lineTo(cx+bw/2,h);x.closePath();x.fill();
+  if(['navy','grey','maroon','black'].includes(kind)){x.fillStyle='#fff';x.beginPath();x.moveTo(cx-w*0.09,top-h*0.02);x.lineTo(cx+w*0.09,top-h*0.02);x.lineTo(cx,h*0.99);x.closePath();x.fill();
+   x.fillStyle='#111827';x.fillRect(cx-4,top,8,h*0.1)}
+  if(kind==='saree'){x.strokeStyle='#fbbf24';x.lineWidth=6;x.beginPath();x.moveTo(cx-bw/2,top+h*0.06);x.lineTo(cx+bw/2,h);x.stroke()}
+  return}
+ _drawOutfit4(x,w,h,kind)};
+function photoPixelFix(mode){const c=$('#pc');if(!c||!P.img)return msg($('#pm'),'আগে ছবি বাছুন','err');
+ const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data;
+ for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2];
+  if(mode==='redeye'&&r>120&&r>g*1.6&&r>b*1.6){d[i]=Math.round((g+b)/2)}
+  if(mode==='teeth'&&r>170&&g>150&&b>110&&r>b+18){const m=Math.min(255,Math.round((r+g+b)/3*1.08));d[i]=m;d[i+1]=m;d[i+2]=Math.min(255,m+6)}}
+ x.putImageData(im,0,0);msg($('#pm'),mode==='redeye'?'লাল চোখ ঠিক হয়েছে ✓':'দাঁত সাদা হয়েছে ✓','ok')}
+function photoSceneBlur(){if(!P.cut||!P.img)return msg($('#pm'),'আগে AI ব্যাকগ্রাউন্ড কাটুন, তারপর ব্লার','err');
+ const c=$('#pc'),[w,h]=SIZES[P.size];c.width=w;c.height=h;const x=c.getContext('2d');
+ const s=Math.max(w/P.img.width,h/P.img.height)*P.zoom;
+ x.filter='blur(14px) brightness(1.05)';x.drawImage(P.img,(w-P.img.width*s)/2+P.ox,(h-P.img.height*s)/2+P.oy,P.img.width*s,P.img.height*s);
+ x.filter=`brightness(${P.bright}%) contrast(${P.contrast}%)`;
+ const s2=Math.max(w/P.cut.width,h/P.cut.height)*P.zoom;
+ x.drawImage(P.cut,(w-P.cut.width*s2)/2+P.ox,(h-P.cut.height*s2)/2+P.oy,P.cut.width*s2,P.cut.height*s2);
+ x.filter='none';drawOutfit(x,w,h,P.outfit);msg($('#pm'),'ব্যাকগ্রাউন্ড ব্লার (পোর্ট্রেট মোড) ✓','ok')}
+function photoFaceCenter(){P.zoom=1.15;P.ox=0;P.oy=-20;drawP();
+ const pc=$('#pc');if(pc&&!pc.parentElement.classList.contains('face-guide')){const wrap=document.createElement('div');wrap.className='face-guide';pc.parentElement.insertBefore(wrap,pc);wrap.appendChild(pc)}
+ msg($('#pm'),'মুখ মাঝখানে আনা হয়েছে — ডিম্বাকৃতি গাইডে মিলিয়ে জুম ঠিক করুন','ok')}
+const _vPassport4=vPassport;
+vPassport=function(){_vPassport4();
+ $('#app .panel')?.insertAdjacentHTML('beforeend',`<h3 style="margin-top:16px">আরও ফটো টুল</h3>
+ <div class="row" style="flex-wrap:wrap">
+ <button class="chip" onclick="photoFaceCenter()">🎯 মুখ মাঝখানে + গাইড</button>
+ <button class="chip" onclick="photoPixelFix('redeye')">👁 লাল চোখ ঠিক</button>
+ <button class="chip" onclick="photoPixelFix('teeth')">🦷 দাঁত সাদা</button>
+ <button class="chip" onclick="photoSceneBlur()">🌫 ব্যাকগ্রাউন্ড ব্লার</button></div>
+ <label>আরও পোশাকের স্টাইল</label><div class="row">${[['navy','নেভি স্যুট'],['grey','ধূসর স্যুট'],['maroon','মেরুন স্যুট'],['black','কালো স্যুট'],['kurta','কুর্তা'],['saree','শাড়ি']].map(o=>`<button class="chip ${P.outfit===o[0]?'on':''}" onclick="P.outfit='${o[0]}';vPassport();drawP()">${o[1]}</button>`).join('')}</div>`)};
+/* ---- Shop: stock, closing, due reminder, help ---- */
+function stockAll(){return LS.get('sk_stock',[])}
+function vStock(){const list=stockAll();const low=list.filter(x=>x.qty<= (x.low||5));
+ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>স্টক / ইনভেন্টরি</h2>
+ <p class="sub">পণ্য, বারকোড, দাম ও পরিমাণ — কম স্টকে সতর্কবার্তা। মোট পণ্য ${bn(list.length)}টি, স্টক মূল্য ৳${bn(list.reduce((a,x)=>a+x.qty*x.buy,0))}</p>
+ ${low.length?`<div class="msg err" style="display:block">⚠️ কম স্টক: ${low.map(x=>esc(x.name)+' ('+bn(x.qty)+')').join(', ')}</div>`:''}
+ <div class="msg" id="stm"></div>
+ <div class="row"><input id="stName" placeholder="পণ্যের নাম" style="flex:1;min-width:150px">
+ <input id="stBarcode" placeholder="বারকোড" style="width:150px">
+ <input id="stBuy" type="number" placeholder="ক্রয় ৳" style="width:100px">
+ <input id="stSell" type="number" placeholder="বিক্রয় ৳" style="width:100px">
+ <input id="stQty" type="number" placeholder="পরিমাণ" style="width:100px">
+ <button class="btn" onclick="addStock()">যোগ করুন</button></div>
+ <input id="stSearch" placeholder="নাম/বারকোড খুঁজুন…" style="width:100%;margin:8px 0" oninput="filterStock(this.value)">
+ <div id="stList">${list.map((x,i)=>`<div class="list-row" data-k="${esc(x.name)} ${esc(x.barcode||'')}">
+  <span style="flex:1"><b>${esc(x.name)}</b> ${x.barcode?'· '+esc(x.barcode):''}<br><small class="muted">ক্রয় ৳${bn(x.buy)} · বিক্রয় ৳${bn(x.sell)} · লাভ ৳${bn(x.sell-x.buy)}</small></span>
+  <button class="btn sm ghost" onclick="stockQty(${i},-1)">−</button><b>${bn(x.qty)}</b>
+  <button class="btn sm ghost" onclick="stockQty(${i},1)">+</button>
+  <button class="btn sm ghost" onclick="stockBarcode(${i})">বারকোড ছাপুন</button>
+  <button class="btn sm ghost" onclick="delStock(${i})">মুছুন</button></div>`).join('')||'<p class="muted">কোনো পণ্য নেই।</p>'}</div></div>`}
+function addStock(){const name=$('#stName').value.trim();if(!name)return msg($('#stm'),'পণ্যের নাম লিখুন','err');
+ const l=stockAll();l.unshift({id:Date.now()+'',name,barcode:$('#stBarcode').value.trim()||('SK'+Date.now().toString().slice(-8)),
+ buy:+$('#stBuy').value||0,sell:+$('#stSell').value||0,qty:+$('#stQty').value||0,low:5});LS.set('sk_stock',l);vStock()}
+function stockQty(i,d){const l=stockAll();l[i].qty=Math.max(0,l[i].qty+d);LS.set('sk_stock',l);vStock()}
+function delStock(i){const l=stockAll();l.splice(i,1);LS.set('sk_stock',l);vStock()}
+function filterStock(q){$$('#stList .list-row').forEach(r=>r.style.display=r.dataset.k.toLowerCase().includes(q.toLowerCase())?'':'none')}
+function stockBarcode(i){const x=stockAll()[i];const c=document.createElement('canvas');c.width=600;c.height=260;const g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,600,260);g.fillStyle='#000';let px=40;const code=String(x.barcode||x.id);
+ for(const ch of code){const n=ch.charCodeAt(0);for(let k=0;k<5;k++){const w=((n>>k)&1)?5:2;if(k%2===0)g.fillRect(px,30,w,140);px+=w+3}}
+ g.font='bold 30px sans-serif';g.textAlign='center';g.fillText(x.name,300,215);g.font='24px monospace';g.fillText(code+'  ৳'+x.sell,300,248);
+ c.toBlob(b=>dl(b,'barcode-'+code+'.png'),'image/png')}
+function vClosing(){const today=new Date().toISOString().slice(0,10);const tx=txAll().filter(t=>(t.date||'').slice(0,10)===today);
+ const sum=types=>tx.filter(t=>types.includes(t.type)).reduce((a,t)=>a+(+t.amount||0),0);
+ const income=sum(['income','baki_in']),expense=sum(['expense']),baki=sum(['baki_out','baki']);
+ const dena=LS.get('sk_dena',[]).filter(d=>!d.paid);
+ const p=profile();
+ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>দৈনিক ক্লোজিং রিপোর্ট</h2>
+ <p class="sub">${esc(p.shop||'দোকান')} · ${new Date().toLocaleDateString('bn-BD',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>
+ <div class="stats-grid">
+ <div class="grad-card" style="background:linear-gradient(135deg,#047857,#059669)"><span>আজকের আয়</span><b>৳${bn(income)}</b></div>
+ <div class="grad-card" style="background:linear-gradient(135deg,#be123c,#e11d48)"><span>আজকের ব্যয়</span><b>৳${bn(expense)}</b></div>
+ <div class="grad-card" style="background:linear-gradient(135deg,#c2410c,#ea580c)"><span>আজ বাকি দেওয়া</span><b>৳${bn(baki)}</b></div>
+ <div class="grad-card" style="background:linear-gradient(135deg,#0e7490,#0891b2)"><span>নগদ ব্যালান্স (আয়−ব্যয়)</span><b>৳${bn(income-expense)}</b></div></div>
+ <h3 style="margin-top:16px">আজকের লেনদেন (${bn(tx.length)}টি)</h3>
+ ${tx.map(t=>`<div class="list-row"><span style="flex:1">${esc(t.note||t.type)} ${t.customer?'· '+esc(t.customer):''}</span><b>৳${bn(t.amount)}</b></div>`).join('')||'<p class="muted">আজ কোনো লেনদেন নেই।</p>'}
+ <h3 style="margin-top:16px">বকেয়া দেনা-পাওনা (${bn(dena.length)}টি)</h3>
+ ${dena.slice(0,10).map(d=>`<div class="list-row"><span style="flex:1">${esc(d.name)}</span><b>৳${bn(d.amount)}</b></div>`).join('')||'<p class="muted">বকেয়া নেই।</p>'}
+ <div class="row" style="margin-top:14px"><button class="btn" onclick="window.print()">🖨 রিপোর্ট প্রিন্ট</button>
+ <a class="btn ghost" target="_blank" href="https://wa.me/?text=${encodeURIComponent('দৈনিক ক্লোজিং: আয় ৳'+income+', ব্যয় ৳'+expense+', বাকি ৳'+baki+', ব্যালান্স ৳'+(income-expense))}">WhatsApp শেয়ার</a></div></div>`}
+function vHelp(){
+ $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>সাহায্য ও গাইড</h2>
+ <p class="sub">প্রতিটি প্রধান টুলের সহজ নির্দেশনা।</p>
+ ${Object.entries(R4_GUIDES).map(([k,v])=>`<div class="list-row"><span style="flex:1"><b>${v[0]}</b><br><small class="muted">${v[1]}</small></span>
+ <button class="btn sm ghost" onclick="go('${k}')">খুলুন</button></div>`).join('')}
+ <h3 style="margin-top:16px">সাধারণ প্রশ্ন</h3>
+ <p><b>ক্রেডিট শেষ হলে?</b> প্যাকেজ কিনে bKash/Nagad TrxID জমা দিন, অ্যাডমিন যাচাই করলেই যোগ হবে।</p>
+ <p><b>পাসওয়ার্ড ভুলে গেলে?</b> লগইন পেজে “পাসওয়ার্ড ভুলে গেছি” থেকে রিসেট লিংক নিন।</p>
+ <p><b>ডাটা নিরাপদ?</b> লগইন থাকলে সার্ভারে সিঙ্ক, অফলাইনে নিজের ব্রাউজারে।</p></div>`}
+/* due reminder inject into customers */
+const _vCustomers4=vCustomers;
+vCustomers=function(){_vCustomers4();const dena=LS.get('sk_dena',[]).filter(d=>!d.paid&&d.type!=='dena');
+ const cust=LS.get('sk_customers',[]);
+ const rows=dena.map(d=>{const c=cust.find(x=>x.name===d.name);const ph=(c?.phone||'').replace(/\D/g,'');
+  const intl=ph.startsWith('880')?ph:'880'+ph.replace(/^0/,'');
+  return `<div class="list-row"><span style="flex:1"><b>${esc(d.name)}</b> · বাকি ৳${bn(d.amount)}</span>
+  ${ph?`<a class="btn sm" target="_blank" href="https://wa.me/${intl}?text=${encodeURIComponent('আসসালামু আলাইকুম, আপনার বাকি ৳'+d.amount+' বকেয়া আছে। সুবিধামতো পরিশোধ করলে কৃতজ্ঞ থাকব। — '+(profile().shop||'ShebaKaj'))}">WhatsApp তাগাদা</a>`:'<small class="muted">নম্বর নেই</small>'}</div>`}).join('');
+ $('#app .panel')?.insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">বাকি তাগাদা (WhatsApp)</h3>${rows||'<p class="muted">বকেয়া বাকি নেই।</p>'}`)};
+/* register views + drawer + tools */
+const _render4=render;
+render=function(){const extra={stock:vStock,closing:vClosing,help:vHelp};
+ if(extra[view]){renderUser();extra[view]();if(typeof updateHdr==='function')updateHdr();return}
+ _render4()};
+TOOLS.push(['stock','','স্টক / ইনভেন্টরি','পণ্য, বারকোড, কম স্টক সতর্কতা'],
+ ['closing','','দৈনিক ক্লোজিং','দিনের হিসাব এক পাতায়'],
+ ['help','','সাহায্য ও গাইড','সব টুলের নির্দেশনা']);
+const _renderDrawer4=renderDrawer;
+renderDrawer=function(){_renderDrawer4();const body=$('#drawerBody');if(!body)return;
+ const d=document.createElement('div');
+ d.innerHTML=`<div class="nav-label">দোকান ও সাহায্য</div>
+ ${drawerItem('stock','স্টক / ইনভেন্টরি','box')}
+ ${drawerItem('closing','দৈনিক ক্লোজিং রিপোর্ট','doc')}
+ ${drawerItem('help','সাহায্য ও গাইড','spark')}`;
+ const anchor=body.querySelector('.install-banner');
+ if(anchor)body.insertBefore(d,anchor);else body.appendChild(d)};
 </script>
 </body>
 </html>
