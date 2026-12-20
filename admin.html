@@ -3,11 +3,1389 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
 <title>ShebaKaj — মাস্টার অ্যাডমিন প্যানেল</title>
-<script>location.replace('/#admin');</script>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+ --bg:#fff8f0; --bg2:#fff1e2; --card:#ffffff; --ink:#2b1a10; --muted:#8a6f5c;
+ --line:#f0ddc9; --accent:#ea580c; --accent2:#c2410c; --accent-soft:#ffedd5;
+ --ok:#047857; --ok-bg:#d1fae5; --err:#be123c; --err-bg:#ffe4e6;
+ --warn:#b45309; --warn-bg:#fef3c7; --info:#0369a1; --info-bg:#e0f2fe;
+ --side:#2a1608; --side2:#431407; --shadow:0 10px 30px rgba(124,45,18,.10);
+ --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Hind Siliguri","Noto Sans Bengali","Segoe UI",system-ui,sans-serif;background:linear-gradient(160deg,var(--bg),var(--bg2));color:var(--ink);min-height:100vh;font-size:15.5px;line-height:1.55}
+a{color:var(--accent2)}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:11px;padding:10px 12px;outline:none;transition:border-color .15s,box-shadow .15s;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(234,88,12,.16)}
+input[type=color]{width:64px;height:42px;padding:3px;cursor:pointer}
+input[type=checkbox]{width:19px;height:19px;accent-color:var(--accent);vertical-align:-3px;cursor:pointer}
+label{font-weight:600;font-size:14px;color:#5b3a22;display:block;margin-bottom:5px}
+small,.muted{color:var(--muted)}
+h1,h2,h3{margin:0 0 8px;line-height:1.3}
+.btn{display:inline-flex;align-items:center;gap:7px;justify-content:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:0;border-radius:11px;padding:10px 18px;font-weight:700;font-size:15px;box-shadow:0 6px 16px rgba(234,88,12,.28);transition:transform .12s,opacity .12s}
+.btn:hover{transform:translateY(-1px)} .btn:active{transform:none}
+.btn:disabled{opacity:.55;cursor:wait;transform:none}
+.btn.ghost{background:#fff;color:var(--accent2);border:1.5px solid var(--line);box-shadow:none}
+.btn.ghost:hover{border-color:var(--accent);background:var(--accent-soft)}
+.btn.danger{background:linear-gradient(135deg,#e11d48,#be123c);box-shadow:0 6px 16px rgba(225,29,72,.25)}
+.btn.ok{background:linear-gradient(135deg,#059669,#047857);box-shadow:0 6px 16px rgba(5,150,105,.25)}
+.btn.sm{padding:6px 12px;font-size:13.5px;border-radius:9px}
+.btn.block{width:100%}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:160px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+.card h3{font-size:17px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.err{background:var(--err-bg);color:var(--err)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)} .badge.info{background:var(--info-bg);color:var(--info)}
+.badge.soft{background:var(--accent-soft);color:var(--accent2)}
+.msg{display:none;border-radius:11px;padding:11px 14px;margin:12px 0;font-weight:600}
+.msg.ok{display:block;background:var(--ok-bg);color:var(--ok)}
+.msg.err{display:block;background:var(--err-bg);color:var(--err)}
+.msg.info{display:block;background:var(--info-bg);color:var(--info)}
+.empty{text-align:center;color:var(--muted);padding:34px 16px;border:1.5px dashed var(--line);border-radius:var(--radius);background:#fffdf9}
+.errbox{background:var(--err-bg);color:#881337;border:1px solid #fecdd3;border-radius:var(--radius);padding:20px;margin-bottom:18px}
+.errbox .btn{margin-top:12px}
+code.sql{display:block;background:#2a1608;color:#fed7aa;border-radius:11px;padding:13px 15px;font-family:ui-monospace,Consolas,monospace;font-size:13.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0}
+.spinner{width:42px;height:42px;border:4px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.splash{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.splash .box{text-align:center;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:44px 40px;max-width:440px;width:100%}
+.logo-mark{width:62px;height:62px;border-radius:18px;background:linear-gradient(135deg,#f97316,#c2410c);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;margin:0 auto 14px;box-shadow:0 12px 24px rgba(234,88,12,.35)}
+/* ---------- auth ---------- */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px 14px;background:radial-gradient(900px 500px at 15% -10%,#fed7aa,transparent),radial-gradient(800px 480px at 110% 110%,#fde68a55,transparent),linear-gradient(160deg,var(--bg),var(--bg2))}
+.auth-card{background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 60px rgba(124,45,18,.16);padding:34px 30px;max-width:460px;width:100%}
+.auth-card h1{font-size:23px;text-align:center}
+.auth-card .sub{text-align:center;color:var(--muted);margin:0 0 20px}
+.auth-tabs{display:flex;background:var(--accent-soft);border-radius:13px;padding:4px;gap:4px;margin-bottom:18px}
+.auth-tabs button{flex:1;border:0;background:transparent;padding:9px 4px;border-radius:10px;font-weight:700;color:var(--accent2);font-size:14.5px}
+.auth-tabs button.on{background:#fff;box-shadow:0 3px 10px rgba(124,45,18,.15)}
+.field{margin-bottom:14px}
+.pass-wrap{position:relative}
+.pass-wrap button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px 8px}
+.auth-note{margin-top:16px;font-size:13.5px;color:var(--muted);text-align:center}
+/* ---------- admin shell ---------- */
+.shell{display:flex;min-height:100vh}
+.sidebar{width:262px;flex:0 0 262px;background:linear-gradient(180deg,var(--side2),var(--side));color:#ffedd5;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
+.side-brand{padding:22px 20px 16px;border-bottom:1px solid rgba(255,237,213,.14)}
+.side-brand .logo-mark{width:48px;height:48px;font-size:23px;border-radius:14px;margin:0 0 10px}
+.side-brand b{font-size:19px;color:#fff;display:block}
+.side-brand small{color:#fdba74}
+.side-nav{flex:1;overflow-y:auto;padding:14px 12px}
+.side-nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:0;color:#fed7aa;padding:11px 13px;border-radius:12px;font-size:15px;font-weight:600;margin-bottom:3px;transition:background .13s,color .13s}
+.side-nav button svg{flex:0 0 20px;opacity:.9}
+.side-nav button:hover{background:rgba(249,115,22,.18);color:#fff}
+.side-nav button.on{background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;box-shadow:0 8px 18px rgba(234,88,12,.35)}
+.side-nav .nbadge{margin-left:auto;background:#e11d48;color:#fff;font-size:11.5px;font-weight:800;border-radius:999px;padding:1px 8px}
+.side-foot{padding:14px 16px;border-top:1px solid rgba(255,237,213,.14);font-size:13px;color:#fdba74}
+.side-foot a{color:#ffedd5;font-weight:700;text-decoration:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,248,240,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:13px 24px;display:flex;align-items:center;gap:12px}
+.topbar h2{font-size:20px;margin:0}
+.topbar .who{text-align:right;line-height:1.25}
+.topbar .who b{display:block;font-size:14.5px}
+.topbar .who small{font-size:12.5px}
+.burger{display:none;border:1.5px solid var(--line);background:#fff;border-radius:10px;width:42px;height:42px;font-size:19px;color:var(--accent2)}
+.content{padding:24px;max-width:1240px;width:100%;margin:0 auto}
+.overlay{display:none}
+/* ---------- dashboard ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px;margin-bottom:18px}
+.stat{border-radius:var(--radius);padding:18px;color:#fff;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;right:-24px;top:-24px;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.14)}
+.stat span{font-size:13.5px;font-weight:600;opacity:.92;display:block}
+.stat b{font-size:29px;line-height:1.25;display:block}
+.stat small{color:rgba(255,255,255,.85)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.chart-bars{display:flex;align-items:flex-end;gap:8px;height:170px;padding-top:16px;border-bottom:2px solid var(--line)}
+.chart-col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100%}
+.chart-col i{display:block;width:38%;max-width:22px;border-radius:6px 6px 0 0;min-height:3px}
+.chart-col .up{background:linear-gradient(180deg,#34d399,#059669)}
+.chart-col .down{background:linear-gradient(180deg,#fb7185,#e11d48)}
+.chart-labels{display:flex;gap:8px;margin-top:7px}
+.chart-labels span{flex:1;text-align:center;font-size:12.5px;color:var(--muted)}
+.legend{display:flex;gap:18px;font-size:13.5px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px}
+.hbar-row{display:flex;align-items:center;gap:12px;margin:12px 0}
+.hbar-row .lab{width:120px;font-weight:600;font-size:14px}
+.hbar{flex:1;background:var(--accent-soft);border-radius:999px;height:20px;overflow:hidden}
+.hbar i{display:block;height:100%;border-radius:999px}
+.donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+/* ---------- tables & lists ---------- */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{text-align:left;background:#fff7ed;color:#7c2d12;font-size:13.5px;padding:11px 13px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:11px 13px;border-bottom:1px solid #f7e8d7;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#fffbf5}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.switch-row{display:flex;align-items:center;gap:12px;background:#fff7ed;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.switch-row .grow b{display:block}
+.export-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.export-item{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:14px;padding:13px 15px;background:#fffdf9}
+.export-item code{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;font-weight:700;color:#7c2d12}
+.health-row{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid #f7e8d7}
+.health-row:last-child{border-bottom:0}
+.dot{flex:0 0 12px;width:12px;height:12px;border-radius:50%;margin-top:6px}
+.dot.ok{background:#059669}.dot.err{background:#e11d48}.dot.warn{background:#f59e0b}.dot.info{background:#0284c7}
+/* ---------- modal & toast ---------- */
+.modal-back{position:fixed;inset:0;background:rgba(42,22,8,.55);backdrop-filter:blur(3px);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:20px;box-shadow:0 30px 70px rgba(0,0,0,.3);max-width:460px;width:100%;padding:26px;max-height:90vh;overflow-y:auto}
+.modal h3{font-size:18px}
+.modal .foot{display:flex;gap:10px;margin-top:20px}
+.modal .foot .btn{flex:1}
+#toastRoot{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:120;display:flex;flex-direction:column;gap:9px;align-items:center;width:min(94vw,520px)}
+.toast{width:100%;text-align:center;font-weight:700;border-radius:13px;padding:13px 18px;box-shadow:0 14px 34px rgba(0,0,0,.22);animation:rise .25s ease}
+.toast.ok{background:#065f46;color:#ecfdf5}.toast.err{background:#9f1239;color:#fff1f2}.toast.info{background:#075985;color:#f0f9ff}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(max-width:920px){
+ .grid2{grid-template-columns:1fr}
+ .sidebar{position:fixed;left:0;top:0;transform:translateX(-105%);transition:transform .25s ease;box-shadow:0 0 60px rgba(0,0,0,.35)}
+ .sidebar.open{transform:none}
+ .overlay{display:block;position:fixed;inset:0;background:rgba(42,22,8,.5);z-index:35;opacity:0;pointer-events:none;transition:opacity .25s}
+ .overlay.show{opacity:1;pointer-events:auto}
+ .burger{display:block}
+ .content{padding:16px 13px}
+ .topbar{padding:11px 14px}
+ .topbar .who{display:none}
+ .card{padding:16px}
+}
+</style>
 </head>
 <body>
-<p style="font-family:sans-serif;text-align:center;margin-top:40px">মাস্টার অ্যাডমিন প্যানেলে নেওয়া হচ্ছে… <a href="/#admin">এখানে চাপ দিন</a></p>
+<div id="app">
+ <div class="splash"><div class="box">
+  <div class="logo-mark">S</div><div class="spinner"></div>
+  <h2>মাস্টার অ্যাডমিন প্যানেল</h2>
+  <p class="muted">লোড হচ্ছে… সার্ভার ও অ্যাডমিন অ্যাকাউন্ট যাচাই করা হচ্ছে।</p>
+ </div></div>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot" aria-live="polite"></div>
+<script>
+'use strict';
+/* =====================================================================
+   ShebaKaj — standalone master admin app (admin.html)
+   Self-contained: own login/signup/forgot/resend, own sidebar/topbar.
+   No main-site UI. Backend: Supabase (RLS + admin RPCs). The publishable
+   anon key below is public by design; real protection is RLS + role.
+   ===================================================================== */
+const SK_ADMIN_CONFIG = Object.assign({
+ supabaseUrl:'https://bzcomgmppqsyiikmcaso.supabase.co',
+ supabaseAnonKey:'sb_publishable_ddk-434VMfEW8EP8HI8UOQ_cKFfETLT',
+ cdn:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
+}, window.SK_ADMIN_CONFIG || {});
+
+const TABLES = ['profiles','app_settings','credit_costs','credit_ledger','credit_packages',
+ 'payment_submissions','files_meta','documents','ledger_entries','dena_pawna','customers',
+ 'invoices','jobs','notifications','operators'];
+
+const $  = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bn = v => String(v ?? '').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const num = v => bn(Number(v || 0).toLocaleString('en-IN'));
+const money = v => '৳' + num(Math.round(Number(v || 0)));
+const fmtDate = v => { if(!v) return '—'; const d = new Date(v);
+ return isNaN(d) ? esc(v) : bn(d.toLocaleDateString('bn-BD',{day:'numeric',month:'short',year:'numeric'})); };
+const fmtDT = v => { if(!v) return '—'; const d = new Date(v);
+ return isNaN(d) ? esc(v) : d.toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}); };
+
+const S = { client:null, user:null, profile:null, settings:{}, tab:'dash',
+ cache:{}, authMode:'login', payFilter:'pending', userQ:'', userFilter:'all',
+ auditQ:'', gen:0, booted:false, pendingCount:null };
+
+const ICONS = {
+ dash:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><circle cx="17.5" cy="9" r="2.6"/><path d="M16 15.2c2.6.3 4.6 1.8 5.3 4.8"/>',
+ pay:'<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/>',
+ packs:'<path d="M12 2.8 21 7.5v9L12 21.2 3 16.5v-9Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+ costs:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10M15 9.2c-.7-1-1.8-1.4-3-1.4-1.8 0-3 .9-3 2.1 0 2.9 6 1.5 6 4 0 1.2-1.3 2.1-3 2.1-1.3 0-2.4-.5-3.1-1.5"/>',
+ jobs:'<rect x="2.5" y="7.5" width="19" height="12" rx="2.5"/><path d="M8.5 7.5V6a3 3 0 0 1 3-3h1a3 3 0 0 1 3 3v1.5M2.5 13h19"/>',
+ brand:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+ broadcast:'<path d="M3 11v3l4 .5V10.5Z"/><path d="M7 10.5 19 5v14l-12-4.5"/><path d="M9.5 15.5V19a2 2 0 0 0 4 0v-2.6"/>',
+ ops:'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.3-5 6.5-5 1.4 0 2.7.3 3.8 1"/><circle cx="17.5" cy="17.5" r="3"/><path d="M17.5 15.8v3.4M15.8 17.5h3.4"/>',
+ audit:'<path d="M6 2.8h9L19.5 7v14.2h-13.5Z"/><path d="M14.5 2.8V7.5h5M9 12h7M9 15.5h7M9 8.8h3"/>',
+ export:'<path d="M12 3v11M7.5 10 12 14.5 16.5 10"/><path d="M3.5 17.5v2A1.5 1.5 0 0 0 5 21h14a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
+ health:'<path d="M3 12h4l2.5-6 4 11 2.5-5H21"/>'
+};
+const icon = k => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || '') + '</svg>';
+
+const NAV = [
+ ['dash','ড্যাশবোর্ড'],['users','ইউজার'],['pay','পেমেন্ট যাচাই'],['packs','ক্রেডিট প্যাকেজ'],
+ ['costs','ক্রেডিট খরচ'],['jobs','চাকরি'],['brand','ব্র্যান্ড ও সেটিংস'],['broadcast','নোটিফিকেশন'],
+ ['ops','অপারেটর'],['audit','অডিট লগ'],['export','ডাটা এক্সপোর্ট'],['health','সিস্টেম হেলথ']
+];
+const NAV_ICON = {dash:'dash',users:'users',pay:'pay',packs:'packs',costs:'costs',jobs:'jobs',
+ brand:'brand',broadcast:'broadcast',ops:'ops',audit:'audit',export:'export',health:'health'};
+
+/* ---------------- errors (Bangla, always surfaced) ---------------- */
+function errBn(e, ctx){
+ const m = (e && e.message) || String(e || 'অজানা ত্রুটি');
+ if(/failed to fetch|network|load failed/i.test(m)) return 'ইন্টারনেট/সার্ভার সংযোগ ব্যর্থ — সংযোগ দেখে আবার চেষ্টা করুন। (' + m + ')';
+ if(/invalid login credentials/i.test(m)) return 'ইমেইল বা পাসওয়ার্ড মিলছে না। আবার যাচাই করে লিখুন।';
+ if(/email not confirmed/i.test(m)) return 'ইমেইল যাচাই হয়নি — ইনবক্সের যাচাই লিংকে ক্লিক করুন, অথবা নিচের বোতামে যাচাই ইমেইল আবার পাঠান।';
+ if(/user already registered|already been registered/i.test(m)) return 'এই ইমেইলে অ্যাকাউন্ট আগেই আছে — লগইন করুন, অথবা পাসওয়ার্ড ভুলে গেলে রিসেট করুন।';
+ if(/password should be|weak password/i.test(m)) return 'পাসওয়ার্ড দুর্বল — কমপক্ষে ৬ অক্ষরের শক্ত পাসওয়ার্ড দিন।';
+ if(/rate limit|too many/i.test(m)) return 'অনেকবার চেষ্টা হয়েছে — কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।';
+ if(/admin only/i.test(m)) return 'শুধু অ্যাডমিন এই কাজ করতে পারবেন। আপনার রোল অ্যাডমিন কিনা যাচাই করুন।';
+ if(/row-level security|permission denied|not authorized|violates row-level/i.test(m))
+  return 'অনুমতি নেই (RLS)' + (ctx ? ' — ' + ctx : '') + ': ' + m + ' — Supabase-এ backend/schema-v3.sql চালানো আছে কি যাচাই করুন।';
+ if(/does not exist|schema cache|Could not find/i.test(m))
+  return 'ডাটাবেসে টেবিল/কলাম পাওয়া যাচ্ছে না' + (ctx ? ' — ' + ctx : '') + ': ' + m + ' — backend/schema-v3.sql চালান।';
+ if(/duplicate key|unique/i.test(m)) return 'একই তথ্য আগেই আছে (ডুপ্লিকেট) — ' + m;
+ return (ctx ? ctx + ': ' : 'ত্রুটি: ') + m;
+}
+async function q(promise, ctx){
+ const r = await promise;
+ if(r && r.error) throw new Error(errBn(r.error, ctx));
+ return r;
+}
+function toast(text, type){
+ const el = document.createElement('div');
+ el.className = 'toast ' + (type || 'info'); el.textContent = text;
+ $('#toastRoot').appendChild(el);
+ setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s';
+  setTimeout(() => el.remove(), 320); }, type === 'err' ? 6500 : 4200);
+}
+function setMsg(id, text, type){
+ const el = document.getElementById(id); if(!el) return;
+ el.className = 'msg ' + (type || 'info'); el.textContent = text || '';
+ if(!text) el.className = 'msg';
+}
+
+/* ---------------- modal (confirm / small forms) ---------------- */
+let modalResolve = null, modalCollect = null;
+function openModal(html, collect){
+ return new Promise(resolve => {
+  modalResolve = resolve; modalCollect = collect || null;
+  $('#modalRoot').innerHTML = '<div class="modal-back" data-action="modal-back"><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>';
+  const first = $('#modalRoot input, #modalRoot textarea, #modalRoot select');
+  if(first) setTimeout(() => first.focus(), 30);
+ });
+}
+function closeModal(value){
+ $('#modalRoot').innerHTML = '';
+ const r = modalResolve; modalResolve = null; modalCollect = null;
+ if(r) r(value);
+}
+function confirmModal(title, body, okLabel, danger){
+ return openModal('<h3>' + esc(title) + '</h3><p class="muted">' + body + '</p>' +
+  '<div class="foot"><button type="button" class="btn ghost" data-action="modal-cancel">বাতিল</button>' +
+  '<button type="button" class="btn ' + (danger ? 'danger' : '') + '" data-action="modal-ok">' + esc(okLabel || 'নিশ্চিত করুন') + '</button></div>');
+}
+
+/* ---------------- Supabase bootstrap (session-race safe) ---------------- */
+let cdnPromise = null;
+function loadCdn(){
+ if(window.supabase && window.supabase.createClient) return Promise.resolve();
+ if(cdnPromise) return cdnPromise;
+ cdnPromise = new Promise((resolve, reject) => {
+  const sc = document.createElement('script');
+  sc.src = SK_ADMIN_CONFIG.cdn; sc.async = true;
+  const timer = setTimeout(() => reject(new Error('Supabase লাইব্রেরি লোড হতে বেশি সময় নিচ্ছে — ইন্টারনেট দেখে আবার চেষ্টা করুন।')), 20000);
+  sc.onload = () => { clearTimeout(timer);
+   (window.supabase && window.supabase.createClient) ? resolve()
+    : reject(new Error('Supabase লাইব্রেরি লোড হয়নি — আবার চেষ্টা করুন।')); };
+  sc.onerror = () => { clearTimeout(timer); cdnPromise = null;
+   reject(new Error('Supabase লাইব্রেরি ডাউনলোড ব্যর্থ (CDN) — ইন্টারনেট সংযোগ দেখুন।')); };
+  document.head.appendChild(sc);
+ });
+ return cdnPromise;
+}
+async function ensureClient(){
+ if(S.client) return S.client;
+ await loadCdn();
+ S.client = window.supabase.createClient(SK_ADMIN_CONFIG.supabaseUrl, SK_ADMIN_CONFIG.supabaseAnonKey);
+ if(S.client.auth && S.client.auth.onAuthStateChange){
+  S.client.auth.onAuthStateChange((event) => {
+   if(event === 'SIGNED_OUT' && S.booted && S.user) boot();
+   if(event === 'SIGNED_IN' && S.booted && !S.user) boot();
+  });
+ }
+ return S.client;
+}
+function redirectUrl(){
+ try{ return location.origin && location.origin !== 'null'
+   ? location.origin + location.pathname
+   : location.href.split('#')[0].split('?')[0]; }
+ catch(e){ return location.href.split('#')[0]; }
+}
+function splash(text){
+ $('#app').innerHTML = '<div class="splash"><div class="box"><div class="logo-mark">S</div>' +
+  '<div class="spinner"></div><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="muted">' + esc(text || 'লোড হচ্ছে…') + '</p></div></div>';
+}
+function fatalBox(title, bodyHtml){
+ $('#app').innerHTML = '<div class="splash"><div class="box" style="text-align:left;max-width:560px">' +
+  '<div class="logo-mark">S</div><h2 style="text-align:center">' + esc(title) + '</h2>' + bodyHtml + '</div></div>';
+}
+async function boot(){
+ const gen = ++S.gen;
+ splash('লোড হচ্ছে… সার্ভার ও অ্যাডমিন অ্যাকাউন্ট যাচাই করা হচ্ছে।');
+ let client;
+ try{ client = await ensureClient(); }
+ catch(e){ if(gen !== S.gen) return;
+  fatalBox('সংযোগ ব্যর্থ', '<div class="errbox">⚠️ ' + esc(errBn(e, 'ব্যাকএন্ড সংযোগ')) + '</div>' +
+   '<p class="muted">সার্ভার: ' + esc(SK_ADMIN_CONFIG.supabaseUrl) + '</p>' +
+   '<button type="button" class="btn block" data-action="retry-boot">আবার চেষ্টা করুন</button>'); return; }
+ try{
+  const ses = await client.auth.getSession();
+  if(ses.error) throw ses.error;
+  if(gen !== S.gen) return;
+  S.user = (ses.data && ses.data.session && ses.data.session.user) || null;
+  S.profile = null; S.settings = {};
+  if(!S.user){ S.booted = true; renderAuth(); return; }
+  const [st, pr] = await Promise.all([
+   client.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+   client.from('profiles').select('*').eq('id', S.user.id).maybeSingle()
+  ]);
+  if(gen !== S.gen) return;
+  if(pr.error) throw pr.error;
+  S.settings = (!st.error && st.data) || { test_mode:true, brand_name:'ShebaKaj' };
+  S.profile = pr.data || null;
+  S.booted = true;
+  if(!S.profile){
+   fatalBox('প্রোফাইল পাওয়া যায়নি',
+    '<div class="errbox">লগইন হয়েছে (' + esc(S.user.email || '') + '), কিন্তু আপনার প্রোফাইল পাওয়া যায়নি।</div>' +
+    '<p class="muted">সাধারণত সাইনআপ ট্রিগার না চললে এমন হয়। Supabase SQL Editor-এ <b>backend/schema-v3.sql</b> চালিয়ে আবার চেষ্টা করুন, অথবা লগআউট করে আবার লগইন করুন।</p>' +
+    '<button type="button" class="btn block" data-action="retry-boot">আবার চেষ্টা করুন</button>' +
+    '<button type="button" class="btn ghost block" style="margin-top:9px" data-action="logout">লগআউট</button>');
+   return;
+  }
+  if(S.profile.role !== 'admin'){ renderNonAdmin(); return; }
+  const h = (location.hash || '').replace('#', '');
+  if(NAV.some(n => n[0] === h)) S.tab = h;
+  renderShell();
+  await renderSection();
+  refreshPendingBadge();
+ }catch(e){
+  if(gen !== S.gen) return;
+  fatalBox('সমস্যা হয়েছে', '<div class="errbox">⚠️ ' + esc(errBn(e, 'অ্যাডমিন যাচাই')) + '</div>' +
+   '<button type="button" class="btn block" data-action="retry-boot">আবার চেষ্টা করুন</button>' +
+   '<button type="button" class="btn ghost block" style="margin-top:9px" data-action="logout">লগআউট</button>');
+ }
+}
+function renderNonAdmin(){
+ const email = S.profile.email || S.user.email || '';
+ const sql = "update public.profiles set role='admin' where email='" + email.replace(/'/g, "''") + "';";
+ fatalBox('শুধু অ্যাডমিনের জন্য',
+  '<div class="errbox">⛔ এই প্যানেল শুধু <b>অ্যাডমিন</b> রোলের জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই।</div>' +
+  '<p>লগইন করেছেন: <b>' + esc(email) + '</b> · আপনার রোল: <b>' + esc(S.profile.role || 'user') + '</b></p>' +
+  '<p class="muted">অ্যাডমিন হওয়ার নিয়ম: সাইটে <b>সবার প্রথম সাইনআপ করা ইউজারই</b> অটো অ্যাডমিন হন। পরে অন্য কাউকে অ্যাডমিন করতে বর্তমান অ্যাডমিনকে প্যানেলের ইউজার তালিকা থেকে “অ্যাডমিন করুন” চাপতে হবে। আপনি মালিক হলে প্রথম অ্যাকাউন্ট দিয়ে লগইন করুন, অথবা Supabase Dashboard → SQL Editor-এ এই লাইনটি চালান:</p>' +
+  '<code class="sql" id="promoteSql">' + esc(sql) + '</code>' +
+  '<button type="button" class="btn ghost block" data-action="copy-sql">SQL কপি করুন</button>' +
+  '<button type="button" class="btn block" style="margin-top:9px" data-action="retry-boot">আবার যাচাই করুন</button>' +
+  '<button type="button" class="btn ghost block" style="margin-top:9px" data-action="logout">অন্য অ্যাকাউন্টে লগইন</button>');
+}
+
+/* ---------------- auth (own login / signup / forgot / resend) ---------------- */
+function renderAuth(){
+ const m = S.authMode;
+ const tab = (k, label) => '<button type="button" class="' + (m === k ? 'on' : '') + '" data-action="auth-mode" data-mode="' + k + '">' + label + '</button>';
+ $('#app').innerHTML =
+ '<div class="auth-wrap"><div class="auth-card">' +
+  '<div class="logo-mark">S</div>' +
+  '<h1>ShebaKaj মাস্টার অ্যাডমিন</h1>' +
+  '<p class="sub">অ্যাডমিন প্যানেলে ঢুকতে এখানেই লগইন করুন।<br><b>প্রথম সাইনআপ করা ইউজারই অটো অ্যাডমিন</b> হন।</p>' +
+  '<div class="auth-tabs">' + tab('login','লগইন') + tab('signup','সাইনআপ') + tab('forgot','পাসওয়ার্ড ভুলে গেছি') + '</div>' +
+  '<div class="msg" id="authMsg"></div>' +
+  '<form id="authForm" novalidate>' +
+   (m === 'signup' ? '<div class="field"><label for="authName">আপনার নাম</label><input id="authName" autocomplete="name" placeholder="নাম লিখুন"></div>' : '') +
+   '<div class="field"><label for="authEmail">ইমেইল</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required></div>' +
+   (m !== 'forgot'
+     ? '<div class="field"><label for="authPass">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><div class="pass-wrap">' +
+       '<input id="authPass" type="password" autocomplete="' + (m === 'signup' ? 'new-password' : 'current-password') + '" placeholder="••••••••" required>' +
+       '<button type="button" data-action="toggle-pass">দেখান</button></div></div>' : '') +
+   '<button type="submit" class="btn block" id="authSubmit">' +
+     (m === 'forgot' ? 'রিসেট লিংক পাঠান' : m === 'signup' ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন') + '</button>' +
+  '</form>' +
+  (m !== 'forgot' ? '<button type="button" class="btn ghost block" style="margin-top:10px" data-action="auth-resend">যাচাই ইমেইল আবার পাঠান</button>' : '') +
+  '<p class="auth-note">এই পেজটি সার্চ ইঞ্জিনে দেখানো হয় না (noindex)।<br><a href="/">← মূল সাইটে ফিরুন</a></p>' +
+ '</div></div>';
+ const em = $('#authEmail'); if(em) em.focus();
+}
+async function authSubmit(){
+ const email = ($('#authEmail').value || '').trim().toLowerCase();
+ const passEl = $('#authPass'), pw = passEl ? passEl.value : '';
+ const name = ($('#authName') ? $('#authName').value : '').trim();
+ const btn = $('#authSubmit');
+ if(!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setMsg('authMsg', 'সঠিক ইমেইল লিখুন।', 'err');
+ if(S.authMode !== 'forgot' && pw.length < 6) return setMsg('authMsg', 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে।', 'err');
+ btn.disabled = true; setMsg('authMsg', 'অপেক্ষা করুন…', 'info');
+ try{
+  const client = await ensureClient();
+  if(S.authMode === 'forgot'){
+   const r = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+   if(r.error) throw r.error;
+   setMsg('authMsg', 'রিসেট লিংক ইমেইলে পাঠানো হয়েছে ✓ ইনবক্স/স্প্যাম ফোল্ডার দেখুন।', 'ok');
+   return;
+  }
+  let r;
+  if(S.authMode === 'signup'){
+   r = await client.auth.signUp({ email, password: pw,
+    options:{ data:{ full_name:name }, emailRedirectTo: redirectUrl() } });
+   if(r.error) throw r.error;
+   if(!r.data || !r.data.session){
+    setMsg('authMsg', 'অ্যাকাউন্ট তৈরি হয়েছে ✓ ইমেইলে পাঠানো যাচাই লিংকে ক্লিক করে এখানে লগইন করুন। (সবার প্রথম ইউজার হলে আপনিই অ্যাডমিন হবেন।)', 'ok');
+    return;
+   }
+  }else{
+   r = await client.auth.signInWithPassword({ email, password: pw });
+   if(r.error) throw r.error;
+  }
+  setMsg('authMsg', 'লগইন হয়েছে ✓ প্যানেল খুলছে…', 'ok');
+  S.user = null; /* let boot() re-read session + profile fresh */
+  await boot();
+ }catch(e){ setMsg('authMsg', errBn(e), 'err'); }
+ finally{ const b = $('#authSubmit'); if(b) b.disabled = false; }
+}
+async function authResend(){
+ const email = ($('#authEmail').value || '').trim().toLowerCase();
+ if(!email) return setMsg('authMsg', 'আগে উপরে আপনার ইমেইল লিখুন, তারপর এই বোতাম চাপুন।', 'err');
+ setMsg('authMsg', 'পাঠানো হচ্ছে…', 'info');
+ try{
+  const client = await ensureClient();
+  const r = await client.auth.resend({ type:'signup', email, options:{ emailRedirectTo: redirectUrl() } });
+  if(r.error) throw r.error;
+  setMsg('authMsg', 'যাচাই ইমেইল আবার পাঠানো হয়েছে ✓ ইনবক্স/স্প্যাম দেখুন।', 'ok');
+ }catch(e){ setMsg('authMsg', errBn(e), 'err'); }
+}
+async function logout(){
+ try{ const c = await ensureClient(); await c.auth.signOut(); }catch(e){ /* still reset UI */ }
+ S.user = null; S.profile = null; S.cache = {}; S.tab = 'dash'; S.authMode = 'login';
+ try{ history.replaceState(null, '', location.pathname); }catch(e){}
+ renderAuth();
+ toast('লগআউট হয়েছে', 'info');
+}
+/* ---------------- admin shell (own sidebar / topbar) ---------------- */
+function renderShell(){
+ const brand = S.settings.brand_name || 'ShebaKaj';
+ const title = (NAV.find(n => n[0] === S.tab) || NAV[0])[1];
+ $('#app').innerHTML =
+ '<div class="shell">' +
+  '<div class="overlay" id="sideOverlay" data-action="close-side"></div>' +
+  '<aside class="sidebar" id="sidebar">' +
+   '<div class="side-brand"><div class="logo-mark">S</div><b>' + esc(brand) + '</b>' +
+   '<small>মাস্টার অ্যাডমিন প্যানেল</small></div>' +
+   '<nav class="side-nav" id="sideNav">' +
+    NAV.map(n => '<button type="button" class="' + (S.tab === n[0] ? 'on' : '') + '" data-action="nav" data-tab="' + n[0] + '">' +
+      icon(NAV_ICON[n[0]]) + '<span>' + n[1] + '</span>' +
+      (n[0] === 'pay' && S.pendingCount ? '<span class="nbadge">' + bn(S.pendingCount) + '</span>' : '') +
+      '</button>').join('') +
+   '</nav>' +
+   '<div class="side-foot">অ্যাডমিন: ' + esc(S.profile.full_name || S.profile.email || '') + '<br>' +
+    '<a href="/">← মূল সাইট</a> · <a href="#" data-action="logout">লগআউট</a></div>' +
+  '</aside>' +
+  '<div class="main">' +
+   '<header class="topbar">' +
+    '<button type="button" class="burger" data-action="open-side" aria-label="মেনু">☰</button>' +
+    '<h2 id="topTitle">' + esc(title) + '</h2>' +
+    '<span id="testBadge">' + testBadgeHtml() + '</span>' +
+    '<span class="grow"></span>' +
+    '<button type="button" class="btn ghost sm" data-action="refresh">↻ রিফ্রেশ</button>' +
+    '<div class="who"><b>' + esc(S.profile.full_name || 'অ্যাডমিন') + '</b><small>' + esc(S.profile.email || S.user.email || '') + '</small></div>' +
+    '<button type="button" class="btn ghost sm" data-action="logout">লগআউট</button>' +
+   '</header>' +
+   '<main class="content" id="view"><div class="card"><div class="spinner"></div><p class="muted" style="text-align:center">লোড হচ্ছে…</p></div></main>' +
+  '</div>' +
+ '</div>';
+}
+function testBadgeHtml(){
+ return S.settings.test_mode
+  ? '<span class="badge warn">টেস্ট মোড চালু — সব ফ্রি</span>'
+  : '<span class="badge ok">লাইভ মোড — ক্রেডিট কাটবে</span>';
+}
+async function refreshPendingBadge(){
+ try{
+  const r = await S.client.from('payment_submissions')
+   .select('*', { count:'exact', head:true }).eq('status', 'pending');
+  if(!r.error){ S.pendingCount = r.count || 0;
+   const btn = document.querySelector('#sideNav button[data-tab="pay"]');
+   if(btn){
+    let badge = btn.querySelector('.nbadge');
+    if(S.pendingCount){
+     if(!badge){ badge = document.createElement('span'); badge.className = 'nbadge'; btn.appendChild(badge); }
+     badge.textContent = bn(S.pendingCount);
+    }else if(badge) badge.remove();
+   } }
+ }catch(e){ /* badge is best-effort */ }
+}
+function markNav(){
+ document.querySelectorAll('#sideNav button').forEach(b =>
+  b.classList.toggle('on', b.dataset.tab === S.tab));
+ const t = $('#topTitle');
+ if(t) t.textContent = (NAV.find(n => n[0] === S.tab) || NAV[0])[1];
+}
+function go(tab){
+ if(!NAV.some(n => n[0] === tab)) tab = 'dash';
+ S.tab = tab;
+ try{ history.replaceState(null, '', '#' + tab); }catch(e){}
+ const sb = $('#sidebar'), ov = $('#sideOverlay');
+ if(sb) sb.classList.remove('open'); if(ov) ov.classList.remove('show');
+ markNav();
+ renderSection();
+}
+const SECTIONS = {};
+async function renderSection(){
+ const view = $('#view'); if(!view) return;
+ view.innerHTML = '<div class="card"><div class="spinner"></div><p class="muted" style="text-align:center">লোড হচ্ছে…</p></div>';
+ const gen = ++S.gen, tab = S.tab;
+ try{
+  await (SECTIONS[tab] || SECTIONS.dash)();
+  if(tab !== S.tab){ renderSection(); return; } /* user switched tabs mid-load */
+ }catch(e){
+  if(gen !== S.gen || tab !== S.tab) return;
+  view.innerHTML = '<div class="errbox"><h3>⚠️ এই অংশ লোড হয়নি</h3><p>' + esc(errBn(e)) + '</p>' +
+   '<button type="button" class="btn" data-action="refresh">আবার চেষ্টা করুন</button></div>';
+ }
+}
+async function countRows(table, filter){
+ let query = S.client.from(table).select('*', { count:'exact', head:true });
+ if(filter) query = filter(query);
+ const r = await q(query, table);
+ return r.count || 0;
+}
+function statCard(label, value, sub, grad){
+ return '<div class="stat" style="background:' + grad + '"><span>' + esc(label) + '</span>' +
+  '<b>' + value + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
+}
+
+/* ---------------- dashboard ---------------- */
+SECTIONS.dash = async function(){
+ const jobs = [
+  ['profiles', () => countRows('profiles')],
+  ['jobs', () => countRows('jobs')],
+  ['files', () => countRows('files_meta')],
+  ['docs', () => countRows('documents')],
+  ['customers', () => countRows('customers')],
+  ['operators', () => countRows('operators')],
+  ['ledger', async () => (await q(S.client.from('credit_ledger')
+    .select('delta,created_at').order('created_at', { ascending:false }).limit(10000), 'credit_ledger')).data || []],
+  ['payments', async () => (await q(S.client.from('payment_submissions')
+    .select('status,amount_bdt,created_at').limit(5000), 'payment_submissions')).data || []],
+  ['money', async () => (await q(S.client.from('ledger_entries')
+    .select('entry_type,amount').limit(10000), 'ledger_entries')).data || []],
+  ['invoices', async () => (await q(S.client.from('invoices')
+    .select('total,paid,status').limit(5000), 'invoices')).data || []]
+ ];
+ const settled = await Promise.allSettled(jobs.map(j => j[1]()));
+ const val = {}, warnings = [];
+ settled.forEach((r, i) => {
+  if(r.status === 'fulfilled') val[jobs[i][0]] = r.value;
+  else { val[jobs[i][0]] = null; warnings.push(errBn(r.reason)); }
+ });
+ const led = val.ledger || [];
+ let issued = 0, spent = 0;
+ led.forEach(r => { if(r.delta > 0) issued += r.delta; else spent -= r.delta; });
+ const pays = val.payments || [];
+ const pPending = pays.filter(p => p.status === 'pending').length;
+ const pApproved = pays.filter(p => p.status === 'approved');
+ const pRejected = pays.filter(p => p.status === 'rejected').length;
+ const approvedSum = pApproved.reduce((a, p) => a + (Number(p.amount_bdt) || 0), 0);
+ S.pendingCount = pPending;
+ const moneyRows = val.money || [];
+ const income = moneyRows.filter(r => r.entry_type === 'income').reduce((a, r) => a + (Number(r.amount) || 0), 0);
+ const expense = moneyRows.filter(r => r.entry_type === 'expense').reduce((a, r) => a + (Number(r.amount) || 0), 0);
+ const inv = val.invoices || [];
+ const invDue = inv.reduce((a, r) => a + Math.max(0, (Number(r.total) || 0) - (Number(r.paid) || 0)), 0);
+ const days = [...Array(7)].map((_, i) => {
+  const d = new Date(); d.setDate(d.getDate() - (6 - i));
+  return d.toISOString().slice(0, 10);
+ });
+ const dayIssued = days.map(d => led.filter(r => (r.created_at || '').slice(0, 10) === d && r.delta > 0)
+  .reduce((a, r) => a + r.delta, 0));
+ const daySpent = days.map(d => led.filter(r => (r.created_at || '').slice(0, 10) === d && r.delta < 0)
+  .reduce((a, r) => a - r.delta, 0));
+ const mx = Math.max(...dayIssued, ...daySpent, 1);
+ const payTotal = Math.max(pays.length, 1);
+ const donut = (p, color, offset) => {
+  const c = 2 * Math.PI * 52;
+  return '<circle cx="70" cy="70" r="52" fill="none" stroke="' + color + '" stroke-width="20" ' +
+   'stroke-dasharray="' + (p * c).toFixed(1) + ' ' + c.toFixed(1) + '" stroke-dashoffset="' + (-offset * c).toFixed(1) + '" transform="rotate(-90 70 70)"/>';
+ };
+ const fPend = pPending / payTotal, fAppr = pApproved.length / payTotal, fRej = pRejected / payTotal;
+ const moneyMx = Math.max(income, expense, 1);
+ $('#view').innerHTML =
+  (warnings.length ? '<div class="errbox"><h3>⚠️ কিছু তথ্য লোড হয়নি</h3><p>' +
+    warnings.map(esc).join('<br>') + '</p><button type="button" class="btn" data-action="refresh">আবার চেষ্টা করুন</button></div>' : '') +
+  '<div class="stats">' +
+   statCard('মোট ইউজার', val.profiles == null ? '—' : num(val.profiles), 'সব নিবন্ধিত অ্যাকাউন্ট', 'linear-gradient(135deg,#c2410c,#ea580c)') +
+   statCard('অপেক্ষমাণ পেমেন্ট', num(pPending), 'অনুমোদন ' + num(pApproved.length) + ' · বাতিল ' + num(pRejected), 'linear-gradient(135deg,#be123c,#e11d48)') +
+   statCard('ক্রেডিট দেওয়া হয়েছে', num(issued), 'মোট ইস্যু করা ক্রেডিট', 'linear-gradient(135deg,#047857,#059669)') +
+   statCard('ক্রেডিট খরচ হয়েছে', num(spent), 'ব্যবহারকারীদের খরচ', 'linear-gradient(135deg,#0e7490,#0891b2)') +
+   statCard('অনুমোদিত পেমেন্ট আয়', money(approvedSum), 'প্যাকেজ বিক্রি থেকে', 'linear-gradient(135deg,#15803d,#16a34a)') +
+   statCard('চাকরির বিজ্ঞপ্তি', val.jobs == null ? '—' : num(val.jobs), 'jobs টেবিলে', 'linear-gradient(135deg,#7c2d12,#b45309)') +
+   statCard('ফাইল', val.files == null ? '—' : num(val.files), 'files_meta', 'linear-gradient(135deg,#9a3412,#d97706)') +
+   statCard('ডকুমেন্ট', val.docs == null ? '—' : num(val.docs), 'documents', 'linear-gradient(135deg,#a16207,#ca8a04)') +
+   statCard('গ্রাহক', val.customers == null ? '—' : num(val.customers), 'সব ইউজারের গ্রাহক', 'linear-gradient(135deg,#155e75,#0e7490)') +
+   statCard('অপারেটর', val.operators == null ? '—' : num(val.operators), 'সব দোকানের অপারেটর', 'linear-gradient(135deg,#6d28d9,#7c3aed)') +
+   statCard('হিসাব খাতা আয়', money(income), 'ledger_entries (সব ইউজার)', 'linear-gradient(135deg,#166534,#15803d)') +
+   statCard('হিসাব খাতা ব্যয়', money(expense), 'ledger_entries (সব ইউজার)', 'linear-gradient(135deg,#9f1239,#be123c)') +
+   statCard('ইনভয়েস বাকি', money(invDue), num(inv.length) + 'টি ইনভয়েসে', 'linear-gradient(135deg,#92400e,#b45309)') +
+  '</div>' +
+  '<div class="grid2">' +
+   '<div class="card"><h3>শেষ ৭ দিনের ক্রেডিট</h3>' +
+    '<div class="chart-bars">' + days.map((d, i) =>
+     '<div class="chart-col"><i class="up" style="height:' + Math.max(2, dayIssued[i] / mx * 100) + '%" title="দেওয়া ' + dayIssued[i] + '"></i>' +
+     '<i class="down" style="height:' + Math.max(2, daySpent[i] / mx * 100) + '%" title="খরচ ' + daySpent[i] + '"></i></div>').join('') + '</div>' +
+    '<div class="chart-labels">' + days.map(d => '<span>' + bn(d.slice(8)) + '/' + bn(d.slice(5, 7)) + '</span>').join('') + '</div>' +
+    '<div class="legend"><span><i style="background:#059669"></i>ক্রেডিট দেওয়া</span><span><i style="background:#e11d48"></i>ক্রেডিট খরচ</span></div></div>' +
+   '<div class="card"><h3>পেমেন্টের অবস্থা</h3><div class="donut-wrap">' +
+    '<svg width="140" height="140" viewBox="0 0 140 140"><circle cx="70" cy="70" r="52" fill="none" stroke="#ffedd5" stroke-width="20"/>' +
+    donut(fAppr, '#059669', 0) + donut(fPend, '#f59e0b', fAppr) + donut(fRej, '#e11d48', fAppr + fPend) +
+    '<text x="70" y="66" text-anchor="middle" font-size="21" font-weight="800" fill="#2b1a10">' + bn(pays.length) + '</text>' +
+    '<text x="70" y="86" text-anchor="middle" font-size="12" fill="#8a6f5c">মোট পেমেন্ট</text></svg>' +
+    '<div><p><span class="badge ok">অনুমোদিত</span> ' + num(pApproved.length) + 'টি · ' + money(approvedSum) + '</p>' +
+    '<p><span class="badge warn">অপেক্ষমাণ</span> ' + num(pPending) + 'টি</p>' +
+    '<p><span class="badge err">বাতিল</span> ' + num(pRejected) + 'টি</p>' +
+    '<button type="button" class="btn sm" data-action="nav" data-tab="pay">পেমেন্ট যাচাই করুন</button></div>' +
+   '</div></div>' +
+  '</div>' +
+  '<div class="card"><h3>হিসাব খাতা: আয় বনাম ব্যয় (সব ইউজার)</h3>' +
+   '<div class="hbar-row"><span class="lab">আয়</span><div class="hbar"><i style="width:' + (income / moneyMx * 100) + '%;background:linear-gradient(90deg,#16a34a,#059669)"></i></div><b>' + money(income) + '</b></div>' +
+   '<div class="hbar-row"><span class="lab">ব্যয়</span><div class="hbar"><i style="width:' + (expense / moneyMx * 100) + '%;background:linear-gradient(90deg,#e11d48,#be123c)"></i></div><b>' + money(expense) + '</b></div>' +
+   '<p class="muted">ব্যালান্স (আয় − ব্যয়): <b>' + money(income - expense) + '</b></p></div>' +
+  '<div class="card"><h3>দ্রুত কাজ</h3><div class="row">' +
+   '<button type="button" class="btn" data-action="bulk-credit">সবাইকে ক্রেডিট দিন</button>' +
+   '<button type="button" class="btn ghost" data-action="nav" data-tab="broadcast">নোটিফিকেশন পাঠান</button>' +
+   '<button type="button" class="btn ghost" data-action="nav" data-tab="brand">টেস্ট মোড / ব্র্যান্ডিং</button>' +
+   '<button type="button" class="btn ghost" data-action="nav" data-tab="health">সিস্টেম হেলথ</button>' +
+   '<button type="button" class="btn ghost" data-action="nav" data-tab="audit">অডিট লগ</button>' +
+  '</div><p class="muted" style="margin-top:12px">লাইভ করতে: “ব্র্যান্ড ও সেটিংস” থেকে টেস্ট মোড বন্ধ করুন এবং bKash/Nagad নম্বর বসান। ' +
+  'ক্রেডিটের হিসাব সর্বশেষ ১০,০০০ লেনদেন থেকে গণনা করা হয়।</p></div>';
+ markNav();
+};
+
+/* ---------------- users ---------------- */
+SECTIONS.users = async function(){
+ const [u, led] = await Promise.all([
+  q(S.client.from('profiles').select('*').order('created_at', { ascending:false }).limit(500), 'profiles'),
+  q(S.client.from('credit_ledger').select('user_id,delta').limit(10000), 'credit_ledger')
+ ]);
+ S.cache.users = u.data || []; S.cache.bal = {};
+ (led.data || []).forEach(r => { S.cache.bal[r.user_id] = (S.cache.bal[r.user_id] || 0) + r.delta; });
+ $('#view').innerHTML =
+  '<div class="card"><h3>সবাইকে ক্রেডিট (বাল্ক)</h3>' +
+   '<p class="muted">সব সক্রিয় (বন্ধ নয় এমন) ইউজারকে একসাথে ক্রেডিট দেওয়া হবে।</p>' +
+   '<div class="row"><input id="bulkAmount" type="number" min="1" placeholder="ক্রেডিটের পরিমাণ" style="max-width:210px">' +
+   '<input id="bulkReason" placeholder="কারণ (যেমন: ঈদ বোনাস)" class="grow">' +
+   '<button type="button" class="btn" data-action="bulk-credit-form">সবাইকে দিন</button></div></div>' +
+  '<div class="card"><h3>ইউজার ব্যবস্থাপনা</h3>' +
+   '<div class="row"><input id="userQ" class="grow" placeholder="নাম / ইমেইল / ফোন খুঁজুন" value="' + esc(S.userQ) + '" data-input="user-q">' +
+   '<select id="userFilter" style="max-width:210px" data-change="user-filter">' +
+    [['all','সব ইউজার'],['admin','শুধু অ্যাডমিন'],['user','সাধারণ ইউজার'],['active','সক্রিয়'],['disabled','বন্ধ করা']]
+     .map(o => '<option value="' + o[0] + '"' + (S.userFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+   '</select></div><div id="userList" style="margin-top:14px"></div></div>';
+ renderUserList();
+};
+function renderUserList(){
+ const el = $('#userList'); if(!el) return;
+ const query = (S.userQ || '').toLowerCase(), f = S.userFilter;
+ const list = (S.cache.users || []).filter(u =>
+  (!query || ((u.full_name || '') + ' ' + (u.email || '') + ' ' + (u.phone || '')).toLowerCase().includes(query)) &&
+  (f === 'all' || (f === 'admin' && u.role === 'admin') || (f === 'user' && u.role !== 'admin') ||
+   (f === 'disabled' && u.disabled) || (f === 'active' && !u.disabled)));
+ el.innerHTML = '<p class="muted">ইউজার ' + num(list.length) + ' জন' +
+   (S.cache.users.length >= 500 ? ' (সর্বশেষ ৫০০ জন দেখানো হচ্ছে)' : '') + '</p>' +
+  (list.length ? '<div class="tbl-wrap"><table><thead><tr><th>ইউজার</th><th>যোগাযোগ</th><th>ব্যালান্স</th><th>রোল / অবস্থা</th><th>যোগদান</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
+   list.map(u => '<tr><td><b>' + esc(u.full_name || '—') + '</b>' +
+     (u.shop_name ? '<br><small>' + esc(u.shop_name) + '</small>' : '') + '</td>' +
+     '<td>' + esc(u.email || '—') + (u.phone ? '<br><small>' + esc(u.phone) + '</small>' : '') + '</td>' +
+     '<td><b>' + num(S.cache.bal[u.id] || 0) + '</b> ক্রেডিট</td>' +
+     '<td>' + (u.role === 'admin' ? '<span class="badge soft">অ্যাডমিন</span>' : '<span class="badge info">ইউজার</span>') +
+     ' ' + (u.disabled ? '<span class="badge err">বন্ধ</span>' : '<span class="badge ok">সক্রিয়</span>') + '</td>' +
+     '<td>' + fmtDate(u.created_at) + '</td>' +
+     '<td><div class="actions">' +
+      '<button type="button" class="btn sm" data-action="grant" data-id="' + esc(u.id) + '">ক্রেডিট</button>' +
+      '<button type="button" class="btn sm ghost" data-action="role" data-id="' + esc(u.id) + '" data-role="' + (u.role === 'admin' ? 'user' : 'admin') + '">' + (u.role === 'admin' ? 'ইউজার করুন' : 'অ্যাডমিন করুন') + '</button>' +
+      '<button type="button" class="btn sm ' + (u.disabled ? 'ok' : 'danger') + '" data-action="ban" data-id="' + esc(u.id) + '" data-disabled="' + (u.disabled ? 'false' : 'true') + '">' + (u.disabled ? 'চালু করুন' : 'বন্ধ করুন') + '</button>' +
+     '</div></td></tr>').join('') + '</tbody></table></div>'
+   : '<div class="empty">কোনো ইউজার পাওয়া যায়নি</div>');
+}
+async function grantCredit(id){
+ const u = (S.cache.users || []).find(x => x.id === id);
+ const val = await openModal(
+  '<h3>ক্রেডিট দিন / কাটুন</h3><p class="muted">' + esc((u && (u.full_name || u.email)) || id) +
+  ' · বর্তমান ব্যালান্স ' + num(S.cache.bal[id] || 0) + ' ক্রেডিট</p>' +
+  '<div class="field"><label for="mAmount">পরিমাণ (ঋণাত্মক দিলে ক্রেডিট কাটবে)</label>' +
+  '<input id="mAmount" type="number" placeholder="যেমন: 100"></div>' +
+  '<div class="field"><label for="mReason">কারণ</label><input id="mReason" value="admin_grant"></div>' +
+  '<div class="msg" id="mMsg"></div>' +
+  '<div class="foot"><button type="button" class="btn ghost" data-action="modal-cancel">বাতিল</button>' +
+  '<button type="button" class="btn" data-action="modal-ok">ক্রেডিট প্রয়োগ করুন</button></div>',
+  () => ({ amount: parseInt($('#mAmount').value, 10), reason: $('#mReason').value.trim() || 'admin_grant' }));
+ if(!val) return;
+ if(!val.amount) return toast('সঠিক ক্রেডিটের সংখ্যা দিন (০ নয়)', 'err');
+ try{
+  const r = await q(S.client.rpc('admin_grant_credits',
+   { p_user:id, p_amount:val.amount, p_reason:val.reason }), 'ক্রেডিট দেওয়া');
+  toast('ক্রেডিট প্রয়োগ হয়েছে ✓ নতুন ব্যালান্স: ' + num(r.data) + ' ক্রেডিট', 'ok');
+  await SECTIONS.users();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+async function changeRole(id, role){
+ const u = (S.cache.users || []).find(x => x.id === id);
+ if(id === S.user.id && role !== 'admin') return toast('নিজের অ্যাডমিন রোল সরানো যাবে না', 'err');
+ const ok = await confirmModal('রোল বদলাবেন?',
+  esc((u && (u.full_name || u.email)) || id) + '-কে <b>' + (role === 'admin' ? 'অ্যাডমিন' : 'সাধারণ ইউজার') + '</b> করা হবে।',
+  role === 'admin' ? 'অ্যাডমিন করুন' : 'ইউজার করুন');
+ if(!ok) return;
+ try{
+  await q(S.client.from('profiles').update({ role }).eq('id', id), 'রোল বদল');
+  toast('রোল বদলেছে ✓', 'ok'); await SECTIONS.users();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+async function changeBan(id, disabled){
+ const u = (S.cache.users || []).find(x => x.id === id);
+ if(id === S.user.id && disabled) return toast('নিজের অ্যাকাউন্ট বন্ধ করা যাবে না', 'err');
+ const ok = await confirmModal(disabled ? 'ইউজার বন্ধ করবেন?' : 'ইউজার চালু করবেন?',
+  esc((u && (u.full_name || u.email)) || id) + (disabled ? '-এর অ্যাকাউন্ট বন্ধ (disabled) করা হবে।' : '-এর অ্যাকাউন্ট আবার চালু করা হবে।'),
+  disabled ? 'বন্ধ করুন' : 'চালু করুন', disabled);
+ if(!ok) return;
+ try{
+  await q(S.client.from('profiles').update({ disabled }).eq('id', id), 'ইউজার বন্ধ/চালু');
+  toast(disabled ? 'ইউজার বন্ধ করা হয়েছে ✓' : 'ইউজার চালু করা হয়েছে ✓', 'ok');
+  await SECTIONS.users();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+async function bulkCredit(amount, reason){
+ if(!amount || amount <= 0) return toast('সঠিক ক্রেডিটের পরিমাণ দিন', 'err');
+ const ok = await confirmModal('সবাইকে ক্রেডিট দেবেন?',
+  'সব সক্রিয় ইউজারকে <b>' + num(amount) + ' ক্রেডিট</b> দেওয়া হবে। কারণ: ' + esc(reason || 'bulk_bonus'),
+  'হ্যাঁ, সবাইকে দিন');
+ if(!ok) return;
+ try{
+  toast('ক্রেডিট দেওয়া হচ্ছে… অপেক্ষা করুন', 'info');
+  const r = await q(S.client.from('profiles').select('id,disabled').limit(1000), 'profiles');
+  let done = 0, fail = 0;
+  for(const u of (r.data || []).filter(x => !x.disabled)){
+   const res = await S.client.rpc('admin_grant_credits',
+    { p_user:u.id, p_amount:amount, p_reason:reason || 'bulk_bonus' });
+   if(res.error) fail++; else done++;
+  }
+  toast(num(done) + ' জনকে ক্রেডিট দেওয়া হয়েছে ✓' + (fail ? ' · ব্যর্থ ' + num(fail) + ' জন' : ''),
+   fail ? 'err' : 'ok');
+  if(S.tab === 'users') await SECTIONS.users();
+  if(S.tab === 'dash') await SECTIONS.dash();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+async function bulkCreditPrompt(){
+ const val = await openModal(
+  '<h3>সবাইকে ক্রেডিট দিন</h3><p class="muted">সব সক্রিয় ইউজার পাবেন।</p>' +
+  '<div class="field"><label for="mAmount">ক্রেডিটের পরিমাণ</label><input id="mAmount" type="number" min="1" placeholder="যেমন: 50"></div>' +
+  '<div class="field"><label for="mReason">কারণ</label><input id="mReason" value="bulk_bonus"></div>' +
+  '<div class="foot"><button type="button" class="btn ghost" data-action="modal-cancel">বাতিল</button>' +
+  '<button type="button" class="btn" data-action="modal-ok">পরবর্তী</button></div>',
+  () => ({ amount: parseInt($('#mAmount').value, 10), reason: $('#mReason').value.trim() || 'bulk_bonus' }));
+ if(val) bulkCredit(val.amount, val.reason);
+}
+/* ---------------- payments ---------------- */
+SECTIONS.pay = async function(){
+ let query = S.client.from('payment_submissions').select('*')
+  .order('created_at', { ascending:false }).limit(200);
+ if(S.payFilter !== 'all') query = query.eq('status', S.payFilter);
+ const [p, pk, us] = await Promise.all([
+  q(query, 'payment_submissions'),
+  q(S.client.from('credit_packages').select('*'), 'credit_packages'),
+  q(S.client.from('profiles').select('id,email,full_name').limit(1000), 'profiles')
+ ]);
+ const pack = id => (pk.data || []).find(x => x.id === id);
+ const usr = id => (us.data || []).find(x => x.id === id);
+ const rows = p.data || [];
+ const statusBadge = s => s === 'approved' ? '<span class="badge ok">অনুমোদিত</span>'
+  : s === 'rejected' ? '<span class="badge err">বাতিল</span>' : '<span class="badge warn">অপেক্ষমাণ</span>';
+ $('#view').innerHTML =
+  '<div class="card"><div class="row"><h3 class="grow">পেমেন্ট যাচাই (' + num(rows.length) + ')</h3>' +
+  '<select style="max-width:200px" data-change="pay-filter">' +
+   [['pending','অপেক্ষমাণ'],['approved','অনুমোদিত'],['rejected','বাতিল'],['all','সব পেমেন্ট']]
+    .map(o => '<option value="' + o[0] + '"' + (S.payFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+  '</select></div>' +
+  '<p class="muted">bKash/Nagad-এ টাকা পেয়েছেন নিশ্চিত হয়ে তবেই অনুমোদন করুন — অনুমোদন করলেই প্যাকেজের ক্রেডিট ইউজারের অ্যাকাউন্টে যোগ হবে।</p>' +
+  (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>পেমেন্ট</th><th>ইউজার</th><th>প্যাকেজ</th><th>পরিমাণ</th><th>অবস্থা</th><th>সময়</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
+   rows.map(x => { const k = pack(x.package_id), u = usr(x.user_id);
+    return '<tr><td><b>' + esc((x.method || '').toUpperCase() || '—') + '</b><br><small>প্রেরক: ' + esc(x.sender_number || '—') +
+     '<br>TrxID: ' + esc(x.trxid || '—') + '</small></td>' +
+     '<td>' + esc((u && u.full_name) || '—') + '<br><small>' + esc((u && u.email) || String(x.user_id || '').slice(0, 8) + '…') + '</small></td>' +
+     '<td>' + (k ? esc(k.name) + '<br><small>' + num(k.credits) + ' ক্রেডিট</small>' : '<span class="badge warn">প্যাকেজ নেই</span>') + '</td>' +
+     '<td><b>' + money(x.amount_bdt) + '</b></td><td>' + statusBadge(x.status) + '</td>' +
+     '<td>' + fmtDT(x.created_at) + '</td>' +
+     '<td><div class="actions">' + (x.status === 'pending'
+       ? '<button type="button" class="btn sm ok" data-action="pay-review" data-id="' + esc(x.id) + '" data-approve="true">অনুমোদন</button>' +
+         '<button type="button" class="btn sm danger" data-action="pay-review" data-id="' + esc(x.id) + '" data-approve="false">বাতিল</button>'
+       : '<small>' + (x.reviewed_at ? fmtDT(x.reviewed_at) : '—') + '</small>') +
+     '</div></td></tr>'; }).join('') + '</tbody></table></div>'
+   : '<div class="empty">এই অবস্থায় কোনো পেমেন্ট নেই</div>') +
+  '</div>';
+};
+async function reviewPayment(id, approve){
+ const ok = await confirmModal(approve ? 'পেমেন্ট অনুমোদন করবেন?' : 'পেমেন্ট বাতিল করবেন?',
+  approve ? 'টাকা পেয়েছেন নিশ্চিত তো? অনুমোদন করলেই প্যাকেজের ক্রেডিট ইউজারের অ্যাকাউন্টে যোগ হবে।'
+          : 'এই পেমেন্ট বাতিল করা হবে। ইউজার কোনো ক্রেডিট পাবেন না।',
+  approve ? 'হ্যাঁ, অনুমোদন করুন' : 'হ্যাঁ, বাতিল করুন', !approve);
+ if(!ok) return;
+ try{
+  await q(S.client.rpc('admin_review_payment', { p_payment:id, p_approve:approve }), 'পেমেন্ট যাচাই');
+  toast(approve ? 'পেমেন্ট অনুমোদিত ✓ ক্রেডিট যোগ হয়েছে' : 'পেমেন্ট বাতিল করা হয়েছে ✓', 'ok');
+  await SECTIONS.pay(); refreshPendingBadge();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+
+/* ---------------- credit packages (CRUD + active) ---------------- */
+SECTIONS.packs = async function(){
+ const r = await q(S.client.from('credit_packages').select('*').order('sort'), 'credit_packages');
+ S.cache.packs = r.data || [];
+ const editing = S.cache.editPack || null;
+ $('#view').innerHTML =
+  '<div class="card"><h3>ক্রেডিট প্যাকেজ (' + num(S.cache.packs.length) + ')</h3>' +
+  (S.cache.packs.length ? '<div class="tbl-wrap"><table><thead><tr><th>নাম</th><th>ক্রেডিট</th><th>দাম</th><th>ক্রম</th><th>অবস্থা</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
+   S.cache.packs.map(p => '<tr><td><b>' + esc(p.name) + '</b></td><td>' + num(p.credits) + '</td>' +
+    '<td>' + money(p.price_bdt) + '</td><td>' + num(p.sort || 0) + '</td>' +
+    '<td>' + (p.active ? '<span class="badge ok">চালু</span>' : '<span class="badge err">বন্ধ</span>') + '</td>' +
+    '<td><div class="actions">' +
+     '<button type="button" class="btn sm ghost" data-action="pack-toggle" data-id="' + esc(p.id) + '" data-active="' + (p.active ? 'false' : 'true') + '">' + (p.active ? 'বন্ধ করুন' : 'চালু করুন') + '</button>' +
+     '<button type="button" class="btn sm ghost" data-action="pack-edit" data-id="' + esc(p.id) + '">এডিট</button>' +
+     '<button type="button" class="btn sm danger" data-action="pack-del" data-id="' + esc(p.id) + '">মুছুন</button>' +
+    '</div></td></tr>').join('') + '</tbody></table></div>'
+   : '<div class="empty">কোনো প্যাকেজ নেই — নিচে নতুন প্যাকেজ যোগ করুন</div>') +
+  '</div>' +
+  '<div class="card"><h3>' + (editing ? 'প্যাকেজ এডিট করুন' : 'নতুন প্যাকেজ যোগ করুন') + '</h3>' +
+  '<form id="packForm"><div class="form-grid">' +
+   '<div><label for="pkName">প্যাকেজের নাম</label><input id="pkName" value="' + esc(editing ? editing.name : '') + '" placeholder="যেমন: প্রো" required></div>' +
+   '<div><label for="pkCr">ক্রেডিট</label><input id="pkCr" type="number" min="1" value="' + esc(editing ? editing.credits : '') + '" placeholder="500" required></div>' +
+   '<div><label for="pkPr">দাম (৳)</label><input id="pkPr" type="number" min="0" value="' + esc(editing ? editing.price_bdt : '') + '" placeholder="399" required></div>' +
+   '<div><label for="pkSort">ক্রম (sort)</label><input id="pkSort" type="number" value="' + esc(editing ? (editing.sort ?? 99) : 99) + '"></div>' +
+   '<div><label for="pkActive">অবস্থা</label><select id="pkActive">' +
+    '<option value="true"' + (!editing || editing.active ? ' selected' : '') + '>চালু</option>' +
+    '<option value="false"' + (editing && !editing.active ? ' selected' : '') + '>বন্ধ</option></select></div>' +
+  '</div><div class="row" style="margin-top:16px">' +
+   '<button type="submit" class="btn">' + (editing ? 'পরিবর্তন সেভ করুন' : 'প্যাকেজ যোগ করুন') + '</button>' +
+   (editing ? '<button type="button" class="btn ghost" data-action="pack-cancel-edit">এডিট বাতিল</button>' : '') +
+  '</div></form></div>';
+};
+async function savePack(){
+ const row = { name: $('#pkName').value.trim(), credits: parseInt($('#pkCr').value, 10),
+  price_bdt: parseInt($('#pkPr').value, 10) || 0, sort: parseInt($('#pkSort').value, 10) || 0,
+  active: $('#pkActive').value === 'true' };
+ if(!row.name || !(row.credits > 0)) return toast('প্যাকেজের নাম ও সঠিক ক্রেডিট দিন', 'err');
+ try{
+  if(S.cache.editPack)
+   await q(S.client.from('credit_packages').update(row).eq('id', S.cache.editPack.id), 'প্যাকেজ এডিট');
+  else
+   await q(S.client.from('credit_packages').insert(row), 'প্যাকেজ যোগ');
+  S.cache.editPack = null;
+  toast('প্যাকেজ সেভ হয়েছে ✓', 'ok'); await SECTIONS.packs();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+
+/* ---------------- credit costs (edit + save all) ---------------- */
+SECTIONS.costs = async function(){
+ const r = await q(S.client.from('credit_costs').select('*').order('module'), 'credit_costs');
+ S.cache.costs = r.data || [];
+ $('#view').innerHTML =
+  '<div class="card"><h3>মডিউলপ্রতি ক্রেডিট খরচ</h3>' +
+  '<p class="muted">প্রতিটি কাজে কত ক্রেডিট কাটবে তা এখানে ঠিক করুন। ০ মানে ফ্রি। টেস্ট মোড চালু থাকলে কোনো ক্রেডিট কাটে না।</p>' +
+  (S.cache.costs.length ? '<div class="tbl-wrap"><table><thead><tr><th>মডিউল</th><th>কোড</th><th style="width:190px">ক্রেডিট খরচ</th></tr></thead><tbody>' +
+   S.cache.costs.map(c => '<tr><td><b>' + esc(c.label_bn || c.module) + '</b></td>' +
+    '<td><code>' + esc(c.module) + '</code></td>' +
+    '<td><input type="number" min="0" value="' + esc(c.cost) + '" data-cost-module="' + esc(c.module) + '" style="max-width:150px"></td></tr>').join('') +
+   '</tbody></table></div>' +
+   '<button type="button" class="btn" style="margin-top:16px" data-action="costs-save-all">সব খরচ সেভ করুন</button>'
+   : '<div class="empty">খরচের তালিকা নেই — backend/schema-v3.sql চালান</div>') +
+  '</div>' +
+  '<div class="card"><h3>নতুন মডিউলের খরচ যোগ করুন</h3><form id="costForm"><div class="form-grid">' +
+   '<div><label for="ncModule">মডিউল কোড (ইংরেজি)</label><input id="ncModule" placeholder="যেমন: new_tool" required></div>' +
+   '<div><label for="ncLabel">বাংলা নাম</label><input id="ncLabel" placeholder="যেমন: নতুন টুল"></div>' +
+   '<div><label for="ncCost">ক্রেডিট খরচ</label><input id="ncCost" type="number" min="0" value="1" required></div>' +
+  '</div><button type="submit" class="btn ghost" style="margin-top:16px">যোগ করুন</button></form></div>';
+};
+async function saveAllCosts(){
+ const inputs = document.querySelectorAll('[data-cost-module]');
+ if(!inputs.length) return;
+ try{
+  toast('খরচ সেভ হচ্ছে…', 'info');
+  for(const inp of inputs){
+   const cost = Math.max(0, parseInt(inp.value, 10) || 0);
+   await q(S.client.from('credit_costs').update({ cost }).eq('module', inp.dataset.costModule), 'খরচ সেভ');
+  }
+  toast('সব ক্রেডিট খরচ সেভ হয়েছে ✓', 'ok');
+  await SECTIONS.costs();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+
+/* ---------------- jobs (CRUD + active) ---------------- */
+SECTIONS.jobs = async function(){
+ const r = await q(S.client.from('jobs').select('*').order('created_at', { ascending:false }), 'jobs');
+ S.cache.jobs = r.data || [];
+ const e = S.cache.editJob || null;
+ $('#view').innerHTML =
+  '<div class="card"><h3>' + (e ? 'চাকরি এডিট করুন' : 'নতুন চাকরি যোগ করুন') + '</h3>' +
+  '<form id="jobForm"><div class="form-grid">' +
+   '<div><label for="jOrg">প্রতিষ্ঠান *</label><input id="jOrg" value="' + esc(e ? e.org : '') + '" placeholder="প্রতিষ্ঠানের নাম" required></div>' +
+   '<div><label for="jTitle">পদের নাম</label><input id="jTitle" value="' + esc(e ? e.title : '') + '" placeholder="যেমন: অফিস সহকারী"></div>' +
+   '<div><label for="jPosts">পদ সংখ্যা</label><input id="jPosts" type="number" min="0" value="' + esc(e && e.posts != null ? e.posts : '') + '"></div>' +
+   '<div><label for="jDeadline">আবেদনের শেষ তারিখ</label><input id="jDeadline" type="date" value="' + esc(e ? (e.deadline || '') : '') + '"></div>' +
+   '<div><label for="jCat">ক্যাটাগরি</label><input id="jCat" value="' + esc(e ? (e.category || 'সরকারি') : 'সরকারি') + '" placeholder="সরকারি / বেসরকারি"></div>' +
+   '<div><label for="jUrl">আবেদনের লিংক</label><input id="jUrl" value="' + esc(e ? e.apply_url : '') + '" placeholder="https://…"></div>' +
+   '<div><label for="jActive">অবস্থা</label><select id="jActive">' +
+    '<option value="true"' + (!e || e.active !== false ? ' selected' : '') + '>চালু (দেখা যাবে)</option>' +
+    '<option value="false"' + (e && e.active === false ? ' selected' : '') + '>বন্ধ (লুকানো)</option></select></div>' +
+  '</div>' +
+  '<div style="margin-top:14px"><label for="jDetails">বিস্তারিত</label>' +
+  '<textarea id="jDetails" rows="3" placeholder="যোগ্যতা, বেতন, আবেদনের নিয়ম…">' + esc(e ? e.details : '') + '</textarea></div>' +
+  '<div class="row" style="margin-top:16px"><button type="submit" class="btn">' + (e ? 'পরিবর্তন সেভ করুন' : 'চাকরি যোগ করুন') + '</button>' +
+  (e ? '<button type="button" class="btn ghost" data-action="job-cancel-edit">এডিট বাতিল</button>' : '') +
+  '</div></form></div>' +
+  '<div class="card"><h3>চাকরির তালিকা (' + num(S.cache.jobs.length) + ')</h3>' +
+  (S.cache.jobs.length ? '<div class="tbl-wrap"><table><thead><tr><th>প্রতিষ্ঠান / পদ</th><th>পদ</th><th>ক্যাটাগরি</th><th>শেষ তারিখ</th><th>অবস্থা</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
+   S.cache.jobs.map(j => '<tr><td><b>' + esc(j.org) + '</b>' + (j.title ? '<br><small>' + esc(j.title) + '</small>' : '') +
+    (j.apply_url ? '<br><small><a href="' + esc(j.apply_url) + '" target="_blank" rel="noopener">আবেদনের লিংক</a></small>' : '') + '</td>' +
+    '<td>' + num(j.posts || 0) + '</td><td>' + esc(j.category || '—') + '</td>' +
+    '<td>' + fmtDate(j.deadline) + '</td>' +
+    '<td>' + (j.active === false ? '<span class="badge err">বন্ধ</span>' : '<span class="badge ok">চালু</span>') + '</td>' +
+    '<td><div class="actions">' +
+     '<button type="button" class="btn sm ghost" data-action="job-toggle" data-id="' + esc(j.id) + '" data-active="' + (j.active === false ? 'true' : 'false') + '">' + (j.active === false ? 'চালু করুন' : 'বন্ধ করুন') + '</button>' +
+     '<button type="button" class="btn sm ghost" data-action="job-edit" data-id="' + esc(j.id) + '">এডিট</button>' +
+     '<button type="button" class="btn sm danger" data-action="job-del" data-id="' + esc(j.id) + '">মুছুন</button>' +
+    '</div></td></tr>').join('') + '</tbody></table></div>'
+   : '<div class="empty">কোনো চাকরির বিজ্ঞপ্তি নেই</div>') +
+  '</div>';
+};
+async function saveJob(){
+ const row = { org: $('#jOrg').value.trim(), title: $('#jTitle').value.trim() || null,
+  posts: parseInt($('#jPosts').value, 10) || null, deadline: $('#jDeadline').value || null,
+  category: $('#jCat').value.trim() || 'সরকারি', apply_url: $('#jUrl').value.trim() || null,
+  details: $('#jDetails').value.trim() || null, active: $('#jActive').value === 'true' };
+ if(!row.org) return toast('প্রতিষ্ঠানের নাম দিন', 'err');
+ try{
+  if(S.cache.editJob)
+   await q(S.client.from('jobs').update(row).eq('id', S.cache.editJob.id), 'চাকরি এডিট');
+  else
+   await q(S.client.from('jobs').insert(row), 'চাকরি যোগ');
+  S.cache.editJob = null;
+  toast('চাকরি সেভ হয়েছে ✓', 'ok'); await SECTIONS.jobs();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+/* ---------------- branding / settings (app_settings id=1) ---------------- */
+SECTIONS.brand = async function(){
+ const r = await q(S.client.from('app_settings').select('*').eq('id', 1).maybeSingle(), 'app_settings');
+ const d = r.data || {}; S.settings = d;
+ const c1 = /^#[0-9a-fA-F]{6}$/.test(d.primary_color || '') ? d.primary_color : '#ea580c';
+ const c2 = /^#[0-9a-fA-F]{6}$/.test(d.secondary_color || '') ? d.secondary_color : '#c2410c';
+ $('#view').innerHTML =
+  '<div class="card"><h3>ব্র্যান্ডিং ও সেটিংস</h3>' +
+  '<p class="muted">এখানে সেভ করলেই মূল সাইটে সঙ্গে সঙ্গে প্রযোজ্য হবে।</p>' +
+  '<form id="settingsForm">' +
+   '<div class="switch-row"><input type="checkbox" id="setTest" ' + (d.test_mode ? 'checked' : '') + '>' +
+    '<div class="grow"><b>টেস্ট মোড</b><small>চালু থাকলে সব টুল ফ্রি, কোনো ক্রেডিট কাটবে না। লাইভ করতে বন্ধ করুন।</small></div>' +
+    '<span id="setTestBadge">' + (d.test_mode ? '<span class="badge warn">চালু</span>' : '<span class="badge ok">বন্ধ (লাইভ)</span>') + '</span></div>' +
+   '<div class="form-grid">' +
+    '<div><label for="setBrand">ব্র্যান্ডের নাম</label><input id="setBrand" value="' + esc(d.brand_name || 'ShebaKaj') + '"></div>' +
+    '<div><label for="setTag">ট্যাগলাইন</label><input id="setTag" value="' + esc(d.tagline || '') + '" placeholder="দোকানের সব কাজ এক জায়গায়"></div>' +
+    '<div><label for="setLogo">লোগো URL</label><input id="setLogo" value="' + esc(d.logo_url || '') + '" placeholder="https://…/logo.png" data-input="logo-preview"></div>' +
+    '<div><label>লোগো প্রিভিউ</label><div id="logoPreview">' +
+     (d.logo_url ? '<img src="' + esc(d.logo_url) + '" alt="লোগো" style="max-height:52px;border-radius:10px;border:1px solid var(--line)">' : '<small>লোগো বসানো হয়নি</small>') +
+    '</div></div>' +
+    '<div><label for="setC1">প্রধান রঙ</label><div class="row"><input type="color" id="setC1" value="' + esc(c1) + '"><input id="setC1Hex" value="' + esc(c1) + '" style="max-width:120px" data-input="color-hex" data-target="setC1"></div></div>' +
+    '<div><label for="setC2">দ্বিতীয় রঙ</label><div class="row"><input type="color" id="setC2" value="' + esc(c2) + '"><input id="setC2Hex" value="' + esc(c2) + '" style="max-width:120px" data-input="color-hex" data-target="setC2"></div></div>' +
+    '<div><label for="setBkash">bKash নম্বর (পেমেন্ট নেওয়ার)</label><input id="setBkash" value="' + esc(d.bkash_number || '') + '" placeholder="01XXXXXXXXX" inputmode="tel"></div>' +
+    '<div><label for="setNagad">Nagad নম্বর (পেমেন্ট নেওয়ার)</label><input id="setNagad" value="' + esc(d.nagad_number || '') + '" placeholder="01XXXXXXXXX" inputmode="tel"></div>' +
+   '</div>' +
+   '<div class="msg" id="settingsMsg"></div>' +
+   '<button type="submit" class="btn" style="margin-top:6px">সব সেটিংস সেভ করুন</button>' +
+  '</form></div>' +
+  '<div class="card"><h3>লাইভ করার চেকলিস্ট</h3>' +
+   '<p>' + (d.test_mode ? '⬜' : '✅') + ' টেস্ট মোড বন্ধ করা</p>' +
+   '<p>' + (d.bkash_number ? '✅' : '⬜') + ' bKash নম্বর বসানো</p>' +
+   '<p>' + (d.nagad_number ? '✅' : '⬜') + ' Nagad নম্বর বসানো</p>' +
+   '<p class="muted">কেন্দ্রীয় AI-এর key সার্ভারের secret-এ (GEMINI_API_KEY) থাকে — “সিস্টেম হেলথ” থেকে যাচাই করুন।</p></div>';
+ const chk = $('#setTest');
+ if(chk) chk.addEventListener('change', () => {
+  $('#setTestBadge').innerHTML = chk.checked
+   ? '<span class="badge warn">চালু</span>' : '<span class="badge ok">বন্ধ (লাইভ)</span>';
+ });
+ ['setC1','setC2'].forEach(id => {
+  const el = document.getElementById(id);
+  if(el) el.addEventListener('input', () => {
+   const hex = document.getElementById(id + 'Hex'); if(hex) hex.value = el.value;
+  });
+ });
+};
+async function saveSettings(){
+ const row = { id:1, test_mode: $('#setTest').checked,
+  brand_name: $('#setBrand').value.trim() || 'ShebaKaj',
+  tagline: $('#setTag').value.trim() || null, logo_url: $('#setLogo').value.trim() || null,
+  primary_color: $('#setC1').value, secondary_color: $('#setC2').value,
+  bkash_number: $('#setBkash').value.trim() || null,
+  nagad_number: $('#setNagad').value.trim() || null };
+ try{
+  await q(S.client.from('app_settings').upsert(row, { onConflict:'id' }), 'সেটিংস সেভ');
+  S.settings = row;
+  const tb = $('#testBadge'); if(tb) tb.innerHTML = testBadgeHtml();
+  setMsg('settingsMsg', 'সেটিংস সেভ হয়েছে ✓ মূল সাইটে প্রযোজ্য হয়েছে।', 'ok');
+  toast('সেটিংস সেভ হয়েছে ✓', 'ok');
+ }catch(e){ setMsg('settingsMsg', errBn(e), 'err'); toast(errBn(e), 'err'); }
+}
+
+/* ---------------- broadcast notifications (user_id = null) ---------------- */
+SECTIONS.broadcast = async function(){
+ const r = await q(S.client.from('notifications').select('*')
+  .order('created_at', { ascending:false }).limit(100), 'notifications');
+ const all = r.data || [];
+ const casts = all.filter(n => !n.user_id);
+ $('#view').innerHTML =
+  '<div class="card"><h3>সব ইউজারকে নোটিফিকেশন পাঠান</h3>' +
+  '<p class="muted">এই নোটিফিকেশন সব ইউজার দেখতে পাবেন (broadcast)।</p>' +
+  '<form id="broadcastForm">' +
+   '<div class="field"><label for="bcTitle">শিরোনাম *</label><input id="bcTitle" placeholder="যেমন: নতুন ফিচার এসেছে!" required></div>' +
+   '<div class="field"><label for="bcBody">বিস্তারিত</label><textarea id="bcBody" rows="3" placeholder="নোটিফিকেশনের বিস্তারিত লিখুন (ঐচ্ছিক)"></textarea></div>' +
+   '<div class="field"><label for="bcLink">লিংক (ঐচ্ছিক)</label><input id="bcLink" placeholder="https://… অথবা সাইটের পেজ"></div>' +
+   '<div class="msg" id="bcMsg"></div>' +
+   '<button type="submit" class="btn">সবাইকে পাঠান</button>' +
+  '</form></div>' +
+  '<div class="card"><h3>আগের ব্রডকাস্ট নোটিফিকেশন (' + num(casts.length) + ')</h3>' +
+  (casts.length ? casts.map(n =>
+   '<div class="health-row"><div class="grow"><b>' + esc(n.title) + '</b>' +
+   (n.body ? '<br><small>' + esc(n.body) + '</small>' : '') +
+   '<br><small>' + fmtDT(n.created_at) + (n.link ? ' · ' + esc(n.link) : '') + '</small></div>' +
+   '<button type="button" class="btn sm danger" data-action="notif-del" data-id="' + esc(n.id) + '">মুছুন</button></div>').join('')
+   : '<div class="empty">এখনো কোনো ব্রডকাস্ট পাঠানো হয়নি</div>') +
+  '<p class="muted" style="margin-top:12px">সর্বশেষ ১০০টি নোটিফিকেশনের মধ্যে ব্রডকাস্টগুলো দেখানো হচ্ছে। ব্যক্তিগত নোটিফিকেশন মোট: ' +
+   num(all.filter(n => n.user_id).length) + 'টি।</p></div>';
+};
+async function sendBroadcast(){
+ const title = $('#bcTitle').value.trim();
+ if(!title) return setMsg('bcMsg', 'নোটিফিকেশনের শিরোনাম লিখুন।', 'err');
+ const ok = await confirmModal('সবাইকে পাঠাবেন?',
+  '“<b>' + esc(title) + '</b>” নোটিফিকেশনটি সব ইউজারের কাছে যাবে।', 'হ্যাঁ, পাঠান');
+ if(!ok) return;
+ try{
+  await q(S.client.from('notifications').insert({
+   user_id:null, title,
+   body: $('#bcBody').value.trim() || null,
+   link: $('#bcLink').value.trim() || null
+  }), 'নোটিফিকেশন পাঠানো');
+  toast('নোটিফিকেশন সবাইকে পাঠানো হয়েছে ✓', 'ok');
+  await SECTIONS.broadcast();
+ }catch(e){ setMsg('bcMsg', errBn(e), 'err'); toast(errBn(e), 'err'); }
+}
+
+/* ---------------- operators ---------------- */
+SECTIONS.ops = async function(){
+ const [o, us] = await Promise.all([
+  q(S.client.from('operators').select('*').order('created_at', { ascending:false }).limit(500), 'operators'),
+  q(S.client.from('profiles').select('id,email,full_name,shop_name').limit(1000), 'profiles')
+ ]);
+ const owner = id => (us.data || []).find(x => x.id === id);
+ const rows = o.data || [];
+ $('#view').innerHTML =
+  '<div class="card"><h3>সব দোকানের অপারেটর (' + num(rows.length) + ')</h3>' +
+  '<p class="muted">প্রতিটি ইউজার (দোকান মালিক) নিজের অপারেটর যোগ করেন। এখান থেকে যেকোনো অপারেটর বন্ধ বা মুছে ফেলতে পারবেন।</p>' +
+  (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>অপারেটর</th><th>দোকান মালিক</th><th>রোল</th><th>অবস্থা</th><th>যোগদান</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
+   rows.map(op => { const ow = owner(op.owner_id);
+    return '<tr><td><b>' + esc(op.name) + '</b></td>' +
+     '<td>' + esc((ow && (ow.shop_name || ow.full_name)) || '—') + '<br><small>' + esc((ow && ow.email) || String(op.owner_id || '').slice(0, 8) + '…') + '</small></td>' +
+     '<td>' + esc(op.role || 'operator') + '</td>' +
+     '<td>' + (op.active ? '<span class="badge ok">সক্রিয়</span>' : '<span class="badge err">বন্ধ</span>') + '</td>' +
+     '<td>' + fmtDate(op.created_at) + '</td>' +
+     '<td><div class="actions">' +
+      '<button type="button" class="btn sm ghost" data-action="op-toggle" data-id="' + esc(op.id) + '" data-active="' + (op.active ? 'false' : 'true') + '">' + (op.active ? 'বন্ধ করুন' : 'চালু করুন') + '</button>' +
+      '<button type="button" class="btn sm danger" data-action="op-del" data-id="' + esc(op.id) + '">মুছুন</button>' +
+     '</div></td></tr>'; }).join('') + '</tbody></table></div>'
+   : '<div class="empty">কোনো অপারেটর নেই</div>') +
+  '</div>';
+};
+
+/* ---------------- audit log (credit_ledger) ---------------- */
+SECTIONS.audit = async function(){
+ const [led, us] = await Promise.all([
+  q(S.client.from('credit_ledger').select('*').order('created_at', { ascending:false }).limit(200), 'credit_ledger'),
+  q(S.client.from('profiles').select('id,email,full_name').limit(1000), 'profiles')
+ ]);
+ S.cache.audit = led.data || []; S.cache.auditUsers = us.data || [];
+ $('#view').innerHTML =
+  '<div class="card"><h3>অডিট লগ — ক্রেডিট লেনদেন</h3>' +
+  '<p class="muted">সর্বশেষ ২০০টি ক্রেডিট লেনদেন। কারণ, মডিউল বা ইউজার দিয়ে খুঁজুন।</p>' +
+  '<input id="auditQ" placeholder="খুঁজুন: কারণ / মডিউল / নাম / ইমেইল" value="' + esc(S.auditQ) + '" data-input="audit-q">' +
+  '<div id="auditList" style="margin-top:14px"></div></div>';
+ renderAuditList();
+};
+function renderAuditList(){
+ const el = $('#auditList'); if(!el) return;
+ const usr = id => (S.cache.auditUsers || []).find(x => x.id === id);
+ const query = (S.auditQ || '').toLowerCase();
+ const rows = (S.cache.audit || []).filter(r => {
+  if(!query) return true;
+  const u = usr(r.user_id);
+  return ((r.reason || '') + ' ' + (r.module || '') + ' ' + ((u && u.full_name) || '') + ' ' + ((u && u.email) || ''))
+   .toLowerCase().includes(query);
+ });
+ el.innerHTML = '<p class="muted">' + num(rows.length) + 'টি লেনদেন</p>' +
+  (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>পরিমাণ</th><th>কারণ / মডিউল</th><th>ইউজার</th><th>সময়</th></tr></thead><tbody>' +
+   rows.map(r => { const u = usr(r.user_id);
+    return '<tr><td><b style="color:' + (r.delta > 0 ? '#047857' : '#be123c') + '">' +
+     (r.delta > 0 ? '+' : '') + num(r.delta) + '</b></td>' +
+     '<td>' + esc(r.reason || '—') + (r.module ? '<br><small>মডিউল: ' + esc(r.module) + '</small>' : '') +
+     (r.ref ? '<br><small>রেফ: ' + esc(r.ref) + '</small>' : '') + '</td>' +
+     '<td>' + esc((u && u.full_name) || '—') + '<br><small>' + esc((u && u.email) || String(r.user_id || '').slice(0, 8) + '…') + '</small></td>' +
+     '<td>' + fmtDT(r.created_at) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+   : '<div class="empty">কোনো লেনদেন পাওয়া যায়নি</div>');
+}
+
+/* ---------------- CSV export (all 15 tables) ---------------- */
+function buildCsv(rows){
+ if(!rows || !rows.length) return '';
+ const cols = [];
+ rows.forEach(r => Object.keys(r).forEach(k => { if(!cols.includes(k)) cols.push(k); }));
+ const cell = v => '"' + String(v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : v))
+  .replace(/"/g, '""') + '"';
+ return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
+}
+function downloadBlob(blob, filename){
+ const a = document.createElement('a');
+ if(window.URL && URL.createObjectURL){
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+ }else{
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(blob.__text || '');
+  a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+ }
+}
+async function exportCsv(table, quiet){
+ const r = await q(S.client.from(table).select('*').limit(5000), table);
+ const rows = r.data || [];
+ if(!rows.length){ if(!quiet) toast(table + ': কোনো ডাটা নেই', 'info'); return 0; }
+ const csv = '\ufeff' + buildCsv(rows);
+ const blob = new Blob([csv], { type:'text/csv;charset=utf-8' });
+ blob.__text = csv;
+ downloadBlob(blob, table + '.csv');
+ if(!quiet) toast(table + '.csv ডাউনলোড হয়েছে ✓ (' + num(rows.length) + ' সারি)', 'ok');
+ return rows.length;
+}
+SECTIONS.export = async function(){
+ $('#view').innerHTML =
+  '<div class="card"><h3>ডাটা এক্সপোর্ট (CSV)</h3>' +
+  '<p class="muted">সব ১৫টি টেবিলের ডাটা CSV ফাইলে ডাউনলোড করুন (প্রতি টেবিলে সর্বোচ্চ ৫,০০০ সারি)। ' +
+  '“সব এক্সপোর্ট” চাপলে একে একে সব ফাইল নামবে — ব্রাউজার একাধিক ডাউনলোডের অনুমতি চাইলে অনুমতি দিন।</p>' +
+  '<div class="export-grid">' +
+   TABLES.map(t => '<div class="export-item"><code class="grow">' + t + '</code>' +
+    '<button type="button" class="btn sm ghost" data-action="csv" data-table="' + t + '">⬇ CSV</button></div>').join('') +
+  '</div>' +
+  '<button type="button" class="btn" style="margin-top:18px" data-action="csv-all">⬇ সব ১৫টি টেবিল এক্সপোর্ট করুন</button>' +
+  '<div class="msg" id="exportMsg"></div></div>';
+};
+async function exportAllCsv(){
+ let done = 0, empty = 0; const failed = [];
+ setMsg('exportMsg', 'এক্সপোর্ট চলছে… একে একে ফাইল নামছে।', 'info');
+ for(const t of TABLES){
+  try{ const n = await exportCsv(t, true); if(n) done++; else empty++; }
+  catch(e){ failed.push(t + ' (' + errBn(e) + ')'); }
+  await new Promise(r => setTimeout(r, 350));
+ }
+ const text = 'এক্সপোর্ট শেষ ✓ ' + num(done) + 'টি ফাইল ডাউনলোড হয়েছে' +
+  (empty ? ' · ' + num(empty) + 'টি টেবিল খালি ছিল' : '') +
+  (failed.length ? ' · ব্যর্থ: ' + failed.join('; ') : '');
+ setMsg('exportMsg', text, failed.length ? 'err' : 'ok');
+ toast(text, failed.length ? 'err' : 'ok');
+}
+
+/* ---------------- system health ---------------- */
+SECTIONS.health = async function(){
+ $('#view').innerHTML =
+  '<div class="card"><h3>সিস্টেম হেলথ</h3>' +
+  '<p class="muted">Supabase ডাটাবেস, সব টেবিলের অনুমতি (RLS) এবং কেন্দ্রীয় AI যাচাই করা হচ্ছে…</p>' +
+  '<div id="healthBody"><div class="spinner"></div></div></div>';
+ await runHealth();
+};
+async function runHealth(){
+ const body = $('#healthBody'); if(!body) return;
+ const out = [];
+ const push = (level, html) => out.push({ level, html });
+ const t0 = Date.now();
+ try{
+  const r = await q(S.client.from('app_settings').select('test_mode,brand_name').eq('id', 1).single(), 'app_settings');
+  push('ok', '<b>Supabase ডাটাবেস ঠিক আছে</b> (' + bn(Date.now() - t0) + 'ms) · ব্র্যান্ড: ' +
+   esc(r.data.brand_name || 'ShebaKaj') + ' · টেস্ট মোড ' + (r.data.test_mode ? 'চালু (সব ফ্রি)' : 'বন্ধ (লাইভ)'));
+ }catch(e){ push('err', '<b>Supabase সমস্যা:</b> ' + esc(errBn(e))); }
+ push('info', '<b>লগইন সেশন:</b> ' + esc(S.user.email || '—') + ' · রোল: <b>' + esc(S.profile.role || '—') + '</b>' +
+  ' · সার্ভার: ' + esc(SK_ADMIN_CONFIG.supabaseUrl));
+ try{
+  const c = await countRows('profiles');
+  push('ok', '<b>অ্যাডমিন অনুমতি (RLS) ঠিক আছে</b> — প্রোফাইল পড়া যাচ্ছে (' + num(c) + ' জন)');
+ }catch(e){ push('err', '<b>প্রোফাইল/RLS সমস্যা:</b> ' + esc(errBn(e))); }
+ const tableChecks = await Promise.allSettled(TABLES.map(t => countRows(t)));
+ const bad = [];
+ tableChecks.forEach((r, i) => { if(r.status !== 'fulfilled') bad.push(TABLES[i] + ': ' + errBn(r.reason)); });
+ if(bad.length) push('err', '<b>' + num(bad.length) + 'টি টেবিল পড়া যাচ্ছে না:</b><br>' + bad.map(esc).join('<br>'));
+ else push('ok', '<b>সব ১৫টি টেবিল পড়া যাচ্ছে</b> — ' +
+  TABLES.map((t, i) => t + ' (' + num(tableChecks[i].value) + ')').join(', '));
+ try{
+  const res = await S.client.functions.invoke('ai', { body:{ action:'text', prompt:'ping' } });
+  const data = res && res.data, error = res && res.error;
+  if(data && data.text) push('ok', '<b>কেন্দ্রীয় AI চলছে</b> — সাড়া: ' + esc(String(data.text).slice(0, 120)));
+  else push('warn', '<b>কেন্দ্রীয় AI সাড়া দিচ্ছে না:</b> ' +
+   esc((data && data.error) || (error && error.message) || 'অজানা') +
+   ' — Supabase Edge Function “ai”-এর secret-এ GEMINI_API_KEY বসানো আছে কি যাচাই করুন।');
+ }catch(e){ push('warn', '<b>কেন্দ্রীয় AI যাচাই ব্যর্থ:</b> ' + esc(errBn(e)) +
+  ' — Edge Function “ai” ডিপ্লয় ও GEMINI_API_KEY secret যাচাই করুন।'); }
+ push(navigator.onLine ? 'ok' : 'err', '<b>ব্রাউজার:</b> ' + (navigator.onLine ? 'অনলাইন' : 'অফলাইন'));
+ body.innerHTML = out.map(x =>
+  '<div class="health-row"><span class="dot ' + x.level + '"></span><div class="grow">' + x.html + '</div></div>').join('') +
+  '<p class="muted" style="margin-top:12px">নোট: AI যাচাইয়ে একটি ছোট “ping” পাঠানো হয়। টেস্ট মোড বন্ধ থাকলে এতে সামান্য ক্রেডিট (ai_document খরচ) কাটতে পারে।</p>' +
+  '<button type="button" class="btn ghost" data-action="health-again">আবার পরীক্ষা করুন</button>';
+}
+/* ---------------- generic row actions ---------------- */
+async function toggleRow(table, id, field, value, label, refresh){
+ try{
+  const patch = {}; patch[field] = value;
+  await q(S.client.from(table).update(patch).eq('id', id), label);
+  toast(label + ' ✓', 'ok'); await refresh();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+async function deleteRow(table, id, title, body, refresh){
+ const ok = await confirmModal(title, body, 'হ্যাঁ, মুছুন', true);
+ if(!ok) return;
+ try{
+  await q(S.client.from(table).delete().eq('id', id), 'মোছা');
+  toast('মুছে ফেলা হয়েছে ✓', 'ok'); await refresh();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener('click', async e => {
+ const el = e.target.closest('[data-action]');
+ if(!el) return;
+ const a = el.dataset.action, id = el.dataset.id;
+ if(a === 'modal-back' && e.target !== el) return;
+ switch(a){
+  case 'retry-boot': boot(); break;
+  case 'logout': e.preventDefault(); logout(); break;
+  case 'copy-sql': {
+   const sqlEl = $('#promoteSql');
+   try{ await navigator.clipboard.writeText(sqlEl ? sqlEl.textContent : ''); toast('SQL কপি হয়েছে ✓', 'ok'); }
+   catch(err){ toast('কপি হয়নি — লেখাটি সিলেক্ট করে নিজে কপি করুন', 'err'); }
+   break; }
+  case 'auth-mode': S.authMode = el.dataset.mode; renderAuth(); break;
+  case 'auth-resend': authResend(); break;
+  case 'toggle-pass': {
+   const p = $('#authPass');
+   if(p){ p.type = p.type === 'password' ? 'text' : 'password';
+    el.textContent = p.type === 'password' ? 'দেখান' : 'লুকান'; }
+   break; }
+  case 'nav': go(el.dataset.tab); break;
+  case 'refresh': renderSection(); refreshPendingBadge(); break;
+  case 'open-side': $('#sidebar').classList.add('open'); $('#sideOverlay').classList.add('show'); break;
+  case 'close-side': $('#sidebar').classList.remove('open'); $('#sideOverlay').classList.remove('show'); break;
+  case 'modal-cancel': closeModal(null); break;
+  case 'modal-back': closeModal(null); break;
+  case 'modal-ok': closeModal(modalCollect ? modalCollect() : true); break;
+  case 'grant': grantCredit(id); break;
+  case 'role': changeRole(id, el.dataset.role); break;
+  case 'ban': changeBan(id, el.dataset.disabled === 'true'); break;
+  case 'bulk-credit': bulkCreditPrompt(); break;
+  case 'bulk-credit-form':
+   bulkCredit(parseInt(($('#bulkAmount') || {}).value, 10),
+    (($('#bulkReason') || {}).value || '').trim() || 'bulk_bonus'); break;
+  case 'pay-review': reviewPayment(id, el.dataset.approve === 'true'); break;
+  case 'pack-toggle':
+   toggleRow('credit_packages', id, 'active', el.dataset.active === 'true',
+    el.dataset.active === 'true' ? 'প্যাকেজ চালু হয়েছে' : 'প্যাকেজ বন্ধ হয়েছে', SECTIONS.packs); break;
+  case 'pack-edit':
+   S.cache.editPack = (S.cache.packs || []).find(x => x.id === id) || null;
+   SECTIONS.packs().then(() => { const f = $('#pkName'); if(f){ f.focus(); f.scrollIntoView({ behavior:'smooth', block:'center' }); } });
+   break;
+  case 'pack-cancel-edit': S.cache.editPack = null; SECTIONS.packs(); break;
+  case 'pack-del': {
+   const p = (S.cache.packs || []).find(x => x.id === id);
+   deleteRow('credit_packages', id, 'প্যাকেজ মুছবেন?',
+    '“<b>' + esc((p && p.name) || id) + '</b>” প্যাকেজটি স্থায়ীভাবে মুছে যাবে। পুরনো পেমেন্টের রেকর্ড থাকবে।', SECTIONS.packs);
+   break; }
+  case 'costs-save-all': saveAllCosts(); break;
+  case 'job-toggle':
+   toggleRow('jobs', id, 'active', el.dataset.active === 'true',
+    el.dataset.active === 'true' ? 'চাকরি চালু হয়েছে' : 'চাকরি বন্ধ হয়েছে', SECTIONS.jobs); break;
+  case 'job-edit':
+   S.cache.editJob = (S.cache.jobs || []).find(x => x.id === id) || null;
+   SECTIONS.jobs().then(() => { const f = $('#jOrg'); if(f){ f.focus(); f.scrollIntoView({ behavior:'smooth', block:'center' }); } });
+   break;
+  case 'job-cancel-edit': S.cache.editJob = null; SECTIONS.jobs(); break;
+  case 'job-del': {
+   const j = (S.cache.jobs || []).find(x => x.id === id);
+   deleteRow('jobs', id, 'চাকরি মুছবেন?',
+    '“<b>' + esc((j && j.org) || id) + '</b>” বিজ্ঞপ্তিটি স্থায়ীভাবে মুছে যাবে।', SECTIONS.jobs);
+   break; }
+  case 'notif-del':
+   deleteRow('notifications', id, 'নোটিফিকেশন মুছবেন?',
+    'এই ব্রডকাস্ট নোটিফিকেশনটি সব ইউজারের কাছ থেকে মুছে যাবে।', SECTIONS.broadcast); break;
+  case 'op-toggle':
+   toggleRow('operators', id, 'active', el.dataset.active === 'true',
+    el.dataset.active === 'true' ? 'অপারেটর চালু হয়েছে' : 'অপারেটর বন্ধ হয়েছে', SECTIONS.ops); break;
+  case 'op-del':
+   deleteRow('operators', id, 'অপারেটর মুছবেন?',
+    'এই অপারেটরটি স্থায়ীভাবে মুছে যাবে। দোকান মালিক চাইলে আবার যোগ করতে পারবেন।', SECTIONS.ops); break;
+  case 'csv':
+   el.disabled = true;
+   try{ await exportCsv(el.dataset.table); }
+   catch(err){ toast(errBn(err), 'err'); }
+   finally{ el.disabled = false; }
+   break;
+  case 'csv-all': el.disabled = true; await exportAllCsv(); el.disabled = false; break;
+  case 'health-again': SECTIONS.health(); break;
+ }
+});
+document.addEventListener('submit', e => {
+ e.preventDefault();
+ const id = e.target.id;
+ if(id === 'authForm') authSubmit();
+ else if(id === 'packForm') savePack();
+ else if(id === 'jobForm') saveJob();
+ else if(id === 'settingsForm') saveSettings();
+ else if(id === 'broadcastForm') sendBroadcast();
+ else if(id === 'costForm'){
+  const module = $('#ncModule').value.trim();
+  if(!module) return toast('মডিউল কোড দিন', 'err');
+  q(S.client.from('credit_costs').insert({ module,
+    label_bn: $('#ncLabel').value.trim() || module,
+    cost: Math.max(0, parseInt($('#ncCost').value, 10) || 0) }), 'খরচ যোগ')
+   .then(() => { toast('নতুন মডিউলের খরচ যোগ হয়েছে ✓', 'ok'); return SECTIONS.costs(); })
+   .catch(err => toast(errBn(err), 'err'));
+ }
+});
+document.addEventListener('input', e => {
+ const kind = e.target.dataset && e.target.dataset.input;
+ if(kind === 'user-q'){ S.userQ = e.target.value; renderUserList(); }
+ else if(kind === 'audit-q'){ S.auditQ = e.target.value; renderAuditList(); }
+ else if(kind === 'logo-preview'){
+  const box = $('#logoPreview'), v = e.target.value.trim();
+  if(box) box.innerHTML = v
+   ? '<img src="' + esc(v) + '" alt="লোগো" style="max-height:52px;border-radius:10px;border:1px solid var(--line)">'
+   : '<small>লোগো বসানো হয়নি</small>';
+ }
+ else if(kind === 'color-hex'){
+  const target = document.getElementById(e.target.dataset.target);
+  if(target && /^#[0-9a-fA-F]{6}$/.test(e.target.value.trim()))
+   target.value = e.target.value.trim();
+ }
+});
+document.addEventListener('change', e => {
+ const kind = e.target.dataset && e.target.dataset.change;
+ if(kind === 'user-filter'){ S.userFilter = e.target.value; renderUserList(); }
+ else if(kind === 'pay-filter'){ S.payFilter = e.target.value; SECTIONS.pay(); }
+});
+document.addEventListener('keydown', e => {
+ if(e.key === 'Escape' && modalResolve) closeModal(null);
+});
+
+/* exposed for automated verification */
+window.__SK_ADMIN__ = { S, boot, go, renderSection, SECTIONS, TABLES, buildCsv, errBn };
+
+boot();
+</script>
 </body>
 </html>

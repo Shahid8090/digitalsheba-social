@@ -2,6 +2,7 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
+<script>if(location.hash==='#admin')location.replace('/admin');addEventListener('hashchange',()=>{if(location.hash==='#admin')location.replace('/admin')});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShebaKaj — দোকানের ড্যাশবোর্ড | ছবি, ডকুমেন্ট, হিসাব, প্রিন্ট</title>
 <meta name="description" content="ShebaKaj: AI পাসপোর্ট ছবি, ব্যাকগ্রাউন্ড রিমুভ, আবেদনপত্র, ক্যাশ মেমো, ভিজিটিং কার্ড, প্রশ্নপত্র ও ফ্রি টুলস — দোকানের সব কাজ এক জায়গায়।">
@@ -455,7 +456,7 @@ const TOOLS=[
 ['services','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>','দোকানের সেবা তালিকা','সেবা ও দরের তালিকা, প্রিন্টযোগ্য'],
 ['invoice','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21z"/><path d="M9 8h6M9 12h6"/></svg>','ইনভয়েস','লোগোসহ ইনভয়েস PNG/PDF'],
 ['credits','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/></svg>','ক্রেডিট ও প্যাকেজ','ব্যালান্স, বোনাস, কাজের খরচ, প্যাকেজ'],
-['jobs','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 13h18"/></svg>','চাকরির বিজ্ঞপ্তি','নিজে যোগ করা বিজ্ঞপ্তি ও আবেদনের লিংক'],
+['jobs','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 13h18"/></svg>','চাকরির বিজ্ঞপ্তি','চাকরির বিজ্ঞপ্তি ও আবেদনের লিংক'],
 ['myfiles','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>','আমার ফাইল','সেভ ও ডাউনলোডের ইতিহাস'],
 ['profile','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg>','আমার প্রোফাইল','ব্যক্তিগত ও দোকানের তথ্য'],
 ['account','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg>','অ্যাকাউন্ট ও AI Key','Gemini/OpenAI key, প্রোফাইল'],
@@ -1095,7 +1096,7 @@ async function installApp(){if(deferredInstall){deferredInstall.prompt();await d
 function drawerItem(v,label,icon,badge){return `<button class="drawer-item" onclick="closeDrawer();go('${v}')">${ico(icon,20)}<span>${label}</span>${badge?`<em>${badge}</em>`:''}</button>`}
 function renderDrawer(){const c=credits(),p=profile();
  $('#drawerBody').innerHTML=`
- <div class="drawer-head"><div class="logo-mark">S</div><div><div class="logo">Sheba<b>Kaj</b></div><div class="tag">দোকানের সব কাজ এক জায়গায়</div></div>
+ <div class="drawer-head"><div class="logo-mark">${brand().logo?`<img src="${brand().logo}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:esc(brand().name.charAt(0)||'S')}</div><div><div class="logo">${esc(brand().name)}</div><div class="tag">${esc(brand().tag)}</div></div>
  <button class="icon-btn" onclick="closeDrawer()" aria-label="বন্ধ">✕</button></div>
  <button class="drawer-credit" onclick="closeDrawer();go('credits')">${ico('coin',22)}<span>ক্রেডিট কিনুন</span><b>${bn(c.balance)} ক্রেডিট</b></button>
  <div class="nav-label">সাধারণ</div>
@@ -1130,16 +1131,16 @@ function dashStats(tab){const from=periodStart(tab),tx=txAll();
  return{income,expense,balance,bakiOut:sum(inP,'baki_out'),bakiIn:sum(inP,'baki_in'),
   bakiDue:sum(tx,'baki_out')-sum(tx,'baki_in')}}
 function jobsAll(){let j=LS.get('sk_jobs',null);
- if(!j){j=[{id:uid(),org:'নমুনা প্রতিষ্ঠান (এডিট করুন)',title:'নমুনা চাকরির বিজ্ঞপ্তি — নিজের তথ্য বসান',posts:'',deadline:'',link:'',details:'এটি নমুনা। নিচের ফর্মে আসল বিজ্ঞপ্তি যোগ করুন, নমুনাটি মুছে ফেলুন।',sample:true}];LS.set('sk_jobs',j)}return j}
-function jobCard(j,i,admin){const days=j.deadline?Math.ceil((new Date(j.deadline)-new Date(new Date().toDateString()))/864e5):null;
+ if(!j){j=[{id:uid(),org:'নমুনা প্রতিষ্ঠান',title:'নমুনা চাকরির বিজ্ঞপ্তি',posts:'',deadline:'',link:'',details:'এটি নমুনা। আসল বিজ্ঞপ্তি এখানে দেখাবে।',sample:true}];LS.set('sk_jobs',j)}return j}
+function jobCard(j,i){const days=j.deadline?Math.ceil((new Date(j.deadline)-new Date(new Date().toDateString()))/864e5):null;
  return `<div class="job-card"><div style="flex:1;min-width:0"><b>${esc(j.title||'চাকরি')}</b>${j.sample?' <span class="pill">নমুনা</span>':''}
  <div class="muted">${esc(j.org||'')}${j.posts?' · পদ: '+esc(j.posts):''}</div>
  <div class="muted">${j.deadline?'শেষ তারিখ: '+esc(j.deadline)+(days>=0?' · '+bn(days)+' দিন বাকি':' · মেয়াদ শেষ'):'শেষ তারিখ বসানো হয়নি'}</div>
  ${j.details?`<div class="muted">${esc(j.details)}</div>`:''}</div>
  <div style="display:flex;flex-direction:column;gap:8px">
- ${j.link?`<a class="btn sm" href="${esc(j.link)}" target="_blank" rel="noopener">আবেদন করুন</a>`:`<button class="btn sm" onclick="alert('আবেদনের লিংক বসানো হয়নি — চাকরি পাতায় এডিট করে লিংক দিন')">আবেদন করুন</button>`}
+ ${j.link?`<a class="btn sm" href="${esc(j.link)}" target="_blank" rel="noopener">আবেদন করুন</a>`:`<button class="btn sm" onclick="alert('আবেদনের লিংক এখনো দেওয়া হয়নি')">আবেদন করুন</button>`}
  <button class="btn ghost sm" onclick="go('jobs')">বিস্তারিত</button>
- ${admin?`<button class="btn ghost sm" onclick="delJob(${i})">মুছুন</button>`:''}</div></div>`}
+ </div></div>`}
 function iconBtn(action,label,icon,badge,color){return `<button class="icon-tile" data-k="${label}" onclick="${action}">
  <span class="squircle" style="background:${color}">${ico(icon,27)}${badge?`<em>${badge}</em>`:''}</span><span>${label}</span></button>`}
 function vHomeDash(){const st=dashStats(DASH_TAB),c=credits(),p=profile();
@@ -1354,7 +1355,7 @@ async function dlPMpdf(){try{const png=await new Promise(r=>$('#pmc').toBlob(r,'
 const CREDIT_COSTS=[['AI ফটো এডিটর (পাসপোর্ট/স্টুডিও)',2],['ম্যানুয়াল এডিটর',1],['এআই টেমপ্লেট',4],['AI ডকুমেন্ট / আবেদন',1],['প্রিন্ট মিডিয়া',1],['বাল্ক ফটো এডিট',2],['প্রশ্নপত্র',0],['সহজটুলস (ফ্রি টুলস)',0]];
 function vCredits(){const c=credits(),pct=c.total?Math.min(100,Math.round(c.balance/c.total*100)):0;
  $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>ক্রেডিট ও প্যাকেজ</h2>
- <p class="sub">টেস্ট মোডে এখন সব ফ্রি — ক্রেডিট কাটে না। লাইভ হলে নিচের হিসাব অনুযায়ী কাটবে।</p>
+ ${typeof SK!=='undefined'&&SK.settings&&SK.settings.test_mode===false?'<p class="sub">প্রতি কাজে নিচের হিসাব অনুযায়ী ক্রেডিট কাটবে।</p>':'<p class="sub">টেস্ট মোডে এখন সব ফ্রি — ক্রেডিট কাটে না।</p>'}
  <div class="msg" id="crm"></div>
  <section class="credit-card" style="margin-top:6px"><div style="flex:1"><span>অবশিষ্ট ক্রেডিট</span>
  <b class="credit-big">${bn(c.balance)}</b><div class="muted-light">মোট ${bn(c.total)} · ব্যবহৃত ${bn(c.used)}${c.bonus?' · প্রোফাইল বোনাস নেওয়া হয়েছে':''}</div>
@@ -1466,20 +1467,10 @@ function vMyFiles(){const files=LS.get('sk_files',[]),docs=LS.get('sk_docs',[]);
 function delFile(i){const f=LS.get('sk_files',[]);f.splice(i,1);LS.set('sk_files',f);vMyFiles()}
 function vJobs(){const jobs=jobsAll();
  $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>চাকরির বিজ্ঞপ্তি</h2>
- <p class="sub">নিজে যাচাই করা বিজ্ঞপ্তি যোগ করুন — এখানে কোনো স্বয়ংক্রিয়/ভুয়া বিজ্ঞপ্তি আসে না। নমুনাটি মুছে নিজের তথ্য বসান।</p>
+ <p class="sub">যাচাই করা চাকরির বিজ্ঞপ্তি — এখানে কোনো স্বয়ংক্রিয়/ভুয়া বিজ্ঞপ্তি আসে না।</p>
  <div class="msg" id="jbm"></div>
- <div>${jobs.map((j,i)=>jobCard(j,i,true)).join('')||'<p class="muted">কোনো বিজ্ঞপ্তি নেই।</p>'}</div>
- <h3 style="margin:22px 0 8px">নতুন বিজ্ঞপ্তি যোগ করুন (অ্যাডমিন)</h3>
- <div class="cols"><div>
- ${[['jbTitle','পদের নাম *'],['jbOrg','প্রতিষ্ঠান *'],['jbPosts','পদসংখ্যা'],['jbLink','আবেদনের লিংক (https://…)']].map(f=>`<label>${f[1]}</label><br><input id="${f[0]}" style="width:100%"><br><br>`).join('')}
- </div><div><label>আবেদনের শেষ তারিখ</label><br><input type="date" id="jbDeadline" style="width:100%"><br><br>
- <label>বিস্তারিত</label><br><textarea id="jbDetails" rows="4"></textarea><br>
- <button class="btn" onclick="addJob()">বিজ্ঞপ্তি যোগ করুন</button></div></div></div>`}
-function addJob(){const title=$('#jbTitle').value.trim(),org=$('#jbOrg').value.trim();
- if(!title||!org)return msg($('#jbm'),'পদের নাম ও প্রতিষ্ঠান লিখুন','err');
- const j=jobsAll();j.unshift({id:uid(),title,org,posts:$('#jbPosts').value.trim(),link:$('#jbLink').value.trim(),
- deadline:$('#jbDeadline').value,details:$('#jbDetails').value.trim()});LS.set('sk_jobs',j);vJobs();updateHdr()}
-function delJob(i){const j=jobsAll();j.splice(i,1);LS.set('sk_jobs',j);vJobs();updateHdr()}
+ <div>${jobs.map((j,i)=>jobCard(j,i)).join('')||'<p class="muted">কোনো বিজ্ঞপ্তি নেই।</p>'}</div>
+ </div>`}
 function linksAll(){let l=LS.get('sk_links',null);
  if(!l){l=[{id:uid(),name:'বাংলাদেশ জাতীয় তথ্য বাতায়ন',url:'https://bangladesh.gov.bd'},
  {id:uid(),name:'NID সেবা (জাতীয় পরিচয়পত্র)',url:'https://services.nidw.gov.bd'},
@@ -1501,7 +1492,7 @@ function addLink(){const name=$('#lkName').value.trim();let url=$('#lkUrl').valu
 function delLink(i){const l=linksAll();l.splice(i,1);LS.set('sk_links',l);vLinks()}
 function vContest(){const entries=LS.get('sk_contest',[]),note=LS.get('sk_contest_note','');
  $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>কনটেস্ট</h2>
- <p class="sub">${esc(note||'এখন কোনো কনটেস্ট চলছে না। অ্যাডমিন ঘোষণা দিলে এখানে দেখাবে।')}</p>
+ <p class="sub">${esc(note||'এখন কোনো কনটেস্ট চলছে না। নতুন কনটেস্ট শুরু হলে এখানে দেখাবে।')}</p>
  <div class="msg" id="ctm"></div>
  <div class="row"><input id="ctName" placeholder="আপনার নাম" style="flex:1;min-width:160px">
  <input id="ctPhone" placeholder="মোবাইল" style="width:160px">
@@ -1509,9 +1500,7 @@ function vContest(){const entries=LS.get('sk_contest',[]),note=LS.get('sk_contes
  <h3 style="margin:18px 0 8px">অংশগ্রহণকারী (${bn(entries.length)})</h3>
  <div>${entries.map((e,i)=>`<div class="list-row"><span style="flex:1">${bn(i+1)}. ${esc(e.name)}</span><span class="muted">${esc(e.date)}</span>
  <button class="btn ghost sm" onclick="delContest(${i})">মুছুন</button></div>`).join('')||'<p class="muted">কেউ অংশ নেয়নি।</p>'}</div>
- <h3 style="margin:20px 0 8px">অ্যাডমিন: কনটেস্টের ঘোষণা</h3>
- <textarea id="ctNote" rows="3" placeholder="যেমন: সেরা পাসপোর্ট ছবির কনটেস্ট — পুরস্কার ও নিয়ম লিখুন">${esc(note)}</textarea>
- <div class="row"><button class="btn ghost" onclick="LS.set('sk_contest_note',$('#ctNote').value);vContest()">ঘোষণা সেভ করুন</button></div></div>`}
+ </div>`}
 function joinContest(){const name=$('#ctName').value.trim();if(!name)return msg($('#ctm'),'নাম লিখুন','err');
  const e=LS.get('sk_contest',[]);e.push({name,phone:$('#ctPhone').value.trim(),date:new Date().toLocaleDateString('bn-BD')});
  LS.set('sk_contest',e);vContest()}
@@ -2820,18 +2809,13 @@ function vJobs(){const jobs=jobsAll(),saved=LS.get('sk_saved_jobs',[]);
  let list=jobs.map((j,i)=>({...j,_i:i})).filter(j=>(!JOB_SAVED_ONLY||saved.includes(j.id))
   &&((j.title||'')+(j.org||'')).toLowerCase().includes(JOB_Q.toLowerCase()));
  $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>চাকরির বিজ্ঞপ্তি</h2>
- <p class="sub">নিজে যাচাই করা বিজ্ঞপ্তি যোগ করুন — কোনো ভুয়া/স্বয়ংক্রিয় বিজ্ঞপ্তি আসে না। পছন্দেরগুলো সেভ করে রাখুন।</p>
+ <p class="sub">যাচাই করা চাকরির বিজ্ঞপ্তি — কোনো ভুয়া/স্বয়ংক্রিয় বিজ্ঞপ্তি আসে না। পছন্দেরগুলো সেভ করে রাখুন।</p>
  <div class="msg" id="jbm"></div>
  <div class="row"><input placeholder="চাকরি খুঁজুন…" value="${esc(JOB_Q)}" style="flex:1;min-width:180px"
  oninput="JOB_Q=this.value;vJobs();const i=this;i.focus();i.setSelectionRange(i.value.length,i.value.length)">
  <button class="chip ${JOB_SAVED_ONLY?'on':''}" onclick="JOB_SAVED_ONLY=!JOB_SAVED_ONLY;vJobs()">⭐ সেভ করা (${bn(saved.length)})</button></div>
  <div>${list.length?list.map(j=>jobCard2(j,saved)).join(''):'<p class="muted">কোনো বিজ্ঞপ্তি মেলেনি।</p>'}</div>
- <h3 style="margin:22px 0 8px">নতুন বিজ্ঞপ্তি যোগ করুন (অ্যাডমিন)</h3>
- <div class="cols"><div>
- ${[['jbTitle','পদের নাম *'],['jbOrg','প্রতিষ্ঠান *'],['jbPosts','পদসংখ্যা'],['jbLink','আবেদনের লিংক (https://…)']].map(f=>`<label>${f[1]}</label><br><input id="${f[0]}" style="width:100%"><br><br>`).join('')}
- </div><div><label>আবেদনের শেষ তারিখ</label><br><input type="date" id="jbDeadline" style="width:100%"><br><br>
- <label>বিস্তারিত (যোগ্যতা, বেতন, নিয়ম)</label><br><textarea id="jbDetails" rows="4"></textarea><br>
- <button class="btn" onclick="addJob()">বিজ্ঞপ্তি যোগ করুন</button></div></div></div>
+ </div>
  <div class="ovl" id="jobOvl" onclick="if(event.target===this)closeOvl('jobOvl')"><div class="ovl-box" id="jobDetail"></div></div>`}
 function jobCard2(j,saved){const days=j.deadline?Math.ceil((new Date(j.deadline)-new Date(new Date().toDateString()))/864e5):null;
  return `<div class="job-card"><div style="flex:1;min-width:0"><b>${esc(j.title||'চাকরি')}</b>${j.sample?' <span class="pill">নমুনা</span>':''}
@@ -2841,7 +2825,7 @@ function jobCard2(j,saved){const days=j.deadline?Math.ceil((new Date(j.deadline)
  <button class="btn sm" onclick="jobDetail(${j._i})">বিস্তারিত</button>
  <button class="btn ghost sm" onclick="toggleSaveJob('${j.id}')">${saved.includes(j.id)?'★ সেভ করা':'☆ সেভ করুন'}</button>
  ${j.link?`<a class="btn ghost sm" href="${esc(j.link)}" target="_blank" rel="noopener">আবেদন করুন</a>`:''}
- <button class="btn ghost sm" onclick="delJob(${j._i})">মুছুন</button></div></div>`}
+ </div></div>`}
 function toggleSaveJob(id){let s=LS.get('sk_saved_jobs',[]);
  s=s.includes(id)?s.filter(x=>x!==id):[...s,id];LS.set('sk_saved_jobs',s);vJobs()}
 function jobDetail(i){const j=jobsAll()[i];if(!j)return;
@@ -2890,24 +2874,26 @@ function vLinks(){const custom=linksAll();
  <button class="btn ghost sm" onclick="delLink(${i})">মুছুন</button></div>`).join('')||'<p class="muted">নিজের লিংক যোগ করুন।</p>'}</div>`:''}
  </div>`}
 /* ---------- Credits payment (bKash/Nagad manual TrxID, test mode) ---------- */
-function buyPack(name,amt,price){const p=profile();
+function payNumber(m){const s=(typeof SK!=='undefined'&&SK.settings)||{};const n=m==='Nagad'?s.nagad_number:s.bkash_number;return n||profile().shopPhone||'01724446328'}
+function payTestMode(){return !(typeof SK!=='undefined'&&SK.settings&&SK.settings.test_mode===false)}
+function buyPack(name,amt,price){
  const d=document.createElement('div');d.innerHTML=`<div class="ovl open" id="payOvl" onclick="if(event.target===this)this.remove()">
  <div class="ovl-box"><div class="row" style="justify-content:space-between;margin-top:0">
  <h2>${esc(name)} প্যাকেজ — ${bn(amt)} ক্রেডিট · ৳${bn(price)}</h2>
  <button class="btn ghost sm" onclick="$id('payOvl').remove()">✕</button></div>
- <div class="msg info" style="display:block">টেস্ট মোড: এখন সব ফ্রি, আসল টাকা পাঠাবেন না। লাইভ হলে নিচের নম্বরে Send Money করে TrxID বসাবেন, যাচাইয়ের পর ক্রেডিট যোগ হবে।</div>
+ <div class="msg info" style="display:block">${payTestMode()?'টেস্ট মোড: এখন সব ফ্রি, আসল টাকা পাঠাবেন না। লাইভ হলে নিচের নম্বরে Send Money করে TrxID বসাবেন, যাচাইয়ের পর ক্রেডিট যোগ হবে।':'নিচের নম্বরে Send Money করে TrxID বসান, যাচাইয়ের পর ক্রেডিট যোগ হবে।'}</div>
  <div class="row"><button class="chip on" id="payBkash" onclick="payMethod('bKash')">bKash</button>
  <button class="chip" id="payNagad" onclick="payMethod('Nagad')">Nagad</button>
- <b id="payNum">bKash (Personal): ${esc(p.shopPhone||'01724446328')}</b></div>
+ <b id="payNum">bKash (Personal): ${esc(payNumber('bKash'))}</b></div>
  <label>আপনার মোবাইল নম্বর (যেখান থেকে পাঠিয়েছেন)</label><br><input id="payFrom" style="width:100%" placeholder="01XXXXXXXXX"><br><br>
  <label>Transaction ID (TrxID)</label><br><input id="payTrx" style="width:100%" placeholder="যেমন: 9HX7K2LMNP"><br>
  <div class="msg" id="paym"></div>
  <div class="row"><button class="btn" onclick="submitPayment('${esc(name)}',${amt},${price})">TrxID জমা দিন</button></div>
  </div></div>`;document.body.appendChild(d)}
 let PAY_METHOD='bKash';
-function payMethod(m){PAY_METHOD=m;const p=profile();
+function payMethod(m){PAY_METHOD=m;
  $id('payBkash').classList.toggle('on',m==='bKash');$id('payNagad').classList.toggle('on',m==='Nagad');
- $id('payNum').textContent=m+' (Personal): '+(p.shopPhone||'01724446328')}
+ $id('payNum').textContent=m+' (Personal): '+payNumber(m)}
 function submitPayment(name,amt,price){const from=$id('payFrom').value.trim(),trx=$id('payTrx').value.trim();
  if(!/^01[3-9]\d{8}$/.test(from))return msg($id('paym'),'সঠিক মোবাইল নম্বর লিখুন (01 দিয়ে শুরু, ১১ ডিজিট)','err');
  if(trx.length<6)return msg($id('paym'),'সঠিক TrxID লিখুন','err');
@@ -2922,13 +2908,8 @@ vCredits=function(){_vCredits();const panel=$('#app .panel');if(!panel)return;
  const d=document.createElement('div');d.innerHTML=`<h3 style="margin:24px 0 8px">পেমেন্টের ইতিহাস</h3>
  ${pays.length?pays.map((x,i)=>`<div class="list-row"><span style="flex:1"><b>${esc(x.pack)} প্যাকেজ</b> · ${esc(x.method)} · ৳${bn(x.price)}<br>
  <small class="muted">TrxID: ${esc(x.trx)} · ${esc(x.from)} · ${esc(new Date(x.date).toLocaleString('bn-BD'))} · অবস্থা: ${esc(x.status)}</small></span>
- ${x.status==='যাচাই বাকি'?`<button class="btn sm" onclick="approvePayment(${i})">যাচাই করে ক্রেডিট দিন (অ্যাডমিন)</button>`:''}
  </div>`).join(''):'<p class="muted">কোনো পেমেন্ট জমা হয়নি।</p>'}`;
  panel.appendChild(d)};
-function approvePayment(i){const pays=LS.get('sk_payments',[]);const x=pays[i];if(!x||x.status!=='যাচাই বাকি')return;
- x.status='সম্পন্ন';LS.set('sk_payments',pays);
- const c=credits();c.balance+=x.credits;c.total+=x.credits;saveCredits(c);vCredits();updateHdr();
- msg($('#crm'),bn(x.credits)+' ক্রেডিট যোগ হয়েছে ✓','ok')}
 /* ---------- Re-branding / white-label ---------- */
 function brand(){return{name:'ShebaKaj',tag:'দোকানের সব কাজ এক জায়গায়',color:'#ea580c',color2:'#f59e0b',logo:'',...LS.get('sk_brand',{})}}
 function applyBrand(){const b=brand();const r=document.documentElement.style;
@@ -2995,24 +2976,15 @@ function delOperator(i){const ops=LS.get('sk_operators',[]);ops.splice(i,1);LS.s
 function switchOperator(id){const o=LS.get('sk_operators',[]).find(x=>x.id===id);if(!o)return;
  if(o.pin){const pin=prompt(o.name+'-এর PIN দিন:');if(pin!==o.pin)return alert('PIN মিলছে না')}
  LS.set('sk_active_operator',id);vOperators();msg($('#opm'),'সক্রিয় অপারেটর: '+o.name+' ✓','ok')}
-/* ---------- Contest enhance ---------- */
+/* ---------- Contest prize/winner (read-only display) ---------- */
 const _vContest=vContest;
 vContest=function(){_vContest();const panel=$('#app .panel');if(!panel)return;
- const meta=LS.get('sk_contest_meta',{}),entries=LS.get('sk_contest',[]);
- const d=document.createElement('div');d.innerHTML=`<h3 style="margin:22px 0 8px">কনটেস্টের বিবরণ (অ্যাডমিন)</h3>
- <div class="cols" style="gap:13px">
- <div><label>পুরস্কার</label><br><input id="ctPrize" value="${esc(meta.prize||'')}" style="width:100%" placeholder="যেমন: ৫০০ ক্রেডিট"></div>
- <div><label>শেষ তারিখ</label><br><input type="date" id="ctDeadline" value="${esc(meta.deadline||'')}" style="width:100%"></div></div>
- <div class="row"><button class="btn ghost" onclick="LS.set('sk_contest_meta',{prize:$('#ctPrize').value,deadline:$('#ctDeadline').value});vContest()">বিবরণ সেভ করুন</button>
- <button class="btn" onclick="pickWinner()">🎲 লটারিতে বিজয়ী বাছুন</button></div>
- ${meta.prize?`<p>🏆 পুরস্কার: <b>${esc(meta.prize)}</b>${meta.deadline?' · শেষ তারিখ: '+esc(meta.deadline):''}</p>`:''}
- ${meta.winner?`<div class="msg ok" style="display:block">🎉 বিজয়ী: <b>${esc(meta.winner)}</b></div>`:''}
- <div class="msg" id="ctWinM"></div>`;
+ const meta=LS.get('sk_contest_meta',{});
+ if(!meta.prize&&!meta.winner)return;
+ const d=document.createElement('div');d.innerHTML=`
+ ${meta.prize?`<p style="margin-top:16px">🏆 পুরস্কার: <b>${esc(meta.prize)}</b>${meta.deadline?' · শেষ তারিখ: '+esc(meta.deadline):''}</p>`:''}
+ ${meta.winner?`<div class="msg ok" style="display:block">🎉 বিজয়ী: <b>${esc(meta.winner)}</b></div>`:''}`;
  panel.appendChild(d)};
-function pickWinner(){const e=LS.get('sk_contest',[]);
- if(!e.length)return msg($('#ctWinM'),'কেউ অংশ নেয়নি','err');
- const w=e[Math.floor(Math.random()*e.length)];
- const meta=LS.get('sk_contest_meta',{});meta.winner=w.name;LS.set('sk_contest_meta',meta);vContest()}
 /* ---------- Settings tabs ---------- */
 let SET_TAB='general';
 function vSettings(){const s=settings();const theme=LS.get('sk_theme','light'),lang=LS.get('sk_lang','bn');
@@ -3112,6 +3084,22 @@ applyBrand();applyThemeLang();
    Fill SK_CONFIG after creating the NEW Supabase project. Empty = local test mode fallback. */
 const SK_CONFIG={supabaseUrl:'https://bzcomgmppqsyiikmcaso.supabase.co',supabaseAnonKey:'sb_publishable_ddk-434VMfEW8EP8HI8UOQ_cKFfETLT'}; // e.g. https://xxxx.supabase.co
 let SK={client:null,user:null,profile:null,settings:null};
+/* app_settings (set from the separate admin panel) actually drives the main site:
+   brand_name/tagline/logo_url/primary+secondary color -> branding, test_mode -> badges,
+   bkash_number/nagad_number -> payment overlay (see payNumber). */
+function skTestMode(){return !(SK.settings&&SK.settings.test_mode===false)}
+function applyAppSettings(){const s=SK.settings;if(!s)return;
+ try{const b=brand();let changed=false;
+  if(s.brand_name&&s.brand_name!==b.name){b.name=s.brand_name;changed=true}
+  if(s.tagline&&s.tagline!==b.tag){b.tag=s.tagline;changed=true}
+  if(s.logo_url&&s.logo_url!==b.logo){b.logo=s.logo_url;changed=true}
+  if(/^#[0-9a-f]{6}$/i.test(s.primary_color||'')&&s.primary_color!==b.color){b.color=s.primary_color;changed=true}
+  if(/^#[0-9a-f]{6}$/i.test(s.secondary_color||'')&&s.secondary_color!==b.color2){b.color2=s.secondary_color;changed=true}
+  if(changed)LS.set('sk_brand',b);
+  applyBrand();
+  if(s.tagline)document.querySelectorAll('.side-logo .tag,.drawer-head .tag').forEach(e=>e.textContent=s.tagline);
+  document.querySelectorAll('.side-foot .badge,.hdr-badge-hide').forEach(e=>e.textContent=s.test_mode===false?'লাইভ মোড':'টেস্ট মোড · সব ফ্রি');
+ }catch(e){console.warn('app_settings apply failed',e)}}
 async function skInit(){
  if(!SK_CONFIG.supabaseUrl||!SK_CONFIG.supabaseAnonKey)return false;
  try{
@@ -3121,7 +3109,7 @@ async function skInit(){
   const {data}=await SK.client.auth.getSession();
   SK.user=data.session?.user||null;
   const st=await SK.client.from('app_settings').select('*').eq('id',1).single();
-  SK.settings=st.data||null;
+  SK.settings=st.data||null;applyAppSettings();
   if(SK.user)await skLoadProfile();
   renderUser();return true;
  }catch(e){console.warn('Supabase init failed, local mode',e);return false}
@@ -3141,11 +3129,11 @@ doLogin=async function(){
  msg($('#lm'),'অপেক্ষা করুন…','info');
  let r=await SK.client.auth.signInWithPassword({email:e,password:pw});
  if(r.error){
-  r=await SK.client.auth.signUp({email:e,password:pw,options:{data:{full_name:n}}});
+  r=await SK.client.auth.signUp({email:e,password:pw,options:{data:{full_name:n},emailRedirectTo:location.origin+'/'}});
   if(r.error)return msg($('#lm'),'ত্রুটি: '+r.error.message,'err');
   if(!r.data.session)return msg($('#lm'),'অ্যাকাউন্ট তৈরি হয়েছে — ইমেইলে পাঠানো লিংকে ক্লিক করে যাচাই করে লগইন করুন','ok');
  }
- SK.user=r.data.user;await skLoadProfile();renderUser();if(sessionStorage.getItem('sk_admin_return')){sessionStorage.removeItem('sk_admin_return');go('admin')}else go('home');
+ SK.user=r.data.user;await skLoadProfile();renderUser();go('home');
 };
 const _logoutLocal=logout;
 logout=async function(){if(SK.client){await SK.client.auth.signOut();SK.user=null;SK.profile=null} _logoutLocal()};
@@ -3172,158 +3160,7 @@ geminiText=async function(file,prompt){
 if(_geminiPromptLocal)geminiPrompt=async function(prompt){
  if(SK.client&&SK.user){const d=await skAI('document_write',prompt,null);return d.text||''}
  return _geminiPromptLocal(prompt)};
-/* admin panel */
-async function vAdmin(){
- if(!SK.client){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>অ্যাডমিন প্যানেল</h2><p class="sub">ব্যাকএন্ড (Supabase) এখনো বসানো হয়নি — সাইট টেস্ট মোডে চলছে। backend/README.md অনুযায়ী প্রজেক্ট তৈরি করে SK_CONFIG বসালেই অ্যাডমিন চালু হবে।</p></div>`;return}
- if(!SK.profile||SK.profile.role!=='admin'){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>অ্যাডমিন প্যানেল</h2><p class="sub">শুধু অ্যাডমিনের জন্য।</p></div>`;return}
- $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>অ্যাডমিন প্যানেল</h2><div class="msg" id="adm"></div>
- <div class="row"><button class="btn sm" onclick="admUsers()">ইউজার</button>
- <button class="btn sm ghost" onclick="admPayments()">পেমেন্ট যাচাই</button>
- <button class="btn sm ghost" onclick="admJobs()">চাকরি</button>
- <button class="btn sm ghost" onclick="admSettings()">সেটিংস ও টেস্ট মোড</button></div>
- <div id="admBody" style="margin-top:14px"></div></div>`;
- admUsers();
-}
-async function admUsers(){
- const {data}=await SK.client.from('profiles').select('*').order('created_at',{ascending:false}).limit(100);
- $('#admBody').innerHTML='<h3>ইউজার ('+(data?.length||0)+')</h3>'+(data||[]).map(u=>
-  `<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
-   <span>${esc(u.full_name||'')} · ${esc(u.email||'')} · ${esc(u.role)}</span>
-   <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট দিন</button></div>`).join('');
-}
-async function admGrant(id){const a=prompt('কত ক্রেডিট দেবেন?');if(!a||!(parseInt(a)>0))return msg($('#adm'),'সঠিক সংখ্যা দিন','err');
- const {error}=await SK.client.rpc('admin_grant_credits',{p_user:id,p_amount:parseInt(a)});
- msg($('#adm'),error?('ত্রুটি: '+error.message):'ক্রেডিট দেওয়া হয়েছে ✓',error?'err':'ok')}
-async function admPayments(){
- const {data}=await SK.client.from('payment_submissions').select('*').eq('status','pending').order('created_at',{ascending:false});
- $('#admBody').innerHTML='<h3>পেমেন্ট যাচাই ('+(data?.length||0)+')</h3>'+((data||[]).map(p=>
-  `<div class="row" style="justify-content:space-between;border-bottom:1px solid #eee;padding:8px 0">
-   <span>${esc(p.method)} · ${esc(p.sender_number||'')} · TrxID ${esc(p.trxid)} · ৳${bn(p.amount_bdt||0)}</span>
-   <span><button class="btn sm" onclick="admReview('${p.id}',true)">অনুমোদন</button>
-   <button class="btn sm ghost" onclick="admReview('${p.id}',false)">বাতিল</button></span></div>`).join('')||'<p class="sub">কোনো পেমেন্ট অপেক্ষমাণ নেই</p>');
-}
-async function admReview(id,ok){const {error}=await SK.client.rpc('admin_review_payment',{p_payment:id,p_approve:ok});
- msg($('#adm'),error?('ত্রুটি: '+error.message):'হয়ে গেছে ✓',error?'err':'ok');admPayments()}
-async function admJobs(){
- const {data}=await SK.client.from('jobs').select('*').order('created_at',{ascending:false});
- $('#admBody').innerHTML=`<h3>চাকরি</h3>
- <input id="jOrg" placeholder="প্রতিষ্ঠান" style="width:100%"><br><br>
- <input id="jTitle" placeholder="পদ" style="width:100%"><br><br>
- <div class="row"><input id="jPosts" type="number" placeholder="পদ সংখ্যা"><input id="jDeadline" type="date">
- <input id="jUrl" placeholder="আবেদনের লিংক" style="flex:1"></div><br>
- <button class="btn sm" onclick="admAddJob()">যোগ করুন</button>`+
- (data||[]).map(j=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee">
-  <span>${esc(j.org)} — ${esc(j.title||'')} (${bn(j.posts||0)} পদ)</span>
-  <button class="btn sm ghost" onclick="admDelJob('${j.id}')">মুছুন</button></div>`).join('');
-}
-async function admAddJob(){const {error}=await SK.client.from('jobs').insert({org:$('#jOrg').value,title:$('#jTitle').value,
- posts:parseInt($('#jPosts').value)||null,deadline:$('#jDeadline').value||null,apply_url:$('#jUrl').value});
- msg($('#adm'),error?('ত্রুটি: '+error.message):'চাকরি যোগ হয়েছে ✓',error?'err':'ok');admJobs()}
-async function admDelJob(id){await SK.client.from('jobs').delete().eq('id',id);admJobs()}
-async function admSettings(){
- const {data}=await SK.client.from('app_settings').select('*').eq('id',1).single();SK.settings=data;
- $('#admBody').innerHTML=`<h3>সেটিংস</h3>
- <label><input type="checkbox" id="admTest" ${data?.test_mode?'checked':''}> টেস্ট মোড (সব ফ্রি, ক্রেডিট কাটবে না)</label><br><br>
- <label>ব্র্যান্ড নাম</label><br><input id="admBrand" value="${esc(data?.brand_name||'ShebaKaj')}" style="width:100%"><br><br>
- <label>bKash নম্বর</label><br><input id="admBkash" value="${esc(data?.bkash_number||'')}" style="width:100%"><br><br>
- <label>Nagad নম্বর</label><br><input id="admNagad" value="${esc(data?.nagad_number||'')}" style="width:100%"><br><br>
- <button class="btn sm" onclick="admSaveSettings()">সেভ করুন</button>
- <p class="sub" style="margin-top:10px">নোটিফিকেশন পাঠাতে: নিচে লিখে পাঠান (সব ইউজার পাবে)</p>
- <input id="admNotif" placeholder="নোটিফিকেশনের লেখা" style="width:100%"><br><br>
- <button class="btn sm ghost" onclick="admNotify()">নোটিফিকেশন পাঠান</button>`;
-}
-async function admSaveSettings(){const {error}=await SK.client.from('app_settings').update({
- test_mode:$('#admTest').checked,brand_name:$('#admBrand').value,
- bkash_number:$('#admBkash').value,nagad_number:$('#admNagad').value}).eq('id',1);
- msg($('#adm'),error?('ত্রুটি: '+error.message):'সেভ হয়েছে ✓',error?'err':'ok')}
-async function admNotify(){const t=$('#admNotif').value.trim();if(!t)return;
- const {error}=await SK.client.from('notifications').insert({title:t});
- msg($('#adm'),error?('ত্রুটি: '+error.message):'পাঠানো হয়েছে ✓',error?'err':'ok')}
-const _renderAdmin=render;
-render=function(){if(view==='admin'){renderUser();vAdmin();
- document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('on',false));return}_renderAdmin()};
 skInit();
-
-/* MASTER ADMIN */
-let admTab='dash',admCache={};
-function admNav(){const t=[['dash','ড্যাশবোর্ড'],['users','ইউজার'],['pay','পেমেন্ট'],['packs','প্যাকেজ'],['costs','ক্রেডিট খরচ'],['jobs','চাকরি'],['brand','ব্র্যান্ড ও সেটিংস'],['ops','অপারেটর'],['export','এক্সপোর্ট']];
- return `<div class="row" style="flex-wrap:wrap">${t.map(x=>`<button class="btn sm ${admTab===x[0]?'':'ghost'}" onclick="admGo('${x[0]}')">${x[1]}</button>`).join('')}</div>`}
-function admGo(t){admTab=t;vAdmin()}
-vAdmin=async function(){
- if(!SK.client){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">ব্যাকএন্ড যুক্ত হয়নি।</p></div>`;return}
- if(!SK.user){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">আগে অ্যাডমিন অ্যাকাউন্টে লগইন করুন। প্রথম সাইনআপ করা ইউজারই অ্যাডমিন হয়।</p><button class="btn" onclick="go('login')">লগইন</button></div>`;return}
- if(!SK.profile)await skLoadProfile();
- if(!SK.profile||SK.profile.role!=='admin'){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">শুধু অ্যাডমিনের জন্য। আপনার রোল: ${esc(SK.profile?.role||'—')}</p></div>`;return}
- $('#app').innerHTML=`${backBtn()}<div class="panel"><h2>🛡️ মাস্টার অ্যাডমিন প্যানেল</h2>
- <p class="sub">টেস্ট মোড: <b>${SK.settings?.test_mode?'চালু (সব ফ্রি)':'বন্ধ (ক্রেডিট কাটবে)'}</b> · AI key: Supabase Edge Function secret GEMINI_API_KEY (সার্ভারে থাকে, এখানে দেখা যায় না)</p>
- <div class="msg" id="adm"></div>${admNav()}<div id="admBody" style="margin-top:16px"><p class="sub">লোড হচ্ছে…</p></div></div>`;
- try{await ({dash:admDash,users:admUsers2,pay:admPayments,packs:admPacks,costs:admCosts,jobs:admJobs,brand:admSettings,ops:admOps,export:admExport}[admTab]||admDash)()}
- catch(e){$('#admBody').innerHTML=`<div class="empty">ত্রুটি: ${esc(e.message)}</div>`}
-};
-async function admCount(table,filter){let q=SK.client.from(table).select('*',{count:'exact',head:true});if(filter)q=filter(q);const r=await q;return r.count||0}
-async function admDash(){
- const [users,pay,jobs,files,docs]=await Promise.all([admCount('profiles'),admCount('payment_submissions',q=>q.eq('status','pending')),admCount('jobs'),admCount('files_meta'),admCount('documents')]);
- const led=await SK.client.from('credit_ledger').select('delta');let issued=0,spent=0;(led.data||[]).forEach(r=>r.delta>0?issued+=r.delta:spent-=r.delta);
- const card=(t,v,c)=>`<div class="grad-card" style="background:${c}"><span>${t}</span><b>${bn(v)}</b></div>`;
- $('#admBody').innerHTML=`<div class="stats-grid">${card('মোট ইউজার',users,'linear-gradient(135deg,#c2410c,#ea580c)')}${card('অপেক্ষমাণ পেমেন্ট',pay,'linear-gradient(135deg,#be123c,#e11d48)')}${card('ক্রেডিট দেওয়া হয়েছে',issued,'linear-gradient(135deg,#047857,#059669)')}${card('ক্রেডিট খরচ হয়েছে',spent,'linear-gradient(135deg,#0e7490,#0891b2)')}${card('চাকরি',jobs,'linear-gradient(135deg,#7c2d12,#b45309)')}${card('ফাইল / ডকুমেন্ট',files+docs,'linear-gradient(135deg,#9a3412,#d97706)')}</div>
- <p class="sub" style="margin-top:14px">লাইভ করতে: ব্র্যান্ড ও সেটিংস থেকে টেস্ট মোড বন্ধ করুন, bKash/Nagad নম্বর বসান।</p>`;
-}
-async function admUsers2(){
- const {data}=await SK.client.from('profiles').select('*').order('created_at',{ascending:false}).limit(500);admCache.users=data||[];
- $('#admBody').innerHTML=`<input id="admQ" placeholder="নাম/ইমেইল/ফোন খুঁজুন" style="width:100%" oninput="admUserList()"><div id="admUserList" style="margin-top:10px"></div>`;admUserList();
-}
-async function admUserList(){
- const q=($('#admQ')?.value||'').toLowerCase();
- const list=(admCache.users||[]).filter(u=>!q||(u.full_name+u.email+u.phone).toLowerCase().includes(q));
- $('#admUserList').innerHTML=`<p class="sub">ইউজার ${bn(list.length)} জন</p>`+(list.map(u=>`<div class="list-row">
-  <span style="flex:1;min-width:180px"><b>${esc(u.full_name||'—')}</b><br><small>${esc(u.email||'')} · ${esc(u.phone||'')} · ${esc(u.role)}${u.disabled?' · 🚫 বন্ধ':''}</small></span>
-  <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট</button>
-  <button class="btn sm ghost" onclick="admRole('${u.id}','${u.role==='admin'?'user':'admin'}')">${u.role==='admin'?'ইউজার করুন':'অ্যাডমিন করুন'}</button>
-  <button class="btn sm ghost" onclick="admBan('${u.id}',${u.disabled?'false':'true'})">${u.disabled?'চালু করুন':'বন্ধ করুন'}</button></div>`).join('')||'<div class="empty">কোনো ইউজার নেই</div>');
-}
-async function admRole(id,role){if(id===SK.user.id&&role!=='admin')return msg($('#adm'),'নিজের অ্যাডমিন রোল সরানো যাবে না','err');
- const {error}=await SK.client.from('profiles').update({role}).eq('id',id);msg($('#adm'),error?'ত্রুটি: '+error.message:'রোল বদলেছে ✓',error?'err':'ok');admUsers2()}
-async function admBan(id,dis){const {error}=await SK.client.from('profiles').update({disabled:dis}).eq('id',id);
- msg($('#adm'),error?'বন্ধ করতে backend/schema-v2.sql চালাতে হবে: '+error.message:(dis?'ইউজার বন্ধ ✓':'ইউজার চালু ✓'),error?'err':'ok');if(!error)admUsers2()}
-async function admPacks(){
- const {data}=await SK.client.from('credit_packages').select('*').order('sort');admCache.packs=data||[];
- $('#admBody').innerHTML=`<h3>ক্রেডিট প্যাকেজ</h3>`+(data||[]).map(p=>`<div class="list-row"><span style="flex:1"><b>${esc(p.name)}</b> · ${bn(p.credits)} ক্রেডিট · ৳${bn(p.price_bdt)} ${p.active?'':'· বন্ধ'}</span>
- <button class="btn sm ghost" onclick="admPackEdit('${p.id}')">এডিট</button><button class="btn sm ghost" onclick="admPackDel('${p.id}')">মুছুন</button></div>`).join('')+
- `<h3 style="margin-top:16px">নতুন প্যাকেজ</h3><div class="row"><input id="pkName" placeholder="নাম"><input id="pkCr" type="number" placeholder="ক্রেডিট"><input id="pkPr" type="number" placeholder="দাম ৳"><button class="btn sm" onclick="admPackAdd()">যোগ</button></div>`;
-}
-async function admPackAdd(){const {error}=await SK.client.from('credit_packages').insert({name:$('#pkName').value,credits:+$('#pkCr').value,price_bdt:+$('#pkPr').value,sort:99});msg($('#adm'),error?'ত্রুটি: '+error.message:'যোগ হয়েছে ✓',error?'err':'ok');admPacks()}
-async function admPackEdit(id){const p=admCache.packs.find(x=>x.id===id);const cr=prompt('ক্রেডিট',p.credits);if(cr===null)return;const pr=prompt('দাম ৳',p.price_bdt);if(pr===null)return;
- const {error}=await SK.client.from('credit_packages').update({credits:+cr,price_bdt:+pr}).eq('id',id);msg($('#adm'),error?'ত্রুটি: '+error.message:'সেভ ✓',error?'err':'ok');admPacks()}
-async function admPackDel(id){if(!confirm('প্যাকেজ মুছবেন?'))return;await SK.client.from('credit_packages').delete().eq('id',id);admPacks()}
-async function admCosts(){
- const {data}=await SK.client.from('credit_costs').select('*').order('module');
- $('#admBody').innerHTML=`<h3>মডিউলপ্রতি ক্রেডিট খরচ</h3>`+(data||[]).map(c=>`<div class="list-row"><span style="flex:1">${esc(c.label_bn||c.module)} <small>(${esc(c.module)})</small></span>
- <input id="cost_${c.module}" type="number" value="${c.cost}" style="width:90px"><button class="btn sm ghost" onclick="admCostSave('${c.module}')">সেভ</button></div>`).join('');
-}
-async function admCostSave(m){const {error}=await SK.client.from('credit_costs').update({cost:+$('#cost_'+m).value}).eq('module',m);msg($('#adm'),error?'ত্রুটি: '+error.message:'সেভ ✓',error?'err':'ok')}
-async function admOps(){
- const {data}=await SK.client.from('operators').select('*').order('created_at',{ascending:false});
- $('#admBody').innerHTML=`<h3>সব অপারেটর (${bn(data?.length||0)})</h3>`+((data||[]).map(o=>`<div class="list-row"><span style="flex:1"><b>${esc(o.name)}</b> · ${esc(o.role)} · ${o.active?'সক্রিয়':'বন্ধ'}</span></div>`).join('')||'<div class="empty">কোনো অপারেটর নেই</div>');
-}
-function admExport(){
- $('#admBody').innerHTML=`<h3>ডাটা এক্সপোর্ট (CSV)</h3><div class="row" style="flex-wrap:wrap">
- ${['profiles','credit_ledger','payment_submissions','jobs','customers'].map(t=>`<button class="btn sm ghost" onclick="admCsv('${t}')">${t}</button>`).join('')}</div>`;
-}
-async function admCsv(table){const {data,error}=await SK.client.from(table).select('*').limit(5000);if(error)return msg($('#adm'),'ত্রুটি: '+error.message,'err');
- if(!data?.length)return msg($('#adm'),'ডাটা নেই','info');const cols=Object.keys(data[0]);
- const csv=[cols.join(','),...data.map(r=>cols.map(c=>`"${String(r[c]??'').replace(/"/g,'""')}"`).join(','))].join('\n');
- dl(new Blob(['\ufeff'+csv],{type:'text/csv'}),table+'.csv');msg($('#adm'),'ডাউনলোড হয়েছে ✓','ok')}
-/* extend settings with branding colors/logo/tagline */
-const _admSettings=admSettings;
-admSettings=async function(){await _admSettings();
- const d=SK.settings||{};$('#admBody').insertAdjacentHTML('beforeend',`<h3 style="margin-top:18px">ব্র্যান্ডিং</h3>
- <label>ট্যাগলাইন</label><br><input id="admTag" value="${esc(d.tagline||'')}" style="width:100%"><br><br>
- <label>লোগো URL</label><br><input id="admLogo" value="${esc(d.logo_url||'')}" style="width:100%"><br><br>
- <div class="row"><label>প্রধান রঙ <input id="admC1" type="color" value="${esc(d.primary_color||'#ea580c')}"></label>
- <label>দ্বিতীয় রঙ <input id="admC2" type="color" value="${esc(d.secondary_color||'#c2410c')}"></label></div><br>
- <button class="btn sm" onclick="admSaveBrand()">ব্র্যান্ড সেভ করুন</button>`)};
-async function admSaveBrand(){const {error}=await SK.client.from('app_settings').update({tagline:$('#admTag').value,logo_url:$('#admLogo').value,primary_color:$('#admC1').value,secondary_color:$('#admC2').value}).eq('id',1);
- msg($('#adm'),error?'ত্রুটি: '+error.message:'ব্র্যান্ড সেভ ✓',error?'err':'ok')}
 
 /* overnight fixes */
 document.body.appendChild(document.getElementById('printArea'));
@@ -3341,7 +3178,6 @@ sheetP=function(){if(!P.img)return msg($('#pm'),'আগে ছবি বাছ�
   x.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,px,py,slotW,slotH);
   x.strokeStyle='#ddd';x.strokeRect(px,py,slotW,slotH)}
  c.toBlob(b=>{dl(b,'print-sheet-4r-35x45mm.jpg');msg($('#pm'),'প্রিন্ট শিট তৈরি: 4R-এ ৮ কপি (৩৫×৪৫ মিমি, 300 dpi-তে প্রিন্ট করুন)','ok')},'image/jpeg',0.95)};
-approvePayment=function(){msg($('#crm'),'পেমেন্ট যাচাই শুধু মাস্টার অ্যাডমিন প্যানেল থেকে হয়।','info')};
 submitPayment=async function(name,amt,price){const from=$id('payFrom').value.trim(),trx=$id('payTrx').value.trim();
  if(!/^01[3-9]\d{8}$/.test(from))return msg($id('paym'),'সঠিক মোবাইল নম্বর লিখুন','err');
  if(trx.length<6)return msg($id('paym'),'সঠিক TrxID লিখুন','err');
@@ -3354,7 +3190,7 @@ submitPayment=async function(name,amt,price){const from=$id('payFrom').value.tri
   const pays=LS.get('sk_payments',[]);if(pays.find(x=>x.trx===trx))return msg($id('paym'),'এই TrxID আগেই জমা হয়েছে','err');
   pays.unshift({id:uid(),pack:name,credits:amt,price,method:PAY_METHOD,from,trx,status:'যাচাই বাকি',date:new Date().toISOString()});LS.set('sk_payments',pays);
  }
- $id('payOvl').remove();vCredits();msg($('#crm'),'TrxID জমা হয়েছে ✓ অ্যাডমিন যাচাই করলে ক্রেডিট যোগ হবে।','ok')};
+ $id('payOvl').remove();vCredits();msg($('#crm'),'TrxID জমা হয়েছে ✓ যাচাইয়ের পর ক্রেডিট যোগ হবে।','ok')};
 claimBonus=async function(){const p=profile();
  if(!p.name||!p.phone||!p.address)return msg($('#crm'),'আগে প্রোফাইলে নাম, ফোন ও ঠিকানা পূরণ করে সেভ করুন।','err');
  if(SK.client&&SK.user){
@@ -3382,7 +3218,7 @@ setTimeout(async()=>{try{if(!SK.client)return;
  const j=await SK.client.from('jobs').select('*').eq('active',true).order('created_at',{ascending:false});
  if(j.data?.length){const local=LS.get('sk_jobs',[]);const ids=new Set(local.map(x=>x.id));
   LS.set('sk_jobs',[...j.data.map(x=>({id:x.id,org:x.org,title:x.title,posts:x.posts,deadline:x.deadline,link:x.apply_url,details:x.details})),...local.filter(x=>!j.data.find(y=>y.id===x.id))])}
- if(SK.settings?.brand_name&&SK.settings.brand_name!=='ShebaKaj')document.title=SK.settings.brand_name;
+ applyAppSettings();if(view==='jobs')vJobs();
 }catch(e){}},2500);
 
 /* ===== Supabase sync: ledger/dena/customers/invoices/documents/files =====
@@ -4232,7 +4068,7 @@ let AUTH_MODE='login';
 const _vLogin4=vLogin;
 vLogin=function(){
  $('#app').innerHTML=`${backBtn()}<div class="panel" style="max-width:480px;margin:24px auto"><h2>${AUTH_MODE==='forgot'?'পাসওয়ার্ড ভুলে গেছেন?':AUTH_MODE==='signup'?'নতুন অ্যাকাউন্ট':'লগইন'}</h2>
- <p class="sub">নতুন অ্যাকাউন্টে ২ ক্রেডিট + প্রোফাইল পূরণে ১৮ = মোট ২০ ক্রেডিট ফ্রি। প্রথম সাইনআপকারীই অ্যাডমিন হন।</p>
+ <p class="sub">নতুন অ্যাকাউন্টে ২ ক্রেডিট + প্রোফাইল পূরণে ১৮ = মোট ২০ ক্রেডিট ফ্রি।</p>
  <div class="row">${[['login','লগইন'],['signup','সাইনআপ'],['forgot','পাসওয়ার্ড ভুলে গেছি']].map(x=>`<button class="chip ${AUTH_MODE===x[0]?'on':''}" onclick="AUTH_MODE='${x[0]}';vLogin()">${x[1]}</button>`).join('')}</div>
  <div class="msg" id="lm"></div>
  ${AUTH_MODE==='signup'?'<label>নাম</label><br><input id="ln" style="width:100%"><br><br>':'<input id="ln" type="hidden">'}
@@ -4243,11 +4079,11 @@ vLogin=function(){
  </div>`};
 async function authForgot(){const e=$('#le').value.trim().toLowerCase();if(!e)return msg($('#lm'),'ইমেইল লিখুন','err');
  if(!SK.client)return msg($('#lm'),'সার্ভার যুক্ত হয়নি','err');
- const {error}=await SK.client.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
+ const {error}=await SK.client.auth.resetPasswordForEmail(e,{redirectTo:location.origin+'/'});
  msg($('#lm'),error?'ত্রুটি: '+error.message:'রিসেট লিংক ইমেইলে পাঠানো হয়েছে ✓ লিংকে ক্লিক করে নতুন পাসওয়ার্ড বসান।',error?'err':'ok')}
 async function authResend(){const e=$('#le').value.trim().toLowerCase();if(!e)return msg($('#lm'),'আগে ইমেইল লিখুন','err');
  if(!SK.client)return msg($('#lm'),'সার্ভার যুক্ত হয়নি','err');
- const {error}=await SK.client.auth.resend({type:'signup',email:e});
+ const {error}=await SK.client.auth.resend({type:'signup',email:e,options:{emailRedirectTo:location.origin+'/'}});
  msg($('#lm'),error?'ত্রুটি: '+error.message:'যাচাই ইমেইল আবার পাঠানো হয়েছে ✓ ইনবক্স/স্প্যাম দেখুন।',error?'err':'ok')}
 async function authResetView(){
  $('#app').innerHTML=`${backBtn()}<div class="panel" style="max-width:460px;margin:24px auto"><h2>নতুন পাসওয়ার্ড বসান</h2>
@@ -4266,57 +4102,6 @@ vProfile=function(){_vProfile4();const pc=profileProgress();
  $('#app').insertAdjacentHTML('afterbegin',`<div class="panel" style="margin-bottom:12px"><b>প্রোফাইল ${bn(pc)}% পূর্ণ</b>
  <div class="r4-prog" style="margin:8px 0"><i style="width:${pc}%"></i></div>
  <small class="muted">${pc>=100?'সম্পূর্ণ ✓ বোনাসের যোগ্য।':'নাম, ফোন, ঠিকানা, দোকান, জেলা, উপজেলা পূরণ করলে +১৮ ক্রেডিট বোনাস।'}</small></div>`)};
-/* ---- Admin extras ---- */
-const _admDash4=admDash;
-admDash=async function(){await _admDash4();
- $('#admBody').insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:16px;flex-wrap:wrap">
- <button class="btn sm" onclick="admCharts()">📊 চার্ট</button>
- <button class="btn sm ghost" onclick="admAudit()">🧾 অডিট লগ</button>
- <button class="btn sm ghost" onclick="admHealth()">🩺 সিস্টেম হেলথ</button>
- <button class="btn sm ghost" onclick="admBulkCredit()">🎁 সবাইকে ক্রেডিট</button>
- <button class="btn sm ghost" onclick="admExportAll()">⬇ সব এক্সপোর্ট</button></div><div id="admExtra" style="margin-top:14px"></div>`)};
-async function admCharts(){
- const led=await SK.client.from('credit_ledger').select('delta,created_at').order('created_at',{ascending:false}).limit(2000);
- const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return d.toISOString().slice(0,10)});
- const spent=days.map(d=>(led.data||[]).filter(r=>r.created_at.slice(0,10)===d&&r.delta<0).reduce((a,r)=>a-r.delta,0));
- const mx=Math.max(...spent,1);
- $('#admExtra').innerHTML=`<h3>শেষ ৭ দিনে ক্রেডিট খরচ</h3><div class="r4-bar">${spent.map(v=>`<i style="height:${Math.max(3,v/mx*100)}%" title="${v}"></i>`).join('')}</div>
- <div class="row" style="justify-content:space-between">${days.map(d=>`<small>${bn(d.slice(8))}/${bn(d.slice(5,7))}</small>`).join('')}</div>
- <p class="sub">মোট খরচ (৭ দিন): ${bn(spent.reduce((a,b)=>a+b,0))} ক্রেডিট</p>`}
-async function admAudit(){
- const {data}=await SK.client.from('credit_ledger').select('*').order('created_at',{ascending:false}).limit(100);
- $('#admExtra').innerHTML=`<h3>অডিট লগ (শেষ ১০০ ক্রেডিট লেনদেন)</h3>`+((data||[]).map(r=>`<div class="list-row">
- <span style="flex:1"><b style="color:${r.delta>0?'#059669':'#e11d48'}">${r.delta>0?'+':''}${bn(r.delta)}</b> · ${esc(r.reason||'')} ${r.module?'· '+esc(r.module):''}<br>
- <small class="muted">${new Date(r.created_at).toLocaleString('bn-BD')} · ইউজার ${esc(String(r.user_id).slice(0,8))}…</small></span></div>`).join('')||'<div class="empty">লগ নেই</div>')}
-async function admHealth(){
- $('#admExtra').innerHTML='<p class="sub">পরীক্ষা চলছে…</p>';const out=[];
- try{const t=Date.now();const r=await SK.client.from('app_settings').select('test_mode').eq('id',1).single();
-  out.push(`Supabase ডাটাবেস: ${r.error?'❌ '+r.error.message:'✅ ঠিক আছে ('+(Date.now()-t)+'ms) · টেস্ট মোড '+(r.data.test_mode?'চালু':'বন্ধ')}`)}catch(e){out.push('Supabase: ❌ '+e.message)}
- try{const {data,error}=await SK.client.functions.invoke('ai',{body:{action:'text',prompt:'ping'}});
-  out.push('কেন্দ্রীয় AI: '+((data&&data.text)?'✅ চলছে':('⚠️ '+(data?.error||error?.message||'সাড়া নেই — GEMINI_API_KEY secret বসানো আছে কি দেখুন'))))}catch(e){out.push('কেন্দ্রীয় AI: ⚠️ '+e.message)}
- out.push('ব্রাউজার: '+(navigator.onLine?'✅ অনলাইন':'❌ অফলাইন'));
- $('#admExtra').innerHTML=`<h3>সিস্টেম হেলথ</h3>`+out.map(x=>`<div class="list-row"><span>${esc(x)}</span></div>`).join('')}
-async function admBulkCredit(){const a=prompt('সব ইউজারকে কত ক্রেডিট দেবেন?');if(!a||!(+a>0))return;
- if(!confirm('সব ইউজারকে '+a+' ক্রেডিট দেওয়া হবে — নিশ্চিত?'))return;
- const {data}=await SK.client.from('profiles').select('id').eq('disabled',false).limit(1000);
- let ok=0;for(const u of (data||[])){const {error}=await SK.client.rpc('admin_grant_credits',{p_user:u.id,p_amount:+a,p_reason:'bulk_bonus'});if(!error)ok++}
- msg($('#adm'),bn(ok)+' জন ইউজারকে ক্রেডিট দেওয়া হয়েছে ✓','ok')}
-async function admExportAll(){for(const t of ['profiles','credit_ledger','payment_submissions','jobs','customers','credit_packages','credit_costs'])await admCsv(t);
- msg($('#adm'),'সব CSV ডাউনলোড শুরু হয়েছে ✓','ok')}
-/* user filter by role/status */
-const _admUserList4=admUserList;
-admUserList=function(){const q=($('#admQ')?.value||'').toLowerCase();const f=$('#admFilter')?.value||'all';
- const list=(admCache.users||[]).filter(u=>(!q||(u.full_name+u.email+u.phone).toLowerCase().includes(q))&&(f==='all'||(f==='admin'&&u.role==='admin')||(f==='disabled'&&u.disabled)||(f==='active'&&!u.disabled)));
- const el=$('#admUserList');if(!el)return;
- el.innerHTML=`<p class="sub">ইউজার ${bn(list.length)} জন</p>`+(list.map(u=>`<div class="list-row">
-  <span style="flex:1;min-width:180px"><b>${esc(u.full_name||'—')}</b><br><small>${esc(u.email||'')} · ${esc(u.phone||'')} · ${esc(u.role)}${u.disabled?' · 🚫 বন্ধ':''}</small></span>
-  <button class="btn sm ghost" onclick="admGrant('${u.id}')">ক্রেডিট</button>
-  <button class="btn sm ghost" onclick="admRole('${u.id}','${u.role==='admin'?'user':'admin'}')">${u.role==='admin'?'ইউজার করুন':'অ্যাডমিন করুন'}</button>
-  <button class="btn sm ghost" onclick="admBan('${u.id}',${u.disabled?'false':'true'})">${u.disabled?'চালু করুন':'বন্ধ করুন'}</button></div>`).join('')||'<div class="empty">কোনো ইউজার নেই</div>')};
-const _admUsers2_4=admUsers2;
-admUsers2=async function(){await _admUsers2_4();
- $('#admQ')?.insertAdjacentHTML('afterend',`<select id="admFilter" onchange="admUserList()" style="margin-top:8px">
- <option value="all">সব ইউজার</option><option value="admin">শুধু অ্যাডমিন</option><option value="active">সক্রিয়</option><option value="disabled">বন্ধ করা</option></select>`);admUserList()};
 /* ---- Photo extras ---- */
 const _drawOutfit4=drawOutfit;
 drawOutfit=function(x,w,h,kind){const extra={navy:'#1e3a8a',grey:'#4b5563',maroon:'#7f1d1d',kurta:'#b45309',saree:'#be185d',black:'#111827'};
@@ -4408,7 +4193,7 @@ function vHelp(){
  ${Object.entries(R4_GUIDES).map(([k,v])=>`<div class="list-row"><span style="flex:1"><b>${v[0]}</b><br><small class="muted">${v[1]}</small></span>
  <button class="btn sm ghost" onclick="go('${k}')">খুলুন</button></div>`).join('')}
  <h3 style="margin-top:16px">সাধারণ প্রশ্ন</h3>
- <p><b>ক্রেডিট শেষ হলে?</b> প্যাকেজ কিনে bKash/Nagad TrxID জমা দিন, অ্যাডমিন যাচাই করলেই যোগ হবে।</p>
+ <p><b>ক্রেডিট শেষ হলে?</b> প্যাকেজ কিনে bKash/Nagad TrxID জমা দিন, যাচাইয়ের পর যোগ হবে।</p>
  <p><b>পাসওয়ার্ড ভুলে গেলে?</b> লগইন পেজে “পাসওয়ার্ড ভুলে গেছি” থেকে রিসেট লিংক নিন।</p>
  <p><b>ডাটা নিরাপদ?</b> লগইন থাকলে সার্ভারে সিঙ্ক, অফলাইনে নিজের ব্রাউজারে।</p></div>`}
 /* due reminder inject into customers */
@@ -4438,379 +4223,6 @@ renderDrawer=function(){_renderDrawer4();const body=$('#drawerBody');if(!body)re
  const anchor=body.querySelector('.install-banner');
  if(anchor)body.insertBefore(d,anchor);else body.appendChild(d)};
 </script>
-<script>
-/* Admin panel: ONLY via /admin (admin.html) or #admin — no UI entry anywhere else */
-function isAdminRoute(){return /(^|\/)admin(\.html)?\/?$/.test(location.pathname)||location.hash==='#admin'}
-async function openAdminRoute(){
- if(!isAdminRoute())return;
- sessionStorage.setItem('sk_admin_return','1');
- const app=document.getElementById('app');
- if(app)app.innerHTML='<div class="panel" style="max-width:480px;margin:24px auto"><h2>🛡️ মাস্টার অ্যাডমিন প্যানেল</h2><p class="sub">লোড হচ্ছে… অ্যাডমিন অ্যাকাউন্ট যাচাই করা হচ্ছে।</p></div>';
- for(let i=0;i<50&&!(typeof SK!=='undefined'&&SK.client);i++)await new Promise(r=>setTimeout(r,200));
- go('admin');
-}
-window.addEventListener('hashchange',()=>{if(location.hash==='#admin')openAdminRoute()});
-openAdminRoute();
-</script>
-<script>
-/* ===== ADMIN FIX (2026-12-20): session race, inline login, error surfacing =====
-   Root causes fixed:
-   1) openAdminRoute waited only for SK.client; getSession/profile were still
-      in flight, so a logged-in admin saw the bare login button.
-   2) Every admin section swallowed Supabase errors ({data} only) -> empty
-      panel that looked like "no work done".
-   3) No login/signup form on /admin itself. */
-let admGen=0,admAuthMode='login',admPayFilter='pending';
-const admEscId=id=>String(id).replace(/[^a-zA-Z0-9_-]/g,'');
-function admErrBn(e,ctx){const m=(e&&e.message)||String(e||'অজানা ত্রুটি');
- if(/failed to fetch|network/i.test(m))return 'ইন্টারনেট/সার্ভার সংযোগ ব্যর্থ — আবার চেষ্টা করুন ('+m+')';
- if(/row-level security|permission denied|not authorized/i.test(m))return 'অনুমতি নেই (RLS)'+(ctx?' — '+ctx:'')+': '+m+' — backend/schema-v3.sql চালানো আছে কি যাচাই করুন';
- if(/does not exist|schema cache/i.test(m))return 'ডাটাবেস টেবিল/কলাম নেই'+(ctx?' — '+ctx:'')+': '+m+' — backend/schema-v3.sql চালান';
- if(/invalid login credentials/i.test(m))return 'ইমেইল বা পাসওয়ার্ড মিলছে না';
- if(/email not confirmed/i.test(m))return 'ইমেইল যাচাই হয়নি — ইনবক্সের লিংকে ক্লিক করুন, অথবা নিচে যাচাই ইমেইল আবার পাঠান';
- if(/user already registered/i.test(m))return 'এই ইমেইলে অ্যাকাউন্ট আগেই আছে — লগইন করুন';
- return (ctx?ctx+': ':'ত্রুটি: ')+m}
-async function skEnsure(force){
- if(!SK_CONFIG.supabaseUrl||!SK_CONFIG.supabaseAnonKey)throw new Error('SK_CONFIG বসানো নেই');
- if(!SK.client){
-  if(!window.supabase)await new Promise((res,rej)=>{const sc=document.createElement('script');
-   sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
-   sc.onload=res;sc.onerror=()=>rej(new Error('Supabase লাইব্রেরি ডাউনলোড ব্যর্থ (CDN)'));
-   document.head.appendChild(sc)});
-  if(!window.supabase||!window.supabase.createClient)throw new Error('Supabase লাইব্রেরি লোড হয়নি');
-  SK.client=window.supabase.createClient(SK_CONFIG.supabaseUrl,SK_CONFIG.supabaseAnonKey);
- }
- const ses=await SK.client.auth.getSession();
- if(ses.error)throw ses.error;
- SK.user=ses.data.session?.user||null;
- const st=await SK.client.from('app_settings').select('*').eq('id',1).maybeSingle();
- if(st.error)throw st.error;
- SK.settings=st.data||{test_mode:true,brand_name:'ShebaKaj'};
- SK.profile=null;
- if(SK.user){
-  const p=await SK.client.from('profiles').select('*').eq('id',SK.user.id).maybeSingle();
-  if(p.error)throw p.error;
-  SK.profile=p.data||null;
-  if(SK.profile){DB.me=SK.profile.full_name||SK.profile.email;
-   const bal=await SK.client.rpc('credit_balance',{p_user:SK.user.id});
-   if(!bal.error&&typeof bal.data==='number')LS.set('sk_credits',{balance:bal.data,total:Math.max(bal.data,20),used:0,bonus:!!SK.profile.bonus_granted});}
- }
- renderUser();
- return SK;
-}
-function admShell(inner){$('#app').innerHTML=`${backBtn()}<div class="panel"><h2>🛡️ মাস্টার অ্যাডমিন প্যানেল</h2>${inner}</div>`}
-function admAuthForm(){
- admShell(`<p class="sub">অ্যাডমিন প্যানেলে ঢুকতে এখানেই লগইন/সাইনআপ করুন। <b>প্রথম সাইনআপ করা ইউজারই অটো অ্যাডমিন</b> হন। লগইনের পর এই প্যানেলেই ফিরে আসবেন।</p>
- <div class="row">${[['login','লগইন'],['signup','সাইনআপ'],['forgot','পাসওয়ার্ড ভুলে গেছি']].map(x=>`<button class="chip ${admAuthMode===x[0]?'on':''}" onclick="admAuthMode='${x[0]}';vAdmin()">${x[1]}</button>`).join('')}</div>
- <div class="msg" id="admAuthMsg"></div>
- <div style="max-width:440px">
- ${admAuthMode==='signup'?'<label>নাম</label><br><input id="admName" style="width:100%"><br><br>':'<input id="admName" type="hidden">'}
- <label>ইমেইল</label><br><input id="admEmail" type="email" autocomplete="email" style="width:100%"><br><br>
- ${admAuthMode!=='forgot'?'<label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><br><input id="admPass" type="password" autocomplete="current-password" style="width:100%"><br><br>':'<input id="admPass" type="hidden">'}
- <button class="btn" style="width:100%" onclick="admAuthSubmit()">${admAuthMode==='forgot'?'রিসেট লিংক পাঠান':admAuthMode==='signup'?'অ্যাকাউন্ট খুলুন':'লগইন করুন'}</button>
- ${admAuthMode!=='forgot'?'<button class="btn ghost" style="width:100%;margin-top:8px" onclick="admAuthResend()">যাচাই ইমেইল আবার পাঠান</button>':''}
- </div>`);
-}
-async function admAuthSubmit(){
- const e=$('#admEmail').value.trim().toLowerCase(),pw=$('#admPass').value,n=($('#admName')?.value||'').trim();
- const m=$('#admAuthMsg');
- if(!e)return msg(m,'ইমেইল লিখুন','err');
- try{
-  await skEnsure();
-  if(admAuthMode==='forgot'){
-   const {error}=await SK.client.auth.resetPasswordForEmail(e,{redirectTo:location.origin+'/#admin'});
-   if(error)throw error;
-   return msg(m,'রিসেট লিংক ইমেইলে পাঠানো হয়েছে ✓','ok');}
-  if(pw.length<6)return msg(m,'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে','err');
-  msg(m,'অপেক্ষা করুন…','info');
-  let r;
-  if(admAuthMode==='signup'){
-   r=await SK.client.auth.signUp({email:e,password:pw,options:{data:{full_name:n},emailRedirectTo:location.origin+'/#admin'}});
-   if(r.error)throw r.error;
-   if(!r.data.session)return msg(m,'অ্যাকাউন্ট তৈরি হয়েছে ✓ ইমেইলে পাঠানো যাচাই লিংকে ক্লিক করে এখানে লগইন করুন। (প্রথম ইউজার হলে আপনিই অ্যাডমিন)','ok');
-  }else{
-   r=await SK.client.auth.signInWithPassword({email:e,password:pw});
-   if(r.error)throw r.error;
-  }
-  sessionStorage.setItem('sk_admin_return','1');
-  await skEnsure(true);
-  msg(m,'লগইন হয়েছে ✓ প্যানেল খুলছে…','ok');
-  vAdmin();
- }catch(err){msg(m,admErrBn(err),'err')}
-}
-async function admAuthResend(){
- const e=$('#admEmail').value.trim().toLowerCase(),m=$('#admAuthMsg');
- if(!e)return msg(m,'আগে ইমেইল লিখুন','err');
- try{await skEnsure();
-  const {error}=await SK.client.auth.resend({type:'signup',email:e,options:{emailRedirectTo:location.origin+'/#admin'}});
-  if(error)throw error;
-  msg(m,'যাচাই ইমেইল আবার পাঠানো হয়েছে ✓ ইনবক্স/স্প্যাম দেখুন','ok');
- }catch(err){msg(m,admErrBn(err),'err')}
-}
-async function admQ(promise,ctx){const r=await promise;if(r.error)throw new Error(admErrBn(r.error,ctx));return r}
-admNav=function(){const t=[['dash','ড্যাশবোর্ড'],['users','ইউজার'],['pay','পেমেন্ট'],['packs','প্যাকেজ'],['costs','ক্রেডিট খরচ'],['jobs','চাকরি'],['brand','ব্র্যান্ড ও সেটিংস'],['ops','অপারেটর'],['audit','অডিট লগ'],['health','সিস্টেম হেলথ'],['export','এক্সপোর্ট']];
- return `<div class="row" style="flex-wrap:wrap">${t.map(x=>`<button class="btn sm ${admTab===x[0]?'':'ghost'}" onclick="admGo('${x[0]}')">${x[1]}</button>`).join('')}</div>`};
-vAdmin=async function(){
- const gen=++admGen;
- admShell('<p class="sub">লোড হচ্ছে… সার্ভার ও অ্যাডমিন অ্যাকাউন্ট যাচাই করা হচ্ছে।</p>');
- try{await skEnsure()}catch(e){
-  if(gen!==admGen)return;
-  admShell(`<div class="empty">⚠️ ${esc(admErrBn(e,'ব্যাকএন্ড সংযোগ'))}</div>
-   <p class="sub">সার্ভার: ${esc(SK_CONFIG.supabaseUrl)}</p>
-   <button class="btn" onclick="vAdmin()">আবার চেষ্টা করুন</button>`);return}
- if(gen!==admGen)return;
- if(!SK.user){admAuthForm();return}
- if(!SK.profile){
-  admShell(`<div class="empty">লগইন হয়েছে (${esc(SK.user.email||'')}), কিন্তু প্রোফাইল পাওয়া যায়নি।</div>
-   <p class="sub">সাধারণত সাইনআপ ট্রিগার না চললে এমন হয়। Supabase SQL Editor-এ <b>backend/schema-v3.sql</b> চালিয়ে আবার চেষ্টা করুন, অথবা লগআউট করে আবার লগইন করুন।</p>
-   <button class="btn" onclick="vAdmin()">আবার চেষ্টা করুন</button>
-   <button class="btn ghost" onclick="logout()">লগআউট</button>`);return}
- if(SK.profile.role!=='admin'){
-  admShell(`<div class="empty">শুধু অ্যাডমিনের জন্য।</div>
-   <p class="sub">আপনি লগইন করেছেন: <b>${esc(SK.profile.email||SK.user.email||'')}</b> · আপনার রোল: <b>${esc(SK.profile.role||'user')}</b></p>
-   <p class="sub">অ্যাডমিন হওয়ার নিয়ম: সাইটে <b>সবার প্রথম সাইনআপ করা ইউজারই</b> অটো অ্যাডমিন। পরে অন্য কাউকে অ্যাডমিন করতে বর্তমান অ্যাডমিন প্যানেলের ইউজার তালিকা থেকে “অ্যাডমিন করুন” চাপতে হবে। আপনি মালিক হলে প্রথম অ্যাকাউন্ট দিয়ে লগইন করুন, অথবা Supabase SQL Editor-এ চালান:<br>
-   <code>update public.profiles set role='admin' where email='${esc(SK.profile.email||SK.user.email||'')}';</code></p>
-   <button class="btn" onclick="vAdmin()">আবার যাচাই করুন</button>
-   <button class="btn ghost" onclick="logout()">অন্য অ্যাকাউন্টে লগইন</button>`);return}
- admShell(`<p class="sub">অ্যাডমিন: <b>${esc(SK.profile.full_name||SK.profile.email||'')}</b> (${esc(SK.profile.email||'')}) · টেস্ট মোড: <b>${SK.settings?.test_mode?'চালু (সব ফ্রি)':'বন্ধ (ক্রেডিট কাটবে)'}</b> · কেন্দ্রীয় AI key সার্ভারের secret-এ থাকে</p>
- <div class="msg" id="adm"></div>${admNav()}<div id="admBody" style="margin-top:16px"><p class="sub">লোড হচ্ছে…</p></div>`);
- const fn={dash:admDash,users:admUsers2,pay:admPayments,packs:admPacks,costs:admCosts,jobs:admJobs,brand:admSettings,ops:admOps,audit:admAuditTab,health:admHealthTab,export:admExport}[admTab]||admDash;
- try{await fn()}catch(e){const b=$('#admBody');if(b)b.innerHTML=`<div class="empty">⚠️ ${esc(e.message||admErrBn(e))}</div><button class="btn" onclick="vAdmin()">আবার চেষ্টা করুন</button>`}
-};
-admCount=async function(table,filter){let q=SK.client.from(table).select('*',{count:'exact',head:true});if(filter)q=filter(q);
- const r=await admQ(q,table);return r.count||0};
-admDash=async function(){
- const [users,pay,jobs,files,docs,customers]=await Promise.all([
-  admCount('profiles'),admCount('payment_submissions',q=>q.eq('status','pending')),
-  admCount('jobs'),admCount('files_meta'),admCount('documents'),admCount('customers')]);
- const led=await admQ(SK.client.from('credit_ledger').select('delta,created_at').order('created_at',{ascending:false}).limit(5000),'credit_ledger');
- let issued=0,spent=0;(led.data||[]).forEach(r=>r.delta>0?issued+=r.delta:spent-=r.delta);
- const card=(t,v,c)=>`<div class="grad-card" style="background:${c}"><span>${t}</span><b>${bn(v)}</b></div>`;
- const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return d.toISOString().slice(0,10)});
- const spent7=days.map(d=>(led.data||[]).filter(r=>(r.created_at||'').slice(0,10)===d&&r.delta<0).reduce((a,r)=>a-r.delta,0));
- const mx=Math.max(...spent7,1);
- $('#admBody').innerHTML=`<div class="stats-grid">
- ${card('মোট ইউজার',users,'linear-gradient(135deg,#c2410c,#ea580c)')}
- ${card('অপেক্ষমাণ পেমেন্ট',pay,'linear-gradient(135deg,#be123c,#e11d48)')}
- ${card('ক্রেডিট দেওয়া হয়েছে',issued,'linear-gradient(135deg,#047857,#059669)')}
- ${card('ক্রেডিট খরচ হয়েছে',spent,'linear-gradient(135deg,#0e7490,#0891b2)')}
- ${card('চাকরি',jobs,'linear-gradient(135deg,#7c2d12,#b45309)')}
- ${card('ফাইল / ডকুমেন্ট',files+docs,'linear-gradient(135deg,#9a3412,#d97706)')}
- ${card('গ্রাহক',customers,'linear-gradient(135deg,#155e75,#0e7490)')}</div>
- <h3 style="margin-top:18px">শেষ ৭ দিনে ক্রেডিট খরচ</h3>
- <div class="r4-bar">${spent7.map(v=>`<i style="height:${Math.max(3,v/mx*100)}%" title="${v}"></i>`).join('')}</div>
- <div class="row" style="justify-content:space-between">${days.map(d=>`<small>${bn(d.slice(8))}/${bn(d.slice(5,7))}</small>`).join('')}</div>
- <div class="row" style="margin-top:16px;flex-wrap:wrap">
- <button class="btn sm" onclick="admBulkCredit()">🎁 সবাইকে ক্রেডিট</button>
- <button class="btn sm ghost" onclick="admGo('health')">🩺 সিস্টেম হেলথ</button>
- <button class="btn sm ghost" onclick="admGo('audit')">🧾 অডিট লগ</button></div>
- <p class="sub" style="margin-top:14px">লাইভ করতে: ব্র্যান্ড ও সেটিংস থেকে টেস্ট মোড বন্ধ করুন, bKash/Nagad নম্বর বসান।</p>`;
-};
-admUsers2=async function(){
- const [u,led]=await Promise.all([
-  admQ(SK.client.from('profiles').select('*').order('created_at',{ascending:false}).limit(500),'profiles'),
-  admQ(SK.client.from('credit_ledger').select('user_id,delta').limit(10000),'credit_ledger')]);
- admCache.users=u.data||[];admCache.bal={};
- (led.data||[]).forEach(r=>admCache.bal[r.user_id]=(admCache.bal[r.user_id]||0)+r.delta);
- $('#admBody').innerHTML=`<div class="row"><input id="admQ" placeholder="নাম/ইমেইল/ফোন খুঁজুন" style="flex:1;min-width:180px" oninput="admUserList()">
- <select id="admFilter" onchange="admUserList()"><option value="all">সব ইউজার</option><option value="admin">শুধু অ্যাডমিন</option><option value="active">সক্রিয়</option><option value="disabled">বন্ধ করা</option></select></div>
- <div id="admUserList" style="margin-top:10px"></div>`;
- admUserList();
-};
-admUserList=function(){
- const q=($('#admQ')?.value||'').toLowerCase(),f=$('#admFilter')?.value||'all';
- const list=(admCache.users||[]).filter(u=>(!q||((u.full_name||'')+(u.email||'')+(u.phone||'')).toLowerCase().includes(q))&&
-  (f==='all'||(f==='admin'&&u.role==='admin')||(f==='disabled'&&u.disabled)||(f==='active'&&!u.disabled)));
- const el=$('#admUserList');if(!el)return;
- el.innerHTML=`<p class="sub">ইউজার ${bn(list.length)} জন</p>`+(list.map(u=>`<div class="list-row">
-  <span style="flex:1;min-width:180px"><b>${esc(u.full_name||'—')}</b> · ব্যালান্স ${bn(admCache.bal?.[u.id]||0)} ক্রেডিট<br>
-  <small>${esc(u.email||'')} · ${esc(u.phone||'')} · ${esc(u.role)}${u.disabled?' · 🚫 বন্ধ':''}</small></span>
-  <button class="btn sm ghost" onclick="admGrant('${admEscId(u.id)}')">ক্রেডিট</button>
-  <button class="btn sm ghost" onclick="admRole('${admEscId(u.id)}','${u.role==='admin'?'user':'admin'}')">${u.role==='admin'?'ইউজার করুন':'অ্যাডমিন করুন'}</button>
-  <button class="btn sm ghost" onclick="admBan('${admEscId(u.id)}',${u.disabled?'false':'true'})">${u.disabled?'চালু করুন':'বন্ধ করুন'}</button></div>`).join('')||'<div class="empty">কোনো ইউজার নেই</div>');
-};
-admGrant=async function(id){const a=prompt('কত ক্রেডিট দেবেন? (ঋণাত্মক দিলে কাটবে)');if(!a||!parseInt(a))return msg($('#adm'),'সঠিক সংখ্যা দিন','err');
- try{await admQ(SK.client.rpc('admin_grant_credits',{p_user:id,p_amount:parseInt(a)}),'ক্রেডিট দেওয়া');
-  msg($('#adm'),'ক্রেডিট দেওয়া হয়েছে ✓','ok');admUsers2()}catch(e){msg($('#adm'),e.message,'err')}};
-admRole=async function(id,role){if(id===SK.user.id&&role!=='admin')return msg($('#adm'),'নিজের অ্যাডমিন রোল সরানো যাবে না','err');
- try{await admQ(SK.client.from('profiles').update({role}).eq('id',id),'রোল বদল');
-  msg($('#adm'),'রোল বদলেছে ✓','ok');admUsers2()}catch(e){msg($('#adm'),e.message,'err')}};
-admBan=async function(id,dis){try{await admQ(SK.client.from('profiles').update({disabled:dis}).eq('id',id),'ইউজার বন্ধ/চালু');
- msg($('#adm'),dis?'ইউজার বন্ধ ✓':'ইউজার চালু ✓','ok');admUsers2()}catch(e){msg($('#adm'),e.message,'err')}};
-admPayments=async function(){
- let q=SK.client.from('payment_submissions').select('*').order('created_at',{ascending:false}).limit(200);
- if(admPayFilter==='pending')q=q.eq('status','pending');
- const [p,pk,us]=await Promise.all([admQ(q,'payment_submissions'),
-  admQ(SK.client.from('credit_packages').select('*'),'credit_packages'),
-  admQ(SK.client.from('profiles').select('id,email,full_name'),'profiles')]);
- const pack=id=>(pk.data||[]).find(x=>x.id===id),usr=id=>(us.data||[]).find(x=>x.id===id);
- $('#admBody').innerHTML=`<div class="row"><h3 style="flex:1">পেমেন্ট যাচাই (${bn(p.data?.length||0)})</h3>
- <select onchange="admPayFilter=this.value;admPayments()"><option value="pending" ${admPayFilter==='pending'?'selected':''}>অপেক্ষমাণ</option><option value="all" ${admPayFilter==='all'?'selected':''}>সব</option></select></div>`+
- ((p.data||[]).map(x=>{const k=pack(x.package_id),u=usr(x.user_id);return `<div class="list-row">
-  <span style="flex:1;min-width:200px"><b>${esc(x.method||'')}</b> · ${esc(x.sender_number||'')} · TrxID ${esc(x.trxid)} · ৳${bn(x.amount_bdt||0)}<br>
-  <small>${esc(u?.full_name||'')} ${esc(u?.email||'')} · ${k?esc(k.name)+' ('+bn(k.credits)+' ক্রেডিট)':'প্যাকেজ নেই'} · অবস্থা: ${esc(x.status)}</small></span>
-  ${x.status==='pending'?`<button class="btn sm" onclick="admReview('${admEscId(x.id)}',true)">অনুমোদন</button>
-  <button class="btn sm ghost" onclick="admReview('${admEscId(x.id)}',false)">বাতিল</button>`:''}</div>`}).join('')||'<div class="empty">কোনো পেমেন্ট নেই</div>');
-};
-admReview=async function(id,ok){try{await admQ(SK.client.rpc('admin_review_payment',{p_payment:id,p_approve:ok}),'পেমেন্ট যাচাই');
- msg($('#adm'),'হয়ে গেছে ✓','ok');admPayments()}catch(e){msg($('#adm'),e.message,'err')}};
-admPacks=async function(){
- const r=await admQ(SK.client.from('credit_packages').select('*').order('sort'),'credit_packages');
- admCache.packs=r.data||[];
- $('#admBody').innerHTML=`<h3>ক্রেডিট প্যাকেজ</h3>`+(admCache.packs.map(p=>`<div class="list-row">
- <span style="flex:1"><b>${esc(p.name)}</b> · ${bn(p.credits)} ক্রেডিট · ৳${bn(p.price_bdt)} ${p.active?'· চালু':'· বন্ধ'}</span>
- <button class="btn sm ghost" onclick="admPackToggle('${admEscId(p.id)}',${p.active?'false':'true'})">${p.active?'বন্ধ করুন':'চালু করুন'}</button>
- <button class="btn sm ghost" onclick="admPackEdit('${admEscId(p.id)}')">এডিট</button>
- <button class="btn sm ghost" onclick="admPackDel('${admEscId(p.id)}')">মুছুন</button></div>`).join('')||'<div class="empty">প্যাকেজ নেই</div>')+
- `<h3 style="margin-top:16px">নতুন প্যাকেজ</h3><div class="row"><input id="pkName" placeholder="নাম"><input id="pkCr" type="number" placeholder="ক্রেডিট"><input id="pkPr" type="number" placeholder="দাম ৳"><button class="btn sm" onclick="admPackAdd()">যোগ</button></div>`;
-};
-admPackAdd=async function(){if(!$('#pkName').value.trim()||!(+$('#pkCr').value>0))return msg($('#adm'),'নাম ও ক্রেডিট দিন','err');
- try{await admQ(SK.client.from('credit_packages').insert({name:$('#pkName').value.trim(),credits:+$('#pkCr').value,price_bdt:+$('#pkPr').value||0,sort:99}),'প্যাকেজ যোগ');
- msg($('#adm'),'যোগ হয়েছে ✓','ok');admPacks()}catch(e){msg($('#adm'),e.message,'err')}};
-admPackEdit=async function(id){const p=admCache.packs.find(x=>x.id===id);if(!p)return;
- const name=prompt('প্যাকেজের নাম',p.name);if(name===null)return;
- const cr=prompt('ক্রেডিট',p.credits);if(cr===null)return;
- const pr=prompt('দাম ৳',p.price_bdt);if(pr===null)return;
- try{await admQ(SK.client.from('credit_packages').update({name,credits:+cr,price_bdt:+pr}).eq('id',id),'প্যাকেজ এডিট');
- msg($('#adm'),'সেভ ✓','ok');admPacks()}catch(e){msg($('#adm'),e.message,'err')}};
-admPackToggle=async function(id,active){try{await admQ(SK.client.from('credit_packages').update({active}).eq('id',id),'প্যাকেজ চালু/বন্ধ');admPacks()}catch(e){msg($('#adm'),e.message,'err')}};
-admPackDel=async function(id){if(!confirm('প্যাকেজ মুছবেন?'))return;
- try{await admQ(SK.client.from('credit_packages').delete().eq('id',id),'প্যাকেজ মোছা');admPacks()}catch(e){msg($('#adm'),e.message,'err')}};
-admCosts=async function(){
- const r=await admQ(SK.client.from('credit_costs').select('*').order('module'),'credit_costs');
- admCache.costs=r.data||[];
- $('#admBody').innerHTML=`<h3>মডিউলপ্রতি ক্রেডিট খরচ</h3>`+(admCache.costs.map(c=>`<div class="list-row">
- <span style="flex:1">${esc(c.label_bn||c.module)} <small>(${esc(c.module)})</small></span>
- <input id="cost_${admEscId(c.module)}" type="number" min="0" value="${c.cost}" style="width:90px"></div>`).join('')||'<div class="empty">খরচের তালিকা নেই — schema-v3.sql চালান</div>')+
- `<button class="btn" style="margin-top:12px" onclick="admCostsSaveAll()">সব সেভ করুন</button>`;
-};
-admCostsSaveAll=async function(){try{for(const c of admCache.costs||[])
-  await admQ(SK.client.from('credit_costs').update({cost:Math.max(0,+$('#cost_'+admEscId(c.module)).value||0)}).eq('module',c.module),'খরচ সেভ');
- msg($('#adm'),'সব খরচ সেভ ✓','ok')}catch(e){msg($('#adm'),e.message,'err')}};
-admJobs=async function(){
- const r=await admQ(SK.client.from('jobs').select('*').order('created_at',{ascending:false}),'jobs');
- admCache.jobs=r.data||[];
- $('#admBody').innerHTML=`<h3>চাকরি যোগ করুন</h3>
- <input id="jOrg" placeholder="প্রতিষ্ঠান" style="width:100%"><br><br>
- <input id="jTitle" placeholder="পদ" style="width:100%"><br><br>
- <div class="row"><input id="jPosts" type="number" placeholder="পদ সংখ্যা"><input id="jDeadline" type="date">
- <input id="jCat" placeholder="ক্যাটাগরি (সরকারি/বেসরকারি)"><input id="jUrl" placeholder="আবেদনের লিংক" style="flex:1"></div><br>
- <textarea id="jDetails" placeholder="বিস্তারিত" style="width:100%"></textarea><br>
- <button class="btn sm" onclick="admAddJob()">যোগ করুন</button>
- <h3 style="margin-top:18px">চাকরির তালিকা (${bn(admCache.jobs.length)})</h3>`+
- (admCache.jobs.map(j=>`<div class="list-row"><span style="flex:1"><b>${esc(j.org)}</b> — ${esc(j.title||'')} (${bn(j.posts||0)} পদ) ${j.active===false?'· বন্ধ':''}<br>
- <small>${esc(j.category||'')} · শেষ তারিখ ${esc(j.deadline||'—')}</small></span>
- <button class="btn sm ghost" onclick="admJobToggle('${admEscId(j.id)}',${j.active===false?'true':'false'})">${j.active===false?'চালু':'বন্ধ'}</button>
- <button class="btn sm ghost" onclick="admJobEdit('${admEscId(j.id)}')">এডিট</button>
- <button class="btn sm ghost" onclick="admDelJob('${admEscId(j.id)}')">মুছুন</button></div>`).join('')||'<div class="empty">চাকরি নেই</div>');
-};
-admAddJob=async function(){if(!$('#jOrg').value.trim())return msg($('#adm'),'প্রতিষ্ঠানের নাম দিন','err');
- try{await admQ(SK.client.from('jobs').insert({org:$('#jOrg').value.trim(),title:$('#jTitle').value.trim(),
-  posts:parseInt($('#jPosts').value)||null,deadline:$('#jDeadline').value||null,category:$('#jCat').value.trim()||'সরকারি',
-  apply_url:$('#jUrl').value.trim(),details:$('#jDetails').value.trim(),active:true}),'চাকরি যোগ');
- msg($('#adm'),'চাকরি যোগ হয়েছে ✓','ok');admJobs()}catch(e){msg($('#adm'),e.message,'err')}};
-admJobEdit=async function(id){const j=(admCache.jobs||[]).find(x=>x.id===id);if(!j)return;
- const org=prompt('প্রতিষ্ঠান',j.org);if(org===null)return;
- const title=prompt('পদ',j.title||'');if(title===null)return;
- const posts=prompt('পদ সংখ্যা',j.posts||'');if(posts===null)return;
- try{await admQ(SK.client.from('jobs').update({org,title,posts:parseInt(posts)||null}).eq('id',id),'চাকরি এডিট');
- msg($('#adm'),'সেভ ✓','ok');admJobs()}catch(e){msg($('#adm'),e.message,'err')}};
-admJobToggle=async function(id,active){try{await admQ(SK.client.from('jobs').update({active}).eq('id',id),'চাকরি চালু/বন্ধ');admJobs()}catch(e){msg($('#adm'),e.message,'err')}};
-admDelJob=async function(id){if(!confirm('চাকরি মুছবেন?'))return;
- try{await admQ(SK.client.from('jobs').delete().eq('id',id),'চাকরি মোছা');admJobs()}catch(e){msg($('#adm'),e.message,'err')}};
-admSettings=async function(){
- const r=await admQ(SK.client.from('app_settings').select('*').eq('id',1).maybeSingle(),'app_settings');
- const d=r.data||{};SK.settings=d;
- $('#admBody').innerHTML=`<h3>সেটিংস ও ব্র্যান্ডিং</h3>
- <label><input type="checkbox" id="admTest" ${d.test_mode?'checked':''}> টেস্ট মোড (সব ফ্রি, ক্রেডিট কাটবে না)</label><br><br>
- <label>ব্র্যান্ড নাম</label><br><input id="admBrand" value="${esc(d.brand_name||'ShebaKaj')}" style="width:100%"><br><br>
- <label>ট্যাগলাইন</label><br><input id="admTag" value="${esc(d.tagline||'')}" style="width:100%"><br><br>
- <label>লোগো URL</label><br><input id="admLogo" value="${esc(d.logo_url||'')}" style="width:100%"><br><br>
- <div class="row"><label>প্রধান রঙ <input id="admC1" type="color" value="${esc(d.primary_color||'#ea580c')}"></label>
- <label>দ্বিতীয় রঙ <input id="admC2" type="color" value="${esc(d.secondary_color||'#c2410c')}"></label></div><br>
- <label>bKash নম্বর</label><br><input id="admBkash" value="${esc(d.bkash_number||'')}" style="width:100%"><br><br>
- <label>Nagad নম্বর</label><br><input id="admNagad" value="${esc(d.nagad_number||'')}" style="width:100%"><br><br>
- <button class="btn" onclick="admSaveSettings()">সব সেভ করুন</button>
- <h3 style="margin-top:20px">সব ইউজারকে নোটিফিকেশন</h3>
- <input id="admNotif" placeholder="শিরোনাম" style="width:100%"><br><br>
- <textarea id="admNotifBody" placeholder="বিস্তারিত (ঐচ্ছিক)" style="width:100%"></textarea><br>
- <button class="btn ghost" onclick="admNotify()">নোটিফিকেশন পাঠান</button>`;
-};
-admSaveSettings=async function(){
- const row={id:1,test_mode:$('#admTest').checked,brand_name:$('#admBrand').value.trim()||'ShebaKaj',
-  tagline:$('#admTag').value,logo_url:$('#admLogo').value,primary_color:$('#admC1').value,
-  secondary_color:$('#admC2').value,bkash_number:$('#admBkash').value.trim(),nagad_number:$('#admNagad').value.trim()};
- try{await admQ(SK.client.from('app_settings').upsert(row,{onConflict:'id'}),'সেটিংস সেভ');
- SK.settings=row;msg($('#adm'),'সেভ হয়েছে ✓','ok')}catch(e){msg($('#adm'),e.message,'err')}};
-admNotify=async function(){const t=$('#admNotif').value.trim();if(!t)return msg($('#adm'),'শিরোনাম লিখুন','err');
- try{await admQ(SK.client.from('notifications').insert({title:t,body:$('#admNotifBody').value.trim()||null}),'নোটিফিকেশন');
- msg($('#adm'),'পাঠানো হয়েছে ✓','ok');$('#admNotif').value='';$('#admNotifBody').value=''}catch(e){msg($('#adm'),e.message,'err')}};
-admOps=async function(){
- const r=await admQ(SK.client.from('operators').select('*').order('created_at',{ascending:false}),'operators');
- $('#admBody').innerHTML=`<h3>সব অপারেটর (${bn(r.data?.length||0)})</h3>`+((r.data||[]).map(o=>`<div class="list-row">
- <span style="flex:1"><b>${esc(o.name)}</b> · ${esc(o.role||'operator')} · ${o.active?'সক্রিয়':'বন্ধ'}</span>
- <button class="btn sm ghost" onclick="admOpToggle('${admEscId(o.id)}',${o.active?'false':'true'})">${o.active?'বন্ধ করুন':'চালু করুন'}</button>
- <button class="btn sm ghost" onclick="admOpDel('${admEscId(o.id)}')">মুছুন</button></div>`).join('')||'<div class="empty">কোনো অপারেটর নেই</div>');
-};
-admOpToggle=async function(id,active){try{await admQ(SK.client.from('operators').update({active}).eq('id',id),'অপারেটর চালু/বন্ধ');admOps()}catch(e){msg($('#adm'),e.message,'err')}};
-admOpDel=async function(id){if(!confirm('অপারেটর মুছবেন?'))return;
- try{await admQ(SK.client.from('operators').delete().eq('id',id),'অপারেটর মোছা');admOps()}catch(e){msg($('#adm'),e.message,'err')}};
-async function admAuditTab(){
- const [led,us]=await Promise.all([
-  admQ(SK.client.from('credit_ledger').select('*').order('created_at',{ascending:false}).limit(100),'credit_ledger'),
-  admQ(SK.client.from('profiles').select('id,email,full_name'),'profiles')]);
- const usr=id=>(us.data||[]).find(x=>x.id===id);
- $('#admBody').innerHTML=`<h3>অডিট লগ (শেষ ১০০ ক্রেডিট লেনদেন)</h3>`+((led.data||[]).map(r=>{const u=usr(r.user_id);return `<div class="list-row">
- <span style="flex:1"><b style="color:${r.delta>0?'#059669':'#e11d48'}">${r.delta>0?'+':''}${bn(r.delta)}</b> · ${esc(r.reason||'')} ${r.module?'· '+esc(r.module):''}<br>
- <small class="muted">${new Date(r.created_at).toLocaleString('bn-BD')} · ${esc(u?.full_name||'')} ${esc(u?.email||String(r.user_id).slice(0,8)+'…')}</small></span></div>`}).join('')||'<div class="empty">লগ নেই</div>');
-}
-async function admHealthTab(){
- $('#admBody').innerHTML='<p class="sub">পরীক্ষা চলছে…</p>';const out=[];
- const t=Date.now();
- try{const r=await admQ(SK.client.from('app_settings').select('test_mode').eq('id',1).single(),'app_settings');
-  out.push(`✅ Supabase ডাটাবেস ঠিক আছে (${Date.now()-t}ms) · টেস্ট মোড ${r.data.test_mode?'চালু':'বন্ধ'}`)}
- catch(e){out.push('❌ Supabase: '+e.message)}
- try{const c=await admCount('profiles');out.push(`✅ প্রোফাইল পড়া যাচ্ছে (${bn(c)} জন) — RLS অ্যাডমিন অনুমতি ঠিক আছে`)}
- catch(e){out.push('❌ প্রোফাইল/RLS: '+e.message)}
- out.push(`✅ লগইন সেশন: ${SK.user?.email||'—'} · রোল: ${SK.profile?.role||'—'}`);
- try{const {data,error}=await SK.client.functions.invoke('ai',{body:{action:'text',prompt:'ping'}});
-  out.push('কেন্দ্রীয় AI: '+((data&&data.text)?'✅ চলছে':('⚠️ '+(data?.error||error?.message||'সাড়া নেই — Supabase Edge Function secret GEMINI_API_KEY বসানো আছে কি দেখুন'))))}
- catch(e){out.push('কেন্দ্রীয় AI: ⚠️ '+e.message)}
- out.push('ব্রাউজার: '+(navigator.onLine?'✅ অনলাইন':'❌ অফলাইন'));
- $('#admBody').innerHTML=`<h3>সিস্টেম হেলথ</h3>`+out.map(x=>`<div class="list-row"><span>${esc(x)}</span></div>`).join('')+
- `<button class="btn ghost" style="margin-top:12px" onclick="admHealthTab()">আবার পরীক্ষা করুন</button>`;
-}
-admBulkCredit=async function(){const a=prompt('সব সক্রিয় ইউজারকে কত ক্রেডিট দেবেন?');if(!a||!(+a>0))return;
- if(!confirm('সব সক্রিয় ইউজারকে '+a+' ক্রেডিট দেওয়া হবে — নিশ্চিত?'))return;
- try{const r=await admQ(SK.client.from('profiles').select('id,disabled').limit(1000),'profiles');
-  let ok=0,fail=0;
-  for(const u of (r.data||[]).filter(x=>!x.disabled)){
-   const {error}=await SK.client.rpc('admin_grant_credits',{p_user:u.id,p_amount:+a,p_reason:'bulk_bonus'});
-   error?fail++:ok++}
-  msg($('#adm'),bn(ok)+' জনকে ক্রেডিট দেওয়া হয়েছে ✓'+(fail?' · ব্যর্থ '+bn(fail):''),fail?'err':'ok');
- }catch(e){msg($('#adm'),e.message,'err')}};
-admExport=function(){
- $('#admBody').innerHTML=`<h3>ডাটা এক্সপোর্ট (CSV)</h3><div class="row" style="flex-wrap:wrap">
- ${['profiles','credit_ledger','payment_submissions','jobs','customers','credit_packages','credit_costs','documents','files_meta','notifications','operators'].map(t=>`<button class="btn sm ghost" onclick="admCsv('${t}')">${t}</button>`).join('')}
- </div><button class="btn" style="margin-top:14px" onclick="admExportAll()">⬇ সব এক্সপোর্ট</button>`;
-};
-admCsv=async function(table){
- try{const r=await admQ(SK.client.from(table).select('*').limit(5000),table);
-  if(!r.data?.length)return msg($('#adm'),table+': ডাটা নেই','info');
-  const cols=Object.keys(r.data[0]);
-  const csv=[cols.join(','),...r.data.map(x=>cols.map(c=>`"${String(x[c]??'').replace(/"/g,'""')}"`).join(','))].join('\n');
-  dl(new Blob(['\ufeff'+csv],{type:'text/csv'}),table+'.csv');
-  msg($('#adm'),table+' ডাউনলোড হয়েছে ✓','ok');
- }catch(e){msg($('#adm'),e.message,'err')}};
-admExportAll=async function(){for(const t of ['profiles','credit_ledger','payment_submissions','jobs','customers','credit_packages','credit_costs'])await admCsv(t)};
-/* route: wait for full session+profile, not just client */
-openAdminRoute=async function(){
- if(!isAdminRoute())return;
- sessionStorage.setItem('sk_admin_return','1');
- view='admin';
- await vAdmin();
-};
-if(isAdminRoute())openAdminRoute();
-</script>
+
 </body>
 </html>

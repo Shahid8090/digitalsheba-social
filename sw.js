@@ -1,12 +1,14 @@
-/* ShebaKaj service worker v4
-   - App shell: network-first page, cache-first static (versioned, old shells purged)
+/* ShebaKaj service worker v5
+   - App shells: main (index.html) and standalone admin (admin.html) are separate;
+     navigate is network-first with the matching shell as offline fallback.
+   - Static: cache-first (versioned shell cache, old shells purged)
    - AI model (IMG.LY ISNet fp16/quint8 + onnx wasm from staticimgly.com):
      CACHE-FIRST in a PERMANENT versioned cache — downloaded once, never again.
      Activate NEVER deletes the model/lib caches, so site updates don't re-download ~95MB.
    - CDN libs (jsdelivr: pdf-lib, jszip, jsbarcode, tesseract, supabase-js, imgly module;
      tessdata language files): cache-first in permanent lib cache.
    - Supabase API / Google AI API: never cached. */
-const SHELL_CACHE = 'shebakaj-shell-v6';
+const SHELL_CACHE = 'shebakaj-shell-v7';
 const MODEL_CACHE = 'shebakaj-model-imgly1.7.0-v1';
 const LIB_CACHE = 'shebakaj-libs-v2';
 const KEEP = [SHELL_CACHE, MODEL_CACHE, LIB_CACHE];
@@ -75,14 +77,18 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('supabase.co') || url.hostname.endsWith('googleapis.com')) return;
 
   if (req.mode === 'navigate') {
-    const isShell = url.pathname === '/' || url.pathname.endsWith('/index.html');
+    /* standalone admin shell: /admin and /admin.html fall back to cached
+       admin.html (never index); everything else falls back to index.html */
+    const isAdmin = /(^|\/)admin(\.html)?\/?$/.test(url.pathname);
+    const isMain = url.pathname === '/' || url.pathname.endsWith('/index.html');
+    const shellKey = isAdmin ? './admin.html' : './index.html';
     e.respondWith(fetch(req).then(res => {
-      if (isShell) {
+      if ((isAdmin || isMain) && res.ok) {
         const copy = res.clone();
-        caches.open(SHELL_CACHE).then(c => c.put('./index.html', copy));
+        caches.open(SHELL_CACHE).then(c => c.put(shellKey, copy));
       }
       return res;
-    }).catch(() => caches.match('./index.html', { cacheName: SHELL_CACHE })));
+    }).catch(() => caches.match(shellKey, { cacheName: SHELL_CACHE })));
     return;
   }
   if (url.origin === location.origin) {
