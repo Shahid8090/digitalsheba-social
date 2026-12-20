@@ -631,7 +631,7 @@ async function geminiEdit(file,prompt){
  if(!part)throw new Error('Gemini ছবি ফেরত দেয়নি — আবার চেষ্টা করুন');
  const d=(part.inlineData||part.inline_data).data;
  const bin=atob(d),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
- return new Blob([arr],{type:'image/png'})}
+ return new Blob([arr],{type:d.mime_type||'image/png'})}
 async function geminiText(file,prompt){
  const key=localStorage.getItem('sk_gemini_key');
  if(!key)throw new Error('আগে অ্যাকাউন্ট পাতায় Gemini API Key বসান');
@@ -3142,9 +3142,26 @@ const _logoutLocal=logout;
 logout=async function(){if(SK.client){await SK.client.auth.signOut();SK.user=null;SK.profile=null} _logoutLocal()};
 async function skAI(action,prompt,file,module){
  if(!SK.client||!SK.user)throw new Error('কেন্দ্রীয় AI ব্যবহারে আগে লগইন করুন');
- let b64=null;
- if(file)b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(file)});
- const {data,error}=await SK.client.functions.invoke('ai',{body:{action,prompt,module,image_base64:b64,mime_type:file?.type||'image/jpeg'}});
+ let b64=null,mime=file?.type||'image/jpeg';
+ if(file){
+  /* Cloudflare free image AI needs input <512x512: downscale image-edit
+     inputs to 511px max (OCR keeps full size for readability). */
+  if(['image_edit','outfit','enhance','template','studio'].includes(action)){
+   try{
+    const bmp=await createImageBitmap(file);
+    const k=Math.min(1,511/Math.max(bmp.width,bmp.height));
+    if(k<1){
+     const c=document.createElement('canvas');
+     c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+     c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+     b64=c.toDataURL('image/jpeg',0.92).split(',')[1];mime='image/jpeg';
+    }
+    if(bmp.close)bmp.close();
+   }catch(_){b64=null}
+  }
+  if(!b64)b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(file)});
+ }
+ const {data,error}=await SK.client.functions.invoke('ai',{body:{action,prompt,module,image_base64:b64,mime_type:mime}});
  if(error){
   let m=data?.error||'';
   if(!m){try{const j=await error.context?.json();m=j?.error||''}catch(_){}}
@@ -3159,7 +3176,7 @@ geminiEdit=async function(file,prompt){
  if(SK.client&&SK.user){const d=await skAI('image_edit',prompt,file);
   const bin=atob(d.image_base64),arr=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
-  return new Blob([arr],{type:'image/png'})}
+  return new Blob([arr],{type:d.mime_type||'image/png'})}
  return _geminiEditLocal(file,prompt)};
 geminiText=async function(file,prompt){
  if(SK.client&&SK.user){const d=await skAI('ocr_extract',prompt,file);return d.text||''}
@@ -3214,7 +3231,7 @@ claimBonus=async function(){const p=profile();
 const _ge=geminiEdit,_gt=geminiText,_gp=(typeof geminiPrompt==='function')?geminiPrompt:null;
 geminiEdit=async function(file,prompt,module){if(SK.client&&SK.user){const d=await skAI('image_edit',prompt,file,module||'photo_editor');
  const bin=atob(d.image_base64),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
- return new Blob([arr],{type:'image/png'})}return _ge(file,prompt)};
+ return new Blob([arr],{type:d.mime_type||'image/png'})}return _ge(file,prompt)};
 if(_gp)geminiPrompt=async function(prompt,module){if(SK.client&&SK.user){const d=await skAI(module==='question'?'question_generate':'document_write',prompt,null,module||'ai_document');return d.text||''}return _gp(prompt)};
 /* calc guard */
 const _rc=runCalc90;runCalc90=function(id){_rc(id);const o=$id('t90out');

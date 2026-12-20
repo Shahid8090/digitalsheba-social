@@ -1257,7 +1257,7 @@ async function runHealth(){
   const prov = st.providers || {};
   const setList = Object.keys(prov).filter(k => prov[k] && prov[k].set);
   if(setList.length) push('ok', '<b>কেন্দ্রীয় AI (Edge Function) সাড়া দিচ্ছে</b> — key বসানো আছে: ' + esc(setList.join(', ')) + '। আসল AI পরীক্ষা “AI API Key” অংশের “পরীক্ষা করুন” বোতামে করুন।');
-  else push('warn', '<b>কেন্দ্রীয় AI সাড়া দিচ্ছে, কিন্তু কোনো API key বসানো নেই</b> — “AI API Key” অংশে Gemini key বসান, তাহলেই সব ইউজার AI ব্যবহার করতে পারবেন।');
+  else push('warn', '<b>কেন্দ্রীয় AI সাড়া দিচ্ছে, কিন্তু কোনো API key বসানো নেই</b> — “AI API Key” অংশে ছবির জন্য Cloudflare (ফ্রি) ও লেখার জন্য Gemini key বসান, তাহলেই সব ইউজার AI ব্যবহার করতে পারবেন।');
  }catch(e){ push('warn', '<b>কেন্দ্রীয় AI যাচাই ব্যর্থ:</b> ' + esc(errBn(e)) +
   ' — Edge Function “ai” ডিপ্লয় ও “AI API Key” অংশে key যাচাই করুন।'); }
  push(navigator.onLine ? 'ok' : 'err', '<b>ব্রাউজার:</b> ' + (navigator.onLine ? 'অনলাইন' : 'অফলাইন'));
@@ -1272,7 +1272,11 @@ async function runHealth(){
    JWT + role on the server and stores keys in a table no browser can
    read. This page only ever receives masked status (last 4 chars). */
 const AI_PROVIDERS = [
- { id:'gemini', name:'Gemini (Google)', use:'ছবির কাজ (পোশাক, এনহ্যান্স, টেমপ্লেট, স্টুডিও) + লেখা/OCR/প্রশ্ন — মূল AI',
+ { id:'cloudflare', name:'Cloudflare Workers AI (ফ্রি ছবির AI)', two:true,
+   use:'ছবির সব AI কাজ — পোশাক বদল, এনহ্যান্স, টেমপ্লেট, স্টুডিও। ফ্রি: দিনে 10,000 neurons ≈ ৯০টি ছবি এডিট, প্রতিদিন সকাল ৬টায় (UTC ০০:০০) আবার চালু হয়',
+   help:'পেতে: dash.cloudflare.com-এ ফ্রি অ্যাকাউন্ট খুলুন → বামে “Workers AI” → “Use REST API” → “Create a Workers AI API Token” → Token কপি করুন। একই পেজে Account ID-ও পাবেন। দুটোই নিচে বসান। নোট: ইনপুট ছবি 512px-এর নিচে লাগে — ওয়েবসাইট নিজে ছোট করে পাঠায়।',
+   ph:'Cloudflare API Token বসান', phAccount:'Cloudflare Account ID বসান' },
+ { id:'gemini', name:'Gemini (Google)', use:'লেখা/OCR/প্রশ্ন (ফ্রি key-তেই চলে) + ছবির কাজ শুধু billing চালু থাকলে (ফ্রি key-তে ছবির লিমিট ০)',
    help:'ফ্রি key পেতে: aistudio.google.com → “Get API key” → key তৈরি করে কপি করুন।',
    ph:'AIza… দিয়ে শুরু হওয়া Gemini API key বসান' },
  { id:'tokens', name:'tokens.bd', use:'লেখা, ডকুমেন্ট, প্রশ্ন ও OCR (ছবি পড়া) — Gemini-র বিকল্প/সহায়ক',
@@ -1306,7 +1310,7 @@ SECTIONS.aikeys = async function(){
  const body = $('#aiKeyBody'); if(!body || _tab !== S.tab) return;
  body.innerHTML = (statusErr
    ? '<p class="msg err" style="display:block">key-এর অবস্থা পড়া যায়নি: ' + esc(errBn(statusErr)) + '</p>' +
-     '<p class="muted">তবু নিচে key বসিয়ে সেভ/পরীক্ষা করতে পারবেন। সমস্যা থাকলে Supabase SQL Editor-এ <b>backend/schema-v4.sql</b> ও <b>backend/schema-v5.sql</b> চালানো এবং Edge Function “ai” নতুন করে ডিপ্লয় করা আছে কি যাচাই করুন।</p>' +
+     '<p class="muted">তবু নিচে key বসিয়ে সেভ/পরীক্ষা করতে পারবেন। সমস্যা থাকলে Supabase SQL Editor-এ <b>backend/schema-v4.sql</b>, <b>backend/schema-v5.sql</b> ও <b>backend/schema-v6.sql</b> চালানো এবং Edge Function “ai” নতুন করে ডিপ্লয় করা আছে কি যাচাই করুন।</p>' +
      '<button type="button" class="btn ghost" data-action="aikeys-reload">অবস্থা আবার পড়ুন</button>'
    : '') + AI_PROVIDERS.map(pv => {
   const st = status[pv.id] || { set:false };
@@ -1318,8 +1322,13 @@ SECTIONS.aikeys = async function(){
   return '<div class="card" style="margin:14px 0 0">' +
    '<h3>' + esc(pv.name) + ' &nbsp;' + badge + '</h3>' +
    '<p class="muted"><b>কাজ:</b> ' + esc(pv.use) + '<br>' + esc(pv.help) + '</p>' +
-   '<div class="field"><label for="aiKey_' + pv.id + '">নতুন key বসান</label>' +
-   '<input id="aiKey_' + pv.id + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + esc(pv.ph) + '"></div>' +
+   (pv.two
+     ? '<div class="field"><label for="aiKey_' + pv.id + '_account">Account ID বসান</label>' +
+       '<input id="aiKey_' + pv.id + '_account" type="text" autocomplete="off" spellcheck="false" placeholder="' + esc(pv.phAccount || 'Account ID বসান') + '"></div>' +
+       '<div class="field"><label for="aiKey_' + pv.id + '">API Token বসান</label>' +
+       '<input id="aiKey_' + pv.id + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + esc(pv.ph) + '"></div>'
+     : '<div class="field"><label for="aiKey_' + pv.id + '">নতুন key বসান</label>' +
+       '<input id="aiKey_' + pv.id + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + esc(pv.ph) + '"></div>') +
    '<div class="msg" id="aiKeyMsg_' + pv.id + '"></div>' +
    '<button type="button" class="btn" data-action="aikey-save" data-provider="' + pv.id + '">সেভ করুন</button> ' +
    '<button type="button" class="btn ghost" data-action="aikey-test" data-provider="' + pv.id + '">পরীক্ষা করুন</button>' +
@@ -1328,22 +1337,41 @@ SECTIONS.aikeys = async function(){
    '</div>';
  }).join('') +
  '<p class="muted" style="margin-top:14px">নিরাপত্তা: key কখনো চ্যাটে বা ইউজারকে দেবেন না। key বদলাতে নতুন key বসিয়ে সেভ করলেই হবে। ' +
- 'Gemini key থাকলেই ছবিসহ সব AI চলবে; tokens.bd থাকলে লেখা/OCR-এর কাজ সেটি দিয়ে চলবে, ব্যর্থ হলে Gemini।</p>';
+ 'ছবির AI ফ্রিতে চলবে Cloudflare বসালে; লেখা/OCR চলবে Gemini ফ্রি key বা tokens.bd দিয়ে। Cloudflare ব্যর্থ হলে ছবির কাজ Gemini দিয়ে চেষ্টা হবে (billing লাগবে)।</p>';
 };
-async function aiKeySave(provider){
+function aiKeyValue(provider){
+ const pv = AI_PROVIDERS.find(x => x.id === provider);
  const input = document.getElementById('aiKey_' + provider);
  const key = input ? input.value.trim() : '';
+ if(pv && pv.two){
+  const accEl = document.getElementById('aiKey_' + provider + '_account');
+  const acc = accEl ? accEl.value.trim() : '';
+  if(!acc && !key) return '';
+  if(!acc) throw new Error('Account ID বসান — Cloudflare ড্যাশবোর্ডে Workers AI পেজেই পাবেন।');
+  if(!key) throw new Error('API Token বসান।');
+  return acc + ':' + key;
+ }
+ return key;
+}
+async function aiKeySave(provider){
+ const input = document.getElementById('aiKey_' + provider);
+ let key = '';
+ try{ key = aiKeyValue(provider); }
+ catch(e){ return setMsg('aiKeyMsg_' + provider, e.message, 'err'); }
  if(!key) return setMsg('aiKeyMsg_' + provider, 'আগে key বসান।', 'err');
  try{
   const r = await aiFn({ action:'admin_set_key', provider, api_key:key });
   if(input) input.value = '';
+  const accEl = document.getElementById('aiKey_' + provider + '_account');
+  if(accEl) accEl.value = '';
   toast(r.message || 'key সেভ হয়েছে ✓', 'ok');
   await SECTIONS.aikeys();
  }catch(e){ setMsg('aiKeyMsg_' + provider, errBn(e), 'err'); toast(errBn(e), 'err'); }
 }
 async function aiKeyTest(provider){
- const input = document.getElementById('aiKey_' + provider);
- const key = input ? input.value.trim() : '';
+ let key = '';
+ try{ key = aiKeyValue(provider); }
+ catch(e){ return setMsg('aiKeyMsg_' + provider, e.message, 'err'); }
  setMsg('aiKeyMsg_' + provider, 'পরীক্ষা চলছে…', 'info');
  try{
   const r = await aiFn({ action:'admin_test_key', provider, api_key:key || undefined });
