@@ -155,6 +155,8 @@ const SK_ADMIN_CONFIG = Object.assign({
  cdn:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
 }, window.SK_ADMIN_CONFIG || {});
 
+const MASTER_EMAILS = ['shebasoft.apps@gmail.com','shahid.hossen23@gmail.com'];
+const isMasterEmail = e => MASTER_EMAILS.includes(String(e||'').trim().toLowerCase());
 const TABLES = ['profiles','app_settings','credit_costs','credit_ledger','credit_packages',
  'payment_submissions','files_meta','documents','ledger_entries','dena_pawna','customers',
  'invoices','jobs','notifications','operators'];
@@ -209,9 +211,10 @@ function errBn(e, ctx){
  if(/rate limit|too many/i.test(m)) return 'অনেকবার চেষ্টা হয়েছে — কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।';
  if(/admin only/i.test(m)) return 'শুধু অ্যাডমিন এই কাজ করতে পারবেন। আপনার রোল অ্যাডমিন কিনা যাচাই করুন।';
  if(/row-level security|permission denied|not authorized|violates row-level/i.test(m))
-  return 'অনুমতি নেই (RLS)' + (ctx ? ' — ' + ctx : '') + ': ' + m + ' — Supabase-এ backend/schema-v3.sql চালানো আছে কি যাচাই করুন।';
+  return 'অনুমতি নেই (RLS)' + (ctx ? ' — ' + ctx : '') + ': ' + m + ' — Supabase-এ backend/schema-v5.sql চালানো আছে কি যাচাই করুন।';
  if(/does not exist|schema cache|Could not find/i.test(m))
-  return 'ডাটাবেসে টেবিল/কলাম পাওয়া যাচ্ছে না' + (ctx ? ' — ' + ctx : '') + ': ' + m + ' — backend/schema-v3.sql চালান।';
+  return 'ডাটাবেসে টেবিল/কলাম পাওয়া যাচ্ছে না' + (ctx ? ' — ' + ctx : '') + ': ' + m + ' — backend/schema-v5.sql চালান।';
+ if(/foreign key|violates foreign/i.test(m)) return 'এটি অন্য রেকর্ডের সাথে যুক্ত আছে, তাই মোছা যাচ্ছে না — মোছার বদলে “বন্ধ করুন” ব্যবহার করুন। (' + m + ')';
  if(/duplicate key|unique/i.test(m)) return 'একই তথ্য আগেই আছে (ডুপ্লিকেট) — ' + m;
  return (ctx ? ctx + ': ' : 'ত্রুটি: ') + m;
 }
@@ -278,6 +281,7 @@ async function ensureClient(){
  S.client = window.supabase.createClient(SK_ADMIN_CONFIG.supabaseUrl, SK_ADMIN_CONFIG.supabaseAnonKey);
  if(S.client.auth && S.client.auth.onAuthStateChange){
   S.client.auth.onAuthStateChange((event) => {
+   if(event === 'PASSWORD_RECOVERY'){ S.recovery = true; boot(); }
    if(event === 'SIGNED_OUT' && S.booted && S.user) boot();
    if(event === 'SIGNED_IN' && S.booted && !S.user) boot();
   });
@@ -314,6 +318,7 @@ async function boot(){
   S.user = (ses.data && ses.data.session && ses.data.session.user) || null;
   S.profile = null; S.settings = {};
   if(!S.user){ S.booted = true; renderAuth(); return; }
+  if(S.recovery){ S.booted = true; renderRecovery(); return; }
   const [st, pr] = await Promise.all([
    client.from('app_settings').select('*').eq('id', 1).maybeSingle(),
    client.from('profiles').select('*').eq('id', S.user.id).maybeSingle()
@@ -323,15 +328,22 @@ async function boot(){
   S.settings = (!st.error && st.data) || { test_mode:true, brand_name:'ShebaKaj' };
   S.profile = pr.data || null;
   S.booted = true;
+  if(!S.profile && isMasterEmail(S.user.email)){
+   /* master admin without profile row yet (schema-v5 backfills it) */
+   S.profile = { id:S.user.id, email:S.user.email, full_name:'মাস্টার অ্যাডমিন', role:'admin', disabled:false };
+  }
   if(!S.profile){
    fatalBox('প্রোফাইল পাওয়া যায়নি',
     '<div class="errbox">লগইন হয়েছে (' + esc(S.user.email || '') + '), কিন্তু আপনার প্রোফাইল পাওয়া যায়নি।</div>' +
-    '<p class="muted">সাধারণত সাইনআপ ট্রিগার না চললে এমন হয়। Supabase SQL Editor-এ <b>backend/schema-v3.sql</b> চালিয়ে আবার চেষ্টা করুন, অথবা লগআউট করে আবার লগইন করুন।</p>' +
+    '<p class="muted">সাধারণত সাইনআপ ট্রিগার না চললে এমন হয়। Supabase SQL Editor-এ <b>backend/schema-v5.sql</b> চালিয়ে আবার চেষ্টা করুন, অথবা লগআউট করে আবার লগইন করুন।</p>' +
     '<button type="button" class="btn block" data-action="retry-boot">আবার চেষ্টা করুন</button>' +
     '<button type="button" class="btn ghost block" style="margin-top:9px" data-action="logout">লগআউট</button>');
    return;
   }
-  if(S.profile.role !== 'admin'){ renderNonAdmin(); return; }
+  if(isMasterEmail(S.user.email) || isMasterEmail(S.profile.email)){
+   S.profile.role = 'admin'; S.profile.disabled = false;
+  }
+  if(S.profile.role !== 'admin' || S.profile.disabled){ renderNonAdmin(); return; }
   const h = (location.hash || '').replace('#', '');
   if(NAV.some(n => n[0] === h)) S.tab = h;
   renderShell();
@@ -350,7 +362,9 @@ function renderNonAdmin(){
  fatalBox('শুধু অ্যাডমিনের জন্য',
   '<div class="errbox">⛔ এই প্যানেল শুধু <b>অ্যাডমিন</b> রোলের জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই।</div>' +
   '<p>লগইন করেছেন: <b>' + esc(email) + '</b> · আপনার রোল: <b>' + esc(S.profile.role || 'user') + '</b></p>' +
-  '<p class="muted">অ্যাডমিন হওয়ার নিয়ম: সাইটে <b>সবার প্রথম সাইনআপ করা ইউজারই</b> অটো অ্যাডমিন হন। পরে অন্য কাউকে অ্যাডমিন করতে বর্তমান অ্যাডমিনকে প্যানেলের ইউজার তালিকা থেকে “অ্যাডমিন করুন” চাপতে হবে। আপনি মালিক হলে প্রথম অ্যাকাউন্ট দিয়ে লগইন করুন, অথবা Supabase Dashboard → SQL Editor-এ এই লাইনটি চালান:</p>' +
+  '<p class="muted">মাস্টার অ্যাডমিন ইমেইল: <b>shebasoft.apps@gmail.com</b> ও <b>shahid.hossen23@gmail.com</b> — এই দুই ইমেইলের যেকোনো একটিতে লগইন করলেই প্যানেল খুলবে। এছাড়া সাইটে সবার প্রথম সাইনআপ করা ইউজার অটো অ্যাডমিন হন, এবং বর্তমান অ্যাডমিন ইউজার তালিকা থেকে অন্যকে “অ্যাডমিন করুন” করতে পারেন।' +
+  (S.profile.disabled ? ' আপনার অ্যাকাউন্টটি <b>বন্ধ (disabled)</b> করা আছে — মাস্টার অ্যাডমিনকে দিয়ে চালু করান।' : '') +
+  ' মালিক হলে মাস্টার ইমেইলে লগইন করুন, অথবা Supabase Dashboard → SQL Editor-এ backend/schema-v5.sql চালান, কিংবা এই লাইনটি চালান:</p>' +
   '<code class="sql" id="promoteSql">' + esc(sql) + '</code>' +
   '<button type="button" class="btn ghost block" data-action="copy-sql">SQL কপি করুন</button>' +
   '<button type="button" class="btn block" style="margin-top:9px" data-action="retry-boot">আবার যাচাই করুন</button>' +
@@ -365,7 +379,7 @@ function renderAuth(){
  '<div class="auth-wrap"><div class="auth-card">' +
   '<div class="logo-mark">S</div>' +
   '<h1>ShebaKaj মাস্টার অ্যাডমিন</h1>' +
-  '<p class="sub">অ্যাডমিন প্যানেলে ঢুকতে এখানেই লগইন করুন।<br><b>প্রথম সাইনআপ করা ইউজারই অটো অ্যাডমিন</b> হন।</p>' +
+  '<p class="sub">অ্যাডমিন প্যানেলে ঢুকতে এখানেই লগইন করুন।<br>মাস্টার অ্যাডমিন: <b>shebasoft.apps@gmail.com</b> / <b>shahid.hossen23@gmail.com</b></p>' +
   '<div class="auth-tabs">' + tab('login','লগইন') + tab('signup','সাইনআপ') + tab('forgot','পাসওয়ার্ড ভুলে গেছি') + '</div>' +
   '<div class="msg" id="authMsg"></div>' +
   '<form id="authForm" novalidate>' +
@@ -405,7 +419,7 @@ async function authSubmit(){
     options:{ data:{ full_name:name }, emailRedirectTo: redirectUrl() } });
    if(r.error) throw r.error;
    if(!r.data || !r.data.session){
-    setMsg('authMsg', 'অ্যাকাউন্ট তৈরি হয়েছে ✓ ইমেইলে পাঠানো যাচাই লিংকে ক্লিক করে এখানে লগইন করুন। (সবার প্রথম ইউজার হলে আপনিই অ্যাডমিন হবেন।)', 'ok');
+    setMsg('authMsg', 'অ্যাকাউন্ট তৈরি হয়েছে ✓ ইমেইলে পাঠানো যাচাই লিংকে ক্লিক করে এখানে লগইন করুন। (মাস্টার ইমেইল হলে আপনিই অ্যাডমিন হবেন।)', 'ok');
     return;
    }
   }else{
@@ -429,9 +443,38 @@ async function authResend(){
   setMsg('authMsg', 'যাচাই ইমেইল আবার পাঠানো হয়েছে ✓ ইনবক্স/স্প্যাম দেখুন।', 'ok');
  }catch(e){ setMsg('authMsg', errBn(e), 'err'); }
 }
+function renderRecovery(){
+ $('#app').innerHTML =
+ '<div class="auth-wrap"><div class="auth-card">' +
+  '<div class="logo-mark">S</div><h1>নতুন পাসওয়ার্ড বসান</h1>' +
+  '<p class="sub">লগইন: <b>' + esc(S.user.email || '') + '</b></p>' +
+  '<div class="msg" id="authMsg"></div>' +
+  '<form id="recoveryForm" novalidate>' +
+   '<div class="field"><label for="newPass">নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>' +
+   '<div class="pass-wrap"><input id="newPass" type="password" autocomplete="new-password" placeholder="••••••••" required>' +
+   '<button type="button" data-action="toggle-pass" data-target="newPass">দেখান</button></div></div>' +
+   '<button type="submit" class="btn block" id="recoverySubmit">পাসওয়ার্ড সেভ করে প্যানেলে ঢুকুন</button>' +
+  '</form></div></div>';
+ const el = $('#newPass'); if(el) el.focus();
+}
+async function recoverySubmit(){
+ const pw = ($('#newPass') ? $('#newPass').value : '');
+ if(pw.length < 6) return setMsg('authMsg', 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে।', 'err');
+ const btn = $('#recoverySubmit'); if(btn) btn.disabled = true;
+ setMsg('authMsg', 'সেভ হচ্ছে…', 'info');
+ try{
+  const client = await ensureClient();
+  const r = await client.auth.updateUser({ password: pw });
+  if(r.error) throw r.error;
+  S.recovery = false;
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+  toast('পাসওয়ার্ড বদলে গেছে ✓', 'ok');
+  await boot();
+ }catch(e){ setMsg('authMsg', errBn(e), 'err'); const b = $('#recoverySubmit'); if(b) b.disabled = false; }
+}
 async function logout(){
  try{ const c = await ensureClient(); await c.auth.signOut(); }catch(e){ /* still reset UI */ }
- S.user = null; S.profile = null; S.cache = {}; S.tab = 'dash'; S.authMode = 'login';
+ S.user = null; S.profile = null; S.cache = {}; S.tab = 'dash'; S.authMode = 'login'; S.recovery = false;
  try{ history.replaceState(null, '', location.pathname); }catch(e){}
  renderAuth();
  toast('লগআউট হয়েছে', 'info');
@@ -505,10 +548,17 @@ function go(tab){
  renderSection();
 }
 const SECTIONS = {};
+let viewGen = 0;
+function setView(html, tab){
+ /* stale async section must not overwrite the tab the user moved to */
+ if(tab && tab !== S.tab) return false;
+ const v = $('#view'); if(!v) return false;
+ v.innerHTML = html; return true;
+}
 async function renderSection(){
  const view = $('#view'); if(!view) return;
  view.innerHTML = '<div class="card"><div class="spinner"></div><p class="muted" style="text-align:center">লোড হচ্ছে…</p></div>';
- const gen = ++S.gen, tab = S.tab;
+ const gen = ++S.gen, tab = S.tab; S.loadingTab = tab;
  try{
   await (SECTIONS[tab] || SECTIONS.dash)();
   if(tab !== S.tab){ renderSection(); return; } /* user switched tabs mid-load */
@@ -531,6 +581,7 @@ function statCard(label, value, sub, grad){
 
 /* ---------------- dashboard ---------------- */
 SECTIONS.dash = async function(){
+ const _tab = S.tab;
  const jobs = [
   ['profiles', () => countRows('profiles')],
   ['jobs', () => countRows('jobs')],
@@ -584,8 +635,7 @@ SECTIONS.dash = async function(){
  };
  const fPend = pPending / payTotal, fAppr = pApproved.length / payTotal, fRej = pRejected / payTotal;
  const moneyMx = Math.max(income, expense, 1);
- $('#view').innerHTML =
-  (warnings.length ? '<div class="errbox"><h3>⚠️ কিছু তথ্য লোড হয়নি</h3><p>' +
+ setView((warnings.length ? '<div class="errbox"><h3>⚠️ কিছু তথ্য লোড হয়নি</h3><p>' +
     warnings.map(esc).join('<br>') + '</p><button type="button" class="btn" data-action="refresh">আবার চেষ্টা করুন</button></div>' : '') +
   '<div class="stats">' +
    statCard('মোট ইউজার', val.profiles == null ? '—' : num(val.profiles), 'সব নিবন্ধিত অ্যাকাউন্ট', 'linear-gradient(135deg,#c2410c,#ea580c)') +
@@ -631,20 +681,20 @@ SECTIONS.dash = async function(){
    '<button type="button" class="btn ghost" data-action="nav" data-tab="health">সিস্টেম হেলথ</button>' +
    '<button type="button" class="btn ghost" data-action="nav" data-tab="audit">অডিট লগ</button>' +
   '</div><p class="muted" style="margin-top:12px">লাইভ করতে: “ব্র্যান্ড ও সেটিংস” থেকে টেস্ট মোড বন্ধ করুন এবং bKash/Nagad নম্বর বসান। ' +
-  'ক্রেডিটের হিসাব সর্বশেষ ১০,০০০ লেনদেন থেকে গণনা করা হয়।</p></div>';
+  'ক্রেডিটের হিসাব সর্বশেষ ১০,০০০ লেনদেন থেকে গণনা করা হয়।</p></div>', _tab);
  markNav();
 };
 
 /* ---------------- users ---------------- */
 SECTIONS.users = async function(){
+ const _tab = S.tab;
  const [u, led] = await Promise.all([
   q(S.client.from('profiles').select('*').order('created_at', { ascending:false }).limit(500), 'profiles'),
   q(S.client.from('credit_ledger').select('user_id,delta').limit(10000), 'credit_ledger')
  ]);
  S.cache.users = u.data || []; S.cache.bal = {};
  (led.data || []).forEach(r => { S.cache.bal[r.user_id] = (S.cache.bal[r.user_id] || 0) + r.delta; });
- $('#view').innerHTML =
-  '<div class="card"><h3>সবাইকে ক্রেডিট (বাল্ক)</h3>' +
+ setView('<div class="card"><h3>সবাইকে ক্রেডিট (বাল্ক)</h3>' +
    '<p class="muted">সব সক্রিয় (বন্ধ নয় এমন) ইউজারকে একসাথে ক্রেডিট দেওয়া হবে।</p>' +
    '<div class="row"><input id="bulkAmount" type="number" min="1" placeholder="ক্রেডিটের পরিমাণ" style="max-width:210px">' +
    '<input id="bulkReason" placeholder="কারণ (যেমন: ঈদ বোনাস)" class="grow">' +
@@ -654,7 +704,7 @@ SECTIONS.users = async function(){
    '<select id="userFilter" style="max-width:210px" data-change="user-filter">' +
     [['all','সব ইউজার'],['admin','শুধু অ্যাডমিন'],['user','সাধারণ ইউজার'],['active','সক্রিয়'],['disabled','বন্ধ করা']]
      .map(o => '<option value="' + o[0] + '"' + (S.userFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
-   '</select></div><div id="userList" style="margin-top:14px"></div></div>';
+   '</select></div><div id="userList" style="margin-top:14px"></div></div>', _tab);
  renderUserList();
 };
 function renderUserList(){
@@ -671,7 +721,7 @@ function renderUserList(){
      (u.shop_name ? '<br><small>' + esc(u.shop_name) + '</small>' : '') + '</td>' +
      '<td>' + esc(u.email || '—') + (u.phone ? '<br><small>' + esc(u.phone) + '</small>' : '') + '</td>' +
      '<td><b>' + num(S.cache.bal[u.id] || 0) + '</b> ক্রেডিট</td>' +
-     '<td>' + (u.role === 'admin' ? '<span class="badge soft">অ্যাডমিন</span>' : '<span class="badge info">ইউজার</span>') +
+      '<td>' + (isMasterEmail(u.email) ? '<span class="badge soft">মাস্টার অ্যাডমিন</span>' : u.role === 'admin' ? '<span class="badge soft">অ্যাডমিন</span>' : '<span class="badge info">ইউজার</span>') +
      ' ' + (u.disabled ? '<span class="badge err">বন্ধ</span>' : '<span class="badge ok">সক্রিয়</span>') + '</td>' +
      '<td>' + fmtDate(u.created_at) + '</td>' +
      '<td><div class="actions">' +
@@ -704,7 +754,7 @@ async function grantCredit(id){
 }
 async function changeRole(id, role){
  const u = (S.cache.users || []).find(x => x.id === id);
- if(id === S.user.id && role !== 'admin') return toast('নিজের অ্যাডমিন রোল সরানো যাবে না', 'err');
+ if(role !== 'admin' && (id === S.user.id || isMasterEmail(u && u.email))) return toast('মাস্টার অ্যাডমিনের রোল সরানো যাবে না', 'err');
  const ok = await confirmModal('রোল বদলাবেন?',
   esc((u && (u.full_name || u.email)) || id) + '-কে <b>' + (role === 'admin' ? 'অ্যাডমিন' : 'সাধারণ ইউজার') + '</b> করা হবে।',
   role === 'admin' ? 'অ্যাডমিন করুন' : 'ইউজার করুন');
@@ -716,7 +766,7 @@ async function changeRole(id, role){
 }
 async function changeBan(id, disabled){
  const u = (S.cache.users || []).find(x => x.id === id);
- if(id === S.user.id && disabled) return toast('নিজের অ্যাকাউন্ট বন্ধ করা যাবে না', 'err');
+ if(disabled && (id === S.user.id || isMasterEmail(u && u.email))) return toast('মাস্টার অ্যাডমিনের অ্যাকাউন্ট বন্ধ করা যাবে না', 'err');
  const ok = await confirmModal(disabled ? 'ইউজার বন্ধ করবেন?' : 'ইউজার চালু করবেন?',
   esc((u && (u.full_name || u.email)) || id) + (disabled ? '-এর অ্যাকাউন্ট বন্ধ (disabled) করা হবে।' : '-এর অ্যাকাউন্ট আবার চালু করা হবে।'),
   disabled ? 'বন্ধ করুন' : 'চালু করুন', disabled);
@@ -760,6 +810,7 @@ async function bulkCreditPrompt(){
 }
 /* ---------------- payments ---------------- */
 SECTIONS.pay = async function(){
+ const _tab = S.tab;
  let query = S.client.from('payment_submissions').select('*')
   .order('created_at', { ascending:false }).limit(200);
  if(S.payFilter !== 'all') query = query.eq('status', S.payFilter);
@@ -773,8 +824,7 @@ SECTIONS.pay = async function(){
  const rows = p.data || [];
  const statusBadge = s => s === 'approved' ? '<span class="badge ok">অনুমোদিত</span>'
   : s === 'rejected' ? '<span class="badge err">বাতিল</span>' : '<span class="badge warn">অপেক্ষমাণ</span>';
- $('#view').innerHTML =
-  '<div class="card"><div class="row"><h3 class="grow">পেমেন্ট যাচাই (' + num(rows.length) + ')</h3>' +
+ setView('<div class="card"><div class="row"><h3 class="grow">পেমেন্ট যাচাই (' + num(rows.length) + ')</h3>' +
   '<select style="max-width:200px" data-change="pay-filter">' +
    [['pending','অপেক্ষমাণ'],['approved','অনুমোদিত'],['rejected','বাতিল'],['all','সব পেমেন্ট']]
     .map(o => '<option value="' + o[0] + '"' + (S.payFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
@@ -794,7 +844,7 @@ SECTIONS.pay = async function(){
        : '<small>' + (x.reviewed_at ? fmtDT(x.reviewed_at) : '—') + '</small>') +
      '</div></td></tr>'; }).join('') + '</tbody></table></div>'
    : '<div class="empty">এই অবস্থায় কোনো পেমেন্ট নেই</div>') +
-  '</div>';
+  '</div>', _tab);
 };
 async function reviewPayment(id, approve){
  const ok = await confirmModal(approve ? 'পেমেন্ট অনুমোদন করবেন?' : 'পেমেন্ট বাতিল করবেন?',
@@ -811,11 +861,11 @@ async function reviewPayment(id, approve){
 
 /* ---------------- credit packages (CRUD + active) ---------------- */
 SECTIONS.packs = async function(){
+ const _tab = S.tab;
  const r = await q(S.client.from('credit_packages').select('*').order('sort'), 'credit_packages');
  S.cache.packs = r.data || [];
  const editing = S.cache.editPack || null;
- $('#view').innerHTML =
-  '<div class="card"><h3>ক্রেডিট প্যাকেজ (' + num(S.cache.packs.length) + ')</h3>' +
+ setView('<div class="card"><h3>ক্রেডিট প্যাকেজ (' + num(S.cache.packs.length) + ')</h3>' +
   (S.cache.packs.length ? '<div class="tbl-wrap"><table><thead><tr><th>নাম</th><th>ক্রেডিট</th><th>দাম</th><th>ক্রম</th><th>অবস্থা</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
    S.cache.packs.map(p => '<tr><td><b>' + esc(p.name) + '</b></td><td>' + num(p.credits) + '</td>' +
     '<td>' + money(p.price_bdt) + '</td><td>' + num(p.sort || 0) + '</td>' +
@@ -839,7 +889,7 @@ SECTIONS.packs = async function(){
   '</div><div class="row" style="margin-top:16px">' +
    '<button type="submit" class="btn">' + (editing ? 'পরিবর্তন সেভ করুন' : 'প্যাকেজ যোগ করুন') + '</button>' +
    (editing ? '<button type="button" class="btn ghost" data-action="pack-cancel-edit">এডিট বাতিল</button>' : '') +
-  '</div></form></div>';
+  '</div></form></div>', _tab);
 };
 async function savePack(){
  const row = { name: $('#pkName').value.trim(), credits: parseInt($('#pkCr').value, 10),
@@ -858,10 +908,10 @@ async function savePack(){
 
 /* ---------------- credit costs (edit + save all) ---------------- */
 SECTIONS.costs = async function(){
+ const _tab = S.tab;
  const r = await q(S.client.from('credit_costs').select('*').order('module'), 'credit_costs');
  S.cache.costs = r.data || [];
- $('#view').innerHTML =
-  '<div class="card"><h3>মডিউলপ্রতি ক্রেডিট খরচ</h3>' +
+ setView('<div class="card"><h3>মডিউলপ্রতি ক্রেডিট খরচ</h3>' +
   '<p class="muted">প্রতিটি কাজে কত ক্রেডিট কাটবে তা এখানে ঠিক করুন। ০ মানে ফ্রি। টেস্ট মোড চালু থাকলে কোনো ক্রেডিট কাটে না।</p>' +
   (S.cache.costs.length ? '<div class="tbl-wrap"><table><thead><tr><th>মডিউল</th><th>কোড</th><th style="width:190px">ক্রেডিট খরচ</th></tr></thead><tbody>' +
    S.cache.costs.map(c => '<tr><td><b>' + esc(c.label_bn || c.module) + '</b></td>' +
@@ -869,13 +919,13 @@ SECTIONS.costs = async function(){
     '<td><input type="number" min="0" value="' + esc(c.cost) + '" data-cost-module="' + esc(c.module) + '" style="max-width:150px"></td></tr>').join('') +
    '</tbody></table></div>' +
    '<button type="button" class="btn" style="margin-top:16px" data-action="costs-save-all">সব খরচ সেভ করুন</button>'
-   : '<div class="empty">খরচের তালিকা নেই — backend/schema-v3.sql চালান</div>') +
+   : '<div class="empty">খরচের তালিকা নেই — backend/schema-v5.sql চালান</div>') +
   '</div>' +
   '<div class="card"><h3>নতুন মডিউলের খরচ যোগ করুন</h3><form id="costForm"><div class="form-grid">' +
    '<div><label for="ncModule">মডিউল কোড (ইংরেজি)</label><input id="ncModule" placeholder="যেমন: new_tool" required></div>' +
    '<div><label for="ncLabel">বাংলা নাম</label><input id="ncLabel" placeholder="যেমন: নতুন টুল"></div>' +
    '<div><label for="ncCost">ক্রেডিট খরচ</label><input id="ncCost" type="number" min="0" value="1" required></div>' +
-  '</div><button type="submit" class="btn ghost" style="margin-top:16px">যোগ করুন</button></form></div>';
+  '</div><button type="submit" class="btn ghost" style="margin-top:16px">যোগ করুন</button></form></div>', _tab);
 };
 async function saveAllCosts(){
  const inputs = document.querySelectorAll('[data-cost-module]');
@@ -893,11 +943,11 @@ async function saveAllCosts(){
 
 /* ---------------- jobs (CRUD + active) ---------------- */
 SECTIONS.jobs = async function(){
+ const _tab = S.tab;
  const r = await q(S.client.from('jobs').select('*').order('created_at', { ascending:false }), 'jobs');
  S.cache.jobs = r.data || [];
  const e = S.cache.editJob || null;
- $('#view').innerHTML =
-  '<div class="card"><h3>' + (e ? 'চাকরি এডিট করুন' : 'নতুন চাকরি যোগ করুন') + '</h3>' +
+ setView('<div class="card"><h3>' + (e ? 'চাকরি এডিট করুন' : 'নতুন চাকরি যোগ করুন') + '</h3>' +
   '<form id="jobForm"><div class="form-grid">' +
    '<div><label for="jOrg">প্রতিষ্ঠান *</label><input id="jOrg" value="' + esc(e ? e.org : '') + '" placeholder="প্রতিষ্ঠানের নাম" required></div>' +
    '<div><label for="jTitle">পদের নাম</label><input id="jTitle" value="' + esc(e ? e.title : '') + '" placeholder="যেমন: অফিস সহকারী"></div>' +
@@ -927,7 +977,7 @@ SECTIONS.jobs = async function(){
      '<button type="button" class="btn sm danger" data-action="job-del" data-id="' + esc(j.id) + '">মুছুন</button>' +
     '</div></td></tr>').join('') + '</tbody></table></div>'
    : '<div class="empty">কোনো চাকরির বিজ্ঞপ্তি নেই</div>') +
-  '</div>';
+  '</div>', _tab);
 };
 async function saveJob(){
  const row = { org: $('#jOrg').value.trim(), title: $('#jTitle').value.trim() || null,
@@ -946,12 +996,12 @@ async function saveJob(){
 }
 /* ---------------- branding / settings (app_settings id=1) ---------------- */
 SECTIONS.brand = async function(){
+ const _tab = S.tab;
  const r = await q(S.client.from('app_settings').select('*').eq('id', 1).maybeSingle(), 'app_settings');
  const d = r.data || {}; S.settings = d;
  const c1 = /^#[0-9a-fA-F]{6}$/.test(d.primary_color || '') ? d.primary_color : '#ea580c';
  const c2 = /^#[0-9a-fA-F]{6}$/.test(d.secondary_color || '') ? d.secondary_color : '#c2410c';
- $('#view').innerHTML =
-  '<div class="card"><h3>ব্র্যান্ডিং ও সেটিংস</h3>' +
+ setView('<div class="card"><h3>ব্র্যান্ডিং ও সেটিংস</h3>' +
   '<p class="muted">এখানে সেভ করলেই মূল সাইটে সঙ্গে সঙ্গে প্রযোজ্য হবে।</p>' +
   '<form id="settingsForm">' +
    '<div class="switch-row"><input type="checkbox" id="setTest" ' + (d.test_mode ? 'checked' : '') + '>' +
@@ -977,7 +1027,7 @@ SECTIONS.brand = async function(){
    '<p>' + (d.bkash_number ? '✅' : '⬜') + ' bKash নম্বর বসানো</p>' +
    '<p>' + (d.nagad_number ? '✅' : '⬜') + ' Nagad নম্বর বসানো</p>' +
    '<p class="muted">কেন্দ্রীয় AI-এর API key বসান “AI API Key” অংশে — key সার্ভারে গোপন থাকে, ইউজাররা দেখতে পান না।</p>' +
-   '<button type="button" class="btn ghost" data-action="nav" data-tab="aikeys">AI API Key বসান</button></div>';
+   '<button type="button" class="btn ghost" data-action="nav" data-tab="aikeys">AI API Key বসান</button></div>', _tab);
  const chk = $('#setTest');
  if(chk) chk.addEventListener('change', () => {
   $('#setTestBadge').innerHTML = chk.checked
@@ -1001,6 +1051,8 @@ async function saveSettings(){
   await q(S.client.from('app_settings').upsert(row, { onConflict:'id' }), 'সেটিংস সেভ');
   S.settings = row;
   const tb = $('#testBadge'); if(tb) tb.innerHTML = testBadgeHtml();
+  const sb = document.querySelector('.side-brand b'); if(sb) sb.textContent = row.brand_name;
+  document.title = row.brand_name + ' — মাস্টার অ্যাডমিন প্যানেল';
   setMsg('settingsMsg', 'সেটিংস সেভ হয়েছে ✓ মূল সাইটে প্রযোজ্য হয়েছে।', 'ok');
   toast('সেটিংস সেভ হয়েছে ✓', 'ok');
  }catch(e){ setMsg('settingsMsg', errBn(e), 'err'); toast(errBn(e), 'err'); }
@@ -1008,12 +1060,12 @@ async function saveSettings(){
 
 /* ---------------- broadcast notifications (user_id = null) ---------------- */
 SECTIONS.broadcast = async function(){
+ const _tab = S.tab;
  const r = await q(S.client.from('notifications').select('*')
   .order('created_at', { ascending:false }).limit(100), 'notifications');
  const all = r.data || [];
  const casts = all.filter(n => !n.user_id);
- $('#view').innerHTML =
-  '<div class="card"><h3>সব ইউজারকে নোটিফিকেশন পাঠান</h3>' +
+ setView('<div class="card"><h3>সব ইউজারকে নোটিফিকেশন পাঠান</h3>' +
   '<p class="muted">এই নোটিফিকেশন সব ইউজার দেখতে পাবেন (broadcast)।</p>' +
   '<form id="broadcastForm">' +
    '<div class="field"><label for="bcTitle">শিরোনাম *</label><input id="bcTitle" placeholder="যেমন: নতুন ফিচার এসেছে!" required></div>' +
@@ -1030,7 +1082,7 @@ SECTIONS.broadcast = async function(){
    '<button type="button" class="btn sm danger" data-action="notif-del" data-id="' + esc(n.id) + '">মুছুন</button></div>').join('')
    : '<div class="empty">এখনো কোনো ব্রডকাস্ট পাঠানো হয়নি</div>') +
   '<p class="muted" style="margin-top:12px">সর্বশেষ ১০০টি নোটিফিকেশনের মধ্যে ব্রডকাস্টগুলো দেখানো হচ্ছে। ব্যক্তিগত নোটিফিকেশন মোট: ' +
-   num(all.filter(n => n.user_id).length) + 'টি।</p></div>';
+   num(all.filter(n => n.user_id).length) + 'টি।</p></div>', _tab);
 };
 async function sendBroadcast(){
  const title = $('#bcTitle').value.trim();
@@ -1051,14 +1103,14 @@ async function sendBroadcast(){
 
 /* ---------------- operators ---------------- */
 SECTIONS.ops = async function(){
+ const _tab = S.tab;
  const [o, us] = await Promise.all([
   q(S.client.from('operators').select('*').order('created_at', { ascending:false }).limit(500), 'operators'),
   q(S.client.from('profiles').select('id,email,full_name,shop_name').limit(1000), 'profiles')
  ]);
  const owner = id => (us.data || []).find(x => x.id === id);
  const rows = o.data || [];
- $('#view').innerHTML =
-  '<div class="card"><h3>সব দোকানের অপারেটর (' + num(rows.length) + ')</h3>' +
+ setView('<div class="card"><h3>সব দোকানের অপারেটর (' + num(rows.length) + ')</h3>' +
   '<p class="muted">প্রতিটি ইউজার (দোকান মালিক) নিজের অপারেটর যোগ করেন। এখান থেকে যেকোনো অপারেটর বন্ধ বা মুছে ফেলতে পারবেন।</p>' +
   (rows.length ? '<div class="tbl-wrap"><table><thead><tr><th>অপারেটর</th><th>দোকান মালিক</th><th>রোল</th><th>অবস্থা</th><th>যোগদান</th><th style="text-align:right">কাজ</th></tr></thead><tbody>' +
    rows.map(op => { const ow = owner(op.owner_id);
@@ -1072,21 +1124,21 @@ SECTIONS.ops = async function(){
       '<button type="button" class="btn sm danger" data-action="op-del" data-id="' + esc(op.id) + '">মুছুন</button>' +
      '</div></td></tr>'; }).join('') + '</tbody></table></div>'
    : '<div class="empty">কোনো অপারেটর নেই</div>') +
-  '</div>';
+  '</div>', _tab);
 };
 
 /* ---------------- audit log (credit_ledger) ---------------- */
 SECTIONS.audit = async function(){
+ const _tab = S.tab;
  const [led, us] = await Promise.all([
   q(S.client.from('credit_ledger').select('*').order('created_at', { ascending:false }).limit(200), 'credit_ledger'),
   q(S.client.from('profiles').select('id,email,full_name').limit(1000), 'profiles')
  ]);
  S.cache.audit = led.data || []; S.cache.auditUsers = us.data || [];
- $('#view').innerHTML =
-  '<div class="card"><h3>অডিট লগ — ক্রেডিট লেনদেন</h3>' +
+ setView('<div class="card"><h3>অডিট লগ — ক্রেডিট লেনদেন</h3>' +
   '<p class="muted">সর্বশেষ ২০০টি ক্রেডিট লেনদেন। কারণ, মডিউল বা ইউজার দিয়ে খুঁজুন।</p>' +
   '<input id="auditQ" placeholder="খুঁজুন: কারণ / মডিউল / নাম / ইমেইল" value="' + esc(S.auditQ) + '" data-input="audit-q">' +
-  '<div id="auditList" style="margin-top:14px"></div></div>';
+  '<div id="auditList" style="margin-top:14px"></div></div>', _tab);
  renderAuditList();
 };
 function renderAuditList(){
@@ -1128,7 +1180,7 @@ function downloadBlob(blob, filename){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
  }else{
-  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(blob.__text || '');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(window.__skCsvText || '');
   a.download = filename; document.body.appendChild(a); a.click(); a.remove();
  }
 }
@@ -1138,14 +1190,14 @@ async function exportCsv(table, quiet){
  if(!rows.length){ if(!quiet) toast(table + ': কোনো ডাটা নেই', 'info'); return 0; }
  const csv = '\ufeff' + buildCsv(rows);
  const blob = new Blob([csv], { type:'text/csv;charset=utf-8' });
- blob.__text = csv;
+ window.__skCsvText = csv;
  downloadBlob(blob, table + '.csv');
  if(!quiet) toast(table + '.csv ডাউনলোড হয়েছে ✓ (' + num(rows.length) + ' সারি)', 'ok');
  return rows.length;
 }
 SECTIONS.export = async function(){
- $('#view').innerHTML =
-  '<div class="card"><h3>ডাটা এক্সপোর্ট (CSV)</h3>' +
+ const _tab = S.tab;
+ setView('<div class="card"><h3>ডাটা এক্সপোর্ট (CSV)</h3>' +
   '<p class="muted">সব ১৫টি টেবিলের ডাটা CSV ফাইলে ডাউনলোড করুন (প্রতি টেবিলে সর্বোচ্চ ৫,০০০ সারি)। ' +
   '“সব এক্সপোর্ট” চাপলে একে একে সব ফাইল নামবে — ব্রাউজার একাধিক ডাউনলোডের অনুমতি চাইলে অনুমতি দিন।</p>' +
   '<div class="export-grid">' +
@@ -1153,7 +1205,7 @@ SECTIONS.export = async function(){
     '<button type="button" class="btn sm ghost" data-action="csv" data-table="' + t + '">⬇ CSV</button></div>').join('') +
   '</div>' +
   '<button type="button" class="btn" style="margin-top:18px" data-action="csv-all">⬇ সব ১৫টি টেবিল এক্সপোর্ট করুন</button>' +
-  '<div class="msg" id="exportMsg"></div></div>';
+  '<div class="msg" id="exportMsg"></div></div>', _tab);
 };
 async function exportAllCsv(){
  let done = 0, empty = 0; const failed = [];
@@ -1172,10 +1224,10 @@ async function exportAllCsv(){
 
 /* ---------------- system health ---------------- */
 SECTIONS.health = async function(){
- $('#view').innerHTML =
-  '<div class="card"><h3>সিস্টেম হেলথ</h3>' +
+ const _tab = S.tab;
+ setView('<div class="card"><h3>সিস্টেম হেলথ</h3>' +
   '<p class="muted">Supabase ডাটাবেস, সব টেবিলের অনুমতি (RLS) এবং কেন্দ্রীয় AI যাচাই করা হচ্ছে…</p>' +
-  '<div id="healthBody"><div class="spinner"></div></div></div>';
+  '<div id="healthBody"><div class="spinner"></div></div></div>', _tab);
  await runHealth();
 };
 async function runHealth(){
@@ -1201,18 +1253,17 @@ async function runHealth(){
  else push('ok', '<b>সব ১৫টি টেবিল পড়া যাচ্ছে</b> — ' +
   TABLES.map((t, i) => t + ' (' + num(tableChecks[i].value) + ')').join(', '));
  try{
-  const res = await S.client.functions.invoke('ai', { body:{ action:'text', prompt:'ping' } });
-  const data = res && res.data, error = res && res.error;
-  if(data && data.text) push('ok', '<b>কেন্দ্রীয় AI চলছে</b> — সাড়া: ' + esc(String(data.text).slice(0, 120)));
-  else push('warn', '<b>কেন্দ্রীয় AI সাড়া দিচ্ছে না:</b> ' +
-   esc((data && data.error) || (error && error.message) || 'অজানা') +
-   ' — “AI API Key” অংশে Gemini key বসানো আছে কি যাচাই করুন।');
+  const st = await aiFn({ action:'admin_key_status' });
+  const prov = st.providers || {};
+  const setList = Object.keys(prov).filter(k => prov[k] && prov[k].set);
+  if(setList.length) push('ok', '<b>কেন্দ্রীয় AI (Edge Function) সাড়া দিচ্ছে</b> — key বসানো আছে: ' + esc(setList.join(', ')) + '। আসল AI পরীক্ষা “AI API Key” অংশের “পরীক্ষা করুন” বোতামে করুন।');
+  else push('warn', '<b>কেন্দ্রীয় AI সাড়া দিচ্ছে, কিন্তু কোনো API key বসানো নেই</b> — “AI API Key” অংশে Gemini key বসান, তাহলেই সব ইউজার AI ব্যবহার করতে পারবেন।');
  }catch(e){ push('warn', '<b>কেন্দ্রীয় AI যাচাই ব্যর্থ:</b> ' + esc(errBn(e)) +
   ' — Edge Function “ai” ডিপ্লয় ও “AI API Key” অংশে key যাচাই করুন।'); }
  push(navigator.onLine ? 'ok' : 'err', '<b>ব্রাউজার:</b> ' + (navigator.onLine ? 'অনলাইন' : 'অফলাইন'));
  body.innerHTML = out.map(x =>
   '<div class="health-row"><span class="dot ' + x.level + '"></span><div class="grow">' + x.html + '</div></div>').join('') +
-  '<p class="muted" style="margin-top:12px">নোট: AI যাচাইয়ে একটি ছোট “ping” পাঠানো হয়। টেস্ট মোড বন্ধ থাকলে এতে সামান্য ক্রেডিট (ai_document খরচ) কাটতে পারে।</p>' +
+  '<p class="muted" style="margin-top:12px">নোট: এই যাচাইয়ে কোনো ক্রেডিট কাটে না।</p>' +
   '<button type="button" class="btn ghost" data-action="health-again">আবার পরীক্ষা করুন</button>';
 }
 
@@ -1243,23 +1294,21 @@ async function aiFn(body){
  return data || {};
 }
 SECTIONS.aikeys = async function(){
- $('#view').innerHTML =
-  '<div class="card"><h3>🔑 AI API Key</h3>' +
+ const _tab = S.tab;
+ setView('<div class="card"><h3>🔑 AI API Key</h3>' +
   '<p class="muted">এখানে key বসালে <b>সব ইউজার</b> AI ফিচার ব্যবহার করতে পারবেন। key শুধু সার্ভারে গোপন থাকে — ' +
   'সাধারণ ইউজার বা মূল ওয়েবসাইট key দেখতে পায় না। এখানেও পুরো key আর দেখানো হয় না, শুধু শেষ ৪ অক্ষর।</p>' +
-  '<div id="aiKeyBody"><div class="spinner"></div></div></div>';
- let status;
+  '<div id="aiKeyBody"><div class="spinner"></div></div></div>', _tab);
+ let status = {}, statusErr = null;
  try{ status = (await aiFn({ action:'admin_key_status' })).providers || {}; }
- catch(e){
-  const b = $('#aiKeyBody'); if(!b) return;
-  b.innerHTML = '<p class="msg err" style="display:block">' + esc(errBn(e)) + '</p>' +
-   '<p class="muted">প্রথমবার হলে Supabase SQL Editor-এ <b>backend/schema-v4.sql</b> চালানো এবং Edge Function “ai” নতুন করে ডিপ্লয় করা লাগতে পারে।</p>' +
-   '<button type="button" class="btn ghost" data-action="aikeys-reload">আবার চেষ্টা করুন</button>';
-  return;
- }
+ catch(e){ statusErr = e; }
  S.cache.aiKeyStatus = status;
- const body = $('#aiKeyBody'); if(!body) return;
- body.innerHTML = AI_PROVIDERS.map(pv => {
+ const body = $('#aiKeyBody'); if(!body || _tab !== S.tab) return;
+ body.innerHTML = (statusErr
+   ? '<p class="msg err" style="display:block">key-এর অবস্থা পড়া যায়নি: ' + esc(errBn(statusErr)) + '</p>' +
+     '<p class="muted">তবু নিচে key বসিয়ে সেভ/পরীক্ষা করতে পারবেন। সমস্যা থাকলে Supabase SQL Editor-এ <b>backend/schema-v4.sql</b> ও <b>backend/schema-v5.sql</b> চালানো এবং Edge Function “ai” নতুন করে ডিপ্লয় করা আছে কি যাচাই করুন।</p>' +
+     '<button type="button" class="btn ghost" data-action="aikeys-reload">অবস্থা আবার পড়ুন</button>'
+   : '') + AI_PROVIDERS.map(pv => {
   const st = status[pv.id] || { set:false };
   const badge = st.set
    ? '<span class="badge ok">key বসানো আছে ' + esc(st.masked || '') + '</span>' +
@@ -1349,17 +1398,17 @@ document.addEventListener('click', async e => {
   case 'auth-mode': S.authMode = el.dataset.mode; renderAuth(); break;
   case 'auth-resend': authResend(); break;
   case 'toggle-pass': {
-   const p = $('#authPass');
+   const p = document.getElementById(el.dataset.target || 'authPass');
    if(p){ p.type = p.type === 'password' ? 'text' : 'password';
     el.textContent = p.type === 'password' ? 'দেখান' : 'লুকান'; }
    break; }
   case 'nav': go(el.dataset.tab); break;
   case 'refresh': renderSection(); refreshPendingBadge(); break;
-  case 'open-side': $('#sidebar').classList.add('open'); $('#sideOverlay').classList.add('show'); break;
-  case 'close-side': $('#sidebar').classList.remove('open'); $('#sideOverlay').classList.remove('show'); break;
+  case 'open-side': { const sb=$('#sidebar'),ov=$('#sideOverlay'); if(sb)sb.classList.add('open'); if(ov)ov.classList.add('show'); break; }
+  case 'close-side': { const sb=$('#sidebar'),ov=$('#sideOverlay'); if(sb)sb.classList.remove('open'); if(ov)ov.classList.remove('show'); break; }
   case 'modal-cancel': closeModal(null); break;
   case 'modal-back': closeModal(null); break;
-  case 'modal-ok': closeModal(modalCollect ? modalCollect() : true); break;
+  case 'modal-ok': { let v = true; try{ v = modalCollect ? modalCollect() : true; }catch(err){ toast('তথ্য পড়া যায়নি — আবার চেষ্টা করুন', 'err'); break; } closeModal(v); break; }
   case 'grant': grantCredit(id); break;
   case 'role': changeRole(id, el.dataset.role); break;
   case 'ban': changeBan(id, el.dataset.disabled === 'true'); break;
@@ -1422,6 +1471,7 @@ document.addEventListener('submit', e => {
  e.preventDefault();
  const id = e.target.id;
  if(id === 'authForm') authSubmit();
+ else if(id === 'recoveryForm') recoverySubmit();
  else if(id === 'packForm') savePack();
  else if(id === 'jobForm') saveJob();
  else if(id === 'settingsForm') saveSettings();
@@ -1462,8 +1512,9 @@ document.addEventListener('keydown', e => {
 });
 
 /* exposed for automated verification */
-window.__SK_ADMIN__ = { S, boot, go, renderSection, SECTIONS, TABLES, buildCsv, errBn };
+window.__SK_ADMIN__ = { S, boot, go, renderSection, SECTIONS, TABLES, buildCsv, errBn, isMasterEmail, MASTER_EMAILS };
 
+if(/type=recovery/.test(location.hash||'')) S.recovery = true;
 boot();
 </script>
 </body>

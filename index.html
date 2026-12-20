@@ -1078,6 +1078,7 @@ layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'};
 const ico=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.spark}</svg>`;
 /* ----- notifications / header / drawer / quick actions ----- */
 function notices(){const out=[],c=credits();
+ (LS.get('sk_server_notifs',[])||[]).forEach(n=>out.push({t:(n.title||'')+(n.body?' — '+n.body:''),v:'notices',link:n.link||''}));
  out.push({t:'ক্রেডিট ব্যালান্স '+bn(c.balance)+' — টেস্ট মোডে সব ফ্রি',v:'credits'});
  const baki=txAll().filter(x=>x.type==='baki_out').reduce((s,x)=>s+x.amount,0)-txAll().filter(x=>x.type==='baki_in').reduce((s,x)=>s+x.amount,0);
  if(baki>0)out.push({t:'বাকি পাওনা আছে '+money(baki),v:'ledger'});
@@ -1366,10 +1367,10 @@ function vCredits(){const c=credits(),pct=c.total?Math.min(100,Math.round(c.bala
  <table><tr><th>মডিউল</th><th>খরচ</th></tr>
  ${CREDIT_COSTS.map(x=>`<tr><td>${x[0]}</td><td>${x[1]?bn(x[1])+' ক্রেডিট':'ফ্রি'}</td></tr>`).join('')}</table>
  <h3 style="margin:22px 0 8px">প্যাকেজ</h3>
- <div class="grid">${[['স্টার্টার',100,99],['দোকান',300,249],['প্রো',1000,699]].map(p=>`
- <div class="card" style="cursor:default"><h3>${p[0]} প্যাকেজ</h3><p style="font-size:26px;font-weight:800;color:var(--txt)">${bn(p[1])} ক্রেডিট</p>
- <p>৳${bn(p[2])} · প্রতি ক্রেডিট প্রায় ৳${bn((p[2]/p[1]).toFixed(2))}</p>
- <button class="btn" style="margin-top:12px" onclick="buyPack('${p[0]}',${p[1]},${p[2]})">কিনুন</button></div>`).join('')}</div>
+ <div class="grid">${(window.SK_PACKS&&SK_PACKS.length?SK_PACKS:[{name:'স্টার্টার',credits:100,price_bdt:99},{name:'প্রো',credits:500,price_bdt:399},{name:'বিজনেস',credits:2000,price_bdt:1299}]).map(p=>`
+ <div class="card" style="cursor:default"><h3>${esc(p.name)} প্যাকেজ</h3><p style="font-size:26px;font-weight:800;color:var(--txt)">${bn(p.credits)} ক্রেডিট</p>
+ <p>৳${bn(p.price_bdt)} · প্রতি ক্রেডিট প্রায় ৳${bn((p.price_bdt/Math.max(1,p.credits)).toFixed(2))}</p>
+ <button class="btn" style="margin-top:12px" onclick="buyPack('${esc(p.name).replace(/'/g,'')}',${+p.credits},${+p.price_bdt},'${p.id||''}')">কিনুন</button></div>`).join('')||'<p class="muted">এখন কোনো প্যাকেজ চালু নেই।</p>'}</div>
  </div>`}
 function claimBonus(){const c=credits();if(c.bonus)return;
  const p=profile();
@@ -2876,7 +2877,7 @@ function vLinks(){const custom=linksAll();
 /* ---------- Credits payment (bKash/Nagad manual TrxID, test mode) ---------- */
 function payNumber(m){const s=(typeof SK!=='undefined'&&SK.settings)||{};const n=m==='Nagad'?s.nagad_number:s.bkash_number;return n||profile().shopPhone||'01724446328'}
 function payTestMode(){return !(typeof SK!=='undefined'&&SK.settings&&SK.settings.test_mode===false)}
-function buyPack(name,amt,price){
+function buyPack(name,amt,price,packId){window.SK_PAY_PACK_ID=packId||null;
  const d=document.createElement('div');d.innerHTML=`<div class="ovl open" id="payOvl" onclick="if(event.target===this)this.remove()">
  <div class="ovl-box"><div class="row" style="justify-content:space-between;margin-top:0">
  <h2>${esc(name)} প্যাকেজ — ${bn(amt)} ক্রেডিট · ৳${bn(price)}</h2>
@@ -3091,13 +3092,15 @@ function skTestMode(){return !(SK.settings&&SK.settings.test_mode===false)}
 function applyAppSettings(){const s=SK.settings;if(!s)return;
  try{const b=brand();let changed=false;
   if(s.brand_name&&s.brand_name!==b.name){b.name=s.brand_name;changed=true}
-  if(s.tagline&&s.tagline!==b.tag){b.tag=s.tagline;changed=true}
-  if(s.logo_url&&s.logo_url!==b.logo){b.logo=s.logo_url;changed=true}
+  const _tag=s.tagline||'দোকানের সব কাজ এক জায়গায়';
+  if(_tag!==b.tag){b.tag=_tag;changed=true}
+  const _logo=s.logo_url||'';
+  if(_logo!==b.logo){b.logo=_logo;changed=true}
   if(/^#[0-9a-f]{6}$/i.test(s.primary_color||'')&&s.primary_color!==b.color){b.color=s.primary_color;changed=true}
   if(/^#[0-9a-f]{6}$/i.test(s.secondary_color||'')&&s.secondary_color!==b.color2){b.color2=s.secondary_color;changed=true}
   if(changed)LS.set('sk_brand',b);
   applyBrand();
-  if(s.tagline)document.querySelectorAll('.side-logo .tag,.drawer-head .tag').forEach(e=>e.textContent=s.tagline);
+  document.querySelectorAll('.side-logo .tag,.drawer-head .tag').forEach(e=>e.textContent=b.tag);
   document.querySelectorAll('.side-foot .badge,.hdr-badge-hide').forEach(e=>e.textContent=s.test_mode===false?'লাইভ মোড':'টেস্ট মোড · সব ফ্রি');
  }catch(e){console.warn('app_settings apply failed',e)}}
 async function skInit(){
@@ -3186,8 +3189,10 @@ submitPayment=async function(name,amt,price){const from=$id('payFrom').value.tri
  if(!/^01[3-9]\d{8}$/.test(from))return msg($id('paym'),'সঠিক মোবাইল নম্বর লিখুন','err');
  if(trx.length<6)return msg($id('paym'),'সঠিক TrxID লিখুন','err');
  if(SK.client&&SK.user){
-  const pk=await SK.client.from('credit_packages').select('*').eq('credits',amt).maybeSingle();
-  const {error}=await SK.client.from('payment_submissions').insert({user_id:SK.user.id,package_id:pk.data?.id||null,
+  let packId=window.SK_PAY_PACK_ID||null;
+  if(!packId){const pk=await SK.client.from('credit_packages').select('*').eq('credits',amt).eq('active',true).maybeSingle();packId=pk.data?.id||null}
+  if(!packId)return msg($id('paym'),'এই প্যাকেজটি এখন চালু নেই — পেজ রিফ্রেশ করে আবার চেষ্টা করুন','err');
+  const {error}=await SK.client.from('payment_submissions').insert({user_id:SK.user.id,package_id:packId,
    method:PAY_METHOD.toLowerCase(),sender_number:from,trxid:trx,amount_bdt:price});
   if(error)return msg($id('paym'),/duplicate|unique/i.test(error.message)?'এই TrxID আগেই জমা হয়েছে':'ত্রুটি: '+error.message,'err');
  }else{
@@ -3220,8 +3225,9 @@ const _lo=logout;logout=async function(){await _lo();
 /* consume server jobs/settings after init */
 setTimeout(async()=>{try{if(!SK.client)return;
  const j=await SK.client.from('jobs').select('*').eq('active',true).order('created_at',{ascending:false});
- if(j.data?.length){const local=LS.get('sk_jobs',[]);const ids=new Set(local.map(x=>x.id));
-  LS.set('sk_jobs',[...j.data.map(x=>({id:x.id,org:x.org,title:x.title,posts:x.posts,deadline:x.deadline,link:x.apply_url,details:x.details})),...local.filter(x=>!j.data.find(y=>y.id===x.id))])}
+ if(!j.error&&Array.isArray(j.data)){const local=LS.get('sk_jobs',[])||[];
+  const mine=local.filter(x=>!x._srv&&!x.sample);
+  LS.set('sk_jobs',[...j.data.map(x=>({id:x.id,_srv:x.id,org:x.org,title:x.title,posts:x.posts,deadline:x.deadline,link:x.apply_url,details:x.details,category:x.category})),...mine])}
  applyAppSettings();if(view==='jobs')vJobs();
 }catch(e){}},2500);
 
@@ -3706,6 +3712,8 @@ function docWordExport(text,title){
 <head><meta charset="utf-8"><title>${esc(title||'ডকুমেন্ট')}</title>
 <style>@page{size:A4;margin:2.2cm 2cm}body{font-family:'Hind Siliguri','Nirmala UI','Nikosh',sans-serif;
 font-size:12.5pt;line-height:1.9;color:#111}</style></head><body>${html}
+
+
 
 </body></html>`;
  dl(new Blob(['\ufeff'+doc],{type:'application/msword'}),(title||'document')+'.doc')}
@@ -4228,5 +4236,89 @@ renderDrawer=function(){_renderDrawer4();const body=$('#drawerBody');if(!body)re
  if(anchor)body.insertBefore(d,anchor);else body.appendChild(d)};
 </script>
 
+
+<script>
+/* ===== Admin <-> main-site live connection =====
+   Admin panel manages: app_settings, credit_packages, credit_costs, jobs,
+   notifications (broadcast), payments, operators. Main site reads them here
+   and refreshes periodically, so admin changes reach users without reload. */
+window.SK_PACKS = window.SK_PACKS || null;
+async function skLoadServerData(){
+ try{
+  if(typeof SK==='undefined' || !SK.client) return false;
+  const [st,pk,cs,nt] = await Promise.allSettled([
+   SK.client.from('app_settings').select('*').eq('id',1).maybeSingle(),
+   SK.client.from('credit_packages').select('*').eq('active',true).order('sort'),
+   SK.client.from('credit_costs').select('*').order('module'),
+   SK.client.from('notifications').select('*').order('created_at',{ascending:false}).limit(50)
+  ]);
+  if(st.status==='fulfilled' && st.value.data){ SK.settings=st.value.data; applyAppSettings(); }
+  if(pk.status==='fulfilled' && Array.isArray(pk.value.data)){
+   window.SK_PACKS = pk.value.data;
+   if(typeof view!=='undefined' && view==='credits' && typeof vCredits==='function') vCredits();
+  }
+  if(cs.status==='fulfilled' && Array.isArray(cs.value.data) && cs.value.data.length
+     && typeof CREDIT_COSTS!=='undefined'){
+   CREDIT_COSTS.length = 0;
+   cs.value.data.forEach(c=>CREDIT_COSTS.push([c.label_bn||c.module, +c.cost||0]));
+   if(typeof view!=='undefined' && view==='credits' && typeof vCredits==='function') vCredits();
+  }
+  if(nt.status==='fulfilled' && Array.isArray(nt.value.data)){
+   const mine = SK.user ? nt.value.data.filter(n=>!n.user_id || n.user_id===SK.user.id)
+                        : nt.value.data.filter(n=>!n.user_id);
+   LS.set('sk_server_notifs', mine.slice(0,30));
+   if(typeof updateHdr==='function') updateHdr();
+   if(typeof view!=='undefined' && view==='notices' && typeof vNotices==='function') vNotices();
+  }
+  /* own payment history (admin approve/reject reflects here) */
+  if(SK.user){
+   const pay = await SK.client.from('payment_submissions').select('*')
+     .eq('user_id',SK.user.id).order('created_at',{ascending:false}).limit(50);
+   if(!pay.error && Array.isArray(pay.data)){
+    const packName = id => (window.SK_PACKS||[]).find(x=>x.id===id)?.name || 'ক্রেডিট';
+    const statusBn = x => x==='approved'?'অনুমোদিত ✓':x==='rejected'?'বাতিল':'যাচাই বাকি';
+    LS.set('sk_payments', pay.data.map(x=>({id:x.id,pack:packName(x.package_id),
+      price:x.amount_bdt,method:(x.method||'').toUpperCase(),from:x.sender_number,
+      trx:x.trxid,status:statusBn(x.status),date:x.created_at})));
+    if(typeof view!=='undefined' && view==='credits' && typeof vCredits==='function') vCredits();
+   }
+   await skSyncOperators();
+  }
+  return true;
+ }catch(e){ console.warn('server data load', e); return false; }
+}
+/* operators: local list <-> operators table (admin sees/manages all) */
+async function skSyncOperators(){
+ try{
+  if(!SK.client || !SK.user) return;
+  const local = LS.get('sk_operators',[]) || [];
+  /* push new local operators */
+  for(const op of local.filter(o=>!o._srv)){
+   const {data,error} = await SK.client.from('operators')
+     .insert({owner_id:SK.user.id,name:op.name,role:op.role||'operator',active:op.active!==false})
+     .select('id').single();
+   if(!error && data) op._srv = data.id;
+  }
+  /* pull server truth (admin toggle/delete applies) */
+  const {data,error} = await SK.client.from('operators').select('*')
+    .eq('owner_id',SK.user.id).order('created_at',{ascending:false});
+  if(error || !Array.isArray(data)) { LS.set('sk_operators',local); return; }
+  const bySrv = {}; local.forEach(o=>{ if(o._srv) bySrv[o._srv]=o; });
+  const merged = data.map(r=>Object.assign({}, bySrv[r.id]||{},
+    {id:(bySrv[r.id]&&bySrv[r.id].id)||r.id,_srv:r.id,name:r.name,role:r.role,active:r.active!==false}));
+  LS.set('sk_operators', merged);
+  if(typeof view!=='undefined' && view==='operators' && typeof vOperators==='function') vOperators();
+ }catch(e){ console.warn('operators sync', e); }
+}
+(function(){
+ let tries=0;
+ const iv=setInterval(()=>{ tries++;
+  if(typeof SK!=='undefined' && SK.client){ clearInterval(iv); skLoadServerData(); }
+  else if(tries>40) clearInterval(iv);
+ },500);
+ setInterval(()=>{ if(!document.hidden) skLoadServerData(); },60000);
+ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) skLoadServerData(); });
+})();
+</script>
 </body>
 </html>
