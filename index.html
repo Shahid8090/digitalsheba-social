@@ -3142,7 +3142,11 @@ async function skAI(action,prompt,file,module){
  let b64=null;
  if(file)b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(file)});
  const {data,error}=await SK.client.functions.invoke('ai',{body:{action,prompt,module,image_base64:b64,mime_type:file?.type||'image/jpeg'}});
- if(error)throw new Error('AI ত্রুটি: '+(data?.error||error.message));
+ if(error){
+  let m=data?.error||'';
+  if(!m){try{const j=await error.context?.json();m=j?.error||''}catch(_){}}
+  if(!m||/non-2xx|failed to send|fetch/i.test(m))m='অ্যাডমিন এখনো AI key বসাননি অথবা AI সার্ভার সাড়া দিচ্ছে না — কিছুক্ষণ পরে আবার চেষ্টা করুন';
+  throw new Error(m)}
  if(data?.error)throw new Error(data.error);
  if(typeof data.balance==='number'){const c=credits();c.balance=data.balance;LS.set('sk_credits',c)}
  return data;
