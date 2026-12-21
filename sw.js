@@ -8,11 +8,11 @@
    - CDN libs (jsdelivr: pdf-lib, jszip, jsbarcode, tesseract, supabase-js, imgly module;
      tessdata language files): cache-first in permanent lib cache.
    - Supabase API / Google AI API: never cached. */
-const SHELL_CACHE = 'shebakaj-shell-v7';
+const SHELL_CACHE = 'shebakaj-shell-v8';
 const MODEL_CACHE = 'shebakaj-model-imgly1.7.0-v1';
 const LIB_CACHE = 'shebakaj-libs-v2';
 const KEEP = [SHELL_CACHE, MODEL_CACHE, LIB_CACHE];
-const SHELL = ['./', './index.html', './admin.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const SHELL = ['./', './index.html', './admin.html', './print.html', './manifest.json', './icon-192.png', './icon-512.png'];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
   'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
@@ -80,10 +80,11 @@ self.addEventListener('fetch', e => {
     /* standalone admin shell: /admin and /admin.html fall back to cached
        admin.html (never index); everything else falls back to index.html */
     const isAdmin = /(^|\/)admin(\.html)?\/?$/.test(url.pathname);
+    const isPrint = /(^|\/)print(\.html)?\/?$/.test(url.pathname);
     const isMain = url.pathname === '/' || url.pathname.endsWith('/index.html');
-    const shellKey = isAdmin ? './admin.html' : './index.html';
+    const shellKey = isAdmin ? './admin.html' : isPrint ? './print.html' : './index.html';
     e.respondWith(fetch(req).then(res => {
-      if ((isAdmin || isMain) && res.ok) {
+      if ((isAdmin || isPrint || isMain) && res.ok) {
         const copy = res.clone();
         caches.open(SHELL_CACHE).then(c => c.put(shellKey, copy));
       }

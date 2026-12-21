@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>প্রিন্ট পাঠান — শাহিদ অনলাইন সার্ভিস এন্ড স্টেশনারি</title>
+<meta name="description" content="QR স্ক্যান করে ছবি বা PDF পাঠান, দোকান থেকে প্রিন্ট নিন। অ্যাকাউন্ট বা WhatsApp লাগবে না।">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ea580c">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#fff8f0;--card:#fff;--ink:#2b1a10;--muted:#8a6f5c;--line:#f3e2d3;
+--accent:#ea580c;--accent2:#f97316;--ok:#15803d;--err:#be123c;--radius:18px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;
+background:linear-gradient(180deg,#fff3e4,var(--bg) 220px);color:var(--ink);
+min-height:100dvh;padding:18px 14px 40px}
+.wrap{max-width:520px;margin:0 auto}
+header{text-align:center;padding:10px 6px 18px}
+.logo{width:58px;height:58px;margin:0 auto 10px;border-radius:16px;display:grid;place-items:center;
+background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;font-size:28px;font-weight:800;
+box-shadow:0 12px 26px rgba(234,88,12,.35)}
+h1{font-size:21px;line-height:1.35}
+.sub{color:var(--muted);font-size:14px;margin-top:5px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+padding:18px;margin-bottom:14px;box-shadow:0 6px 22px rgba(154,52,18,.07)}
+.step{display:flex;gap:10px;align-items:center;font-weight:700;font-size:15.5px;margin-bottom:12px}
+.step i{flex:0 0 26px;width:26px;height:26px;border-radius:50%;font-style:normal;display:grid;place-items:center;
+background:#ffedd5;color:var(--accent);font-size:14px}
+.drop{border:2px dashed #fdba74;border-radius:14px;padding:26px 14px;text-align:center;cursor:pointer;
+background:#fffaf4;transition:.15s}
+.drop:active,.drop.over{background:#ffedd5;border-color:var(--accent)}
+.drop b{display:block;font-size:16px;margin-bottom:4px}
+.drop span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+.preview{display:none;gap:12px;align-items:center}
+.preview img{width:74px;height:74px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.preview .pdf{width:74px;height:74px;border-radius:12px;background:#fff1f2;color:var(--err);
+display:grid;place-items:center;font-weight:800;font-size:15px;border:1px solid #fecdd3}
+.preview .meta{flex:1;min-width:0}
+.preview .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px}
+.preview .meta span{color:var(--muted);font-size:13px}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;padding:6px 0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{border:1.5px solid var(--line);border-radius:14px;padding:13px 10px;text-align:center;cursor:pointer;background:#fff}
+.opt b{display:block;font-size:15px}
+.opt span{color:var(--muted);font-size:13px}
+.opt.on{border-color:var(--accent);background:#fff7ed;box-shadow:0 0 0 3px #ffedd5}
+label.f{display:block;font-size:13.5px;font-weight:700;margin:12px 0 6px;color:#5b4232}
+input[type=text],input[type=tel]{width:100%;padding:13px 14px;border:1.5px solid var(--line);
+border-radius:12px;font-size:16px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid #fdba74;border-color:var(--accent)}
+.copies{display:flex;align-items:center;gap:14px}
+.copies button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;
+font-size:22px;font-weight:800;color:var(--accent);cursor:pointer}
+.copies b{font-size:20px;min-width:34px;text-align:center}
+.price{display:flex;justify-content:space-between;align-items:center;background:#fff7ed;
+border:1px solid #fed7aa;border-radius:14px;padding:14px 16px;margin-top:14px}
+.price span{color:#9a3412;font-size:14px;font-weight:600}
+.price b{font-size:24px;color:var(--accent)}
+.bigbtn{width:100%;padding:16px;border:0;border-radius:14px;cursor:pointer;color:#fff;
+background:linear-gradient(135deg,var(--accent2),var(--accent));font-size:17px;font-weight:800;
+box-shadow:0 12px 26px rgba(234,88,12,.32)}
+.bigbtn:disabled{opacity:.55;box-shadow:none}
+.bar{height:10px;background:#ffedd5;border-radius:99px;overflow:hidden;display:none;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .2s}
+.msg{display:none;border-radius:14px;padding:14px 16px;font-size:14.5px;line-height:1.6;margin-bottom:14px}
+.msg.err{display:block;background:#fff1f2;border:1px solid #fecdd3;color:#881337}
+.msg.ok{display:block;background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d}
+.done{text-align:center;padding:8px 4px}
+.done .tick{width:72px;height:72px;margin:6px auto 12px;border-radius:50%;display:grid;place-items:center;
+background:#dcfce7;color:var(--ok);font-size:36px;font-weight:800}
+.done h2{font-size:20px;margin-bottom:8px}
+.done p{color:var(--muted);line-height:1.65;font-size:14.5px}
+.done .tok{display:inline-block;margin:12px 0 4px;background:#fff7ed;border:1.5px dashed #fdba74;
+border-radius:12px;padding:10px 22px;font-size:26px;font-weight:800;letter-spacing:2px;color:var(--accent)}
+footer{text-align:center;color:var(--muted);font-size:13px;line-height:1.7;padding-top:4px}
+footer a{color:var(--accent);font-weight:700;text-decoration:none}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <div class="logo">শা</div>
+  <h1 id="shopName">শাহিদ অনলাইন সার্ভিস এন্ড স্টেশনারি</h1>
+  <p class="sub">ছবি বা PDF পাঠান, দোকান থেকে প্রিন্ট নিন।<br>অ্যাকাউন্ট বা WhatsApp লাগবে না।</p>
+ </header>
+
+ <div class="msg" id="msg" role="alert"></div>
+
+ <form id="form" novalidate>
+  <div class="card">
+   <div class="step"><i>১</i> ছবি বা PDF বাছুন</div>
+   <div class="drop" id="drop" role="button" tabindex="0" aria-label="ফাইল বাছুন">
+    <b>📷 ছবি তুলুন / ফাইল বাছুন</b>
+    <span>ছবি (JPG, PNG, WebP) বা PDF · সর্বোচ্চ <span id="maxMb">২০</span> MB</span>
+   </div>
+   <input type="file" id="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf">
+   <div class="preview" id="preview">
+    <div id="thumb"></div>
+    <div class="meta"><b id="fname"></b><span id="fsize"></span><br>
+     <button type="button" class="linkbtn" id="changeFile">অন্য ফাইল বাছুন</button></div>
+   </div>
+  </div>
+
+  <div class="card">
+   <div class="step"><i>২</i> কীভাবে প্রিন্ট হবে</div>
+   <div class="opts" id="kindOpts">
+    <div class="opt on" data-kind="document"><b>ডকুমেন্ট</b><span>A4 কাগজে</span></div>
+    <div class="opt" data-kind="photo"><b>ছবি প্রিন্ট</b><span>ফটো কোয়ালিটি</span></div>
+   </div>
+   <label class="f">রঙ</label>
+   <div class="opts" id="colorOpts">
+    <div class="opt on" data-color="bw"><b>সাদা-কালো</b><span id="priceBw">৳১০ / কপি</span></div>
+    <div class="opt" data-color="color"><b>রঙিন</b><span id="priceColor">৳৩০ / কপি</span></div>
+   </div>
+   <label class="f">কয় কপি</label>
+   <div class="copies">
+    <button type="button" id="minus" aria-label="কম">−</button><b id="copies">১</b>
+    <button type="button" id="plus" aria-label="বেশি">+</button>
+   </div>
+   <div class="price"><span>মোট দাম (দোকানে দেবেন)</span><b id="total">৳১০</b></div>
+  </div>
+
+  <div class="card">
+   <div class="step"><i>৩</i> আপনার নাম (ঐচ্ছিক)</div>
+   <input type="text" id="cname" placeholder="নাম লিখলে দোকানে খুঁজে পেতে সহজ হবে" autocomplete="name" maxlength="80">
+   <label class="f">মোবাইল নম্বর (ঐচ্ছিক)</label>
+   <input type="tel" id="cphone" placeholder="01XXXXXXXXX" autocomplete="tel" maxlength="20" inputmode="tel">
+  </div>
+
+  <button type="submit" class="bigbtn" id="send">প্রিন্টের জন্য পাঠান</button>
+  <div class="bar" id="bar"><i id="barFill"></i></div>
+ </form>
+
+ <div class="card hidden" id="doneCard">
+  <div class="done">
+   <div class="tick">✓</div>
+   <h2>পাঠানো হয়েছে!</h2>
+   <p>দোকানে গিয়ে এই নম্বরটি বলুন, প্রিন্ট তৈরি করে দেওয়া হবে।</p>
+   <div class="tok" id="token">----</div>
+   <p id="donePrice"></p>
+   <p style="margin-top:10px"><button type="button" class="linkbtn" id="again">আরেকটি পাঠান</button></p>
+  </div>
+ </div>
+
+ <footer>
+  সমস্যা হলে কল করুন: <a id="shopPhone" href="tel:01724446328">01724446328</a><br>
+  আপনার ফাইল শুধু দোকানদারই দেখতে পাবেন।
+ </footer>
+</div>
+
+<script>
+'use strict';
+/* ShebaKaj QR-to-print customer page (original implementation).
+   No account needed. Upload -> private bucket 'print-jobs' ->
+   row in print_jobs (pending). Price/status enforced server-side. */
+const SK_PRINT_CONFIG = Object.assign({
+ supabaseUrl:'https://bzcomgmppqsyiikmcaso.supabase.co',
+ supabaseAnonKey:'sb_publishable_ddk-434VMfEW8EP8HI8UOQ_cKFfETLT',
+ bucket:'print-jobs'
+}, window.SK_PRINT_CONFIG || {});
+
+const $ = s => document.querySelector(s);
+const bn = v => String(v ?? '').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const ALLOWED = {'image/jpeg':'image','image/png':'image','image/webp':'image','application/pdf':'pdf'};
+
+const state = { file:null, kind:'document', color:'bw', copies:1,
+ settings:{shop_code:'shahid-shop',shop_name:'শাহিদ অনলাইন সার্ভিস এন্ড স্টেশনারি',
+  shop_phone:'01724446328',enabled:true,price_bw:10,price_color:30,price_photo:50,max_file_mb:20},
+ shop:new URLSearchParams(location.search).get('shop') || 'shahid-shop' };
+
+function calcPrice(s, kind, color, copies){
+ const unit = kind === 'photo' ? Number(s.price_photo)
+  : color === 'color' ? Number(s.price_color) : Number(s.price_bw);
+ return unit * Math.max(1, Math.min(50, copies|0 || 1));
+}
+function validateFile(file, maxMb){
+ if(!file) return 'আগে একটি ছবি বা PDF বাছুন।';
+ if(!ALLOWED[file.type]) return 'শুধু ছবি (JPG, PNG, WebP) বা PDF পাঠানো যাবে। অন্য ফাইল চলবে না।';
+ if(file.size <= 0) return 'ফাইলটি খালি মনে হচ্ছে — অন্য ফাইল বাছুন।';
+ if(file.size > maxMb * 1024 * 1024)
+  return 'ফাইলটি অনেক বড় (' + bn((file.size/1048576).toFixed(1)) + ' MB)। সর্বোচ্চ ' + bn(maxMb) + ' MB পাঠানো যাবে।';
+ return '';
+}
+function sanitizeName(name){
+ const base = String(name || 'file').split(/[\\/]/).pop()
+  .replace(/[^\w.\-]+/g, '_').replace(/_+/g, '_').slice(-80);
+ return base || 'file';
+}
+function buildPath(shop, jobId, fileName){
+ return shop + '/' + jobId + '/' + sanitizeName(fileName);
+}
+function tokenOf(jobId){ return String(jobId).replace(/-/g,'').slice(0,4).toUpperCase(); }
+
+function showMsg(text, type){
+ const m = $('#msg'); m.textContent = text || '';
+ m.className = 'msg' + (text ? ' ' + (type || 'err') : '');
+ if(text) m.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function refreshPrice(){
+ $('#total').textContent = '৳' + bn(calcPrice(state.settings, state.kind, state.color, state.copies));
+ $('#copies').textContent = bn(state.copies);
+ $('#priceBw').textContent = '৳' + bn(state.settings.price_bw) + ' / কপি';
+ $('#priceColor').textContent = '৳' + bn(state.settings.price_color) + ' / কপি';
+ $('#maxMb').textContent = bn(state.settings.max_file_mb);
+}
+async function loadSettings(){
+ try{
+  const r = await fetch(SK_PRINT_CONFIG.supabaseUrl +
+   '/rest/v1/print_settings?id=eq.1&select=*',
+   {headers:{apikey:SK_PRINT_CONFIG.supabaseAnonKey,
+             Authorization:'Bearer ' + SK_PRINT_CONFIG.supabaseAnonKey}});
+  if(!r.ok) throw new Error('settings ' + r.status);
+  const rows = await r.json();
+  if(rows && rows[0]) state.settings = Object.assign(state.settings, rows[0]);
+ }catch(e){ /* defaults stay; submit will surface real errors */ }
+ const s = state.settings;
+ $('#shopName').textContent = s.shop_name || $('#shopName').textContent;
+ document.title = 'প্রিন্ট পাঠান — ' + (s.shop_name || '');
+ const ph = $('#shopPhone');
+ ph.textContent = s.shop_phone; ph.href = 'tel:' + String(s.shop_phone).replace(/[^\d+]/g,'');
+ if(state.shop !== s.shop_code)
+  showMsg('এই QR কোডটি ঠিক নয় — দোকানের QR কোডটি আবার স্ক্যান করুন।');
+ else if(!s.enabled)
+  showMsg('দুঃখিত, এখন প্রিন্ট পাঠানো বন্ধ আছে। দোকানে কল করুন: ' + s.shop_phone);
+ refreshPrice();
+}
+function pickFile(file){
+ const err = validateFile(file, state.settings.max_file_mb);
+ if(err){ showMsg(err); return; }
+ showMsg('');
+ state.file = file;
+ $('#drop').classList.add('hidden');
+ const pv = $('#preview'); pv.style.display = 'flex';
+ $('#fname').textContent = file.name;
+ $('#fsize').textContent = bn((file.size/1048576).toFixed(2)) + ' MB · ' +
+  (ALLOWED[file.type] === 'pdf' ? 'PDF' : 'ছবি');
+ const th = $('#thumb'); th.innerHTML = '';
+ if(ALLOWED[file.type] === 'pdf'){
+  const d = document.createElement('div'); d.className = 'pdf'; d.textContent = 'PDF'; th.appendChild(d);
+ }else{
+  const img = document.createElement('img'); img.alt = 'ছবির প্রিভিউ';
+  img.src = URL.createObjectURL(file); th.appendChild(img);
+ }
+ if(ALLOWED[file.type] === 'image' && state.kind === 'document'){
+  /* keep customer's choice; no auto-switch */
+ }
+}
+function uploadWithProgress(path, file, onProgress){
+ return new Promise((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', SK_PRINT_CONFIG.supabaseUrl + '/storage/v1/object/' +
+   SK_PRINT_CONFIG.bucket + '/' + path.split('/').map(encodeURIComponent).join('/'));
+  xhr.setRequestHeader('apikey', SK_PRINT_CONFIG.supabaseAnonKey);
+  xhr.setRequestHeader('Authorization', 'Bearer ' + SK_PRINT_CONFIG.supabaseAnonKey);
+  xhr.setRequestHeader('Content-Type', file.type);
+  xhr.setRequestHeader('x-upsert', 'false');
+  xhr.upload.onprogress = e => { if(e.lengthComputable) onProgress(e.loaded / e.total); };
+  xhr.onload = () => (xhr.status >= 200 && xhr.status < 300)
+   ? resolve() : reject(new Error('upload ' + xhr.status + ' ' + xhr.responseText.slice(0,200)));
+  xhr.onerror = () => reject(new Error('network'));
+  xhr.send(file);
+ });
+}
+async function insertJob(job){
+ const r = await fetch(SK_PRINT_CONFIG.supabaseUrl + '/rest/v1/print_jobs', {
+  method:'POST',
+  headers:{apikey:SK_PRINT_CONFIG.supabaseAnonKey,
+   Authorization:'Bearer ' + SK_PRINT_CONFIG.supabaseAnonKey,
+   'Content-Type':'application/json', Prefer:'return=minimal'},
+  body:JSON.stringify(job)});
+ if(!r.ok) throw new Error('insert ' + r.status + ' ' + (await r.text()).slice(0,200));
+}
+function friendlyError(e){
+ const m = String((e && e.message) || e || '');
+ if(/network|failed to fetch/i.test(m)) return 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না — সংযোগ দেখে আবার চেষ্টা করুন।';
+ if(/413|too large|payload/i.test(m)) return 'ফাইলটি অনেক বড় — ছোট ফাইল পাঠান।';
+ if(/mime|invalid.*type/i.test(m)) return 'এই ধরনের ফাইল পাঠানো যাবে না — ছবি বা PDF পাঠান।';
+ if(/disabled|shop code/i.test(m)) return 'প্রিন্ট পাঠানো এখন বন্ধ আছে — দোকানে কল করুন।';
+ return 'পাঠানো যায়নি — আবার চেষ্টা করুন। সমস্যা থাকলে দোকানে কল করুন।';
+}
+async function submit(ev){
+ ev.preventDefault();
+ const err = validateFile(state.file, state.settings.max_file_mb);
+ if(err){ showMsg(err); return; }
+ if(state.shop !== state.settings.shop_code){ showMsg('এই QR কোডটি ঠিক নয় — দোকানের QR আবার স্ক্যান করুন।'); return; }
+ if(!state.settings.enabled){ showMsg('দুঃখিত, এখন প্রিন্ট পাঠানো বন্ধ আছে।'); return; }
+ const btn = $('#send'), bar = $('#bar'), fill = $('#barFill');
+ btn.disabled = true; btn.textContent = 'পাঠানো হচ্ছে…';
+ bar.style.display = 'block'; fill.style.width = '4%'; showMsg('');
+ const jobId = (crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+     const r = Math.random()*16|0; return (c === 'x' ? r : (r&0x3|0x8)).toString(16); }));
+ const path = buildPath(state.shop, jobId, state.file.name);
+ try{
+  await uploadWithProgress(path, state.file, p => { fill.style.width = Math.round(4 + p*86) + '%'; });
+  fill.style.width = '94%';
+  await insertJob({
+   id:jobId, shop_code:state.shop,
+   customer_name:$('#cname').value.trim().slice(0,80),
+   customer_phone:$('#cphone').value.trim().slice(0,20),
+   file_path:path, file_name:sanitizeName(state.file.name),
+   file_type:ALLOWED[state.file.type], mime_type:state.file.type,
+   size_bytes:state.file.size, color_mode:state.color,
+   kind:state.kind, copies:state.copies, status:'pending'});
+  fill.style.width = '100%';
+  $('#form').classList.add('hidden');
+  $('#doneCard').classList.remove('hidden');
+  $('#token').textContent = tokenOf(jobId);
+  $('#donePrice').textContent = 'মোট দাম: ৳' +
+   bn(calcPrice(state.settings, state.kind, state.color, state.copies)) +
+   ' (' + bn(state.copies) + ' কপি, ' + (state.color === 'color' ? 'রঙিন' : 'সাদা-কালো') + ')';
+  window.scrollTo({top:0, behavior:'smooth'});
+ }catch(e){
+  showMsg(friendlyError(e));
+  btn.disabled = false; btn.textContent = 'আবার পাঠান';
+  bar.style.display = 'none';
+ }
+}
+
+/* events */
+$('#drop').addEventListener('click', () => $('#file').click());
+$('#drop').addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') $('#file').click(); });
+$('#changeFile').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => { if(e.target.files[0]) pickFile(e.target.files[0]); });
+['dragover','dragleave','drop'].forEach(t => $('#drop').addEventListener(t, e => {
+ e.preventDefault();
+ $('#drop').classList.toggle('over', t === 'dragover');
+ if(t === 'drop' && e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);
+}));
+$('#kindOpts').addEventListener('click', e => {
+ const o = e.target.closest('[data-kind]'); if(!o) return;
+ state.kind = o.dataset.kind;
+ document.querySelectorAll('#kindOpts .opt').forEach(x => x.classList.toggle('on', x === o));
+ refreshPrice();
+});
+$('#colorOpts').addEventListener('click', e => {
+ const o = e.target.closest('[data-color]'); if(!o) return;
+ state.color = o.dataset.color;
+ document.querySelectorAll('#colorOpts .opt').forEach(x => x.classList.toggle('on', x === o));
+ refreshPrice();
+});
+$('#minus').addEventListener('click', () => { state.copies = Math.max(1, state.copies - 1); refreshPrice(); });
+$('#plus').addEventListener('click', () => { state.copies = Math.min(50, state.copies + 1); refreshPrice(); });
+$('#form').addEventListener('submit', submit);
+$('#again').addEventListener('click', () => location.reload());
+
+window.__SK_PRINT__ = {calcPrice, validateFile, sanitizeName, buildPath, tokenOf, state};
+loadSettings();
+</script>
+</body>
+</html>

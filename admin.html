@@ -102,6 +102,12 @@ tr:last-child td{border-bottom:0}tr:hover td{background:#fffbf5}
 .export-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .export-item{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:14px;padding:13px 15px;background:#fbfbfc}
 .export-item code{font-family:ui-monospace,Consolas,monospace;font-size:13.5px;font-weight:700;color:#374151}
+.pq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.pq-job{border:1.5px solid var(--line);border-radius:16px;padding:14px;background:#fffdfa}
+.pq-job img{width:100%;height:180px;object-fit:contain;background:#fff7ed;border-radius:12px;border:1px solid var(--line)}
+.pq-pdf{height:180px;display:grid;place-items:center;background:#fff1f2;color:var(--err);font-weight:800;font-size:26px;border-radius:12px;border:1px solid #fecdd3}
+.pq-meta{font-size:13.5px;color:#4b5563;line-height:1.65;margin:10px 0}
+.pq-meta b{color:var(--ink)}
 .health-row{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid #f1f0f5}
 .health-row:last-child{border-bottom:0}
 .dot{flex:0 0 12px;width:12px;height:12px;border-radius:50%;margin-top:6px}
@@ -188,6 +194,7 @@ const ICONS = {
  audit:'<path d="M6 2.8h9L19.5 7v14.2h-13.5Z"/><path d="M14.5 2.8V7.5h5M9 12h7M9 15.5h7M9 8.8h3"/>',
  export:'<path d="M12 3v11M7.5 10 12 14.5 16.5 10"/><path d="M3.5 17.5v2A1.5 1.5 0 0 0 5 21h14a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
  health:'<path d="M3 12h4l2.5-6 4 11 2.5-5H21"/>',
+ printq:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
  aikeys:'<circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8 20 3M16.5 6.5l3 3M13.8 9.2l2.2 2.2"/>'
 };
 const icon = k => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || '') + '</svg>';
@@ -195,10 +202,10 @@ const icon = k => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" s
 const NAV = [
  ['dash','ড্যাশবোর্ড'],['users','ইউজার'],['pay','পেমেন্ট যাচাই'],['packs','ক্রেডিট প্যাকেজ'],
  ['costs','ক্রেডিট খরচ'],['jobs','চাকরি'],['brand','ব্র্যান্ড ও সেটিংস'],['broadcast','নোটিফিকেশন'],
- ['ops','অপারেটর'],['audit','অডিট লগ'],['export','ডাটা এক্সপোর্ট'],['aikeys','AI API Key'],['health','সিস্টেম হেলথ']
+ ['ops','অপারেটর'],['printq','প্রিন্ট কিউ'],['audit','অডিট লগ'],['export','ডাটা এক্সপোর্ট'],['aikeys','AI API Key'],['health','সিস্টেম হেলথ']
 ];
 const NAV_ICON = {dash:'dash',users:'users',pay:'pay',packs:'packs',costs:'costs',jobs:'jobs',
- brand:'brand',broadcast:'broadcast',ops:'ops',audit:'audit',export:'export',aikeys:'aikeys',health:'health'};
+ brand:'brand',broadcast:'broadcast',ops:'ops',printq:'printq',audit:'audit',export:'export',aikeys:'aikeys',health:'health'};
 
 /* ---------------- errors (Bangla, always surfaced) ---------------- */
 function errBn(e, ctx){
@@ -492,7 +499,8 @@ function renderShell(){
    '<nav class="side-nav" id="sideNav">' +
     NAV.map(n => '<button type="button" class="' + (S.tab === n[0] ? 'on' : '') + '" data-action="nav" data-tab="' + n[0] + '">' +
       icon(NAV_ICON[n[0]]) + '<span>' + n[1] + '</span>' +
-      (n[0] === 'pay' && S.pendingCount ? '<span class="nbadge">' + bn(S.pendingCount) + '</span>' : '') +
+      ((n[0] === 'pay' && S.pendingCount) ? '<span class="nbadge">' + bn(S.pendingCount) + '</span>' : '') +
+      ((n[0] === 'printq' && S.printPending) ? '<span class="nbadge">' + bn(S.printPending) + '</span>' : '') +
       '</button>').join('') +
    '</nav>' +
    '<div class="side-foot">অ্যাডমিন: ' + esc(S.profile.full_name || S.profile.email || '') + '<br>' +
@@ -1409,6 +1417,110 @@ async function deleteRow(table, id, title, body, refresh){
  }catch(e){ toast(errBn(e), 'err'); }
 }
 
+
+/* ---------------- print queue (QR-to-print) ---------------- */
+const PQ_STATUS = {pending:['অপেক্ষমাণ','warn'],approved:['অনুমোদিত — প্রিন্ট হচ্ছে/হবে','info'],
+ printing:['প্রিন্ট চলছে','info'],done:['প্রিন্ট হয়েছে','ok'],rejected:['বাতিল','err'],failed:['ব্যর্থ','err']};
+function pqToken(id){ return String(id||'').replace(/-/g,'').slice(0,4).toUpperCase(); }
+async function pqSignedUrl(path){
+ try{
+  const r = await S.client.storage.from('print-jobs').createSignedUrl(path, 3600);
+  return (!r.error && r.data && r.data.signedUrl) || '';
+ }catch(e){ return ''; }
+}
+SECTIONS.printq = async function(){
+ const _tab = S.tab;
+ const [jobsR, setR] = await Promise.all([
+  q(S.client.from('print_jobs').select('*').order('created_at',{ascending:false}).limit(200),'print_jobs'),
+  S.client.from('print_settings').select('*').eq('id',1).maybeSingle()
+ ]);
+ const jobs = jobsR.data || [];
+ const ps = (!setR.error && setR.data) || {shop_code:'shahid-shop',enabled:true,price_bw:10,price_color:30,price_photo:50,max_file_mb:20};
+ S.cache.printJobs = jobs; S.cache.printSettings = ps;
+ S.printPending = jobs.filter(j => j.status === 'pending').length;
+ const today = new Date(); today.setHours(0,0,0,0);
+ const dayJobs = jobs.filter(j => new Date(j.created_at) >= today);
+ const dayTotal = dayJobs.filter(j => ['done','approved','printing'].includes(j.status))
+  .reduce((a,j) => a + (Number(j.price_bdt)||0), 0);
+ const dayDone = dayJobs.filter(j => j.status === 'done').length;
+ const urls = {};
+ await Promise.all(jobs.slice(0,60).map(async j => { urls[j.id] = await pqSignedUrl(j.file_path); }));
+ const jobCard = j => {
+  const st = PQ_STATUS[j.status] || [j.status,'soft'];
+  const url = urls[j.id] || '';
+  const preview = j.file_type === 'pdf'
+   ? '<div class="pq-pdf">PDF</div>'
+   : (url ? '<img src="' + esc(url) + '" alt="প্রিভিউ" loading="lazy">' : '<div class="pq-pdf">ছবি</div>');
+  const acts = [];
+  if(j.status === 'pending'){
+   acts.push('<button type="button" class="btn sm ok" data-action="pq-status" data-id="' + j.id + '" data-status="approved">✓ অনুমোদন ও প্রিন্ট</button>');
+   acts.push('<button type="button" class="btn sm danger" data-action="pq-status" data-id="' + j.id + '" data-status="rejected">বাতিল</button>');
+  }
+  if(['approved','printing','failed'].includes(j.status)){
+   acts.push('<button type="button" class="btn sm ok" data-action="pq-status" data-id="' + j.id + '" data-status="done">প্রিন্ট হয়েছে</button>');
+   if(j.status !== 'approved') acts.push('<button type="button" class="btn sm ghost" data-action="pq-status" data-id="' + j.id + '" data-status="approved">আবার প্রিন্টে পাঠান</button>');
+   acts.push('<button type="button" class="btn sm danger" data-action="pq-status" data-id="' + j.id + '" data-status="rejected">বাতিল</button>');
+  }
+  if(url) acts.push('<a class="btn sm ghost" href="' + esc(url) + '" target="_blank" rel="noopener">ফাইল খুলুন</a>');
+  return '<div class="pq-job">' + preview +
+   '<div class="pq-meta"><b>নম্বর: ' + esc(pqToken(j.id)) + '</b> <span class="badge ' + st[1] + '">' + st[0] + '</span><br>' +
+   (j.customer_name ? 'নাম: <b>' + esc(j.customer_name) + '</b><br>' : '') +
+   (j.customer_phone ? 'মোবাইল: ' + esc(j.customer_phone) + '<br>' : '') +
+   (j.kind === 'photo' ? 'ছবি প্রিন্ট' : 'ডকুমেন্ট') + ' · ' + (j.color_mode === 'color' ? 'রঙিন' : 'সাদা-কালো') +
+   ' · ' + bn(j.copies) + ' কপি · <b>' + money(j.price_bdt) + '</b><br>' +
+   esc(j.file_name || '') + ' · ' + bn(((j.size_bytes||0)/1048576).toFixed(2)) + ' MB<br>' +
+   fmtDT(j.created_at) + (j.error ? '<br><span style="color:var(--err)">' + esc(j.error) + '</span>' : '') +
+   '</div><div class="actions" style="justify-content:flex-start">' + acts.join('') + '</div></div>';
+ };
+ setView(
+  '<div class="stats">' +
+   statCard('অপেক্ষমাণ প্রিন্ট', num(S.printPending), 'অনুমোদনের অপেক্ষায়', 'linear-gradient(135deg,#b45309,#f59e0b)') +
+   statCard('আজকের প্রিন্ট আয়', money(dayTotal), 'অনুমোদিত + প্রিন্ট হওয়া', 'linear-gradient(135deg,#15803d,#16a34a)') +
+   statCard('আজ প্রিন্ট হয়েছে', num(dayDone) + 'টি', 'মোট আজ ' + num(dayJobs.length) + 'টি কাজ', 'linear-gradient(135deg,#0e7490,#0891b2)') +
+  '</div>' +
+  '<div class="card"><h3>কাস্টমার প্রিন্ট পেজ</h3>' +
+   '<p class="muted">কাস্টমার QR স্ক্যান করে এই পেজে ছবি/PDF পাঠাবেন: ' +
+   '<a href="/print.html?shop=' + esc(ps.shop_code) + '" target="_blank" rel="noopener">/print.html?shop=' + esc(ps.shop_code) + '</a><br>' +
+   'অনুমোদন দিলে দোকানের PC-র Print Agent অটোমেটিক প্রিন্ট করে দেবে (Agent চালু থাকতে হবে)।</p>' +
+   '<form id="printSettingsForm"><div class="form-grid">' +
+    '<div><label>সাদা-কালো দাম (৳/কপি)</label><input id="psBw" type="number" min="0" step="1" value="' + esc(ps.price_bw) + '"></div>' +
+    '<div><label>রঙিন দাম (৳/কপি)</label><input id="psColor" type="number" min="0" step="1" value="' + esc(ps.price_color) + '"></div>' +
+    '<div><label>ছবি প্রিন্ট দাম (৳/কপি)</label><input id="psPhoto" type="number" min="0" step="1" value="' + esc(ps.price_photo) + '"></div>' +
+    '<div><label>সর্বোচ্চ ফাইল (MB)</label><input id="psMax" type="number" min="1" max="50" step="1" value="' + esc(ps.max_file_mb) + '"></div>' +
+   '</div><div class="switch-row" style="margin-top:14px"><input type="checkbox" id="psEnabled"' + (ps.enabled ? ' checked' : '') + '>' +
+   '<div class="grow"><b>QR প্রিন্ট চালু</b><small class="muted">বন্ধ করলে কাস্টমার আর ফাইল পাঠাতে পারবেন না</small></div>' +
+   '<button type="submit" class="btn">দাম ও সেটিংস সেভ করুন</button></div></form></div>' +
+  '<div class="card"><h3>প্রিন্টের কাজ (' + num(jobs.length) + ')</h3>' +
+   (jobs.length ? '<div class="pq-grid">' + jobs.map(jobCard).join('') + '</div>'
+    : '<div class="empty">এখনো কোনো প্রিন্টের কাজ আসেনি। কাস্টমার QR স্ক্যান করে পাঠালে এখানে দেখাবে।</div>') +
+  '</div>', _tab);
+ markNav();
+};
+async function pqSetStatus(id, status){
+ try{
+  const patch = {status};
+  if(status === 'approved') patch.error = '';
+  await q(S.client.from('print_jobs').update(patch).eq('id', id), 'প্রিন্টের অবস্থা');
+  toast(status === 'approved' ? 'অনুমোদন হয়েছে — Print Agent প্রিন্ট করে দেবে ✓'
+   : status === 'done' ? 'প্রিন্ট হয়েছে হিসেবে রাখা হলো ✓' : 'বাতিল করা হয়েছে', 'ok');
+  await SECTIONS.printq();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+async function savePrintSettings(){
+ try{
+  await q(S.client.from('print_settings').update({
+   price_bw: Math.max(0, Number($('#psBw').value) || 0),
+   price_color: Math.max(0, Number($('#psColor').value) || 0),
+   price_photo: Math.max(0, Number($('#psPhoto').value) || 0),
+   max_file_mb: Math.min(50, Math.max(1, parseInt($('#psMax').value,10) || 20)),
+   enabled: $('#psEnabled').checked,
+   updated_at: new Date().toISOString()
+  }).eq('id',1), 'প্রিন্ট সেটিংস');
+  toast('প্রিন্টের দাম ও সেটিংস সেভ হয়েছে ✓', 'ok');
+  await SECTIONS.printq();
+ }catch(e){ toast(errBn(e), 'err'); }
+}
+
 /* ---------------- events ---------------- */
 document.addEventListener('click', async e => {
  const el = e.target.closest('[data-action]');
@@ -1489,6 +1601,7 @@ document.addEventListener('click', async e => {
    break;
   case 'csv-all': el.disabled = true; await exportAllCsv(); el.disabled = false; break;
   case 'health-again': SECTIONS.health(); break;
+  case 'pq-status': pqSetStatus(id, el.dataset.status); break;
   case 'aikeys-reload': SECTIONS.aikeys(); break;
   case 'aikey-save': el.disabled = true; aiKeySave(el.dataset.provider).finally(() => { el.disabled = false; }); break;
   case 'aikey-test': el.disabled = true; aiKeyTest(el.dataset.provider).finally(() => { el.disabled = false; }); break;
@@ -1504,6 +1617,7 @@ document.addEventListener('submit', e => {
  else if(id === 'jobForm') saveJob();
  else if(id === 'settingsForm') saveSettings();
  else if(id === 'broadcastForm') sendBroadcast();
+ else if(id === 'printSettingsForm') savePrintSettings();
  else if(id === 'costForm'){
   const module = $('#ncModule').value.trim();
   if(!module) return toast('মডিউল কোড দিন', 'err');
